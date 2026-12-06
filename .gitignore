@@ -1,0 +1,21 @@
+# data and environment
+data/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.claude/
+
+# exported session transcripts
+2026-*.txt
+
+# LaTeX build products
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out
+paper/*.pdf
+paper/*.synctex.gz

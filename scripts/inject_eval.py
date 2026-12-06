@@ -1,0 +1,53 @@
+"""Evaluate a blind injection grid (scripts/inject_grid.py): detection, model choice, accuracy vs truth.
+
+    uv run scripts/inject_eval.py OUTDIR [--det 3.0] [--thr 0.5]
+"""
+import argparse
+from pathlib import Path
+
+import numpy as np
+from astropy.table import Table
+
+ap = argparse.ArgumentParser()
+ap.add_argument("out"); ap.add_argument("--det", type=float, default=3.0); ap.add_argument("--thr", type=float, default=0.5)
+a = ap.parse_args()
+out = Path(a.out)
+truth = Table.read(out / "truth.ecsv")
+rows = []
+for t in truth:
+    fl, fq = out / "lin" / f"{t['name']}_joint.ecsv", out / "quad" / f"{t['name']}_joint.ecsv"
+    if not (fl.exists() and fq.exists()):
+        continue
+    rl, rq = Table.read(fl)[0], Table.read(fq)[0]
+    gain = (rl["chi2"] - rq["chi2"]) / rl["n_win"]
+    r = rq if gain > a.thr else rl
+    det = (r["chi2_single"] - r["chi2"]) / r["n_win"]
+    fit = np.array([r["dra*"], r["ddec"]]); tru = np.array([t["dra"], t["ddec"]])
+    d_true, d_mirr = np.hypot(*(fit - tru)), np.hypot(*(fit + tru))
+    rows.append(dict(name=t["name"], host=t["host"], rho_t=t["rho"], f_t=t["f"], model="quad" if gain > a.thr else "lin",
+                     det=det, rho=r["rho"], f=r["f"], dpos=min(d_true, d_mirr), mirror=d_mirr < d_true,
+                     drho=r["rho"] - t["rho"],
+                     dpa=((np.degrees(np.arctan2(*fit)) - np.degrees(np.arctan2(*(tru if d_true <= d_mirr else -tru))) + 180) % 360 - 180) if t["rho"] > 0 else np.nan,
+                     dmu=np.hypot(r["mu_ra*"] - t["mura"], r["mu_dec"] - t["mudec"]) if d_true <= d_mirr else np.hypot(r["mu_ra*"] + t["mura"], r["mu_dec"] + t["mudec"])))
+s = Table(rows=rows)
+s.write(out / "eval.ecsv", overwrite=True)
+nul = s[s["rho_t"] == 0]
+print(f"{len(s)} fits ({len(nul)} nulls).  Nulls: det median {np.median(nul['det']):.2f} max {np.max(nul['det']):.2f}, "
+      f"rho max {np.max(nul['rho']):.1f}, quad chosen {np.sum(nul['model'] == 'quad')}/{len(nul)}")
+inj = s[s["rho_t"] > 0]
+print(f"\ndetection fraction (det > {a.det}) and accuracy of detected ones, by injected rho and f:")
+print(" rho   f    N  det_frac  med|drho|  med|dPA|  mirror  med df   med dmu")
+for rho in sorted(set(np.round(inj["rho_t"]))):
+    for f in sorted(set(inj["f_t"])):
+        m = (np.round(inj["rho_t"]) == rho) & (inj["f_t"] == f)
+        if not m.any():
+            continue
+        d = m & (inj["det"] > a.det)
+        fr = d.sum() / m.sum()
+        print(f"{rho:4.0f} {f:4.1f} {m.sum():3d}  {fr:6.2f}   " + (
+            f"{np.median(np.abs(inj['drho'][d])):7.1f}  {np.median(np.abs(inj['dpa'][d])):7.1f}  {np.mean(inj['mirror'][d]):5.2f}  "
+            f"{np.median(inj['f'][d] - inj['f_t'][d]):+6.2f}  {np.median(inj['dmu'][d]):6.1f}" if d.any() else "   (none)"))
+d = inj["det"] > a.det
+print(f"\noverall: detected {d.sum()}/{len(inj)}; of detected: median |drho| {np.median(np.abs(inj['drho'][d])):.1f} mas, "
+      f"rms drho/rho {np.std(inj['drho'][d] / inj['rho_t'][d]):.3f}, median |dPA| {np.median(np.abs(inj['dpa'][d])):.1f} deg, "
+      f"mirror {np.mean(inj['mirror'][d]):.2f}, quad chosen {np.mean(inj['model'][d] == 'quad'):.2f}")

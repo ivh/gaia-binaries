@@ -1,0 +1,163 @@
+# Gaia DR4 playground
+
+Goal: find low-hanging fruit in the fresh Gaia DR4 (released 2026-12-02), i.e. science the DPAC
+papers and the first week of community papers have not done.
+
+Python via `uv` (project deps in pyproject.toml: astroquery ≥0.4.12, pyvo, astropy, requests, scipy, pyarrow,
+fastparquet, …). Handoff / next steps: `plan.md`. Paper draft: `paper/gaia_pairs.tex` (latexmk -pdf).
+Data go to `data/` (not versioned). Scripts in `scripts/`.
+
+## What DR4 is
+- 66 months of data: 2014-07-25 → 2020-01-20 (DR3 was 34 months). Ref epoch **J2017.5**, TCB, Gaia-CRF4.
+- ~2.8 billion sources processed; `gaiadr4.gaia_source` = 2.0 billion "high-quality" ones;
+  `all_source_*` tables hold all 2.79 billion. ~400 TB in total, mostly epoch data.
+- **New: epoch data for everything**: epoch astrometry (1.3e11 CCD-transit rows), epoch photometry
+  (G/BP/RP per transit plus per CCD), epoch BP/RP spectra, epoch RVS spectra + epoch RVs (G_RVS < 14,
+  ~40 M sources), epoch images (window samples), crowded-field products.
+- Non-single stars: `nss_two_body_orbit` 5.9 M, `nss_acceleration_astro` 3.4 M, `nss_masses`,
+  `nss_resolved_pair` 22.8 M, `rvs_two_body_orbit` 0.64 M. Exoplanets: `gaia_exoplanet_candidates`,
+  `vari_planetary_transit` (1007). BHs: `bh_two_body_orbit`.
+- APs: `ap_xp` (~1e9 GSP-Phot), `ap_rvs`/`ap_chem` (36 M GSP-Spec, 21 elements), epoch APs only for
+  ~9k UCDs (`ap_xp_epoch`) and ~8k Cepheids/RR Lyr (`ap_rvs_epoch`).
+- Variability: `vari_summary` 403 M, `vari_classifier_result` 315 M, specialised `vari_*` tables
+  (cepheid, rrlyrae, eclipsing_binary, long_period_variable, microlensing, planetary_transit, yso,
+  flaring_star, compact_companion, rotation_modulation, short_timescale, agn, …).
+- Performance-verification tables: `lmc_smc_members`, `m31_m33_members`, `gbms`, `nearest_stars_dynamics`,
+  `resolved_pair_orbit`, `astrometric_satellite_detections`, `asteroid_family_proper_elements`, …
+- Full table list: TAP `/tables` endpoint (120 tables in schema `gaiadr4`); cached copy is easy to
+  regenerate with `curl https://gea.esac.esa.int/tap-server/tap/tables`.
+
+## Access
+- Archive UI: https://gea.esac.esa.int/archive/  (TAP: https://gea.esac.esa.int/tap-server/tap)
+- Catalogue tables → **TAP/ADQL**, schema `gaiadr4`. Anonymous works.
+  `Gaia.launch_job(...)` (sync, small) / `Gaia.launch_job_async(...)` (big). Set `Gaia.ROW_LIMIT = -1`.
+  Anonymous async result size is capped; log in (`Gaia.login()`) for larger jobs and user tables.
+- Epoch data → **DataLink**, not TAP. Raw endpoint
+  `https://gea.esac.esa.int/data-server/data?RETRIEVAL_TYPE=<T>&ID=<source_id>&RELEASE=Gaia+DR4&FORMAT=csv&DATA_STRUCTURE=DATAMODEL_GAIA`
+  or `Gaia.load_data(ids, data_release='Gaia DR4', retrieval_type=<T>, data_structure=...)`.
+  `DATA_STRUCTURE` must be `DATAMODEL_GAIA` (arrays kept, one file for all ids) or `DATAMODEL_STANDARD`
+  (one file per source, zipped). Retrieval types (from astroquery 0.4.12):
+  EPOCH_ASTROMETRY, EPOCH_ASTROMETRY_BRIGHT, EPOCH_ASTROMETRY_CROWDED_FIELD, EPOCH_PHOTOMETRY,
+  EPOCH_PHOTOMETRY_CCD, EPOCH_PHOTOMETRY_CROWDED_FIELD, EPOCH_SPECTRUM_RVS, EPOCH_SPECTRUM_XP,
+  EPOCH_SPECTRUM_XP_CROWDING, EPOCH_SPECTRUM_XP_SSO, EPOCH_PARAMETERS_RVS_SINGLE,
+  EPOCH_PARAMETERS_RVS_DOUBLE, EPOCH_FLAGS_NSS, EPOCH_FLAGS_VARI, EPOCH_IMAGE, RESIDUAL_IMAGE,
+  CROWDED_FIELD_IMAGE (fits only), MEAN_SPECTRUM_RVS, MEAN_SPECTRUM_XP, MEAN_SPECTRUM_XP_GRAVLENS, MCMC_GSP_PHOT.
+  Old DR3 names (`RVS`, `XP_CONTINUOUS`) are rejected for DR4.
+  To find which sources have a product: `all_source_flags.has_epoch_astrometry` etc.
+- Bulk: https://anonftp.cosmos.esa.int/pub/GAIA_PUBLIC_DATA/Gaia_DR4/ and the ESA CDN
+  (cdn.gea.esac.esa.int/Gaia/gdr4/; no EpochImage/EpochAstrometry there as of 2026-12-06).
+- **DZA mirror (best route for epoch images):** https://gaia.dzastro.de/ serves every table, incl.
+  EpochImage (104 TB) and EpochAstrometry, as HEALPix-tile tars of parquet files (rows sorted by
+  source_id) on an XRootD server with HTTP range support:
+  `https://xrootd01.desrc.tudastro.de:1095/data-gaia/tiles/<Table>/<Table>-<tile>.tar`, tile from
+  `healpix-tiles-min-max-source-id.csv`. `scripts/dza.py` indexes a tile once (~1 min, cached in
+  data/dza/index). Default fetch is **page-level**: parquet OffsetIndex -> only the pages holding the
+  source's rows, decoded via a minimal per-column parquet file (fastparquet thrift for footer surgery;
+  ThriftObject.copy() objects reject attribute writes, so re-parse and modify in place). 3–4 MB, 2–3 s per
+  source with the minimal column set (dza.COLUMNS); falls back to column chunks (~86 MB) on failure.
+  Verified identical to DataLink. Parquet `af19_samples` is nested per CCD (lsf.arr flattens).
+- Other partners: ARI TAP has dr4.* catalogue tables (epoch astrometry/photometry via DataLink, no
+  images); AIP claims a full mirror (502 on 2026-12-06); CDS no DataLink tables; Flatiron epoch data later.
+- Docs (data model = the reference for column meaning/units):
+  https://gea.esac.esa.int/archive/documentation/GDR4/Gaia_archive/chap_datamodel/
+  Known issues: https://www.cosmos.esa.int/web/gaia/dr4-known-issues
+  Tutorials: https://github.com/esa/gaia-jupyter-notebooks/tree/main/data-release-4-tutorials
+- Server state: in release week (2026-12-04/06) ESA DataLink reset most connections and both ESA and ARI
+  TAP were intermittently overloaded (503/502). Use the DZA mirror for epoch data; for TAP, fall back to
+  ARI (`https://gaia.ari.uni-heidelberg.de/tap`, same `gaiadr4` schema); keep queries light (source_id
+  ranges, TOP N), heavy three-table joins time out. Colours for the LSF colour term are cached in
+  `data/colours.ecsv` (pre-fill it from target tables before parallel runs).
+- epoch_astrometry (DATAMODEL_GAIA csv): one row per FoV transit; per-CCD columns are 10-element
+  arrays serialised as `"(a, b, ...)"`: [SM, AF1..AF9] (AF9 null in CCD row 4).
+  `obs_time_tcb` = ns since J2010.0 TCB (per CCD); `centroid_pos_al` = local-plane w [mas] about
+  (ra0, dec0); `scan_pos_angle` θ per CCD [deg]; `parallax_factor_al` one per transit.
+  Model: w = Δα* sinθ + Δδ cosθ + ϖ f_AL + (μα* sinθ + μδ cosθ)(t − 2017.5).
+  Use only `used_by_agis_al`; **don't use SM** (AL errors badly underestimated, Hernández+2026).
+  AGIS weights = centroid_pos_error_al² + agis_source_excess_noise²; leave the excess noise out when
+  hunting for orbital signal, or it gets absorbed. Discard |w| > window size (rare huge outliers).
+- epoch_photometry: one row per transit, `g_obs_time` etc. in **days** since J2010.0 (TCB), not ns.
+  Error renormalisation coefficients are on the known-issues page.
+- epoch RVS parameters: `obs_time_rv` days since J2010.0; `radial_velocity` per transit, `rv_systematic_corr`.
+- `ap_xp_epoch` / `ap_rvs_epoch` time stamps are OBMT ns, not TCB (known issue).
+- ~3 M NSS-derived gaia_source rows have no parallax/pm (JerkColour, OrbitalPoorlyConstrained, …).
+- `has_epoch_rv` is wrong for many sources: require `all_source_rvs.external_apparent_grvs < 14`.
+- Parallax zero point ≈ −46 µas from QSOs (calibration term ΔC(1,0) unconstrained); a
+  `tentative_parallax_bias` column exists in gaia_source (Lindegren+2026 recipe).
+- ADQL dialect here rejects `CASE WHEN`; GROUP BY/COUNT fine. Big joins (e.g. nss × gaia_source) time
+  out in sync mode → use async.
+- Emission-line stars (`all_source_rvs.fraction_emission_lines`) have RVs nulled, but their epoch RVS
+  spectra ARE served (checked: 29 epochs for 429302051629352960).
+- epoch RVS spectrum: 961 px, 846–870 nm at 0.025 nm, barycentric frame, normalised; NaN at edges.
+- epoch_image (DATAMODEL_GAIA csv, one row per transit): `af19_samples` flattened AF1..AF9, 2-D windows
+  (g_class 0/1, G<13) are 18 AL × 12 AC (AF1 18×6), per TDI line in increasing AC order; sample
+  size 58.9 mas AL × 177 mas AC; `sample_pos_al/ac` = local-plane coords [mas] of sample (0,0).
+  No obs times: epoch from transit_id (OBMT rev = 204800*((tid>>17)&0x3FFFFFFFFFF)/21600e9;
+  year ≈ 2010 + (1666.4375 + (rev-1078.3795)/4)/365.25). Scan angle θ: w = Δα* sinθ + Δδ cosθ (verified).
+  Centre profiles with a peak fit, not a flux centroid (window truncation bias up to 20 mas).
+- Don't look up DR4 sources by DR3 source_id; join through `gaiadr4.dr3_neighbourhood`.
+- `vari_*`: ~16% of VARIABLE sources show scan-law periods; spurious variability is deliberately not removed.
+
+## Literature
+Zotero collection `Astronomy/Gaia DR4` (tag `gaia-dr4`): Content & Properties, astrometric solution,
+parallax-bias recipe (no PDF yet), Sahlmann exoplanet orbits, brown-dwarf desert, dormant BHs,
+epoch RVS, APs, general variability, transiting planets. All DR4 papers: arXiv 2612.02xxx–2612.06xxx
+(A&A special issue, DOIs 10.1051/0004-6361/20266xxxx; aanda.org blocks scripted downloads).
+Paper list: https://www.cosmos.esa.int/web/gaia/dr4-papers
+Before claiming an idea is new, search arXiv for community DR4 papers since 2026-12-02.
+Bibliography (`paper/gaia_pairs.bib`): add new papers only as the ADS BibTeX export
+(`https://api.adsabs.harvard.edu/v1/export/bibtex/<bibcode>`, token in Keychain `ads-api-token`), not
+hand-written entries; keep our citation key, and also add the paper to Zotero (tag `gaia-pairs`;
+DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
+
+## Epoch-image pair fitting (current main project, see memory gaia-dr4-ideas)
+- LSF: empirical per (fov, CCD row, AF strip) cubic B-spline from template single stars, plus additive
+  corrections per **gate**, per time bin and linear in BP−RP (backfitted; colours cached in
+  `data/colours.ecsv`, filled via TAP). Gate (shortened integration for bright stars)
+  is the dominant LSF systematic (up to 2–4 % of window flux in the core); unresolved pairs are bright,
+  so they sit at other gates than typical templates. Gate ids >= 64 (= base gate + 96, flagged) are
+  dropped. Templates: G 7.5–11, ruwe<1.15, no multi-peak, colour near target; pooled library works
+  across fields (`data/epoch_image/templates_all`, cached as `*_lsf.pkl`).
+- Fit: companion position/motion (+ quadratic) at the mean data epoch, flux ratio f; per-window x0, F
+  profiled out; seeds from a per-transit |w| scan; Powell multi-start incl. A/B mirror. Vectorised via
+  tabulated LSFs: ~30–60 s per source on one core. Formal (Hessian) errors are ~10x too small.
+- Validation: injections 60–150 mas recovered to ≤3 % in ρ, ≤4° PA, f exact. 14 ORB6 pairs with
+  orbit data after 2018 (ρ 68–193 mas): excluding HU 1320/HU 445 (12 pairs) median |Δpos| 2.2 mas,
+  Δρ/ρ mean −1.2 %, rms 3.8 %, PA rms 0.7°; all 14: Δρ/ρ rms 11 % (the MAD values 1.9 %/0.4° flatter).
+  Injections were started at the truth (bias test only, no blind recovery yet).
+- Paper draft (A&A class, methods written): `paper/gaia_pairs.tex`, build with `latexmk -pdf`.
+  Fast periastron passages (e.g. HU 445AB) need a Keplerian model; `chi2_orb6track` tests the
+  published orbit directly. HU 1320 disagrees strongly with its ORB6 orbit (unexplained).
+- Detection threshold: Δχ²/window ≈ 3 (from 24 high-RUWE NSS-orbit nulls with unresolvable separations:
+  max 1.9 linear / 2.3 quadratic, fitted ρ ≤ 21 mas, no PA clustering). RUWE≈1 nulls are too easy.
+- Pilot (26 sources): 8/8 WDS controls, 4 strong new pairs (57–132 mas), 2 tentative (~26 mas). The 4 strong
+  ones pass the photocentre test (scripts/photocentre.py): a_phot ∥ −a_rel, q MS-like for 3, q≈2.7 for
+  1670777776049708416 (triple?). Paper draft: paper/gaia_pairs.tex (Discussion lists the caveats).
+- Model choice (blind): quadratic if it lowers chi2 by > 0.5/window (null max 0.48). Calibration with that rule:
+  13 pairs w/o HU 1320: Δρ/ρ −0.9 % ± 2.9 %, PA rms 1.5°, median 2.4 mas. Blind injection grid: complete for
+  ρ ≥ 60 mas down to f = 0.1, ≥ 40 mas for f ≥ 0.6, floor ~25 mas. Errors: bootstrap (×5 formal) + 1.0 mas/axis.
+- Per-CCD time LSF corrections (LSF_TIME_PER_CCD=1) overfit with ~50 templates: off by default.
+- Keplerian: scripts/kepler_fit.py (images, optionally + photocentre, --joint), scripts/kepler_profile.py
+  (chi2 vs fixed P). Short arcs leave P, e, a degenerate; q (from photocentre) is robust across P.
+  scipy Powell *with bounds* returned points worse than its start here: use unbounded transforms.
+- `scripts/batch_fit.py`, `choose_model.py`, `inject_grid.py`/`inject_eval.py`, `null_summary.py`: batch tools.
+- CPU: run fits sequentially and niced; the laptop fan objects to 6 parallel runs.
+
+## Scripts
+- `scripts/epoch_image_look.py <csv> [--lsf-from single.csv] [--companion DRA DDEC] [--orb6 NAME]` —
+  epoch-image windows, AL residuals vs an empirical LSF sorted by scan angle, ORB6 track + variance test.
+- `scripts/orb6.py data/orb6orbits.txt` — parse USNO Sixth Orbit Catalog, ρ/θ at any epoch.
+- `scripts/fetch_datalink.py TYPE outdir ids|table.ecsv` — batched, retrying DataLink download.
+- `scripts/lsf.py` — epoch-image window reader, empirical LSF library (+gate/time corrections), noise model.
+- `scripts/lsf_diag.py` — which factors (gate, time, colour, FoV, row…) the LSF residuals depend on.
+- `scripts/joint_fit.py TARGET.csv TEMPLATE_DIR [--orb6 NAME] [--quad] [--inject ...]` — pair fit.
+- `scripts/calib_summary.py data/epoch_image/calibrun` — joint-fit results vs ORB6.
+- `scripts/dza.py TABLE OUTDIR ids|table.ecsv` — fetch per-source rows from the DZA mirror (parquet).
+- `scripts/tar_index.py URL` — list members of a remote tar via range requests.
+- `scripts/pair_residuals.py TARGET TEMPLATE_DIR` — data−single vs data−pair residual maps.
+- `scripts/pilot_summary.py RUNDIR targets.ecsv` — blind pilot summary (new / known WDS / nulls).
+- `scripts/photocentre.py EA.parquet IMAGE_joint.ecsv` — photocentre acceleration from epoch astrometry
+  vs relative acceleration from images -> k = beta − B -> mass ratio q (consistency check of pairs).
+- `scripts/paper_figs.py` — injection-grid, detection-class and calibration figures for the paper.
+- `scripts/fit_pair.py` — older two-stage (per-transit w, then |w| orbit) fitter, superseded.
+- `scripts/fetch_example.py [source_id]` — TAP row + NSS orbit, epoch astrometry (5-par fit, AL
+  residuals) and epoch photometry for one source; default Gaia BH3. Output in `data/<source_id>/`.

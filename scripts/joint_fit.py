@@ -1,0 +1,289 @@
+"""Joint pixel-level fit of a close pair to all DR4 epoch-image windows of one source.
+
+    uv run scripts/joint_fit.py TARGET.csv TEMPLATE_DIR [--orb6 NAME] [--quad] [--nboot 30]
+
+Global parameters: relative position of the fainter component at the mean data epoch (dra*, ddec) [mas],
+linear relative motion [mas/yr] (+ acceleration with --quad), flux ratio f <= 1.
+Each window's primary position x0 and flux F are profiled out (F analytic, x0 Gauss-Newton).
+"""
+
+import argparse
+import importlib.util
+import sys
+import time
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+from astropy.table import Table
+from scipy.optimize import least_squares
+
+sys.path.insert(0, str(Path(__file__).parent))
+import lsf as L  # noqa: E402
+
+ap = argparse.ArgumentParser()
+ap.add_argument("target"); ap.add_argument("tdir")
+ap.add_argument("--orb6"); ap.add_argument("--quad", action="store_true")
+ap.add_argument("--nboot", type=int, default=0)
+ap.add_argument("--start", nargs=2, type=float, help="initial dra* ddec [mas]")
+ap.add_argument("--inject", nargs=6, metavar=("DRA", "DDEC", "MURA", "MUDEC", "F", "TRUTH_TDIR"),
+                help="add a synthetic companion drawn with the LSFs of TRUTH_TDIR (injection test)")
+a = ap.parse_args()
+out = Path(a.target).with_suffix("")
+
+t0 = time.time()
+wins = L.read_windows(a.target)
+if a.inject:
+    dra_i, dde_i, mra_i, mde_i, f_i = map(float, a.inject[:5])
+    tl = L.cached_lsfs(a.inject[5])
+    rng = np.random.default_rng(42)
+    for w in wins:
+        l = L.get_lsf(tl, w)
+        r = least_squares(lambda qq: qq[1] * l(w["x"] - qq[0]) - w["p"], [L.peak(w["x"], w["p"]), np.nansum(w["p"])])
+        tau = w["year"] - 2017.5; th = np.deg2rad(w["theta"])
+        ws_ = (dra_i + mra_i * tau) * np.sin(th) + (dde_i + mde_i * tau) * np.cos(th)
+        comp = f_i * r.x[1] * l(w["x"] - r.x[0] - ws_)
+        w["p"] = w["p"] + rng.poisson(np.clip(comp, 0, None)).astype(float)
+    print(f"injected dra*={dra_i} ddec={dde_i} mu={mra_i},{mde_i} f={f_i} using LSFs of {a.inject[5]}")
+lsfs = L.cached_lsfs(a.tdir)
+for w in wins:
+    w["pk"] = L.peak(w["x"], w["p"])
+assert len({len(w["x"]) for w in wins}) == 1, "expects 2-D windows (18 AL samples) only"
+tids = np.array([w["tid"] for w in wins])
+utid, TID = np.unique(tids, return_inverse=True)
+print(f"{len(wins)} windows, {len(utid)} transits; noise A={L.A_REL:.4f} B={L.B_WIN:.5f}  ({time.time() - t0:.0f}s)")
+npar = 7 if a.quad else 5
+# reference epoch = mean epoch of the data: decorrelates position and motion, and is where the
+# position is actually measured (a linear/quadratic model extrapolated to J2017.5 can be far off)
+TREF = 2017.5 if a.inject else float(np.mean([w["year"] for w in wins]))
+
+# --- vectorised data model. Each window's composite LSF (base x gate x time) is tabulated once on a
+# fine grid; every model evaluation is then linear interpolation over all windows at once.
+GS = 0.5
+GRID = np.arange(-650, 650 + GS, GS)
+TAB = np.array([L.get_lsf(lsfs, w)(GRID) for w in wins])
+DTAB = np.gradient(TAB, GS, axis=1)
+X = np.array([w["x"] for w in wins])
+P = np.array([w["p"] for w in wins])
+W2 = 1 / np.array([L.sig(w["p"], np.nansum(w["p"])) for w in wins]) ** 2
+PK = np.array([w["pk"] for w in wins])
+S = np.sin(np.deg2rad([w["theta"] for w in wins])); C = np.cos(np.deg2rad([w["theta"] for w in wins]))
+TAU = np.array([w["year"] for w in wins]) - TREF
+NW, NG = TAB.shape
+P = np.nan_to_num(P)
+
+
+def lut(T, u):
+    """T[row, (u - GRID0)/GS] with linear interpolation; u has the window index as first axis."""
+    rows = np.arange(NW).reshape((NW,) + (1,) * (u.ndim - 1))
+    idx = (u - GRID[0]) / GS
+    i0 = np.clip(np.floor(idx).astype(int), 0, NG - 2)
+    fr = np.clip(idx - i0, 0, 1)
+    return T[rows, i0] * (1 - fr) + T[rows, i0 + 1] * fr
+
+
+def window_chi2(wsep, f, K=31, ngn=8):
+    """Per-window chi2 with F (linear) and x0 profiled out: grid search for x0 spanning both possible
+    peak positions (primary at x0 or companion at x0+wsep), then vectorised Gauss-Newton."""
+    lo = np.minimum(PK, PK - wsep) - 40; hi = np.maximum(PK, PK - wsep) + 40
+    x0c = lo[:, None] + (hi - lo)[:, None] * np.linspace(0, 1, K)[None, :]
+    u = X[:, None, :] - x0c[:, :, None]
+    M = (lut(TAB, u) + f * lut(TAB, u - wsep[:, None, None])) / (1 + f)
+    w2 = W2[:, None, :]; p = P[:, None, :]
+    F = np.sum(M * p * w2, axis=2) / np.sum(M * M * w2, axis=2)
+    c = np.sum((F[:, :, None] * M - p) ** 2 * w2, axis=2)
+    x0 = x0c[np.arange(NW), np.argmin(c, axis=1)]
+    for _ in range(ngn):
+        u = X - x0[:, None]
+        m = (lut(TAB, u) + f * lut(TAB, u - wsep[:, None])) / (1 + f)
+        dm = (lut(DTAB, u) + f * lut(DTAB, u - wsep[:, None])) / (1 + f)
+        F = np.sum(m * P * W2, axis=1) / np.sum(m * m * W2, axis=1)
+        r = F[:, None] * m - P
+        J = F[:, None] * dm
+        x0 = x0 + np.clip(np.sum(J * r * W2, axis=1) / np.sum(J * J * W2, axis=1), -20, 20)
+    u = X - x0[:, None]
+    m = (lut(TAB, u) + f * lut(TAB, u - wsep[:, None])) / (1 + f)
+    F = np.sum(m * P * W2, axis=1) / np.sum(m * m * W2, axis=1)
+    return np.sum((F[:, None] * m - P) ** 2 * W2, axis=1)
+
+
+def sepv(q):
+    dra = q[0] + q[2] * TAU + (0.5 * q[5] * TAU**2 if a.quad else 0)
+    dde = q[1] + q[3] * TAU + (0.5 * q[6] * TAU**2 if a.quad else 0)
+    return dra * S + dde * C
+
+
+def chi2(q, wts=None):
+    c = window_chi2(sepv(q), q[4])
+    return float(np.sum(c if wts is None else wts * c))
+
+
+def fit_powell(q0, wts=None):
+    from scipy.optimize import minimize
+    lo = [-400, -400, -100, -100, 0.02] + ([-50, -50] if a.quad else [])
+    hi = [400, 400, 100, 100, 1.0] + ([50, 50] if a.quad else [])
+    return minimize(lambda qq: chi2(qq, wts), q0, method="Powell", bounds=list(zip(lo, hi)),
+                    options=dict(xtol=1e-2, ftol=1e-5, maxfev=6000))
+
+
+chi_single = float(np.sum(window_chi2(np.zeros(NW), 0.0)))
+
+
+def transit_scan(f=0.8, wgrid=np.arange(-250, 251, 5.0)):
+    """Per transit: chi2 over a grid of projected separations -> best |w| (cheap seed stage)."""
+    nper = np.bincount(TID)
+    cc = np.array([np.bincount(TID, window_chi2(np.full(NW, wv), f), minlength=len(utid)) for wv in wgrid])
+    best = np.abs(wgrid[np.argmin(cc, axis=0)])
+    th = np.degrees(np.arctan2(np.bincount(TID, S), np.bincount(TID, C))) % 360
+    yr = np.bincount(TID, TAU) / nper + TREF
+    ok = nper >= 4
+    return np.c_[th, yr, best][ok]
+
+
+def seeds_from_scan(sc, nbest=3):
+    th_, yr_, aw = sc.T
+    s_, c_ = np.sin(np.deg2rad(th_)), np.cos(np.deg2rad(th_)); tau_ = yr_ - TREF
+    found = []
+    for pa0 in range(0, 180, 10):
+        for r0 in (60, 120, 180):
+            q0 = [r0 * np.sin(np.deg2rad(pa0)), r0 * np.cos(np.deg2rad(pa0)), 0, 0]
+            r = least_squares(lambda qq: np.abs((qq[0] + qq[2] * tau_) * s_ + (qq[1] + qq[3] * tau_) * c_) - aw,
+                              q0, loss="soft_l1", f_scale=10)
+            found.append((r.cost, r.x))
+    found.sort(key=lambda z: z[0])
+    uniq = []
+    for cost, x in found:  # distinct solutions only (|w| is invariant under the mirror)
+        if all(min(np.hypot(*(x[:2] - u[:2])), np.hypot(*(x[:2] + u[:2]))) > 15 for u in uniq):
+            uniq.append(x)
+        if len(uniq) == nbest:
+            break
+    return uniq
+
+
+if a.start:
+    base = [np.r_[a.start, 0, 0]]
+else:
+    t1 = time.time()
+    sc = transit_scan()
+    base = seeds_from_scan(sc)
+    print(f"seed stage ({time.time() - t1:.0f}s): " + "; ".join(f"({b[0]:.0f},{b[1]:.0f}; {b[2]:.0f},{b[3]:.0f})" for b in base))
+starts = []
+for b in base:
+    for fv in (0.8,):
+        for sgn in (1, -1):
+            q0 = np.r_[sgn * np.asarray(b[:4]), fv]
+            starts.append(np.r_[q0, [0, 0]] if a.quad else q0)
+sols = []
+for q0 in starts:
+    r = fit_powell(q0)
+    sols.append((r.fun, r.x))
+    print(f"  start {np.round(q0[:2]).astype(int)} -> {np.round(r.x, 1)}  chi2 {r.fun:.0f}", flush=True)
+sols.sort(key=lambda z: z[0])
+chi_b, q = sols[0]
+# best solution of the opposite orientation, for the A/B ambiguity
+opp = [z for z in sols if (z[1][0] * q[0] + z[1][1] * q[1]) < 0]
+chi_m = opp[0][0] if opp else np.nan
+dof = P.size - npar - 2 * NW
+# numerical Hessian of chi2 -> covariance, scaled to chi2/dof
+h = np.array([1.0, 1.0, 0.5, 0.5, 0.01] + ([0.5, 0.5] if a.quad else []))
+f0 = chi2
+H = np.zeros((npar, npar))
+for i_ in range(npar):
+    for j_ in range(i_, npar):
+        ei, ej = np.eye(npar)[i_] * h[i_], np.eye(npar)[j_] * h[j_]
+        H[i_, j_] = H[j_, i_] = (f0(q + ei + ej) - f0(q + ei - ej) - f0(q - ei + ej) + f0(q - ei - ej)) / (4 * h[i_] * h[j_])
+cov = 2 * np.linalg.inv(H) * chi_b / dof
+e = np.sqrt(np.abs(np.diag(cov)))
+rho = np.hypot(q[0], q[1]); pa = np.degrees(np.arctan2(q[0], q[1])) % 360
+J = np.array([[q[0] / rho, q[1] / rho], [np.degrees(q[1] / rho**2), np.degrees(-q[0] / rho**2)]])
+er, epa = np.sqrt(np.abs(np.diag(J @ cov[:2, :2] @ J.T)))
+print(f"\nchi2: single {chi_single:.0f}, pair {chi_b:.0f} (best opposite orientation {chi_m:.0f}, dchi2 {chi_m - chi_b:.1f}), "
+      f"dof {dof}, chi2/dof {chi_b / dof:.2f}  ({time.time() - t0:.0f}s)")
+names = ["dra*", "ddec", "mu_ra*", "mu_dec", "f"] + (["acc_ra*", "acc_dec"] if a.quad else [])
+for n, v, s_ in zip(names, q, e):
+    print(f"  {n:8s} = {v:8.2f} ± {s_:.2f}")
+print(f"  at {TREF:.2f}: rho = {rho:.1f} ± {er:.1f} mas, PA = {pa:.1f} ± {epa:.1f} deg")
+
+boot = []
+if a.nboot:
+    rng = np.random.default_rng(1)
+    for b in range(a.nboot):
+        cnt = np.bincount(rng.integers(0, len(utid), len(utid)), minlength=len(utid))
+        boot.append(fit_powell(q.copy(), cnt[TID].astype(float)).x)
+    boot = np.array(boot)
+    eb = 1.4826 * np.median(np.abs(boot - np.median(boot, axis=0)), axis=0)
+    print("  bootstrap (robust) errors: " + ", ".join(f"{n} {s_:.2f}" for n, s_ in zip(names, eb)))
+
+orb = None
+if a.orb6:
+    spec = importlib.util.spec_from_file_location("orb6", Path(__file__).parent / "orb6.py")
+    orb6 = importlib.util.module_from_spec(spec); spec.loader.exec_module(orb6)
+    ot = orb6.parse("data/orb6orbits.txt")
+    ot = ot[[n.replace(" ", "") == a.orb6.replace(" ", "") for n in ot["name"]]]
+    ot = ot[np.argmax(np.nan_to_num(ot["last"]))]  # several published orbits: take the most recent data
+
+    def orb(y):
+        r_, p_ = orb6.rho_theta({k: np.full(np.size(y), ot[k]) for k in ("P", "T0", "e", "omega", "Node", "i", "a")}, np.atleast_1d(y))
+        return 1000 * r_ * np.sin(np.deg2rad(p_)), 1000 * r_ * np.cos(np.deg2rad(p_))
+
+    ox, oy = orb(np.array([TREF - 0.5, TREF, TREF + 0.5]))
+    print(f"ORB6 {a.orb6} at {TREF:.2f}: dra*={ox[1]:.1f} ddec={oy[1]:.1f}  rho={np.hypot(ox[1], oy[1]):.1f} PA={np.degrees(np.arctan2(ox[1], oy[1])) % 360:.1f}"
+          f"   motion {ox[2] - ox[0]:.1f}, {oy[2] - oy[0]:.1f} mas/yr   (ORB6 PA has its own 180° ambiguity)")
+
+chi_orb = np.nan
+if orb:
+    # model-independent check: companion exactly on the ORB6 track at every transit epoch (either
+    # orientation), only f free -> does the published orbit describe the epoch images?
+    from scipy.optimize import minimize_scalar
+    YRS = TAU + TREF
+    oxw, oyw = orb(YRS)
+    best_o = []
+    for sgn in (1, -1):
+        wsep_o = sgn * (oxw * S + oyw * C)
+        r_ = minimize_scalar(lambda ff: float(np.sum(window_chi2(wsep_o, ff))), bounds=(0.02, 1.0), method="bounded")
+        best_o.append((r_.fun, r_.x))
+    chi_orb, f_orb = min(best_o)
+    print(f"ORB6 track (f={f_orb:.2f}): chi2 {chi_orb:.0f}  vs best fit {chi_b:.0f}  (d = {chi_orb - chi_b:.0f})")
+
+# --- plot: relative orbit on the sky
+fig, ax = plt.subplots(figsize=(6.5, 6.5))
+yy = np.linspace(2014.7, 2020.0, 50)
+tau = yy - TREF
+gx = q[0] + q[2] * tau + (0.5 * q[5] * tau**2 if a.quad else 0)
+gy = q[1] + q[3] * tau + (0.5 * q[6] * tau**2 if a.quad else 0)
+for sgn, lab in ((1, "Gaia epoch images 2014.7–2020"), (-1, "mirror (A/B swapped)")):
+    ax.plot(sgn * gx, sgn * gy, "C0-" if sgn > 0 else "C0:", lw=2 if sgn > 0 else 1, label=lab)
+ax.plot(q[0], q[1], "C0o")
+if len(boot):
+    ax.plot(boot[:, 0], boot[:, 1], "C0.", ms=2, alpha=0.5)
+if orb:
+    Y = np.linspace(1990, 2030, 400); X_, Y_ = orb(Y)
+    ax.plot(X_, Y_, "k-", lw=0.6, label="ORB6 orbit")
+    X2, Y2 = orb(yy); ax.plot(X2, Y2, "k-", lw=2.5, alpha=0.4, label="ORB6 during Gaia")
+    ax.plot(-X2, -Y2, "k:", lw=1)
+ax.plot(0, 0, "k*", ms=10)
+ax.set_aspect("equal"); ax.invert_xaxis()
+ax.set_xlabel("Δα* [mas]  (E left)"); ax.set_ylabel("Δδ [mas]")
+ax.legend(fontsize=8); ax.set_title(f"{out.name} {a.orb6 or ''}\nρ={rho:.1f}±{er:.1f} mas  PA={pa:.1f}±{epa:.1f}°  f={q[4]:.2f}", fontsize=9)
+fig.tight_layout(); fig.savefig(f"{out}_joint.png", dpi=110)
+print(f"wrote {out}_joint.png  ({time.time() - t0:.0f}s)")
+
+row = dict(target=out.name, orb6=a.orb6 or "", tref=TREF, n_win=len(wins), n_tr=len(utid), chi2_single=chi_single, chi2=chi_b,
+           chi2_opp=chi_m, chi2_orb6track=chi_orb, dof=dof, rho=rho, e_rho=er, pa=pa, e_pa=epa)
+for n, v, s_ in zip(names, q, e):
+    row[n] = v; row["e_" + n] = s_
+if orb:
+    ox, oy = orb(np.array([TREF - 0.5, TREF, TREF + 0.5]))
+    row.update(orb_dra=ox[1], orb_ddec=oy[1], orb_mura=ox[2] - ox[0], orb_mudec=oy[2] - oy[0],
+               orb_rho=np.hypot(ox[1], oy[1]), orb_pa=np.degrees(np.arctan2(ox[1], oy[1])) % 360)
+if len(boot):
+    mad = lambda v: float(1.4826 * np.median(np.abs(v - np.median(v))))
+    for n, s_ in zip(names, eb):
+        row["eb_" + n] = s_
+    rb = np.hypot(boot[:, 0], boot[:, 1])
+    pb = (np.degrees(np.arctan2(boot[:, 0], boot[:, 1])) - pa + 180) % 360 - 180
+    row.update(eb_rho=mad(rb), eb_pa=mad(pb), n_boot=len(boot))
+Table(rows=[row]).write(f"{out}_joint.ecsv", overwrite=True)
