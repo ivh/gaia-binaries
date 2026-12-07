@@ -722,7 +722,12 @@ with $P > 30$\,yr agree with ORB6 to $\Delta\rho/\rho = -1.2 \pm 1.3$\,\% (media
 bright calibration pairs (Fig.~\ref{fig:faint}, right). The nine with $P = 6$--20\,yr deviate by up to 14\,\%,
 but for six of them the published orbit, followed transit by transit, fits the images better than our
 acceleration model: the data are fine, the model is not. Below $P \approx 20$\,yr the Keplerian model of
-Sect.~\ref{sec:kepler} is needed, and such pairs are common among the nearby M dwarfs.
+Sect.~\ref{sec:kepler} is needed, and such pairs are common among the nearby M dwarfs. Blind Keplerian fits,
+seeded from the acceleration model, recover six of the nine: their periods agree with ORB6 to 1--20\,\%
+(e.g.\ JNN~67: 8.50 against 8.60\,yr) and their tracks to a few mas across the \gaia{} window. Two fail in the
+search: the published orbit fits the images better than the Keplerian solution found (HDS~184, and the
+near-twin YMG~3, $f = 0.98$, whose components swap easily). For JNN~57 the fit is better than the published orbit
+but departs from it by up to 45\mas.
 
 Pooling the faint templates has a price for bright targets: with the pooled library the 13 bright calibration
 pairs give $\Delta\rho/\rho = -1.7 \pm 3.5$\,\% (against $-0.8 \pm 2.9$\,\%) and a median offset of 3.1\mas{}
@@ -792,7 +797,7 @@ removes the symmetric core--flank residual pattern seen against a single star (r
   929455872320756736$^a$  & 10.0 & 16.6 & 123.1 & 86 & 0.07 & 12.8 \\
   \hline
   \end{tabular}
-  \tablefoot{$^a$ Found only with the final optimiser; no photocentre test yet (Sect.~\ref{sec:disc_photo}).}
+  \tablefoot{$^a$ Found only with the final optimiser; photocentre test inconclusive (Sect.~\ref{sec:disc_photo}).}
 \end{table}
 
 \begin{figure*}
@@ -898,6 +903,15 @@ points back along the separation vector, as gravity requires ($\cos = 0.91$--0.9
 acceleration is colinear with it and opposite in sign ($\cos = -0.92$ to $-0.99$), as Eq.~(\ref{eq:photo})
 requires for $B > \beta$. The images and the astrometry measure different things, so this is strong
 evidence that the pilot detections are physical, bound pairs. From the acceleration ratio, three of the four give main-sequence-like mass ratios ($q = 1.05$, 0.92, 0.64 against 0.94, 0.83, 0.58). For 1670777776049708416 we find $q \approx 2.7$: the fainter component would be the more massive one. At $\Delta G \approx 2.2$ and 92\,pc it is far too bright for a white dwarf, so the most likely explanation is a hierarchical triple with an unresolved binary as the companion, or an evolved, overluminous primary. Either way it is a follow-up target. The Keplerian fits below confirm the first two mass ratios but show that the constant-acceleration assumption failed for 4437544958802101376, whose companion turns out to be more massive than the primary as well.
+
+The fifth pair, 929455872320756736 ($f = 0.07$ at 121\mas), was found later. Its photocentre accelerates
+strongly (3.4\masyr$^{-2}$; $\chi^2/\mathrm{dof}$ from 478 to 110) and points within 4\degr{} of the companion, as
+expected for $B > \beta$. With a total mass of $\sim$1.3\,M$_\odot$ from $M_G$ and the projected separation of
+7.5\,au as the smallest possible distance, this magnitude requires $q \ge 0.42$, compatible with the
+main-sequence value of 0.56. The images, however, do not show the corresponding relative curvature: their
+acceleration, $(1.3 \pm 4.3, 2.4 \pm 2.8)$\masyr$^{-2}$ with bootstrap errors, is about 3$\sigma$ away from the
+$\sim$12\masyr$^{-2}$ that this $q$ implies. Either the curvature of so faint a companion is not measurable from
+the images, or another body drives the photocentre; we count the test as inconclusive.
 
 The photocentre curvature of these stars is very large. A five-parameter fit to the AF centroids gives
 $\chi^2/\mathrm{dof} = 107$--4450, reduced by factors of 2--60 by the acceleration term. Why they lack NSS
@@ -1051,19 +1065,36 @@ highest RUWE of the pilot (up to 32), and 24 stars constrain the false-positive 
 \subsection{Time-dependent LSF errors and the scanning law}
 \label{sec:disc_scanlaw}
 
-For a given field the scanning law ties scan angle to the time of year. A residual time-dependent LSF error,
-e.g.\ from CTI, could therefore appear as a scan-angle-dependent profile change with a preferred position
-angle, which is exactly the signature of a pair. Our time correction has only four bins and is global across
-CCDs. If such a leak were important, the false pair solutions of the null stars would cluster in position
-angle. They do not: the mean resultant length of $2\,\mathrm{PA}$ is $R = 0.15$ (Rayleigh $p \approx 0.59$)
-for the linear and $R = 0.22$ ($p \approx 0.31$) for the quadratic fits. This is a weak test, with 24 stars in
-different fields, and it probes only $\rho \lesssim 20$\mas. CTI depends on brightness beyond the gate,
-which we do not model, and our templates ($7.5 < G < 11$) are on average fainter than the calibration
-targets ($G = 6$--9.4). The risk is largest for the tentative detection near 26\mas. Per-CCD time corrections, the obvious
-remedy, removed the within-CCD time dependence of the templates but changed nothing out of sample
-(Sect.~\ref{sec:lsf}), presumably because 54 template stars cannot constrain 64 extra corrections well. The
-remedy is therefore a larger template library rather than a more flexible model. Templates matched in
-magnitude, and nulls drawn from the same fields as the candidates, would also tighten this test.
+For a given field the scanning law ties scan angle to the time of year. A residual time-dependent LSF error
+could therefore appear as a scan-angle-dependent profile change with a preferred position angle, which is
+exactly the signature of a pair. Our time correction has only four bins and is global across CCDs. The false
+pair solutions of the null stars do not cluster in position angle (mean resultant length of $2\,\mathrm{PA}$
+$R = 0.15$, Rayleigh $p \approx 0.59$, for the linear and $R = 0.22$, $p \approx 0.31$, for the quadratic fits),
+but this is a weak test, with 24 stars in 24 different fields.
+
+We therefore tested the templates directly, prompted by the question whether charge-transfer inefficiency
+(CTI) in the TDI readout distorts the profiles. For each of the 69\,212 windows of the 118 templates we fitted
+the LSF and measured an asymmetry $A$ (mean residual at $+60$ to $+300$\mas{} minus that at $-60$ to $-300$\mas)
+and a width $W$ (mean residual within 60\mas{} of the centre minus that at 100--300\mas), and took the time
+since the last charge injection on that CCD from the epoch astrometry. CTI is detected: $A$ depends on that
+time at 14$\sigma$ and changes sign between transits shortly after an injection ($-0.36\times10^{-3}$ of the
+window flux) and long after one ($+0.46\times10^{-3}$), as expected for traps that the injection fills. The
+effect is ten times smaller than the LSF residual floor, and an asymmetry fixed in the CCD frame cannot imitate a
+pair, whose signature is a broadening that varies with scan angle.
+
+The width, however, does vary with scan angle. For 70 of the 118 templates the second harmonic of $W(\theta)$
+exceeds a permutation null at $p < 0.01$, and its phase is common to the stars of a field (mean resultant length
+0.64--0.98, Rayleigh $p < 10^{-5}$ in both fields, at $G < 11$ as well as at $G = 11$--13). It does not depend on
+the injection timing. Averaged over the field and over a visit, $W$ changes by up to $\pm 3\times10^{-3}$ from one
+visit to the next, most strongly in 2014--2016 ($-8\times10^{-3}$ in the first visit of the A~2700 field). This is a
+change of the image width with time, presumably from focus and contamination changes, that our four time bins
+do not follow and that the scanning law turns into a dependence on scan angle. In amplitude it corresponds to a
+pair with a projected separation of 20--30\mas{} at a position angle common to the field. It is the probable
+origin of the detection floor near 25\mas{} and of the fitted separations of the nulls ($\rho \le 23$\mas), and
+it implies that false pairs near the floor would be correlated within a field. Above $\sim$40\mas{} it is
+negligible (Sects.~\ref{sec:disc_nulls} and \ref{sec:inject}). Because single stars observed in the same visit
+share the change, it can in principle be calibrated with field stars (Sect.~\ref{sec:disc_outlook}). Per-CCD time
+corrections (Sect.~\ref{sec:lsf}) did not help, presumably because they are still binned in years.
 
 \subsection{Uncertainties and noise model}
 \label{sec:disc_errors}
@@ -1229,7 +1260,9 @@ one magnitude less contrast, and faint companions ($f \approx 0.1$) come out at 
 (Sect.~\ref{sec:faint}). The template libraries and noise models have to be split by magnitude, the background
 term added to the noise model, and the Keplerian model used for periods below $\sim$20\,yr. The harmonic
 amplitude depends on ecliptic latitude (Sect.~\ref{sec:disc_nulls}), so the amplitude cut in
-Table~\ref{tab:fullrun} has to be replaced by a relative one, which will change the numbers in that row. Stars with \texttt{ipd\_frac\_multi\_peak}\,$>$\,2
+Table~\ref{tab:fullrun} has to be replaced by a relative one, which will change the numbers in that row.
+Visit-to-visit changes of the image width set the detection floor near 25\mas{} and are common to a field
+(Sect.~\ref{sec:disc_scanlaw}); detections close to the floor need a field-level check. Stars with \texttt{ipd\_frac\_multi\_peak}\,$>$\,2
 ($3.5\times10^5$ with RUWE\,$>$\,1.4) are left out; most of them are presumably wider pairs whose double peak the IPD already sees.
 
 \paragraph{Expected results.} Beyond the catalogue of pairs itself ($10^4$--$10^5$, depending on how many

@@ -150,6 +150,9 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
 - G 11-13 (scripts/faint_sets.py, templates_bf_*): ~1 mag less contrast (f>=0.3 from 60 mas, f=0.1 from 90 mas
   with rho biased low); faint nulls <= 0.64; red ORB6 pairs fine for P>30 yr, P<20 yr need Keplerian. Pooling
   faint templates inflates the global noise model and hurts bright fits -> libraries per magnitude range.
+- CTI is measurable in template residuals (asymmetry vs source_dist_to_last_ci, 0.04 % of flux) but harmless;
+  the real floor (~25 mas) comes from field-coherent visit-to-visit LSF width changes (scripts/cti_test.py).
+  `dza.py ... --cols a,b,c` gives page-level reads for EpochAstrometry (~2.5 MB/source instead of 130 MB).
 - ipd_gof_harmonic_amplitude of single stars depends on ecliptic latitude (median 0.41 at |beta|<10, 0.05 at
   >60): never use a fixed hamp cut. lsf.py template dirs accept DZA parquet as well as csv.
 - Per-CCD time LSF corrections (LSF_TIME_PER_CCD=1): with LM neither help nor hurt (Powell-era 'overfitting' was

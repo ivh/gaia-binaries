@@ -5,6 +5,7 @@ source_id). We index a tile once (tar headers + parquet footers, ~0.1 MB per mem
 only the row groups that contain the wanted sources.
 
     uv run scripts/dza.py EpochImage OUTDIR id1 id2 ...   (or ids from an .ecsv with source_id)
+    uv run scripts/dza.py EpochAstrometry OUTDIR ids --cols source_id,transit_id,...   (page-level, chosen columns)
 
 Writes OUTDIR/<source_id>.parquet (all rows of that source). Index cache: data/dza/index/.
 """
@@ -356,12 +357,18 @@ def read_rows_pages(url, member, gi, sids, cols, stats=None):
 
 
 if __name__ == "__main__":
-    table, outdir = sys.argv[1], sys.argv[2]
+    args = sys.argv[1:]
+    cols = "default"
+    if "--cols" in args:
+        k = args.index("--cols")
+        cols = args[k + 1].split(",")
+        del args[k:k + 2]
+    table, outdir = args[0], args[1]
     ids = []
-    for a in sys.argv[3:]:
+    for a in args[2:]:
         if a.endswith(".ecsv"):
             from astropy.table import Table
             ids += [int(x) for x in Table.read(a)["source_id"]]
         else:
             ids.append(int(a))
-    fetch(table, ids, outdir)
+    fetch(table, ids, outdir, columns=cols)

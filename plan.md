@@ -32,6 +32,13 @@ of caveats. DZA email sent 2026-12-06 (Sunday); wait for their answer before any
    drho/rho -1.2 % +- 1.3 %; P<20 yr need Keplerian, ORB6 track fits images better than our model.
    Pooled bright+faint library degrades bright calibration (-1.7 +- 3.5 % vs -0.8 +- 2.9 %; noise model A,B
    global) -> use G-dependent libraries / noise model in the full run. Paper not yet updated with this.
+   2026-12-07 CTI test (scripts/cti_test.py, data/cti_windows.ecsv; EA of templates in data/epoch_astrometry/templates):
+   CTI asymmetry vs time since charge injection 14 sigma but 0.04 % of flux, harmless. Found instead: field-coherent
+   visit-to-visit width changes (up to +-3e-3, -8e-3 early 2014) -> fake pair 20-30 mas at common PA per field =
+   origin of the 25-mas floor. Possible per-visit correction from co-temporal field stars: test on injection hosts,
+   adopt only if the gain is clear (credibility vs complexity). Keplerian on 9 short-period red ORB6 pairs: 6/9 ok,
+   HDS 184 + YMG 3 search failures (kepler_fit still Powell), JNN 57 off ORB6. 929455872320756736 photocentre
+   test inconclusive (direction ok, q>=0.42, but ~3 sigma vs image curvature).
    Still to do: (b) 1 % random control without RUWE/hamp cut (7e4 sources, 0.26 TB).
    (c) extend validation to G 11-13 (79 % of the selected sample is G>11.5). Note: DZA email may have quoted
    the old 1e5 / 0.4 TB estimate; real request is ~1.6 TB (+0.26 TB control).
