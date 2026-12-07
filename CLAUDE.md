@@ -122,8 +122,10 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
   dropped. Templates: G 7.5–11, ruwe<1.15, no multi-peak, colour near target; pooled library works
   across fields (`data/epoch_image/templates_all`, cached as `*_lsf.pkl`).
 - Fit: companion position/motion (+ quadratic) at the mean data epoch, flux ratio f; per-window x0, F
-  profiled out; seeds from a per-transit |w| scan; Powell multi-start incl. A/B mirror. Vectorised via
-  tabulated LSFs: ~30–60 s per source on one core. Formal (Hessian) errors are ~10x too small.
+  profiled out; seeds from per-transit |w| scans at f=0.8 and 0.15 plus a coarse (rho, PA) grid at f=0.1
+  (faint wide companions); Levenberg-Marquardt with analytic variable-projection Jacobian, warm-started x0,
+  f=exp(s) unbounded (f>1 = swapped components); separate f<1 fit for the mirror solution. ~5 s per source
+  (`--powell` = old optimiser, ~45 s, misses faint wide minima). Formal (Hessian) errors are ~10x too small.
 - Validation: injections 60–150 mas recovered to ≤3 % in ρ, ≤4° PA, f exact. 14 ORB6 pairs with
   orbit data after 2018 (ρ 68–193 mas): excluding HU 1320/HU 445 (12 pairs) median |Δpos| 2.2 mas,
   Δρ/ρ mean −1.2 %, rms 3.8 %, PA rms 0.7°; all 14: Δρ/ρ rms 11 % (the MAD values 1.9 %/0.4° flatter).
@@ -131,15 +133,22 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
 - Paper draft (A&A class, methods written): `paper/gaia_pairs.tex`, build with `latexmk -pdf`.
   Fast periastron passages (e.g. HU 445AB) need a Keplerian model; `chi2_orb6track` tests the
   published orbit directly. HU 1320 disagrees strongly with its ORB6 orbit (unexplained).
-- Detection threshold: Δχ²/window ≈ 3 (from 24 high-RUWE NSS-orbit nulls with unresolvable separations:
-  max 1.9 linear / 2.3 quadratic, fitted ρ ≤ 21 mas, no PA clustering). RUWE≈1 nulls are too easy.
-- Pilot (26 sources): 8/8 WDS controls, 4 strong new pairs (57–132 mas), 2 tentative (~26 mas). The 4 strong
+- Detection threshold: Δχ²/window > 3, or > 5 if fitted f < 0.1 (24 high-RUWE NSS-orbit nulls: all f≥0.1
+  solutions ≤ 2.4, rho ≤ 23 mas; one, 669956216039990656, 3.3 with f=0.05 at 53 mas). RUWE≈1 nulls are too easy.
+  Injection grid (data/epoch_image/inject_grid_lm2): complete from 60 mas for f≥0.1, from 40 mas for f≥0.3;
+  f=0.05 from 90–130 mas, f=0.03 only at 180 mas.
+- Pilot (26 sources): 8/8 WDS controls, 5 strong new pairs (57–132 mas; 929455872320756736 at 123 mas, f=0.07,
+  found only with LM, no photocentre test yet), 1 tentative (~26 mas). The first 4 strong
   ones pass the photocentre test (scripts/photocentre.py): a_phot ∥ −a_rel, q MS-like for 3, q≈2.7 for
   1670777776049708416 (triple?). Paper draft: paper/gaia_pairs.tex (Discussion lists the caveats).
 - Model choice (blind): quadratic if it lowers chi2 by > 0.5/window (null max 0.48). Calibration with that rule:
-  13 pairs w/o HU 1320: Δρ/ρ −0.9 % ± 2.9 %, PA rms 1.5°, median 2.4 mas. Blind injection grid: complete for
-  ρ ≥ 60 mas down to f = 0.1, ≥ 40 mas for f ≥ 0.6, floor ~25 mas. Errors: bootstrap (×5 formal) + 1.0 mas/axis.
-- Per-CCD time LSF corrections (LSF_TIME_PER_CCD=1) overfit with ~50 templates: off by default.
+  13 pairs w/o HU 1320: Δρ/ρ −0.8 % ± 2.9 %, PA rms 1.6°, median 2.4 mas (LM fits: data/epoch_image/*_lm3_*).
+  Errors: bootstrap (×5 formal) + 1.9 mas/axis floor (scripts/boot_summary.py; the old 1.0 mas never reproduced).
+- LM fit subtleties: warm-start x0 only from the best point so far (rejected trial steps trapped x0 and froze
+  bootstraps); the reported chi2 is the per-window min of warm and cold (grid) profiling, as the cold profiler
+  sometimes lands in a worse x0 minimum at high S/N.
+- Per-CCD time LSF corrections (LSF_TIME_PER_CCD=1): with LM neither help nor hurt (Powell-era 'overfitting' was
+  the optimiser); off by default.
 - Keplerian: scripts/kepler_fit.py (images, optionally + photocentre, --joint), scripts/kepler_profile.py
   (chi2 vs fixed P). Short arcs leave P, e, a degenerate; q (from photocentre) is robust across P.
   scipy Powell *with bounds* returned points worse than its start here: use unbounded transforms.

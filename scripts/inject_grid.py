@@ -1,6 +1,7 @@
 """Blind injection-recovery grid: synthetic companions in real single-star windows, fitted from the seed stage.
 
-    uv run scripts/inject_grid.py HOSTS.ecsv HOST_DIR TRUTH_TDIR FIT_TDIR OUTDIR [-j 6] [--per-host 20]
+    uv run scripts/inject_grid.py HOSTS.ecsv HOST_DIR TRUTH_TDIR FIT_TDIR OUTDIR [-j 6] [--per-host N]
+        [--rhos 25 40 ...] [--fs 0.1 0.3 ...] [-- extra joint_fit args]
 
 Companions are drawn with the LSFs of TRUTH_TDIR and fitted with FIT_TDIR (which must not contain the hosts).
 Grid: rho in RHOS x f in FS (cycled), random PA and random linear motion (0-15 mas/yr); plus one null per
@@ -21,11 +22,14 @@ FS = [0.1, 0.3, 0.6, 0.9]
 
 ap = argparse.ArgumentParser()
 ap.add_argument("hosts"); ap.add_argument("hostdir"); ap.add_argument("truth"); ap.add_argument("fit"); ap.add_argument("out")
-ap.add_argument("-j", type=int, default=6); ap.add_argument("--per-host", type=int, default=20)
-a = ap.parse_args()
+ap.add_argument("-j", type=int, default=6); ap.add_argument("--per-host", type=int)
+ap.add_argument("--rhos", type=float, nargs="+", default=RHOS); ap.add_argument("--fs", type=float, nargs="+", default=FS)
+a, extra = ap.parse_known_args()
+extra = [x for x in extra if x != "--"]
 out = Path(a.out)
 rng = np.random.default_rng(2026)
-grid = list(itertools.product(RHOS, FS))
+grid = list(itertools.product(a.rhos, a.fs))
+a.per_host = a.per_host or len(grid)
 
 truth, jobs = [], []
 for h in Table.read(a.hosts)["source_id"]:
@@ -50,7 +54,7 @@ for h in Table.read(a.hosts)["source_id"]:
                 link.symlink_to(src.resolve())
             if (d / f"{name}_joint.ecsv").exists():
                 continue
-            cmd = ["nice", "-n", "10", "uv", "run", str(Path(__file__).parent / "joint_fit.py"), str(link), a.fit]
+            cmd = ["nice", "-n", "10", "uv", "run", str(Path(__file__).parent / "joint_fit.py"), str(link), a.fit] + extra
             if mode == "quad":
                 cmd.append("--quad")
             if par:

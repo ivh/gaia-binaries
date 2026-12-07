@@ -108,7 +108,10 @@ def grid_x0(wsep, f, rows, K=31):
     return x0c[np.arange(len(rows)), np.argmin(c, axis=1)]
 
 
-WARM = dict(x0=None, wsep=None, f=None)
+# WARM: x0 of the best point so far (start for the next evaluation); LAST: state of the latest evaluation.
+# Warm-starting from rejected trial steps can trap x0 on a wrong branch, so only improvements update WARM.
+WARM = dict(x0=None, wsep=None, f=None, cost=np.inf)
+LAST = dict(x0=None, wsep=None, f=None, F=None, u=None)
 
 
 def window_model(wsep, f, K=31, ngn=8, warm=False):
@@ -141,7 +144,7 @@ def window_model(wsep, f, K=31, ngn=8, warm=False):
     m = (lut(TAB, u) + f * lut(TAB, u - wsep[:, None])) / (1 + f)
     F = np.sum(m * P * W2, axis=1) / np.sum(m * m * W2, axis=1)
     if warm:
-        WARM.update(x0=x0, wsep=wsep.copy(), f=f, F=F, u=u)
+        LAST.update(x0=x0, wsep=wsep.copy(), f=f, F=F, u=u)
     return F[:, None] * m - P
 
 
@@ -169,7 +172,7 @@ def fit_lm(q0, wts=None, fle1=False):
     directions. f = exp(s) is unbounded; f > 1 is the same model with the components swapped, which
     canonicalise() undoes. fle1: f = sigmoid(s) < 1 keeps the orientation (for the mirror solution)."""
     sw = SQW if wts is None else SQW * np.sqrt(wts)[:, None]
-    WARM["x0"] = None
+    WARM.update(x0=None, cost=np.inf)
     npq = len(q0)
 
     def unpack(z):
@@ -177,13 +180,17 @@ def fit_lm(q0, wts=None, fle1=False):
 
     def res(z):
         q = unpack(z)
-        return (window_model(sepv(q), q[4], warm=True) * sw).ravel()
+        r = (window_model(sepv(q), q[4], warm=True) * sw).ravel()
+        c = float(r @ r)
+        if c < WARM["cost"]:
+            WARM.update(x0=LAST["x0"], wsep=LAST["wsep"], f=LAST["f"], cost=c)
+        return r
 
     def jac(z):
         q = unpack(z); f = q[4]; wsep = sepv(q)
-        if WARM["x0"] is None or np.any(WARM["wsep"] != wsep) or WARM["f"] != f:
-            window_model(wsep, f, warm=True)
-        u, F = WARM["u"], WARM["F"][:, None]
+        if LAST["x0"] is None or np.any(LAST["wsep"] != wsep) or LAST["f"] != f:
+            res(z)
+        u, F = LAST["u"], LAST["F"][:, None]
         l0, l1 = lut(TAB, u), lut(TAB, u - wsep[:, None])
         d0, d1 = lut(DTAB, u), lut(DTAB, u - wsep[:, None])
         m = (l0 + f * l1) / (1 + f)
@@ -203,9 +210,15 @@ def fit_lm(q0, wts=None, fle1=False):
     f0 = min(max(q0[4], 0.02), 0.98)
     z0 = np.r_[q0[:4], np.log(f0 / (1 - f0)) if fle1 else np.log(f0), q0[5:]]
     r = least_squares(res, z0, jac=jac, method="lm", x_scale="jac", xtol=1e-6, ftol=1e-8, max_nfev=200)
-    q = unpack(r.x) if fle1 else canonicalise(unpack(r.x))
-    WARM["x0"] = None
-    r.x, r.fun, r.nfev_total = q, chi2(q, wts), r.nfev
+    # the cold profiler (grid + Gauss-Newton) occasionally leaves a window in a worse x0 minimum than the
+    # warm-started one, so the reported chi2 takes the better of the two per window (before any A/B swap)
+    qu = unpack(r.x)
+    cw = np.sum(window_model(sepv(qu), qu[4], warm=True) ** 2 * W2, axis=1)
+    cc = window_chi2(sepv(qu), qu[4])
+    c = np.minimum(cw, cc)
+    q = qu if fle1 else canonicalise(qu)
+    WARM.update(x0=None, cost=np.inf)
+    r.x, r.fun, r.nfev_total = q, float(np.sum(c if wts is None else wts * c)), r.nfev
     return r
 
 
@@ -258,18 +271,32 @@ def seeds_from_scan(sc, nbest=3):
 
 
 if a.start:
-    base = [np.r_[a.start, 0, 0]]
+    base = [(np.r_[a.start, 0, 0], 0.8)]
 else:
     t1 = time.time()
-    sc = transit_scan()
-    base = seeds_from_scan(sc)
-    print(f"seed stage ({time.time() - t1:.0f}s): " + "; ".join(f"({b[0]:.0f},{b[1]:.0f}; {b[2]:.0f},{b[3]:.0f})" for b in base))
+    # a faint companion is often only seeded by a scan with small f; Powell mode keeps the old single scan
+    base = []
+    for fs in ((0.8,) if a.powell else (0.8, 0.15)):
+        base += [(b, fs) for b in seeds_from_scan(transit_scan(f=fs))]
+    if not a.powell:
+        # direct grid for faint wide companions, which the per-transit scans miss when the LSF mismatch
+        # dominates the per-transit chi2 (e.g. hosts redder than the templates)
+        cand = sorted((chi2(np.r_[r0 * np.sin(np.radians(p0)), r0 * np.cos(np.radians(p0)), 0, 0, 0.1,
+                                  [0, 0] if a.quad else []]), r0, p0)
+                      for r0 in (50, 75, 100, 140, 190) for p0 in range(0, 360, 30))
+        used = []
+        for _, r0, p0 in cand:
+            if all(abs((p0 - u + 180) % 360 - 180) > 45 for u in used):
+                used.append(p0)
+                base.append((np.r_[r0 * np.sin(np.radians(p0)), r0 * np.cos(np.radians(p0)), 0, 0], 0.1))
+            if len(used) == 2:
+                break
+    print(f"seed stage ({time.time() - t1:.0f}s): " + "; ".join(f"f={fs}: ({b[0]:.0f},{b[1]:.0f}; {b[2]:.0f},{b[3]:.0f})" for b, fs in base))
 starts = []
-for b in base:
-    for fv in (0.8,):
-        for sgn in (1, -1):
-            q0 = np.r_[sgn * np.asarray(b[:4]), fv]
-            starts.append(np.r_[q0, [0, 0]] if a.quad else q0)
+for b, fv in base:
+    for sgn in (1, -1):
+        q0 = np.r_[sgn * np.asarray(b[:4]), fv]
+        starts.append(np.r_[q0, [0, 0]] if a.quad else q0)
 fit = fit_powell if a.powell else fit_lm
 sols = []
 for q0 in starts:

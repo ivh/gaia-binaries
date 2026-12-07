@@ -97,7 +97,10 @@ of that size. \citet{Harrison2026} combine the AF windows of $\sim$7 million $G 
 subtraction of the PSF model of the \gaia{} Data Processing and Analysis Consortium (DPAC), into residual images with $\sim$0.1\arcsec{} resolution within 0.5\arcsec{} of the
 source. They show that WDS binaries with orbits predicting 0.03--0.3\arcsec{} appear in these images, and they
 identify a population of near-resolution binaries with a classifier. They do not fit separations, flux ratios
-or orbits, and they point out that the per-transit data could recover orbital parameters directly. DPAC
+or orbits, and they point out that the per-transit data could recover orbital parameters directly. The DPAC
+source-environment analysis \citep{Harrison2026sea} also stacks the windows into images and fits two-source
+models, but it searches for fainter and wider companions; its injection tests recover none close to the
+primary, and it does not model relative motion. DPAC
 has announced a dedicated paper on the identification and resolution of close source pairs for a later
 release.
 
@@ -366,20 +369,22 @@ effect is on targets redder than most templates: for 6024291489270494976 ($G_\ma
 a spurious pair signal of $\Delta\chi^2 = 776$ drops to 212, while two strong pair detections
 change by less than 0.2\mas{} in $\rho$ and 0.01 in $f$ (Sect.~\ref{sec:pilot}).
 
-\paragraph{Per-CCD time corrections (rejected).} The global time correction leaves a time dependence
+\paragraph{Per-CCD time corrections (not used).} The global time correction leaves a time dependence
 within individual CCDs. For the templates, the year-bin mean residual profiles of a given (FoV, strip)
 still differ by 0.08\,\% of the window flux on average and by up to 0.37\,\%, eight times the remaining
 global spread. Because the scanning law links time to scan angle, such errors could mimic a pair
 (Sect.~\ref{sec:disc_scanlaw}). We therefore tried additional corrections per (FoV, strip, time bin),
 64 groups of about 500 template windows each, backfitted with the others. On the templates they work: the
 within-CCD spread drops to 0.01\,\% (maximum 0.13\,\%) and the overall residual from 0.45\,\% to 0.43\,\%.
-Out of sample they do not help. The calibration statistics are unchanged ($\Delta\rho/\rho$ without HU~1320:
-$-1.0 \pm 2.8$\,\% against $-0.9 \pm 2.9$\,\%). The high-RUWE nulls get worse in the tail: one now reaches
-$\Delta\chi^2/N_\mathrm{win} = 3.6$ with the quadratic model, above the detection threshold, and the largest
-gain from the acceleration term rises from 0.48 to 1.69 per window, which would break the model-choice rule.
-One tentative pilot detection moves from 26 to 122\mas. We take this as overfitting: 64 additional splines from
-about 50 template stars add more noise to the LSF of other stars than they remove. The per-CCD time
-corrections are therefore not used; with a much larger template library they should be revisited.
+Out of sample they do not help. With the Powell optimiser of the first fits they even seemed to hurt: a
+high-RUWE null rose above the detection threshold, the largest gain from the acceleration term rose from 0.48 to
+1.69 per window, and one tentative pilot detection moved from 26 to 122\mas. We first took this as overfitting.
+With the final optimiser (Sect.~\ref{sec:joint}) the differences disappear: the calibration gives
+$\Delta\rho/\rho = -1.0 \pm 2.9$\,\% against $-0.8 \pm 2.9$\,\% without HU~1320, the largest null
+$\Delta\chi^2/N_\mathrm{win}$ is 3.4 against 3.3, the largest acceleration gain 0.50 against 0.49, and the pilot
+source sits at 123\mas{} with both LSF versions. The earlier differences came from Powell's method ending in
+different local minima. Since the corrections neither help nor hurt, we leave them out; with a much larger
+template library they should be revisited.
 
 \subsection{Two-stage fit (superseded)}
 \label{sec:twostage}
@@ -425,6 +430,16 @@ spans both peak positions.
 \item The surface has several minima whose $\chi^2$ differs by only a few hundred. Grid starts with
 zero motion ended in wrong minima for A~1223 (with the sense of rotation opposite to ORB6). Seeding
 from the per-transit stage fixed this (Sect.~\ref{sec:seeds}).
+\item Powell's method needed $\sim$800 $\chi^2$ evaluations per start, and with $f$ bounded to $[0.02, 1]$ and
+started at $f = 0.8$ it missed deeper minima with faint, wide companions in some weak sources
+(Sect.~\ref{sec:disc_nulls}). The final version uses Levenberg--Marquardt on the residual vector with an
+analytic Jacobian. Holding each window's $x_0$ and $F$ fixed, we differentiate the model with respect to the
+global parameters and project out the two directions of $x_0$ and $F$ in each window (variable
+projection; \citealt{GolubPereyra2003}). Inside the iteration, $x_0$ is started from its previous value and
+re-gridded only where the projected separation moved by more than 10\mas. The flux ratio is
+parametrised as $f = e^s$ without bounds, because $f > 1$ is the same model with the components swapped. A fit
+now converges in 7--30 evaluations. On the calibration pairs and the strong pilot detections it reproduces the
+Powell solutions to $\le$\,1\mas{}, or finds a lower $\chi^2$.
 \end{enumerate}
 
 \subsection{Seeds and mirror solutions}
@@ -435,8 +450,13 @@ $+250$\mas{} (5\mas{} steps, $f=0.8$) and keep the best $|w|$. A robust (soft-L1
 least-squares fit of $|\dra(t)\sin\theta + \dde(t)\cos\theta|$ with linear motion to these values, started from
 18 position angles $\times$ three separations, gives up to three distinct solutions; distinct means
 more than 15\mas{} apart in position after allowing for the mirror, since $|w|$ is invariant under
-it. Each seed and its mirror start a Powell fit (six fits per source). We report the best solution,
-the best solution in the opposite orientation, and their $\chi^2$ difference as a measure of how well
+it. We repeat this scan with $f = 0.15$, because faint companions often leave no trace in the scan with
+$f = 0.8$. Where the LSF mismatch dominates the per-transit $\chi^2$ (e.g.\ for hosts redder than the templates),
+both scans can miss a faint wide companion, so we also evaluate $\chi^2$ on a coarse grid of $\rho = 50$--190\mas{}
+and 12 position angles at $f = 0.1$ without motion and keep the best two grid points. Each seed and its mirror
+start a fit (up to 14 per source). We report the best solution,
+the best solution in the opposite orientation (from a separate fit started at the mirror of the best one
+with $f < 1$ enforced), and their $\chi^2$ difference as a measure of how well
 the data tell which component is brighter. The single-star $\chi^2$ is the same model with $f = 0$.
 
 \subsection{Reference epoch and orbital curvature}
@@ -451,7 +471,7 @@ position and motion, and add the acceleration term for short-period pairs. In th
 (Sect.~\ref{sec:calib}) we switched the acceleration term on for $P < 60$\,yr, i.e.\ using the ORB6 period,
 which a blind search does not have. We now choose the model from the data: the acceleration term is kept if it
 lowers $\chi^2$ by more than 0.5 per window. The threshold comes from the 24 high-RUWE nulls of
-Sect.~\ref{sec:disc_nulls}, for which the acceleration term never gains more than 0.48 per window (median 0.14),
+Sect.~\ref{sec:disc_nulls}, for which the acceleration term never gains more than 0.49 per window (median 0.21),
 although these stars are certainly not resolvable pairs.
 
 \subsection{Uncertainties}
@@ -464,14 +484,14 @@ correlated between windows of a transit and between transits at similar epochs, 
 while the fit treats samples as independent.
 
 We therefore ran a bootstrap over transits (30 resamples, each refitted from the best solution) for all 14
-calibration pairs. The bootstrap errors are larger than the formal ones by a median factor of 4.9: 0.2--4.9\mas{}
-in position, with a median of 0.9\mas. A~2700, with only 37 transits, gives 4.9\mas. They are
+calibration pairs. The bootstrap errors are larger than the formal ones by a median factor of 5.3: 0.4--4.8\mas{}
+in position, with a median of 0.8\mas. A~2700, with only 37 transits, gives 4.8\mas. They are
 still too small: excluding HU~1320, the deviations from ORB6 normalised by the bootstrap errors have a median
-$|z| = 1.9$ per axis. A bootstrap over transits cannot capture errors that all transits share, such as those
-of the common LSF library, and the ORB6 positions have errors of their own. Adding a floor of
-$\sigma_\mathrm{sys} = 1.0$\mas{} per axis in quadrature makes the median normalised deviation consistent
-with a $\chi^2_2$ distribution. One pair (A~730) remains beyond the 99\,\% point. We adopt
-$\sigma^2 = \sigma_\mathrm{boot}^2 + (1.0\,\mathrm{mas})^2$ per coordinate. The floor includes the ORB6
+$|z| = 1.8$ per axis. A bootstrap over transits cannot capture errors that all transits share, such as those
+of the common LSF library, and the ORB6 positions have errors of their own. A floor of
+$\sigma_\mathrm{sys} = 1.9$\mas{} per axis, added in quadrature, brings the median of the normalised squared
+deviations to that of a $\chi^2_2$ distribution. One pair (A~730) remains beyond the 99\,\% point. We adopt
+$\sigma^2 = \sigma_\mathrm{boot}^2 + (1.9\,\mathrm{mas})^2$ per coordinate. The floor includes the ORB6
 orbit errors and is therefore an upper limit on the systematic error of the method.
 
 \subsection{Injection tests}
@@ -492,54 +512,54 @@ search.
 
 \paragraph{Blind injection grid.} To measure completeness and the accuracy of the full blind procedure we
 then removed six template stars spanning $G = 7.7$--10.9 and $G_\mathrm{BP}-G_\mathrm{RP} = 0.58$--1.27 from
-the library and rebuilt it from the remaining 48 stars. Into each host we injected 20 companions, cycling over
-$\rho = 25$, 40, 60, 90, 130\mas{} and $f = 0.1$, 0.3, 0.6, 0.9, with random PA and random linear relative
-motion of 0--15\masyr{}. The companions were drawn with the full library and fitted with the reduced one.
+the library and rebuilt it from the remaining 48 stars. Into each host we injected 36 companions, one for each
+combination of $\rho = 25$, 40, 60, 90, 130, 180\mas{} and $f = 0.03$, 0.05, 0.1, 0.3, 0.6, 0.9 ($\Delta G$ up to
+3.8), with random PA and random linear relative motion of 0--15\masyr{}. The companions were drawn with the full library and fitted with the reduced one.
 Every injection was fitted blind, from the seed stage (Sect.~\ref{sec:seeds}), with both the linear and the
 quadratic model; the model was chosen by the rule of Sect.~\ref{sec:tref}, and a detection requires
-$\Delta\chi^2/N_\mathrm{win} > 3$ (Sect.~\ref{sec:disc_nulls}). Each host was also fitted once without
-injection.
+$\Delta\chi^2/N_\mathrm{win} > 3$, or $> 5$ if the fitted $f < 0.1$ (Sect.~\ref{sec:disc_nulls}). Each host was
+also fitted once without injection.
 
-The uninjected hosts give $\Delta\chi^2/N_\mathrm{win} \le 0.86$ and $\rho \le 10$\mas, as expected for
-single stars. Table~\ref{tab:inject} summarises the injections. The search is complete for
-$\rho \ge 60$\mas{} at every flux ratio down to $f = 0.1$ ($\Delta G = 2.5$), with median $|\Delta\rho|$ of
-0.1--2.9\mas, median $|\Delta\mathrm{PA}|$ of 0.1--5\degr, $f$ within 0.02 and the motion within
-0.3--5\masyr. At 40\mas{} it is complete for $f \ge 0.6$, detects 5 of 6 at $f = 0.3$, and at $f = 0.1$
-detects half, with $\rho$ off by 28\mas. At 25\mas{} detections become sporadic except for near-equal pairs.
-Mirror solutions (components swapped) occur only for near-equal pairs at small separations. The quadratic model
-was chosen for 3\,\% of the injections, none of which contained an acceleration. Because the hosts are
-template-type stars with an LSF similar to the library, these numbers are best-case accuracies; the
-calibration on real pairs (Sect.~\ref{sec:calib}) gives the realistic accuracy, which is about twice as
-large in $\rho$.
+The uninjected hosts give $\Delta\chi^2/N_\mathrm{win} \le 0.86$, as expected for single stars.
+Table~\ref{tab:inject} summarises the injections. For $f \ge 0.1$ ($\Delta G \le 2.5$) the search is complete from
+60\mas{} (one miss at 60\mas{} and $f = 0.1$), and for $f \ge 0.3$ from 40\mas. In that range the median
+$|\Delta\rho|$ is 0.5\mas{} (cell medians 0.2--5\mas), the median $|\Delta\mathrm{PA}|$ 0.5\degr, $f$ is
+within 0.06, and the motion within a few \masyr. Fainter companions are found only at larger separations:
+$f = 0.05$ ($\Delta G = 3.3$) in half of the cases at 90\mas{} and nearly always from 130\mas, $f = 0.03$ only
+at 180\mas. At 40\mas{} and $f = 0.1$ two of six are found, with $\rho$ off by 25\mas, and at 25\mas{} only
+companions with $f \ge 0.3$ are found. Mirror solutions (components swapped) occur in 4\,\% of the detections,
+all at $\rho \le 40$\mas. The quadratic model was chosen for 4\,\% of the detections, none of which contained an
+acceleration. Because the hosts are template-type stars with an LSF similar to the library, these numbers are
+best-case accuracies; the calibration on real pairs (Sect.~\ref{sec:calib}) gives the realistic accuracy, which
+is about twice as large in $\rho$.
 
-\begin{table}
-  \caption{Blind injection grid: detected fraction ($\Delta\chi^2/N_\mathrm{win} > 3$, six hosts per cell)
-  and median $|\Delta\rho|$ in mas of the detected ones.}
+\begin{table*}
+  \caption{Blind injection grid: detected fraction (six hosts per cell; detection as in the text) and median
+  $|\Delta\rho|$ in mas of the detected ones.}
   \label{tab:inject}
   \centering
-  \begin{tabular}{lcccc}
+  \begin{tabular}{lcccccc}
   \hline\hline
-  $\rho$ [mas] & $f=0.1$ & $f=0.3$ & $f=0.6$ & $f=0.9$ \\
+  $\rho$ [mas] & $f=0.03$ & $f=0.05$ & $f=0.1$ & $f=0.3$ & $f=0.6$ & $f=0.9$ \\
   \hline
-  25  & 0/6           & 2/6 (2.7) & 2/6 (2.2) & 5/6 (0.6) \\
-  40  & 3/6 (28)      & 5/6 (2.7) & 6/6 (0.5) & 6/6 (0.4) \\
-  60  & 6/6 (2.9)     & 6/6 (1.0) & 6/6 (0.4) & 6/6 (1.0) \\
-  90  & 6/6 (2.5)     & 6/6 (1.2) & 6/6 (0.2) & 6/6 (0.2) \\
-  130 & 6/6 (1.7)     & 6/6 (0.6) & 6/6 (0.2) & 6/6 (0.1) \\
+  25  & 0/6 & 0/6 & 0/6 & 4/6 (2.6) & 5/6 (1.8) & 5/6 (1.0) \\
+  40  & 0/6 & 0/6 & 2/6 (25) & 6/6 (2.8) & 6/6 (0.3) & 6/6 (0.7) \\
+  60  & 0/6 & 1/6 (15) & 5/6 (1.6) & 6/6 (1.1) & 6/6 (0.5) & 6/6 (0.2) \\
+  90  & 0/6 & 3/6 (2.0) & 6/6 (5.0) & 6/6 (1.4) & 6/6 (0.2) & 6/6 (0.4) \\
+  130 & 0/6 & 5/6 (3.8) & 6/6 (1.1) & 6/6 (0.2) & 6/6 (0.6) & 6/6 (0.2) \\
+  180 & 2/6 (2.6) & 6/6 (4.9) & 6/6 (2.1) & 6/6 (0.4) & 6/6 (0.6) & 6/6 (0.2) \\
   \hline
   \end{tabular}
-\end{table}
+\end{table*}
 
 \begin{figure*}
   \centering
   \includegraphics[width=\textwidth]{figs/inject_grid.png}
-  \caption{Blind injection grid (six template-like hosts removed from the LSF library, 20 injections each).
-  Left: detected fraction against injected separation for four flux ratios. Middle: detection strength
+  \caption{Blind injection grid (six template-like hosts removed from the LSF library, 36 injections each).
+  Left: detected fraction against injected separation for six flux ratios. Middle: detection strength
   $\Delta\chi^2/N_\mathrm{win}$ of every injection (log scale); the dashed line is the detection threshold, the
-  grey band the range spanned by the uninjected hosts (crosses) and the 24 high-RUWE NSS nulls. At 25\mas{} most
-  injections fall into the null range, so this is the detection floor; from 60\mas{} on every injection is
-  detected, the weakest ($f = 0.1$) by a factor of $\gtrsim$\,3. Right: recovered against injected $\rho$ for the
-  detections.}
+  dotted one the threshold for fitted $f < 0.1$, the grey band the range spanned by the uninjected hosts (crosses)
+  and the 24 high-RUWE NSS nulls. Right: recovered against injected $\rho$ for the detections.}
   \label{fig:inject}
 \end{figure*}
 
@@ -570,20 +590,20 @@ outliers discussed below. Table~\ref{tab:calib} and Fig.~\ref{fig:calib} show th
   Pair & $G$ & $P$ & $\Delta V$ & $N_\mathrm{tr}$ & $f$ & $t_\mathrm{ref}$ & model & gain & $\rho$ & $\rho_\mathrm{ORB6}$ & $\Delta\rho/\rho$ & $\Delta$PA & $|\Delta\mathrm{pos}|$ \\
        & mag & yr & mag & & & yr & & & mas & mas & & deg & mas \\
   \hline
-  A 2244AB  & 7.8 & 44.8 & +0.22 & 68 & 0.83 & 2017.1 & q & 2.92 & 68.8 & 69.5 & $-0.01$ & $+1.9$ & 2.4 \\
-  A 730     & 6.4 & 90.4 & +0.69 & 98 & 0.55 & 2016.9 & q & 0.51 & 70.9 & 77.0 & $-0.08$ & $-5.0$ & 8.9 \\
-  B 1870    & 8.3 & 111.3 & +0.20 & 62 & 0.64 & 2017.4 & q & 0.51 & 89.4 & 88.1 & $+0.01$ & $-0.0$ & 1.3 \\
-  HU 1320   & 7.6 & 64.2 & -0.11 & 115 & 0.90 & 2017.3 & q & 6.39 & 90.9 & 110.3 & $-0.18$ & $+9.7$ & 25.8 \\
-  FIN 348   & 6.0 & 41.7 & +0.37 & 122 & 0.70 & 2017.5 & q & 0.74 & 120.0 & 119.7 & $+0.00$ & $-0.0$ & 0.3 \\
-  HU 445AB  & 8.6 & 83.2 & -0.87 & 27 & 0.58 & 2017.7 & q & 92.87 & 119.9 & 124.7 & $-0.04$ & $+0.9$ & 5.2 \\
-  A 2700    & 9.4 & 30.1 & +0.14 & 37 & 0.97 & 2016.3 & q & 10.74 & 138.3 & 132.3 & $+0.04$ & $+0.3$ & 6.0 \\
-  A 883AB   & 7.5 & 81.3 & +0.84 & 52 & 0.45 & 2017.5 & q & 0.79 & 132.9 & 136.2 & $-0.02$ & $-0.8$ & 3.8 \\
-  HU 1335   & 8.1 & 43.8 & +1.21 & 89 & 0.62 & 2017.1 & q & 22.22 & 156.8 & 154.4 & $+0.02$ & $+0.1$ & 2.5 \\
-  BU 367AB  & 8.2 & 104.0 & +0.69 & 117 & 0.57 & 2017.5 & q & 0.56 & 162.2 & 163.1 & $-0.01$ & $+0.4$ & 1.5 \\
-  A 431AB   & 8.0 & 53.3 & +0.11 & 49 & 0.88 & 2016.9 & l & 0.11 & 163.3 & 166.8 & $-0.02$ & $-0.4$ & 3.7 \\
-  A 570AB   & 6.3 & 29.9 & +0.47 & 128 & 0.72 & 2018.2 & q & 11.69 & 169.8 & 170.1 & $-0.00$ & $+0.2$ & 0.7 \\
-  HDS2445   & 8.3 & 44.4 & +1.39 & 137 & 0.33 & 2018.1 & q & 0.72 & 180.1 & 180.0 & $+0.00$ & $+0.0$ & 0.1 \\
-  A 1789    & 9.1 & 143.4 & +0.25 & 55 & 0.94 & 2017.1 & l & 0.01 & 191.0 & 192.9 & $-0.01$ & $+0.1$ & 1.9 \\
+  A 2244AB  & 7.8 & 44.8 & $+0.22$ & 68 & 0.83 & 2017.1 & q & 2.92 & 68.8 & 69.5 & $-0.01$ & $+1.9$ & 2.4 \\
+  A 730     & 6.4 & 90.4 & $+0.69$ & 98 & 0.55 & 2016.9 & q & 0.51 & 70.9 & 77.0 & $-0.08$ & $-5.0$ & 8.9 \\
+  B 1870    & 8.3 & 111.3 & $+0.20$ & 62 & 0.64 & 2017.4 & q & 0.51 & 89.4 & 88.1 & $+0.01$ & $0.0$ & 1.2 \\
+  HU 1320   & 7.6 & 64.2 & $-0.11$ & 115 & 0.90 & 2017.3 & q & 6.39 & 90.9 & 110.3 & $-0.18$ & $+9.7$ & 25.8 \\
+  FIN 348   & 6.0 & 41.7 & $+0.37$ & 122 & 0.70 & 2017.5 & q & 0.74 & 120.0 & 119.7 & $0.00$ & $0.0$ & 0.3 \\
+  HU 445AB  & 8.6 & 83.2 & $-0.87$ & 27 & 0.57 & 2017.7 & q & 94.63 & 119.7 & 124.7 & $-0.04$ & $+1.5$ & 5.9 \\
+  A 2700    & 9.4 & 30.1 & $+0.14$ & 37 & 0.97 & 2016.3 & q & 10.74 & 138.3 & 132.3 & $+0.04$ & $+0.3$ & 6.0 \\
+  A 883AB   & 7.5 & 81.3 & $+0.84$ & 52 & 0.45 & 2017.5 & q & 0.79 & 132.9 & 136.2 & $-0.02$ & $-0.8$ & 3.8 \\
+  HU 1335   & 8.1 & 43.8 & $+1.21$ & 89 & 0.62 & 2017.1 & q & 21.85 & 157.1 & 154.4 & $+0.02$ & $+0.1$ & 2.8 \\
+  BU 367AB  & 8.2 & 104.0 & $+0.69$ & 117 & 0.57 & 2017.5 & q & 0.63 & 162.9 & 163.1 & $0.00$ & $+0.6$ & 1.7 \\
+  A 431AB   & 8.0 & 53.3 & $+0.11$ & 49 & 0.88 & 2016.9 & l & 0.11 & 163.3 & 166.8 & $-0.02$ & $-0.4$ & 3.7 \\
+  A 570AB   & 6.3 & 29.9 & $+0.47$ & 128 & 0.73 & 2018.2 & q & 11.45 & 169.8 & 170.1 & $0.00$ & $+0.2$ & 0.7 \\
+  HDS2445   & 8.3 & 44.4 & $+1.39$ & 137 & 0.33 & 2018.1 & q & 0.68 & 180.1 & 180.0 & $0.00$ & $0.0$ & 0.1 \\
+  A 1789    & 9.1 & 143.4 & $+0.25$ & 55 & 0.94 & 2017.1 & l & 0.02 & 191.1 & 192.9 & $-0.01$ & $+0.1$ & 1.8 \\
   \hline
   \end{tabular}
   \tablefoot{$\Delta V = V_2 - V_1$ from ORB6. Model chosen from the data (Sect.~\ref{sec:tref}): q = with
@@ -595,7 +615,7 @@ outliers discussed below. Table~\ref{tab:calib} and Fig.~\ref{fig:calib} show th
   \includegraphics[width=\textwidth]{figs/calib_errors.png}
   \caption{Calibration against ORB6 orbits with data after 2018 (model chosen from the data). Left: offset of the
   fitted relative position from ORB6 at the mean data epoch, with error bars from the bootstrap plus a
-  1.0\mas{} per-axis floor (Sect.~\ref{sec:errors}); HU~1320, whose ORB6 orbit the images reject, is off scale.
+  1.9\mas{} per-axis floor (Sect.~\ref{sec:errors}); HU~1320, whose ORB6 orbit the images reject, is off scale.
   Right: relative separation error.}
   \label{fig:calib}
 \end{figure*}
@@ -615,16 +635,16 @@ this ORB6 orbit (reference code Doc2024b). \todo{check HU~1320 against individua
 WDS, the Fourth Catalog of Interferometric Measurements of Binary Stars (INT4), and other published orbits.}
 
 Table~\ref{tab:calib} gives the final calibration, with the model chosen from the data. The acceleration
-term is selected for 12 of the 14 pairs, including HU~445AB (gain 93 per window) and several long-period
-pairs. Three pairs (A~730, B~1870, BU~367AB) lie just above the threshold, with gains of 0.51--0.56 per
-window. HU~445AB now agrees with ORB6 to 5.2\mas{}, against 37.7\mas{} before. Over all 14 pairs the
-mean $\Delta\rho/\rho$ is $-2.1$\,\%, with 5.1\,\% rms, and the median position offset is 2.4\mas{}
-(mean 4.6\mas). Without HU~1320, the one remaining outlier, the 13 pairs give $\Delta\rho/\rho = -0.9$\,\%
-with 2.9\,\% rms, a PA rms of 1.5\degr, a median position offset of 2.4\mas{} (mean 2.9\mas, maximum
-8.9\mas) and relative motions within a median 2.0\masyr{} of ORB6. Excluding A~2700 as well, which helped to
+term is selected for 12 of the 14 pairs, including HU~445AB (gain 95 per window) and several long-period
+pairs. Three pairs (A~730, B~1870, BU~367AB) lie just above the threshold, with gains of 0.51--0.63 per
+window. HU~445AB now agrees with ORB6 to 5.9\mas{}, against 37.7\mas{} before. Over all 14 pairs the
+mean $\Delta\rho/\rho$ is $-2.0$\,\%, with 5.1\,\% rms, and the median position offset is 2.6\mas{}
+(mean 4.7\mas). Without HU~1320, the one remaining outlier, the 13 pairs give $\Delta\rho/\rho = -0.8$\,\%
+with 2.9\,\% rms, a PA rms of 1.6\degr, a median position offset of 2.4\mas{} (mean 3.0\mas, maximum
+8.9\mas) and relative motions within a median 1.5\masyr{} of ORB6. Excluding A~2700 as well, which helped to
 shape the method, changes these numbers by less than 0.5\,\% in $\rho$ and 0.1\degr{} in PA (12 pairs:
 $-1.3$\,\%, 2.5\,\% rms, 1.6\degr). For the pairs other than HU~1320, the ORB6-track test gives $\chi^2$
-between $-985$ and $+1690$ relative to the fit, consistent with orbit errors of a few mas given the systematic
+between $-614$ and $+1688$ relative to the fit, consistent with orbit errors of a few mas given the systematic
 noise floor. The largest remaining PA offset, $-5.0$\degr{} for A~730, appeared only when the acceleration
 term was switched on for this 90-yr pair, right at the threshold.
 
@@ -636,7 +656,10 @@ The position-plus-acceleration model fails when the orbit curves strongly within
 Sect.~\ref{sec:disc_photo}). We therefore added a Keplerian model for the relative orbit, written with
 Thiele--Innes constants,
 \begin{equation}
-  \dde = A X + F Y, \quad \dra = B X + G Y, \quad X = \cos E - e,\ Y = \sqrt{1-e^2}\,\sin E,
+  \begin{aligned}
+  \dde &= A X + F Y, & \dra &= B X + G Y,\\
+  X &= \cos E - e, & Y &= \sqrt{1-e^2}\,\sin E,
+  \end{aligned}
 \end{equation}
 so that for fixed $(P, e, T_0)$ the position is linear in $(A, B, F, G)$. Seeds are found on a grid in
 $P$ (2--500\,yr), $e$ and orbital phase: for each grid point the four constants are fitted by least
@@ -675,7 +698,9 @@ The first implementation looped over windows in Python and needed 100--300\,ms p
 evaluation, i.e.\ 5--30\,min per source with Powell's method and six starts. We now tabulate each
 window's composite LSF and its derivative once on a 0.5\mas{} grid over $\pm$650\mas{} and evaluate
 the model for all windows at once by linear interpolation in this table. This gives 5--6\,ms per
-$\chi^2$ evaluation and 30--60\,s per source on one core, with $\chi^2$ identical to the scalar code.
+$\chi^2$ evaluation and 30--60\,s per source on one core with Powell's method, with $\chi^2$ identical to the scalar
+code. With the Levenberg--Marquardt fit of Sect.~\ref{sec:joint} and the full set of starts of
+Sect.~\ref{sec:seeds} a source takes 2--10\,s (median 5\,s), about ten times faster.
 
 \subsection{Pilot blind search}
 \label{sec:pilot}
@@ -690,30 +715,35 @@ difference between the single-star and pair models per window, $\Delta\chi^2/N_\
 
 The RUWE\,$\approx$\,1 nulls give $\Delta\chi^2/N_\mathrm{win} \le 0.5$ and fitted $\rho \le 15$\mas.
 All eight WDS controls are detected ($\Delta\chi^2/N_\mathrm{win} = 16$--271, $\rho = 64$--150\mas, except
-PAT~8, see Sect.~\ref{sec:disc_model}). Of the 12 new candidates, four give strong detections
-(Table~\ref{tab:pilot}): $\rho = 57$--132\mas, i.e.\ 4--12\,au, with $f$ down to 0.08 ($\Delta G \approx 2.7$)
-and $\Delta\chi^2/N_\mathrm{win} = 12$--78. Two more give $\rho \approx 26$\mas{} at
-$\Delta\chi^2/N_\mathrm{win} = 5$--8; one of them changed from 122 to 26\mas{} when the colour term was introduced,
-so we regard both as tentative. The remaining six give $\rho \le 18$\mas{} and $\Delta\chi^2/N_\mathrm{win} \le 1.4$,
-indistinguishable from the nulls of Sect.~\ref{sec:disc_nulls}. For the strongest candidate the pair model
+PAT~8, see Sect.~\ref{sec:disc_model}). Of the 12 new candidates, five give strong detections
+(Table~\ref{tab:pilot}): $\rho = 57$--132\mas, i.e.\ 4--12\,au, with $f$ down to 0.07 ($\Delta G \approx 2.9$)
+and $\Delta\chi^2/N_\mathrm{win} = 12$--78. One of them, 929455872320756736, was found only with the final
+optimiser (Sect.~\ref{sec:joint}); Powell's method had placed it at 26\mas. One more gives $\rho = 26$\mas{} at
+$\Delta\chi^2/N_\mathrm{win} = 8$, at the detection floor, so we regard it as tentative. Two have faint wide
+solutions ($f \approx 0.02$--0.03 at 86 and 157\mas) below the threshold for $f < 0.1$, and the remaining four
+give $\rho \le 38$\mas{} and $\Delta\chi^2/N_\mathrm{win} \le 1.0$, indistinguishable from the nulls of
+Sect.~\ref{sec:disc_nulls}. For the strongest candidate the pair model
 removes the symmetric core--flank residual pattern seen against a single star (rms within $\pm$250\mas{} from
 1.5\,\% to 0.5\,\% of the window flux; Fig.~\ref{fig:pilot}).
 
 \begin{table}
-  \caption{The four strong new pairs of the pilot (linear-motion fit; $\rho$ at the mean data epoch).}
+  \caption{The five strong new pairs of the pilot (linear-motion fit; $\rho$ at the mean data epoch).}
   \label{tab:pilot}
   \centering
+  \setlength{\tabcolsep}{3pt}
   \begin{tabular}{lcccccc}
   \hline\hline
-  \gdr{} source\_id & $G$ & $\varpi$ & $\rho$ & PA & $f$ & $\Delta\chi^2/N_\mathrm{win}$ \\
-                   & mag & mas & mas & deg & & \\
+  source\_id & $G$ & $\varpi$ & $\rho$ & PA & $f$ & $\Delta\chi^2/$ \\
+             & mag & mas & mas & deg & & $N_\mathrm{win}$ \\
   \hline
   1246037121434919552 & 8.6 & 12.9 & 56.7  & 54  & 0.73 & 77.5 \\
   1670777776049708416 & 9.0 & 10.9 & 131.8 & 114 & 0.13 & 58.0 \\
   412879539795591552  & 9.8 & 12.2 & 66.7  & 166 & 0.44 & 43.4 \\
   4437544958802101376 & 8.2 & 12.1 & 80.9  & 2   & 0.08 & 11.7 \\
+  929455872320756736$^a$  & 10.0 & 16.6 & 123.1 & 86 & 0.07 & 12.8 \\
   \hline
   \end{tabular}
+  \tablefoot{$^a$ Found only with the final optimiser; no photocentre test yet (Sect.~\ref{sec:disc_photo}).}
 \end{table}
 
 \begin{figure*}
@@ -747,14 +777,14 @@ failures of the first calibration run. Its plain numbers were a mean $\Delta\rho
 four of the five largest misses had $\rho$ too small, three of them at $f \approx 0.45$--0.55. Two causes
 contributed. One was the model: an 83-yr pair passing periastron (HU~445AB) needs the acceleration term, which
 the period rule withheld. The other is HU~1320, whose published orbit the images reject. With the model chosen
-from the data, the bias towards small $\rho$ largely disappears: over all 14 pairs the mean is $-2.1$\,\% with
-5.1\,\% rms, and without HU~1320 it is $-0.9$\,\% with 2.9\,\% rms. A residual tendency to small $\rho$ at
+from the data, the bias towards small $\rho$ largely disappears: over all 14 pairs the mean is $-2.0$\,\% with
+5.1\,\% rms, and without HU~1320 it is $-0.8$\,\% with 2.9\,\% rms. A residual tendency to small $\rho$ at
 intermediate $f$ remains possible (A~730: $-8$\,\% at $f = 0.55$) and would be the signature of an LSF
 template slightly too broad for the target; a 14-pair sample cannot establish it.
 
 The first run was also not blind, because the period decided the model. The data-driven choice removes this,
-but the threshold (0.5 per window) sits only just above the largest null gain (0.48), and three calibration pairs
-lie within 0.06 of it. A~2700 helped to shape the method (it exposed the reference-epoch problem of
+but the threshold (0.5 per window) sits only just above the largest null gain (0.49), and two calibration pairs
+lie within 0.01 of it. A~2700 helped to shape the method (it exposed the reference-epoch problem of
 Sect.~\ref{sec:tref}), and its field supplied half of the template library, so it is not an independent
 test. Excluding it changes the statistics by less than 0.5\,\% in $\rho$ and 0.1\degr{} in PA
 (Sect.~\ref{sec:calib}). The 14 targets lie in 14 fields other than the template fields, so
@@ -768,9 +798,10 @@ motion, and every fit was started at the injected position. They showed that the
 gate-corrected LSF is unbiased at the 1--3\,\% level and that the LSF carries over between fields, but said
 nothing about completeness, false alarms or the global search. The blind grid that followed answers these
 for template-like hosts. The search is complete above 60\mas{} down to $f = 0.1$ and above 40\mas{} for
-$f \ge 0.6$, and the floor lies near 25\mas{} (Table~\ref{tab:inject}, Fig.~\ref{fig:inject}). This puts the two strong pilot pairs
+$f \ge 0.3$, finds companions with $f = 0.03$--0.05 only from 90--180\mas{} on, and the floor lies near 25\mas{}
+(Table~\ref{tab:inject}, Fig.~\ref{fig:inject}). This puts the two strong pilot pairs
 at 57 and 67\mas, which lie below the smallest calibrated ORB6 separation (69.5\mas), within the complete
-regime of the injections. It also confirms that the two tentative pilot detections at 26\mas{} sit at the
+regime of the injections. It also confirms that the tentative pilot detection at 26\mas{} sits at the
 detection floor. The grid has three limitations. Its hosts have colours and gates close to the templates, so
 LSF mismatch is milder than for the bright, often redder targets. It contains no orbital curvature. And six
 hosts per cell give only coarse fractions.
@@ -788,13 +819,13 @@ centroid of the light lies. If the barycentre moves uniformly, the photocentre f
   \label{eq:photo}
 \end{equation}
 where $\vec{a}_\mathrm{rel}$ is the relative acceleration from the images and $q$ the mass ratio.
-For the four strong pilot pairs we fetched the epoch astrometry from the DZA mirror, fitted the AF
+For the first four strong pilot pairs we fetched the epoch astrometry from the DZA mirror, fitted the AF
 centroids (\texttt{used\_by\_agis\_al}, errors without the source excess noise) with five parameters plus a
 photocentre acceleration, and refitted the images with the acceleration term.
 
 \begin{table*}
   \caption{Photocentre acceleration from \gdr{} epoch astrometry against the relative acceleration from the
-  epoch images for the four strong pilot pairs.}
+  epoch images for the first four strong pilot pairs.}
   \label{tab:photo}
   \centering
   \begin{tabular}{lccccccc}
@@ -860,16 +891,19 @@ images see the same curvature. The total mass is robust for two of the four.
   with $\Delta\chi^2 < 100$ from the minimum.}
   \label{tab:profile}
   \centering
+  \small\setlength{\tabcolsep}{3pt}
   \begin{tabular}{lcccc}
   \hline\hline
-  source\_id & $P$ [yr] & $k$ & $q$ & $M_\mathrm{tot}$ [M$_\odot$] \\
+  source\_id & $P$ & $-k$ & $q$ & $M_\mathrm{tot}$ \\
+             & yr  &      &     & M$_\odot$ \\
   \hline
-  1246037121434919552 & 7--98    & $-0.063$ \ldots $-0.079$ & 0.95--1.05 & 1.8--2.25 \\
-  412879539795591552  & $\ge 10$ & $-0.17$ \ldots $-0.19$   & 0.94--0.96 & 0.65--1.0 \\
-  4437544958802101376 & 15--207  & $-0.51$ \ldots $-0.56$   & 1.5--1.7   & 2.5--2.6 \\
-  1670777776049708416 & $\ge 15$ & $-0.56$ \ldots $-0.84$   & $> 2.2$    & unconstrained \\
+  1246037121434919552 & 7--98    & 0.063--0.079 & 0.95--1.05 & 1.8--2.25 \\
+  412879539795591552  & $\ge 10$ & 0.17--0.19   & 0.94--0.96 & 0.65--1.0 \\
+  4437544958802101376 & 15--207  & 0.51--0.56   & 1.5--1.7   & 2.5--2.6 \\
+  1670777776049708416 & $\ge 15$ & 0.56--0.84   & $> 2.2$    & -- \\
   \hline
   \end{tabular}
+  \tablefoot{$k = \beta - B$ is negative for all four. The total mass of 1670777776049708416 is unconstrained.}
 \end{table}
 
 \subsection{False positives among high-RUWE stars}
@@ -883,12 +917,15 @@ companions. As a harder null set we took \gdr{} NSS orbit solutions (\texttt{Orb
 enough that the expected relative separation is below 12\mas{} (24 stars, $P = 18$--389\,d, expected
 separations 3--10\mas, RUWE 3.0--6.6). These stars wobble but cannot be resolved by the method.
 
-With the linear-motion model they give $\Delta\chi^2/N_\mathrm{win}$ of median 0.27, 90th percentile 1.26
-and maximum 1.87, and fitted $\rho \le 17.5$\mas. With the acceleration term the values rise to median 0.48
-and maximum 2.30, with $\rho \le 21.4$\mas. Two (linear) and three (quadratic) of the 24 exceed the threshold
-of 1.5 that we had derived from the easy nulls. A threshold of $\Delta\chi^2/N_\mathrm{win} \approx 3$ is
-therefore needed. All four strong pilot detections (12--78) and the two tentative ones (5.2 and 8.0) remain
-above it. A detection floor of $\rho \gtrsim 25$\mas{} for this magnitude range also follows from the
+With the linear-motion model they give $\Delta\chi^2/N_\mathrm{win}$ of median 0.28, 90th percentile 1.26;
+with the acceleration term median 0.52, 90th percentile 1.66. Several exceed the threshold of 1.5 that we had
+derived from the easy nulls, so a threshold of $\Delta\chi^2/N_\mathrm{win} = 3$ is needed. All nulls with a
+fitted $f \ge 0.1$ stay below 2.4, with $\rho \le 23$\mas. One star, 669956216039990656, reaches 3.3 (3.5 with
+acceleration) with a faint companion ($f = 0.05$) at 53\mas. It may have a real faint companion, but since we
+cannot tell, we require $\Delta\chi^2/N_\mathrm{win} > 5$ for
+solutions with $f < 0.1$. Faint wide minima of this kind were missed by the first, Powell-based fits, which
+started all searches at $f = 0.8$. All five strong pilot detections (12--78) and the tentative one (8.0) remain
+above the threshold. A detection floor of $\rho \gtrsim 25$\mas{} for this magnitude range also follows from the
 fitted separations of the nulls.
 
 Two catalogue quantities tell these populations apart without any fit. The first is the IPD harmonic amplitude
@@ -906,7 +943,7 @@ The 0.1\,\% random sample of Sect.~\ref{sec:disc_outlook} shows that this is not
 solutions and an unbiased pseudocolour: their excess comes from orbital motion. Those with high
 $A_\mathrm{h}$ mostly have no NSS solution and a pseudocolour shifted to positive values: their excess comes
 from the image. Elevated RUWE thus has two distinct causes, and \gdr{} itself flags which one applies. Both
-quantities are useful for ranking candidates. They cannot replace a screen on the windows, however, because
+quantities are useful for ranking candidates. As a selection cut, however, their completeness is unknown, because
 injections cannot test them, and they have been checked against detections only at $G < 10.5$. Our faintest
 companion ($f = 0.08$) has $A_\mathrm{h} = 0.34$ and an unshifted pseudocolour, so a catalogue cut would miss it.
 
@@ -951,13 +988,13 @@ For a given field the scanning law ties scan angle to the time of year. A residu
 e.g.\ from CTI, could therefore appear as a scan-angle-dependent profile change with a preferred position
 angle, which is exactly the signature of a pair. Our time correction has only four bins and is global across
 CCDs. If such a leak were important, the false pair solutions of the null stars would cluster in position
-angle. They do not: the mean resultant length of $2\,\mathrm{PA}$ is $R = 0.21$ (Rayleigh $p \approx 0.34$)
-for the linear and $R = 0.16$ ($p \approx 0.54$) for the quadratic fits. This is a weak test, with 24 stars in
+angle. They do not: the mean resultant length of $2\,\mathrm{PA}$ is $R = 0.15$ (Rayleigh $p \approx 0.59$)
+for the linear and $R = 0.22$ ($p \approx 0.31$) for the quadratic fits. This is a weak test, with 24 stars in
 different fields, and it probes only $\rho \lesssim 20$\mas. CTI depends on brightness beyond the gate,
 which we do not model, and our templates ($7.5 < G < 11$) are on average fainter than the calibration
-targets ($G = 6$--9.4). The risk is largest for the tentative detections near 26\mas. Per-CCD time corrections, the obvious
-remedy, removed the within-CCD time dependence of the templates but made the null tail worse
-(Sect.~\ref{sec:lsf}), presumably because 54 template stars cannot constrain 64 extra corrections. The
+targets ($G = 6$--9.4). The risk is largest for the tentative detection near 26\mas. Per-CCD time corrections, the obvious
+remedy, removed the within-CCD time dependence of the templates but changed nothing out of sample
+(Sect.~\ref{sec:lsf}), presumably because 54 template stars cannot constrain 64 extra corrections well. The
 remedy is therefore a larger template library rather than a more flexible model. Templates matched in
 magnitude, and nulls drawn from the same fields as the candidates, would also tighten this test.
 
@@ -967,7 +1004,7 @@ magnitude, and nulls drawn from the same fields as the candidates, would also ti
 The formal errors are about ten times smaller than the deviations from the reference orbits. A bootstrap over
 transits gains a factor of about five but still underestimates the deviations by a factor of about two
 (Sect.~\ref{sec:errors}). This is the expected behaviour of errors dominated by the shared LSF model rather
-than by noise. A floor of 1.0\mas{} per coordinate, estimated from the calibration, closes the gap. It is
+than by noise. A floor of 1.9\mas{} per coordinate, estimated from the calibration, closes the gap. It is
 derived from only 13 pairs and includes the reference-orbit errors, so it should be revisited with a larger
 calibration sample and with injections whose companions are drawn from an LSF library independent of the
 fitting one. The noise model's systematic terms are calibrated on template residuals, so the targets come out
@@ -1024,7 +1061,7 @@ separation directly. Because the transition is thought to mark the boundary betw
 core fragmentation \citep{TokovininMoe2020}, its location is a test of formation models. Unresolved
 companions bias the \gdr{} metallicities of exactly these stars, which has to be checked first.
 
-\paragraph{Higher-order multiples.} Two of the four strong pilot pairs have a faint companion that is more
+\paragraph{Higher-order multiples.} Two of the four photocentre-tested pilot pairs have a faint companion that is more
 massive than the primary (Sect.~\ref{sec:disc_photo}). The natural explanation is an inner binary in the
 companion. Subsystems are common: about 12\,\% of the components of solar-type wide binaries have a subsystem
 beyond 5\,au \citep{Tokovinin2010}, and systems with three or more components make up about 13\,\% of the FG-67 sample of F and G dwarfs within 67\,pc
@@ -1054,7 +1091,9 @@ compared in projection or deprojected statistically.
 \paragraph{Dynamical masses and planet hosts.} Where the orbit curvature is detected in both images and photocentre,
 the mass ratio is robust against the period degeneracy, and for part of the sample the total mass
 too (Table~\ref{tab:profile}). This complements the 100 resolved \gdr{} pairs with dynamical masses of
-\citet{Babusiaux2026}, which \gdr{} resolves. Companions at 10--100\,au also matter for exoplanet
+\citet{Babusiaux2026}, which \gdr{} resolves. More generally, photocentre orbits constrain the companion mass only
+together with its light fraction, which epoch astrometry alone does not measure (e.g.\ \citealt{Wen2026}); for
+companions wide enough to resolve, the images supply it directly. Companions at 10--100\,au also matter for exoplanet
 demographics. Such companions suppress planet occurrence \citep{Kraus2016,MoeKratter2021}, and near-equal-flux
 binaries are a main source of false positives among the \gdr{} astrometric planet and brown-dwarf candidates
 \citep{Segransan2026}. For the nearest hosts ($d \lesssim 50$\,pc) the outer end of these twin-binary orbits
@@ -1068,7 +1107,7 @@ We estimated the size of a full search from a 0.1\,\% random sample of \texttt{g
 RUWE, \texttt{ipd\_frac\_multi\_peak} and the IPD harmonic amplitude taken from \texttt{all\_source\_astrometry}
 because \texttt{gaia\_source} leaves them empty for NSS solutions (18\,\% of these stars). Table~\ref{tab:fullrun}
 gives the counts scaled to the full sky with the DZA traffic (3.5\,MB per source) and the CPU time of the
-joint fit (45\,s per source on one core).
+joint fit (5\,s per source on one core).
 
 \begin{table}
   \caption{Size of a full run at $G < 13$, from a 0.1\,\% random sample (7287 stars), scaled to the sky.}
@@ -1079,19 +1118,19 @@ joint fit (45\,s per source on one core).
   Selection & $N$ & DZA & Fit \\
             &     & [TB] & [core-d] \\
   \hline
-  all $G < 13$                                  & $7.3\times10^6$ & 25.5 & 3800 \\
+  all $G < 13$                                  & $7.3\times10^6$ & 25.5 & 420 \\
   \quad of which NSS flag                       & $1.8\times10^6$ &      &      \\
-  RUWE$>$1.4                          & $1.1\times10^6$ & 3.8  & 565 \\
-  \quad without NSS                             & $2.9\times10^5$ & 1.0  & 152 \\
-  RUWE$>$2                            & $6.6\times10^5$ & 2.3  & 346 \\
-  RUWE$>$3                            & $3.7\times10^5$ & 1.3  & 191 \\
-  RUWE$>$1.4, $A_\mathrm{h}>0.3$      & $4.6\times10^5$ & 1.6  & 238 \\
-  RUWE$>$1.4, $\varpi > 5$\mas        & $6.3\times10^4$ & 0.2  & 33 \\
+  RUWE$>$1.4                          & $1.1\times10^6$ & 3.8  & 63 \\
+  \quad without NSS                             & $2.9\times10^5$ & 1.0  & 17 \\
+  RUWE$>$2                            & $6.6\times10^5$ & 2.3  & 38 \\
+  RUWE$>$3                            & $3.7\times10^5$ & 1.3  & 21 \\
+  RUWE$>$1.4, $A_\mathrm{h}>0.3$      & $4.6\times10^5$ & 1.6  & 27 \\
+  RUWE$>$1.4, $\varpi > 5$\mas        & $6.3\times10^4$ & 0.2  & 3.6 \\
   \hline
   \end{tabular}
   \tablefoot{RUWE, mp (\texttt{ipd\_frac\_multi\_peak}) and $A_\mathrm{h}$
   (\texttt{ipd\_gof\_harmonic\_amplitude}) from \texttt{all\_source\_astrometry}; all rows below the first two require mp\,$\le$\,2. Poisson errors on $N$ are
-  $\lesssim$\,5\,\% except for the last row (13\,\%). 3.5\,MB and 45\,s per source.}
+  $\lesssim$\,5\,\% except for the last row (13\,\%). 3.5\,MB and 5\,s per source.}
 \end{table}
 
 \paragraph{Expected yield.} A simple population model gives the number of pairs within reach. We draw
@@ -1107,17 +1146,15 @@ About $7\times10^4$ lie below the 120\mas{} where the \gdr{} resolved pairs begi
 The fraction of these pairs that have elevated RUWE is unknown; in the sample 20\,\% of all stars have
 RUWE\,$>$\,1.4, so a RUWE-selected run fits roughly ten stars per expected pair.
 
-\paragraph{Cost and the screening stage.} The data volume is acceptable for the RUWE- and amplitude-selected
-samples (1--2\,TB, two weeks at one connection), but the joint fit is not: even the
-$4.6\times10^5$ sources with an elevated harmonic amplitude need $\sim$240 core-days. We will therefore put a
-cheap screen on the fetched windows in front of the joint fit. The screen fits each window with the single-star
-LSF only (position and flux, both linear) and regresses the per-transit excess $\chi^2$ on
-$(1, \cos 2\theta, \sin 2\theta)$. Its amplitude and phase seed $\rho$ and PA for the joint fit, which
-should also shorten the multi-start search. Because the screen acts on the windows, injected pairs pass
-through it, and its completeness becomes part of the measured selection function, which the catalogue
-amplitude cannot provide. A random subsample of $\sim$1\,\% of all $G < 13$ stars without any RUWE or amplitude
-cut ($7\times10^4$ sources, 0.26\,TB) measures what the RUWE selection misses, in particular near-equal
-pairs (Sect.~\ref{sec:disc_stats}).
+\paragraph{Cost.} With the Levenberg--Marquardt fit (5\,s per source) the CPU time is no longer a limitation:
+the $4.6\times10^5$ sources with an elevated harmonic amplitude take about 27 core-days, i.e.\ under a week on a
+laptop, and even all $7.3\times10^6$ stars with $G < 13$ would take under three days on a 170-core server. The
+limitation is the data volume. The RUWE- and amplitude-selected samples need 1--2\,TB (two weeks at one
+connection), while all $G < 13$ stars would need 25\,TB, too much for a volunteer mirror. A screening stage in
+front of the joint fit, which we had planned when a fit took 45\,s, is therefore unnecessary; the cheap fit
+also makes bootstrap errors for every detection and a much larger injection grid affordable. A random
+subsample of $\sim$1\,\% of all $G < 13$ stars without any RUWE or amplitude cut ($7\times10^4$ sources,
+0.26\,TB) measures what the RUWE selection misses, in particular near-equal pairs (Sect.~\ref{sec:disc_stats}).
 
 \paragraph{Caveats.} The method has been validated at $G = 7.5$--11; 79\,\% of the RUWE- and
 amplitude-selected sample is fainter than $G = 11.5$. There the photon noise is higher, the background
@@ -1126,8 +1163,46 @@ RUWE\,$\le$\,1.4 have $A_\mathrm{h} > 0.3$. The template library, the noise mode
 have to be extended to $G = 13$ before the full run. Stars with \texttt{ipd\_frac\_multi\_peak}\,$>$\,2
 ($3.5\times10^5$ with RUWE\,$>$\,1.4) are left out; most of them are presumably wider pairs whose double peak the IPD already sees.
 
-\todo{remaining outlook items: mass ratios from NSS/acceleration photocentre solutions; biased astrometry,
-photometry and APs of these sources in \gdr; extension to AL-only windows (G 13--16).}
+\paragraph{Expected results.} Beyond the catalogue of pairs itself ($10^4$--$10^5$, depending on how many
+of the $\approx 1.1\times10^5$ pairs within reach survive the pre-selection), a full run should give the
+following.
+
+\noindent\textit{Binary statistics} (Sect.~\ref{sec:disc_stats}):
+\begin{itemize}
+\item the separation distribution at 5--100\,au with a selection function from injections, bridging the NSS
+  photocentre orbits and the resolved pairs;
+\item mass ratios from $f$ and, for accelerating pairs, dynamically from the photocentre
+  (Sect.~\ref{sec:disc_photo}), and with them the twin fraction as a function of separation;
+\item hierarchical triples, flagged by dynamical mass ratios $q > 1$ for faint companions;
+\item the separation at which the metallicity dependence of the binary fraction disappears;
+\item dynamical masses from Keplerian fits to images and photocentre for the shortest periods
+  (Sect.~\ref{sec:kepler}).
+\end{itemize}
+
+\noindent\textit{The \gdr{} catalogue:}
+\begin{itemize}
+\item the two causes of elevated RUWE, orbital motion and image blending, which \gdr{} already separates through
+  the IPD harmonic amplitude and the pseudocolour (Sect.~\ref{sec:disc_nulls}); this matters for every use of RUWE
+  as a binarity indicator;
+\item which published parameters are biased by blending, and by how much: parallaxes (20\,\% for one pilot
+  star), pseudocolours, and the photometry, astrophysical parameters and radial velocities of a composite source;
+\item tests of the NSS products: why strongly accelerating pairs lack NSS solutions, and which NSS sources have an
+  additional resolved companion.
+\end{itemize}
+
+\noindent\textit{Other applications:}
+\begin{itemize}
+\item relative astrometry at 70--150 epochs in 2014--2020 for known WDS and ORB6 pairs, to improve their orbits
+  (HU~1320 already disagrees with its catalogue orbit) and to give speckle observers targets and predictions;
+\item the light fraction of resolvable companions, which photocentre orbits need to yield masses;
+\item direct tests of astrometric planet and brown-dwarf candidates within $\sim$50\,pc for near-equal binary
+  companions;
+\item an empirical AF LSF library with gate, time and colour terms, the only route to this science until
+  DR5 releases the LSF models, and its extension to the AL-only windows at $G = 13$--16.
+\end{itemize}
+
+The binary-statistics results depend on the open points listed under Caveats; the catalogue diagnostics and the
+relative astrometry of known pairs do not.
 
 \begin{acknowledgements}
 This work has made use of data from the European Space Agency (ESA) mission \gaia{}

@@ -17,13 +17,15 @@ of caveats. DZA email sent 2026-12-06 (Sunday); wait for their answer before any
    RUWE>1.4 & hamp>1: 77 % have (C-nu)/sigma > +3 (1 % < -3), hamp<0.3: ~symmetric; NSS fraction falls from
    96 % (hamp<0.1) to 16 % (hamp>1). photocentre.py --colour (free C term): q unchanged within 0.01 except
    1670777776049708416 (2.65 -> 2.53); our dC = -(AGIS C-nu), i.e. sign convention of colour_factor_al.
-   Next: (a) window-level screen before the joint fit: single-star LSF fit, per-transit excess chi2 vs
-   (1, cos2θ, sin2θ); run injections + calib pairs through it; use its phase/amplitude to seed the joint fit;
-   profile where the 45 s go. (b) 1 % random control without RUWE/hamp cut (7e4 sources, 0.26 TB).
+   2026-12-07: joint fit now LM (~5 s/source, scripts/joint_fit.py), so no pre-screen needed; CPU ~27 core-days for
+   4.6e5 sources; the limit is DZA volume. Threshold re-derived (>3, >5 if f<0.1); grid extended to f=0.03/0.05,
+   rho=180 (inject_grid_lm3; lm3 = final fitter, all validation sets). Error floor corrected to 1.9 mas/axis. Remaining: G 11-13 validation; photocentre test for 929455872320756736;
+   669956216039990656 (NSS null with faint 53-mas companion?);
+   Still to do: (b) 1 % random control without RUWE/hamp cut (7e4 sources, 0.26 TB).
    (c) extend validation to G 11-13 (79 % of the selected sample is G>11.5). Note: DZA email may have quoted
    the old 1e5 / 0.4 TB estimate; real request is ~1.6 TB (+0.26 TB control).
 3. Larger template library (a few hundred single stars over many fields, matched in G/colour to targets):
-   the per-CCD time correction failed by overfitting with ~50 templates; also needed for redder targets
+   the per-CCD time correction neither helps nor hurts with ~50 templates (LM re-test); also needed for redder targets
    (colour term clipped at template range) and to retest the time/scan-angle leak.
 4. Second, larger calibration set (more ORB6/INT4 pairs with recent speckle) incl. small rho (< 70 mas) and
    larger Delta m; check HU 1320 against individual speckle measures (INT4).

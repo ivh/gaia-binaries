@@ -44,7 +44,7 @@ for rho in sorted(set(np.round(inj["rho_t"]))):
             continue
         d = m & (inj["det"] > a.det)
         fr = d.sum() / m.sum()
-        print(f"{rho:4.0f} {f:4.1f} {m.sum():3d}  {fr:6.2f}   " + (
+        print(f"{rho:4.0f} {f:4.2f} {m.sum():3d}  {fr:6.2f}   " + (
             f"{np.median(np.abs(inj['drho'][d])):7.1f}  {np.median(np.abs(inj['dpa'][d])):7.1f}  {np.mean(inj['mirror'][d]):5.2f}  "
             f"{np.median(inj['f'][d] - inj['f_t'][d]):+6.2f}  {np.median(inj['dmu'][d]):6.1f}" if d.any() else "   (none)"))
 d = inj["det"] > a.det
