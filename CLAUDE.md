@@ -80,6 +80,10 @@ Data go to `data/` (not versioned). Scripts in `scripts/`.
 - epoch RVS parameters: `obs_time_rv` days since J2010.0; `radial_velocity` per transit, `rv_systematic_corr`.
 - `ap_xp_epoch` / `ap_rvs_epoch` time stamps are OBMT ns, not TCB (known issue).
 - ~3 M NSS-derived gaia_source rows have no parallax/pm (JerkColour, OrbitalPoorlyConstrained, …).
+- NSS rows in gaia_source also have ruwe / ipd_* NULL (18 % of G<13): take them from
+  `all_source_astrometry` (single-star solution).
+- 2026-12-06: ESA async TAP failed ("Job is not active"); ARI sync in small random_index chunks works
+  (~40 s per 50k random_index with a join to all_source_flags).
 - `has_epoch_rv` is wrong for many sources: require `all_source_rvs.external_apparent_grvs < 14`.
 - Parallax zero point ≈ −46 µas from QSOs (calibration term ΔC(1,0) unconstrained); a
   `tentative_parallax_bias` column exists in gaia_source (Lindegren+2026 recipe).

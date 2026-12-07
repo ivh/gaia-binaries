@@ -8,11 +8,20 @@ of caveats. DZA email sent 2026-12-06 (Sunday); wait for their answer before any
 ## Next (in rough order)
 1. Throttling for the full run in scripts/dza.py: rate cap (MB/s), max 2 connections, back-off on 5xx,
    circuit breaker after repeated failures, resumable job list sorted by tile/member. Adapt to DZA's reply.
-2. Candidate selection for the full run (TAP, light queries): G < 13 (2-D windows), RUWE / astrometric_gof
-   elevated, ipd_frac_multi_peak <= 2, no resolved neighbour < ~0.5"; decide whether to include NSS sources
-   (useful for q) and where to cut in distance. Estimate counts first (0.1 % random_index sample).
-   For binary statistics (paper Sect. 5.8): keep NSS/acceleration sources, and fit a random subsample without
-   RUWE preselection to measure whether RUWE selection misses twins (f~1 blends are symmetric).
+2. Candidate selection: counts DONE (scripts/sample_counts.py -> data/sample_g13_1e-3.ecsv, 0.1 % random_index,
+   scripts/full_run_counts.py; paper Table tab:fullrun). G<13: 7.3e6; RUWE>1.4 & mp<=2: 1.1e6 (73 % NSS);
+   + hamp>0.3: 4.6e5 = 1.6 TB DZA, but ~240 core-days of joint fits -> CPU is the bottleneck.
+   Take RUWE/hamp/mp from all_source_astrometry (null in gaia_source for NSS rows).
+   hamp separates image pairs (0.34-2.2) from NSS photocentre nulls (0.01-0.38), checked at G<10.5 only.
+   Pseudocolour C - nu_eff_used (all_source_astrometry, data/sample_g13_1e-3.pc.ecsv) is a second blend indicator:
+   RUWE>1.4 & hamp>1: 77 % have (C-nu)/sigma > +3 (1 % < -3), hamp<0.3: ~symmetric; NSS fraction falls from
+   96 % (hamp<0.1) to 16 % (hamp>1). photocentre.py --colour (free C term): q unchanged within 0.01 except
+   1670777776049708416 (2.65 -> 2.53); our dC = -(AGIS C-nu), i.e. sign convention of colour_factor_al.
+   Next: (a) window-level screen before the joint fit: single-star LSF fit, per-transit excess chi2 vs
+   (1, cos2θ, sin2θ); run injections + calib pairs through it; use its phase/amplitude to seed the joint fit;
+   profile where the 45 s go. (b) 1 % random control without RUWE/hamp cut (7e4 sources, 0.26 TB).
+   (c) extend validation to G 11-13 (79 % of the selected sample is G>11.5). Note: DZA email may have quoted
+   the old 1e5 / 0.4 TB estimate; real request is ~1.6 TB (+0.26 TB control).
 3. Larger template library (a few hundred single stars over many fields, matched in G/colour to targets):
    the per-CCD time correction failed by overfitting with ~50 templates; also needed for redder targets
    (colour term clipped at template range) and to retest the time/scan-angle leak.

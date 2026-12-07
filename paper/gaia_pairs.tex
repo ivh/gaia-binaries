@@ -169,16 +169,17 @@ contain the requested sources ($\sim$100\,MB, $\sim$25\,s per row group with typ
 sources). For a test source (A~1223, see below), all 576 windows obtained from DZA are identical
 to the DataLink product.
 
-Reading whole row groups costs about 125\,MB per source, which for a full search of 10$^5$ sources would be
-an unreasonable load on a volunteer mirror. Restricting the read to the column chunks we use lowers this to
+Reading whole row groups costs about 125\,MB per source, which for the $\sim$5$\times$10$^5$ sources of a full
+search (Sect.~\ref{sec:disc_outlook}) would be $\sim$60\,TB, an unreasonable load on a volunteer mirror. Restricting the read to the column chunks we use lowers this to
 86\,MB; most of it is the \texttt{af19\_samples} column. The Parquet files, however, carry the page index
 (an \texttt{OffsetIndex} per column chunk, giving the offset and first row of each $\sim$1\,MB page). We
 therefore locate the rows of the requested source from the small \texttt{source\_id} column, fetch only the
 pages of each needed column that contain them, and decode these by writing, per column, a minimal valid
 Parquet file (the selected pages plus a rewritten footer with a pruned schema, corrected offsets, value counts
 and row count), which pyarrow reads. Restricted further to the columns used, this costs 3--4\,MB and
-2--3\,s per source. The result is identical to the full read, so a full search of 10$^5$ sources
-needs about 0.3--0.4\,TB of traffic. We contacted the mirror operators before starting it.
+2--3\,s per source. The result is identical to the full read, so a full search of $\sim$5$\times$10$^5$ sources
+needs about 1.6\,TB of traffic, or two weeks with a single connection. We contacted the mirror operators
+before starting it.
 
 %--------------------------------------------------------------------
 \section{Method}
@@ -825,7 +826,7 @@ the \gdr{} value of 12.1\mas{} to $14.60 \pm 0.09$\mas{} when the acceleration i
 in the published astrometry. Three caveats apply. The errors are formal (scaled to $\chi^2/\mathrm{dof}$). The
 centroid of a partially resolved blend is not exactly the photocentre, which is why $\chi^2/\mathrm{dof}$
 stays at 60--200 after the acceleration fit. And for 4437544958802101376 a jerk term is still significant,
-so a quadratic model is not adequate and its $q$ is approximate. The natural next step was therefore a joint
+so a quadratic model is not adequate and its $q$ is approximate. Adding the pseudocolour as a free parameter, as \gdr{} does, changes $q$ by at most 0.01, except for 1670777776049708416 (2.65 to 2.5). The natural next step was therefore a joint
 Keplerian fit to images and epoch astrometry (Sect.~\ref{sec:kepler}).
 
 \paragraph{Keplerian orbits and period profiles.} With the Keplerian model, fitted jointly to the images and the
@@ -888,7 +889,48 @@ and maximum 2.30, with $\rho \le 21.4$\mas. Two (linear) and three (quadratic) o
 of 1.5 that we had derived from the easy nulls. A threshold of $\Delta\chi^2/N_\mathrm{win} \approx 3$ is
 therefore needed. All four strong pilot detections (12--78) and the two tentative ones (5.2 and 8.0) remain
 above it. A detection floor of $\rho \gtrsim 25$\mas{} for this magnitude range also follows from the
-fitted separations of the nulls. Figure~\ref{fig:classes} shows the detection strength of all source classes
+fitted separations of the nulls.
+
+Two catalogue quantities tell these populations apart without any fit. The first is the IPD harmonic amplitude
+$A_\mathrm{h}$ (\texttt{ipd\_gof\_harmonic\_amplitude}), which measures how the goodness of fit of the
+image-parameter determination varies with scan angle, the catalogue-level counterpart of our signal. The 24
+NSS nulls have $A_\mathrm{h} \le 0.38$ (median 0.11), our 14 detections (pilot and WDS pairs) have
+$A_\mathrm{h} \ge 0.34$ (median 1.4). The second is the pseudocolour $C$, the sixth astrometric parameter,
+which \gdr{} solves for in every single-star solution of our $G < 13$ sample. A blend shifts the centroids in a way that the chromatic calibration term
+partly absorbs, so $C$ departs from the photometric colour $\nu_\mathrm{eff}$ used in the calibration. For 12 of the
+14 detections $C - \nu_\mathrm{eff}$ is positive, by up to 0.2\,$\mu$m$^{-1}$, while the NSS nulls scatter
+symmetrically around zero.
+
+The 0.1\,\% random sample of Sect.~\ref{sec:disc_outlook} shows that this is not specific to our targets
+(Table~\ref{tab:hamp}). Among stars with RUWE\,$>$\,1.4, those with low $A_\mathrm{h}$ nearly all have NSS
+solutions and an unbiased pseudocolour: their excess comes from orbital motion. Those with high
+$A_\mathrm{h}$ mostly have no NSS solution and a pseudocolour shifted to positive values: their excess comes
+from the image. Elevated RUWE thus has two distinct causes, and \gdr{} itself flags which one applies. Both
+quantities are useful for ranking candidates. They cannot replace a screen on the windows, however, because
+injections cannot test them, and they have been checked against detections only at $G < 10.5$. Our faintest
+companion ($f = 0.08$) has $A_\mathrm{h} = 0.34$ and an unshifted pseudocolour, so a catalogue cut would miss it.
+
+\begin{table}
+  \caption{Stars with RUWE\,$>$\,1.4 in the 0.1\,\% random sample ($G < 13$), by IPD harmonic amplitude.}
+  \label{tab:hamp}
+  \centering
+  \begin{tabular}{lrccc}
+  \hline\hline
+  $A_\mathrm{h}$ & $N$ & NSS & \multicolumn{2}{c}{$C - \nu_\mathrm{eff}$} \\
+                 &     &     & $> +3\sigma$ & $< -3\sigma$ \\
+  \hline
+  $< 0.3$        & 628 & 92\,\% & 9\,\%  & 6\,\% \\
+  0.3--1         & 290 & 65\,\% & 24\,\% & 6\,\% \\
+  $> 1$          & 167 & 16\,\% & 77\,\% & 1\,\% \\
+  \hline
+  RUWE\,$<$\,1.4 & 5853 & 15\,\% & 6\,\% & 7\,\% \\
+  \hline
+  \end{tabular}
+  \tablefoot{RUWE, $A_\mathrm{h}$ and the pseudocolour $C$ from \texttt{all\_source\_astrometry};
+  \texttt{ipd\_frac\_multi\_peak}\,$\le$\,2. NSS: fraction with a non-single-star solution.}
+\end{table}
+
+Figure~\ref{fig:classes} shows the detection strength of all source classes
 together.
 
 \begin{figure}
@@ -1002,7 +1044,8 @@ therefore be biased against twins. Our feasibility and calibration pairs, includ
 ($f = 0.97$), all have high RUWE, so the image broadening itself apparently inflates RUWE at these
 separations. Whether this holds at all $f$ and $\rho$ has to be measured, e.g.\ by fitting a random subsample
 without RUWE preselection. (ii) NSS solutions: the pilot excluded sources with NSS solutions, but at
-5--30\,au many pairs will have acceleration solutions \citep{Arenou2026}. Excluding them would carve a hole
+5--30\,au many pairs will have acceleration solutions \citep{Arenou2026}. At $G < 13$, 25\,\% of all sources
+and 73\,\% of those with single-star RUWE\,$>$\,1.4 carry an NSS flag (Table~\ref{tab:fullrun}). Excluding them would carve a hole
 into the separation distribution, so they must stay in the sample, where they also give $q$
 (Sect.~\ref{sec:disc_photo}). (iii) Projection: $\rho$ is a projected separation, and with a 5.5-yr arc the
 orbit is generally not determined (Sect.~\ref{sec:kepler}). Separation distributions therefore have to be
@@ -1017,14 +1060,74 @@ binaries are a main source of false positives among the \gdr{} astrometric plane
 \citep{Segransan2026}. For the nearest hosts ($d \lesssim 50$\,pc) the outer end of these twin-binary orbits
 reaches 60--100\mas{} and could be tested directly with the method.
 
-\subsection{Outlook}
+\subsection{Outlook: size of a full run}
 \label{sec:disc_outlook}
 
-\todo{expected yield ($\sim$10$^5$ pairs at G\,$<$\,13 with 50--150\mas{} and $\Delta m<2.5$, from a 0.1\,\%
-random sample and a log-normal period distribution, \citealt{Raghavan2010}); mass ratios by combining the
-relative motion with NSS/acceleration photocentre solutions; biased astrometry, photometry and astrophysical parameters (APs) of these
-sources in \gdr; comparison with \texttt{ipd\_gof\_harmonic\_amplitude}/\texttt{phase}; extension to AL-only windows (G 13--16);
-data volume and page-level access for a full run.}
+We estimated the size of a full search from a 0.1\,\% random sample of \texttt{gaia\_source}
+($\texttt{random\_index} < 2\times10^6$, 7287 sources with $G < 13$, all of which have epoch images), with
+RUWE, \texttt{ipd\_frac\_multi\_peak} and the IPD harmonic amplitude taken from \texttt{all\_source\_astrometry}
+because \texttt{gaia\_source} leaves them empty for NSS solutions (18\,\% of these stars). Table~\ref{tab:fullrun}
+gives the counts scaled to the full sky with the DZA traffic (3.5\,MB per source) and the CPU time of the
+joint fit (45\,s per source on one core).
+
+\begin{table}
+  \caption{Size of a full run at $G < 13$, from a 0.1\,\% random sample (7287 stars), scaled to the sky.}
+  \label{tab:fullrun}
+  \centering
+  \begin{tabular}{lrrr}
+  \hline\hline
+  Selection & $N$ & DZA & Fit \\
+            &     & [TB] & [core-d] \\
+  \hline
+  all $G < 13$                                  & $7.3\times10^6$ & 25.5 & 3800 \\
+  \quad of which NSS flag                       & $1.8\times10^6$ &      &      \\
+  RUWE$>$1.4                          & $1.1\times10^6$ & 3.8  & 565 \\
+  \quad without NSS                             & $2.9\times10^5$ & 1.0  & 152 \\
+  RUWE$>$2                            & $6.6\times10^5$ & 2.3  & 346 \\
+  RUWE$>$3                            & $3.7\times10^5$ & 1.3  & 191 \\
+  RUWE$>$1.4, $A_\mathrm{h}>0.3$      & $4.6\times10^5$ & 1.6  & 238 \\
+  RUWE$>$1.4, $\varpi > 5$\mas        & $6.3\times10^4$ & 0.2  & 33 \\
+  \hline
+  \end{tabular}
+  \tablefoot{RUWE, mp (\texttt{ipd\_frac\_multi\_peak}) and $A_\mathrm{h}$
+  (\texttt{ipd\_gof\_harmonic\_amplitude}) from \texttt{all\_source\_astrometry}; all rows below the first two require mp\,$\le$\,2. Poisson errors on $N$ are
+  $\lesssim$\,5\,\% except for the last row (13\,\%). 3.5\,MB and 45\,s per source.}
+\end{table}
+
+\paragraph{Expected yield.} A simple population model gives the number of pairs within reach. We draw
+companions with a frequency of 0.46 per primary, the log-normal period distribution of \citet{Raghavan2010}
+($\overline{\log P/\mathrm{d}} = 5.03$, $\sigma = 2.28$), $q$ uniform in 0.1--1, $f = q^{4.5}$, circular
+orbits with random orientation and phase, and primary masses from $M_G$ on the main sequence (1.5\,M$_\odot$
+for giants, which make up 47\,\% of the sample and are counted only for $q > 0.97$). Applied to the
+6.7$\times10^6$ sample stars with $\varpi/\sigma_\varpi > 5$ and the completeness of
+Table~\ref{tab:inject} (40--60\mas{} for $f \ge 0.6$, 60--200\mas{} for $f \ge 0.1$), this gives
+$\approx 1.1\times10^5$ pairs: $1.1\times10^4$ at 40--60\mas, $5.9\times10^4$ at 60--120\mas{} and
+$4.2\times10^4$ at 120--200\mas, i.e.\ 1.7\,\% of all $G < 13$ stars, 92\,\% of them with dwarf primaries.
+About $7\times10^4$ lie below the 120\mas{} where the \gdr{} resolved pairs begin \citep{Dsilva2026}.
+The fraction of these pairs that have elevated RUWE is unknown; in the sample 20\,\% of all stars have
+RUWE\,$>$\,1.4, so a RUWE-selected run fits roughly ten stars per expected pair.
+
+\paragraph{Cost and the screening stage.} The data volume is acceptable for the RUWE- and amplitude-selected
+samples (1--2\,TB, two weeks at one connection), but the joint fit is not: even the
+$4.6\times10^5$ sources with an elevated harmonic amplitude need $\sim$240 core-days. We will therefore put a
+cheap screen on the fetched windows in front of the joint fit. The screen fits each window with the single-star
+LSF only (position and flux, both linear) and regresses the per-transit excess $\chi^2$ on
+$(1, \cos 2\theta, \sin 2\theta)$. Its amplitude and phase seed $\rho$ and PA for the joint fit, which
+should also shorten the multi-start search. Because the screen acts on the windows, injected pairs pass
+through it, and its completeness becomes part of the measured selection function, which the catalogue
+amplitude cannot provide. A random subsample of $\sim$1\,\% of all $G < 13$ stars without any RUWE or amplitude
+cut ($7\times10^4$ sources, 0.26\,TB) measures what the RUWE selection misses, in particular near-equal
+pairs (Sect.~\ref{sec:disc_stats}).
+
+\paragraph{Caveats.} The method has been validated at $G = 7.5$--11; 79\,\% of the RUWE- and
+amplitude-selected sample is fainter than $G = 11.5$. There the photon noise is higher, the background
+matters (Sect.~\ref{sec:errors}), and the harmonic amplitude is noisier: 26\,\% of the stars with
+RUWE\,$\le$\,1.4 have $A_\mathrm{h} > 0.3$. The template library, the noise model and the injection grid
+have to be extended to $G = 13$ before the full run. Stars with \texttt{ipd\_frac\_multi\_peak}\,$>$\,2
+($3.5\times10^5$ with RUWE\,$>$\,1.4) are left out; most of them are presumably wider pairs whose double peak the IPD already sees.
+
+\todo{remaining outlook items: mass ratios from NSS/acceleration photocentre solutions; biased astrometry,
+photometry and APs of these sources in \gdr; extension to AL-only windows (G 13--16).}
 
 \begin{acknowledgements}
 This work has made use of data from the European Space Agency (ESA) mission \gaia{}

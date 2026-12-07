@@ -1,6 +1,8 @@
 """Photocentre acceleration from DR4 epoch astrometry vs relative acceleration from the epoch-image pair fit.
 
-    uv run scripts/photocentre.py EPOCH_ASTROMETRY.parquet IMAGE_JOINT.ecsv
+    uv run scripts/photocentre.py EPOCH_ASTROMETRY.parquet IMAGE_JOINT.ecsv [--colour]
+
+--colour adds the AGIS pseudocolour term (C - nu_eff_used) * colour_factor_al as a free nuisance parameter.
 
 For a bound pair (barycentre unaccelerated) the photocentre moves as (beta - B) * Delta(t), with
 beta = f/(1+f) the light fraction and B = q/(1+q) the mass fraction of the secondary, Delta the
@@ -13,11 +15,12 @@ import numpy as np
 import pyarrow.parquet as pq
 from astropy.table import Table
 
+COLOUR = "--colour" in sys.argv
 ea = pq.read_table(sys.argv[1]).to_pylist()
 img = Table.read(sys.argv[2])[0]
 tref = float(img["tref"])
 
-w, sw, th, pf, tau = [], [], [], [], []
+w, sw, th, pf, tau, cf = [], [], [], [], [], []
 for r in ea:
     t = np.array(r["obs_time_tcb"][1:], float)  # AF only: SM AL errors are badly underestimated
     x = np.array([np.nan if v is None else v for v in r["centroid_pos_al"][1:]], float)
@@ -26,8 +29,10 @@ for r in ea:
     u = np.array([bool(v) for v in r["used_by_agis_al"][1:]])
     ok = u & np.isfinite(x) & np.isfinite(e) & (e > 0) & (np.abs(x) < 1e5)
     w += list(x[ok]); sw += list(e[ok]); th += list(np.deg2rad(a[ok])); pf += [r["parallax_factor_al"]] * ok.sum()
+    cf += list(np.array([np.nan if v is None else v for v in r["colour_factor_al"][1:]], float)[ok])
     tau += list(2010.0 + t[ok] * 1e-9 / (365.25 * 86400) - tref)
-w, sw, th, pf, tau = map(np.array, (w, sw, th, pf, tau))
+w, sw, th, pf, tau, cf = map(np.array, (w, sw, th, pf, tau, cf))
+cf = np.nan_to_num(cf)
 s, c = np.sin(th), np.cos(th)
 
 
@@ -42,9 +47,13 @@ def fit(cols):
 
 base = [s, c, pf, s * tau, c * tau]
 p5, e5, c5, d5, _ = fit(base)
-p7, e7, c7, d7, cov7 = fit(base + [0.5 * s * tau**2, 0.5 * c * tau**2])
-p9, e9, c9, d9, _ = fit(base + [0.5 * s * tau**2, 0.5 * c * tau**2, s * tau**3 / 6, c * tau**3 / 6])
+extra = [cf] if COLOUR else []
+p5, e5, c5, d5, _ = fit(base + extra)
+p7, e7, c7, d7, cov7 = fit(base + [0.5 * s * tau**2, 0.5 * c * tau**2] + extra)
+p9, e9, c9, d9, _ = fit(base + [0.5 * s * tau**2, 0.5 * c * tau**2, s * tau**3 / 6, c * tau**3 / 6] + extra)
 print(f"{len(w)} AF CCD observations; chi2/dof  5p {c5 / d5:.1f}   7p (acc) {c7 / d7:.1f}   9p (+jerk) {c9 / d9:.1f}")
+if COLOUR:
+    print(f"colour term (5p+C / 7p+C): dC = {p5[-1]:+.4f} ± {e5[-1]:.4f} / {p7[-1]:+.4f} ± {e7[-1]:.4f} um^-1")
 print(f"parallax (7p) {p7[2]:.3f} ± {e7[2]:.3f} mas")
 ap = p7[5:7]; eap = e7[5:7]
 print(f"photocentre acceleration (7p, errors scaled to chi2/dof): ({ap[0]:.3f} ± {eap[0]:.3f}, {ap[1]:.3f} ± {eap[1]:.3f}) mas/yr²"
