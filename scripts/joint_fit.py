@@ -28,6 +28,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("target"); ap.add_argument("tdir")
 ap.add_argument("--orb6"); ap.add_argument("--quad", action="store_true")
 ap.add_argument("--nboot", type=int, default=0)
+ap.add_argument("--powell", action="store_true", help="old optimiser (Powell, cold x0 profiling) for comparison")
+ap.add_argument("--noplot", action="store_true")
 ap.add_argument("--start", nargs=2, type=float, help="initial dra* ddec [mas]")
 ap.add_argument("--inject", nargs=6, metavar=("DRA", "DDEC", "MURA", "MUDEC", "F", "TRUTH_TDIR"),
                 help="add a synthetic companion drawn with the LSFs of TRUTH_TDIR (injection test)")
@@ -76,38 +78,75 @@ NW, NG = TAB.shape
 P = np.nan_to_num(P)
 
 
-def lut(T, u):
+TABF, DTABF = TAB.ravel(), DTAB.ravel()
+
+
+def lut(T, u, rows=None):
     """T[row, (u - GRID0)/GS] with linear interpolation; u has the window index as first axis."""
-    rows = np.arange(NW).reshape((NW,) + (1,) * (u.ndim - 1))
-    idx = (u - GRID[0]) / GS
-    i0 = np.clip(np.floor(idx).astype(int), 0, NG - 2)
-    fr = np.clip(idx - i0, 0, 1)
-    return T[rows, i0] * (1 - fr) + T[rows, i0 + 1] * fr
+    Tf = TABF if T is TAB else DTABF if T is DTAB else T.ravel()
+    if rows is None:
+        rows = np.arange(len(u))
+    off = (rows * NG).reshape((len(rows),) + (1,) * (u.ndim - 1))
+    idx = np.clip((u - GRID[0]) * (1 / GS), 0, NG - 1.000001)
+    i0 = idx.astype(np.intp)
+    fr = idx - i0
+    k = off + i0
+    a0 = Tf[k]
+    return a0 + (Tf[k + 1] - a0) * fr
 
 
-def window_chi2(wsep, f, K=31, ngn=8):
-    """Per-window chi2 with F (linear) and x0 profiled out: grid search for x0 spanning both possible
-    peak positions (primary at x0 or companion at x0+wsep), then vectorised Gauss-Newton."""
-    lo = np.minimum(PK, PK - wsep) - 40; hi = np.maximum(PK, PK - wsep) + 40
+def grid_x0(wsep, f, rows, K=31):
+    """Grid search for x0 spanning both possible peak positions (primary at x0 or companion at x0+wsep)."""
+    pk, ws = PK[rows], wsep[rows]
+    lo = np.minimum(pk, pk - ws) - 40; hi = np.maximum(pk, pk - ws) + 40
     x0c = lo[:, None] + (hi - lo)[:, None] * np.linspace(0, 1, K)[None, :]
-    u = X[:, None, :] - x0c[:, :, None]
-    M = (lut(TAB, u) + f * lut(TAB, u - wsep[:, None, None])) / (1 + f)
-    w2 = W2[:, None, :]; p = P[:, None, :]
+    u = X[rows][:, None, :] - x0c[:, :, None]
+    M = (lut(TAB, u, rows) + f * lut(TAB, u - ws[:, None, None], rows)) / (1 + f)
+    w2 = W2[rows][:, None, :]; p = P[rows][:, None, :]
     F = np.sum(M * p * w2, axis=2) / np.sum(M * M * w2, axis=2)
     c = np.sum((F[:, :, None] * M - p) ** 2 * w2, axis=2)
-    x0 = x0c[np.arange(NW), np.argmin(c, axis=1)]
-    for _ in range(ngn):
+    return x0c[np.arange(len(rows)), np.argmin(c, axis=1)]
+
+
+WARM = dict(x0=None, wsep=None, f=None)
+
+
+def window_model(wsep, f, K=31, ngn=8, warm=False):
+    """Per-window model with F (linear) and x0 profiled out. Cold: grid search + ngn Gauss-Newton steps.
+    Warm: start from the last x0 (re-grid only windows whose projected separation moved > 10 mas) and
+    iterate Gauss-Newton to convergence; much cheaper inside a least-squares iteration."""
+    allr = np.arange(NW)
+    if warm and WARM["x0"] is not None and abs(f - WARM["f"]) < 0.2:
+        x0 = WARM["x0"].copy()
+        moved = np.flatnonzero(np.abs(wsep - WARM["wsep"]) > 10)
+        if len(moved):
+            x0[moved] = grid_x0(wsep, f, moved, K)
+            ngn = max(ngn, 4)
+        else:
+            ngn = 6
+    else:
+        x0 = grid_x0(wsep, f, allr, K)
+    for it in range(ngn):
         u = X - x0[:, None]
         m = (lut(TAB, u) + f * lut(TAB, u - wsep[:, None])) / (1 + f)
         dm = (lut(DTAB, u) + f * lut(DTAB, u - wsep[:, None])) / (1 + f)
         F = np.sum(m * P * W2, axis=1) / np.sum(m * m * W2, axis=1)
         r = F[:, None] * m - P
         J = F[:, None] * dm
-        x0 = x0 + np.clip(np.sum(J * r * W2, axis=1) / np.sum(J * J * W2, axis=1), -20, 20)
+        step = np.clip(np.sum(J * r * W2, axis=1) / np.sum(J * J * W2, axis=1), -20, 20)
+        x0 = x0 + step
+        if warm and np.max(np.abs(step)) < 1e-3:
+            break
     u = X - x0[:, None]
     m = (lut(TAB, u) + f * lut(TAB, u - wsep[:, None])) / (1 + f)
     F = np.sum(m * P * W2, axis=1) / np.sum(m * m * W2, axis=1)
-    return np.sum((F[:, None] * m - P) ** 2 * W2, axis=1)
+    if warm:
+        WARM.update(x0=x0, wsep=wsep.copy(), f=f, F=F, u=u)
+    return F[:, None] * m - P
+
+
+def window_chi2(wsep, f, K=31, ngn=8, warm=False):
+    return np.sum(window_model(wsep, f, K, ngn, warm) ** 2 * W2, axis=1)
 
 
 def sepv(q):
@@ -119,6 +158,61 @@ def sepv(q):
 def chi2(q, wts=None):
     c = window_chi2(sepv(q), q[4])
     return float(np.sum(c if wts is None else wts * c))
+
+
+SQW = np.sqrt(W2)
+
+
+def fit_lm(q0, wts=None, fle1=False):
+    """Levenberg-Marquardt on the residual vector with x0, F profiled out (variable projection). The
+    Jacobian is analytic: model derivatives at fixed x0, F, projected orthogonal to each window's x0 and F
+    directions. f = exp(s) is unbounded; f > 1 is the same model with the components swapped, which
+    canonicalise() undoes. fle1: f = sigmoid(s) < 1 keeps the orientation (for the mirror solution)."""
+    sw = SQW if wts is None else SQW * np.sqrt(wts)[:, None]
+    WARM["x0"] = None
+    npq = len(q0)
+
+    def unpack(z):
+        return np.r_[z[:4], 1 / (1 + np.exp(-z[4])) if fle1 else np.exp(z[4]), z[5:]]
+
+    def res(z):
+        q = unpack(z)
+        return (window_model(sepv(q), q[4], warm=True) * sw).ravel()
+
+    def jac(z):
+        q = unpack(z); f = q[4]; wsep = sepv(q)
+        if WARM["x0"] is None or np.any(WARM["wsep"] != wsep) or WARM["f"] != f:
+            window_model(wsep, f, warm=True)
+        u, F = WARM["u"], WARM["F"][:, None]
+        l0, l1 = lut(TAB, u), lut(TAB, u - wsep[:, None])
+        d0, d1 = lut(DTAB, u), lut(DTAB, u - wsep[:, None])
+        m = (l0 + f * l1) / (1 + f)
+        dm_dw = -f * d1 / (1 + f)                    # d model / d wsep
+        dm_ds = (f * (1 - f) if fle1 else f) * (l1 - l0) / (1 + f) ** 2   # d model / d s
+        a_ = sw * m; b_ = sw * F * (d0 + f * d1) / (1 + f)   # window directions of F and x0
+        g = [S, C, S * TAU, C * TAU] + ([0.5 * S * TAU**2, 0.5 * C * TAU**2] if npq > 5 else [])
+        cols = [sw * F * dm_dw * gi[:, None] for gi in g]
+        cols.insert(4, sw * F * dm_ds)
+        Jm = np.stack(cols, axis=-1)                 # (NW, 18, npar)
+        G = np.stack([a_, b_], axis=-1)              # (NW, 18, 2)
+        GtG = np.einsum("wik,wil->wkl", G, G) + 1e-12 * np.eye(2)
+        GtJ = np.einsum("wik,wip->wkp", G, Jm)
+        Jm = Jm - np.einsum("wik,wkp->wip", G, np.linalg.solve(GtG, GtJ))
+        return Jm.reshape(-1, Jm.shape[-1])
+
+    f0 = min(max(q0[4], 0.02), 0.98)
+    z0 = np.r_[q0[:4], np.log(f0 / (1 - f0)) if fle1 else np.log(f0), q0[5:]]
+    r = least_squares(res, z0, jac=jac, method="lm", x_scale="jac", xtol=1e-6, ftol=1e-8, max_nfev=200)
+    q = unpack(r.x) if fle1 else canonicalise(unpack(r.x))
+    WARM["x0"] = None
+    r.x, r.fun, r.nfev_total = q, chi2(q, wts), r.nfev
+    return r
+
+
+def canonicalise(q):
+    if q[4] > 1:  # companion brighter than "primary": swap roles -> relative vector flips, f -> 1/f
+        q = np.r_[-q[:4], 1 / q[4], -q[5:]]
+    return q
 
 
 def fit_powell(q0, wts=None):
@@ -176,16 +270,23 @@ for b in base:
         for sgn in (1, -1):
             q0 = np.r_[sgn * np.asarray(b[:4]), fv]
             starts.append(np.r_[q0, [0, 0]] if a.quad else q0)
+fit = fit_powell if a.powell else fit_lm
 sols = []
 for q0 in starts:
-    r = fit_powell(q0)
+    if not a.powell and any(min(np.hypot(*(q0[:2] - z[1][:2])), 1e9) < 5 for z in sols):
+        continue  # seed already on a converged solution
+    r = fit(q0)
     sols.append((r.fun, r.x))
-    print(f"  start {np.round(q0[:2]).astype(int)} -> {np.round(r.x, 1)}  chi2 {r.fun:.0f}", flush=True)
+    print(f"  start {np.round(q0[:2]).astype(int)} -> {np.round(r.x, 1)}  chi2 {r.fun:.0f}  nfev {getattr(r, 'nfev_total', r.nfev)}", flush=True)
 sols.sort(key=lambda z: z[0])
 chi_b, q = sols[0]
 # best solution of the opposite orientation, for the A/B ambiguity
-opp = [z for z in sols if (z[1][0] * q[0] + z[1][1] * q[1]) < 0]
-chi_m = opp[0][0] if opp else np.nan
+if a.powell:
+    opp = [z for z in sols if (z[1][0] * q[0] + z[1][1] * q[1]) < 0]
+    chi_m = opp[0][0] if opp else np.nan
+else:  # best solution with the components' roles swapped: start from the mirror, keep f <= 1
+    rm = fit_lm(np.r_[-q[:4], min(q[4], 0.95), -q[5:]], fle1=True)
+    chi_m = rm.fun
 dof = P.size - npar - 2 * NW
 # numerical Hessian of chi2 -> covariance, scaled to chi2/dof
 h = np.array([1.0, 1.0, 0.5, 0.5, 0.01] + ([0.5, 0.5] if a.quad else []))
@@ -212,7 +313,7 @@ if a.nboot:
     rng = np.random.default_rng(1)
     for b in range(a.nboot):
         cnt = np.bincount(rng.integers(0, len(utid), len(utid)), minlength=len(utid))
-        boot.append(fit_powell(q.copy(), cnt[TID].astype(float)).x)
+        boot.append(fit(q.copy(), cnt[TID].astype(float)).x)
     boot = np.array(boot)
     eb = 1.4826 * np.median(np.abs(boot - np.median(boot, axis=0)), axis=0)
     print("  bootstrap (robust) errors: " + ", ".join(f"{n} {s_:.2f}" for n, s_ in zip(names, eb)))
@@ -249,27 +350,32 @@ if orb:
     print(f"ORB6 track (f={f_orb:.2f}): chi2 {chi_orb:.0f}  vs best fit {chi_b:.0f}  (d = {chi_orb - chi_b:.0f})")
 
 # --- plot: relative orbit on the sky
-fig, ax = plt.subplots(figsize=(6.5, 6.5))
-yy = np.linspace(2014.7, 2020.0, 50)
-tau = yy - TREF
-gx = q[0] + q[2] * tau + (0.5 * q[5] * tau**2 if a.quad else 0)
-gy = q[1] + q[3] * tau + (0.5 * q[6] * tau**2 if a.quad else 0)
-for sgn, lab in ((1, "Gaia epoch images 2014.7–2020"), (-1, "mirror (A/B swapped)")):
-    ax.plot(sgn * gx, sgn * gy, "C0-" if sgn > 0 else "C0:", lw=2 if sgn > 0 else 1, label=lab)
-ax.plot(q[0], q[1], "C0o")
-if len(boot):
-    ax.plot(boot[:, 0], boot[:, 1], "C0.", ms=2, alpha=0.5)
-if orb:
-    Y = np.linspace(1990, 2030, 400); X_, Y_ = orb(Y)
-    ax.plot(X_, Y_, "k-", lw=0.6, label="ORB6 orbit")
-    X2, Y2 = orb(yy); ax.plot(X2, Y2, "k-", lw=2.5, alpha=0.4, label="ORB6 during Gaia")
-    ax.plot(-X2, -Y2, "k:", lw=1)
-ax.plot(0, 0, "k*", ms=10)
-ax.set_aspect("equal"); ax.invert_xaxis()
-ax.set_xlabel("Δα* [mas]  (E left)"); ax.set_ylabel("Δδ [mas]")
-ax.legend(fontsize=8); ax.set_title(f"{out.name} {a.orb6 or ''}\nρ={rho:.1f}±{er:.1f} mas  PA={pa:.1f}±{epa:.1f}°  f={q[4]:.2f}", fontsize=9)
-fig.tight_layout(); fig.savefig(f"{out}_joint.png", dpi=110)
-print(f"wrote {out}_joint.png  ({time.time() - t0:.0f}s)")
+def plot():
+    fig, ax = plt.subplots(figsize=(6.5, 6.5))
+    yy = np.linspace(2014.7, 2020.0, 50)
+    tau = yy - TREF
+    gx = q[0] + q[2] * tau + (0.5 * q[5] * tau**2 if a.quad else 0)
+    gy = q[1] + q[3] * tau + (0.5 * q[6] * tau**2 if a.quad else 0)
+    for sgn, lab in ((1, "Gaia epoch images 2014.7–2020"), (-1, "mirror (A/B swapped)")):
+        ax.plot(sgn * gx, sgn * gy, "C0-" if sgn > 0 else "C0:", lw=2 if sgn > 0 else 1, label=lab)
+    ax.plot(q[0], q[1], "C0o")
+    if len(boot):
+        ax.plot(boot[:, 0], boot[:, 1], "C0.", ms=2, alpha=0.5)
+    if orb:
+        Y = np.linspace(1990, 2030, 400); X_, Y_ = orb(Y)
+        ax.plot(X_, Y_, "k-", lw=0.6, label="ORB6 orbit")
+        X2, Y2 = orb(yy); ax.plot(X2, Y2, "k-", lw=2.5, alpha=0.4, label="ORB6 during Gaia")
+        ax.plot(-X2, -Y2, "k:", lw=1)
+    ax.plot(0, 0, "k*", ms=10)
+    ax.set_aspect("equal"); ax.invert_xaxis()
+    ax.set_xlabel("Δα* [mas]  (E left)"); ax.set_ylabel("Δδ [mas]")
+    ax.legend(fontsize=8); ax.set_title(f"{out.name} {a.orb6 or ''}\nρ={rho:.1f}±{er:.1f} mas  PA={pa:.1f}±{epa:.1f}°  f={q[4]:.2f}", fontsize=9)
+    fig.tight_layout(); fig.savefig(f"{out}_joint.png", dpi=110)
+    print(f"wrote {out}_joint.png  ({time.time() - t0:.0f}s)")
+
+
+if not a.noplot:
+    plot()
 
 row = dict(target=out.name, orb6=a.orb6 or "", tref=TREF, n_win=len(wins), n_tr=len(utid), chi2_single=chi_single, chi2=chi_b,
            chi2_opp=chi_m, chi2_orb6track=chi_orb, dof=dof, rho=rho, e_rho=er, pa=pa, e_pa=epa)
