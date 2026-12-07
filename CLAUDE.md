@@ -147,6 +147,11 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
 - LM fit subtleties: warm-start x0 only from the best point so far (rejected trial steps trapped x0 and froze
   bootstraps); the reported chi2 is the per-window min of warm and cold (grid) profiling, as the cold profiler
   sometimes lands in a worse x0 minimum at high S/N.
+- G 11-13 (scripts/faint_sets.py, templates_bf_*): ~1 mag less contrast (f>=0.3 from 60 mas, f=0.1 from 90 mas
+  with rho biased low); faint nulls <= 0.64; red ORB6 pairs fine for P>30 yr, P<20 yr need Keplerian. Pooling
+  faint templates inflates the global noise model and hurts bright fits -> libraries per magnitude range.
+- ipd_gof_harmonic_amplitude of single stars depends on ecliptic latitude (median 0.41 at |beta|<10, 0.05 at
+  >60): never use a fixed hamp cut. lsf.py template dirs accept DZA parquet as well as csv.
 - Per-CCD time LSF corrections (LSF_TIME_PER_CCD=1): with LM neither help nor hurt (Powell-era 'overfitting' was
   the optimiser); off by default.
 - Keplerian: scripts/kepler_fit.py (images, optionally + photocentre, --joint), scripts/kepler_profile.py

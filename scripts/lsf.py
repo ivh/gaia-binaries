@@ -361,9 +361,14 @@ def group_transits(wins):
     return g
 
 
+def template_files(d):
+    """DataLink csv or DZA parquet files of a template directory."""
+    return sorted(list(Path(d).glob("*.csv")) + list(Path(d).glob("*.parquet")))
+
+
 def load_dir(d):
     wins = []
-    for fn in sorted(Path(d).glob("*.csv")):
+    for fn in template_files(d):
         wins += read_windows(fn)
     return wins
 
@@ -394,7 +399,7 @@ def cached_lsfs(tdir):
     global A_REL, B_WIN
     tdir = Path(tdir)
     cache = tdir.with_name(tdir.name + ("_lsf_v5.pkl" if TIME_PER_CCD else "_lsf.pkl"))
-    files = sorted(tdir.glob("*.csv"))
+    files = template_files(tdir)
     stamp = (len(files), max(f.stat().st_mtime for f in files), "v5-yearccd" if TIME_PER_CCD else "v4-colour")
     if cache.exists():
         d = pickle.loads(cache.read_bytes())

@@ -103,4 +103,71 @@ ax[0].set_ylim(0, YMAX); ax[0].set_xlabel("ORB6 $\\rho$ [mas]"); ax[0].set_ylabe
 ax[1].axhline(0, color="k", lw=0.6); ax[1].set_xlabel("ORB6 $\\rho$ [mas]"); ax[1].set_ylabel("$\\Delta\\rho/\\rho$ [%]")
 ax[1].set_ylim(-25, 10)
 fig.tight_layout(); fig.savefig(OUT / "calib_errors.png", dpi=150)
+
+# ---------------------------------------------------------------- 4. validation at G = 11-13
+def orb6_offsets(lin_dir, quad_dir, periods):
+    out = []
+    for fl in sorted(Path(lin_dir).glob("*_joint.ecsv")):
+        L, Q = Table.read(fl)[0], Table.read(Path(quad_dir) / fl.name)[0]
+        r = Q if (L["chi2"] - Q["chi2"]) / L["n_win"] > 0.5 else L
+        fit = np.array([r["dra*"], r["ddec"]]); o = np.array([r["orb_dra"], r["orb_ddec"]])
+        if np.hypot(*(fit + o)) < np.hypot(*(fit - o)):
+            o = -o
+        ro = np.hypot(*o)
+        out.append((periods[int(fl.name.split("_")[0])], (r["rho"] - ro) / ro, r["chi2_orb6track"] < r["chi2"],
+                    " ".join(r["orb6"].split())))
+    return out
+
+
+ef = Table.read(D / "faint_inject" / "eval.ecsv")
+fig, ax = plt.subplots(1, 2, figsize=(9, 3.4))
+for f in (0.1, 0.3, 0.6):
+    c = FCOL[f]
+    for tab, ls, mk, lab in ((e, "--", "o", "G 7.5–11"), (ef, "-", "s", "G 11–13")):
+        t_ = tab[tab["rho_t"] > 0]
+        ok = detected(t_["det"], t_["f"])
+        m = np.isclose(t_["f_t"], f)
+        frac = [np.mean(ok[m & (np.round(t_["rho_t"]) == r)]) for r in rhos]
+        ax[0].plot(rhos, frac, ls, marker=mk, ms=4, color=c, mfc="white" if ls == "--" else c,
+                   label=f"f = {f}, {lab}")
+ax[0].set_xticks(rhos); ax[0].set_ylim(-0.05, 1.05)
+ax[0].set_xlabel("injected $\\rho$ [mas]"); ax[0].set_ylabel("detected fraction"); ax[0].legend(fontsize=6.5, ncol=2, loc="lower right")
+cm = Table.read("data/calib_targets.ecsv"); fm = Table.read("data/faint_orb6.ecsv")
+bright = orb6_offsets(D / "calib_lm3_lin", D / "calib_lm3_quad", {int(a): float(b) for a, b in zip(cm["source_id"], cm["P"])})
+red = orb6_offsets(D / "faint_orb6_lin", D / "faint_orb6_quad", {int(a): float(b) for a, b in zip(fm["source_id"], fm["P"])})
+for rows, col, lab in ((bright, "C0", "ORB6 calibration ($G$ 6–9.4)"), (red, "C3", "red ORB6 pairs ($G$ 9–12.2)")):
+    for k, (P, d, trk, n) in enumerate(rows):
+        if n == "HU 1320":
+            continue
+        ax[1].plot(P, 100 * d, "o", ms=5, color=col, mfc=col if trk else "white", label=lab if k == 0 else None)
+ax[1].plot([], [], "o", color="0.5", mfc="0.5", label="ORB6 track fits better than our model")
+ax[1].plot([], [], "o", color="0.5", mfc="white", label="our model fits better")
+ax[1].set_xscale("log"); ax[1].axhline(0, color="k", lw=0.6); ax[1].axvline(20, color="0.6", ls=":", lw=1)
+ax[1].set_xticks([5, 10, 20, 50, 100], ["5", "10", "20", "50", "100"])
+ax[1].set_xlabel("ORB6 period [yr]"); ax[1].set_ylabel("$\\Delta\\rho/\\rho$ [%]"); ax[1].legend(fontsize=6.5, loc="lower right")
+fig.tight_layout(); fig.savefig(OUT / "faint_validation.png", dpi=150)
+
+# ---------------------------------------------------------------- 5. IPD harmonic amplitude vs ecliptic latitude
+from astropy.coordinates import SkyCoord
+import astropy.units as u
+from astropy.table import join
+smp = join(Table.read("data/sample_g13_1e-3.ecsv"), Table.read("data/sample_g13_1e-3.astro.ecsv"), keys="source_id")
+beta = np.abs(SkyCoord(np.asarray(smp["ra"]) * u.deg, np.asarray(smp["dec"]) * u.deg).barycentrictrueecliptic.lat.deg)
+single = np.ma.filled(smp["ruwe_as"], 9) < 1.2
+h = np.ma.filled(smp["hamp_as"], np.nan)
+edges = np.arange(0, 91, 10); mid = 0.5 * (edges[1:] + edges[:-1])
+med = [np.nanmedian(h[single & (beta >= a) & (beta < b)]) for a, b in zip(edges[:-1], edges[1:])]
+p10 = [np.nanpercentile(h[single & (beta >= a) & (beta < b)], 10) for a, b in zip(edges[:-1], edges[1:])]
+p90 = [np.nanpercentile(h[single & (beta >= a) & (beta < b)], 90) for a, b in zip(edges[:-1], edges[1:])]
+hc = Table.read("data/hamp_check.ecsv")
+fig, ax = plt.subplots(figsize=(4.4, 3.2))
+ax.fill_between(mid, p10, p90, color="0.85", label="single stars, 10–90 %")
+ax.plot(mid, med, "k-", lw=1.2, label="single stars, median")
+for cls, col, lab in (("nss_null", "0.35", "NSS-orbit nulls"), ("detected", "C3", "image detections")):
+    m = np.asarray(hc["cls"]) == cls
+    ax.plot(np.abs(hc["ecl_lat"][m]), hc["hamp"][m], "o", ms=4, color=col, label=lab)
+ax.set_yscale("log"); ax.set_xlim(0, 90)
+ax.set_xlabel("|ecliptic latitude| [deg]"); ax.set_ylabel("IPD harmonic amplitude $A_\\mathrm{h}$")
+ax.legend(fontsize=6.5, loc="lower left")
+fig.tight_layout(); fig.savefig(OUT / "hamp_beta.png", dpi=150)
 print("wrote", [p.name for p in OUT.glob("*.png")])

@@ -107,7 +107,9 @@ for j, i in enumerate(sub):
     a_au = (M1[i] * (1 + q) * P_yr**2) ** (1 / 3)
     rho = a_au * proj * plx[i]  # mas
     for k, (lo, hi, fmin) in windows.items():
-        ok = (rho >= lo) & (rho < hi) & (f >= fmin)
+        # G 11-13 injection grid: f >= 0.1 only from 90 mas, f >= 0.3 from 60 mas
+        fmin_ = fmin if g[i] < 11 else np.where(rho < 90, max(fmin, 0.3), fmin)
+        ok = (rho >= lo) & (rho < hi) & (f >= fmin_)
         if giant[i]:
             ok &= q > 0.97
         yields[k][j] = COMP_FREQ * ok.mean()

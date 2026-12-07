@@ -691,6 +691,55 @@ signal (Sect.~\ref{sec:pilot}), is described by an eccentric orbit ($e \approx 0
 Orbital elements from the images alone should therefore be quoted only with a profile over $P$
 (Sect.~\ref{sec:disc_photo}).
 
+\subsection{Fainter and redder targets}
+\label{sec:faint}
+
+All tests so far used stars with $G < 11$, but 79\,\% of the sample for a full run is fainter than $G = 11.5$
+(Sect.~\ref{sec:disc_outlook}). We therefore repeated the injection and null tests at $G = 11$--13 and added a
+calibration on red ORB6 pairs. From the two template fields we selected 64 single stars with $G = 11.0$--13.0
+($\mathrm{RUWE} < 1.15$, \texttt{ipd\_frac\_multi\_peak}\,=\,0, no NSS flag, not variable, no neighbour within
+3\arcsec{} brighter than $G + 4$, $0.5 < G_\mathrm{BP}-G_\mathrm{RP} < 1.5$) and pooled them with the bright
+library. Eight of them, spanning the magnitude and colour range, served as injection hosts and were left out of
+the library used for fitting. With the faint templates the noise model of Sect.~\ref{sec:lsf} rises from
+$A = 0.0125$, $B = 0.0055$ to $A = 0.020$, $B = 0.0078$: the faint templates leave larger relative residuals.
+
+The injection grid (Fig.~\ref{fig:faint}, left) shows that the method works at $G = 11$--13, with about one
+magnitude less contrast. Companions with $f \ge 0.3$ are found completely from 60\mas{} (at 40\mas{} for
+$f \ge 0.6$, and in five of eight cases for $f = 0.3$), with median $|\Delta\rho|$ of 0.5--2.5\mas. Companions
+with $f = 0.1$ are found from 90\mas{} on, but with $\rho$ biased low by a median of 5--13\mas, i.e.\ 7--14\,\%;
+companions with $f \le 0.05$ are not found. The nulls are quieter than at the bright end: 24 NSS-orbit stars with
+$G = 11.1$--13.0, expected separations of 2.7--11.7\mas{} and RUWE 3.3--13.1 give $\Delta\chi^2/N_\mathrm{win}
+\le 0.39$ (0.64 with acceleration; largest acceleration gain 0.24), and the uninjected hosts $\le 0.41$, because
+photon noise dominates at these magnitudes. A lower threshold would recover a few more injections at 25--40\mas,
+but the faint companions it adds are misplaced by 20--40\mas, so we keep the threshold of
+Sect.~\ref{sec:disc_nulls} and use the faint grid as the selection function at $G > 11$.
+
+For a real-pair test we selected ORB6 orbits with $V_1 = 10.5$--13.5, $\rho(2017.5) = 40$--200\mas, $P > 5$\,yr,
+grade $\le 3$ and measurements after 2015. Of 20, 15 have an unambiguous DR4 counterpart with $G < 13$. They are
+mostly M and K dwarfs ($G_\mathrm{BP}-G_\mathrm{RP} = 1.3$--3.1, combined $G = 9.2$--12.2), redder than any
+template, and many have short periods. All 15 are detected ($\Delta\chi^2/N_\mathrm{win} = 25$--430). The six
+with $P > 30$\,yr agree with ORB6 to $\Delta\rho/\rho = -1.2 \pm 1.3$\,\% (median offset 2.5\mas), as well as the
+bright calibration pairs (Fig.~\ref{fig:faint}, right). The nine with $P = 6$--20\,yr deviate by up to 14\,\%,
+but for six of them the published orbit, followed transit by transit, fits the images better than our
+acceleration model: the data are fine, the model is not. Below $P \approx 20$\,yr the Keplerian model of
+Sect.~\ref{sec:kepler} is needed, and such pairs are common among the nearby M dwarfs.
+
+Pooling the faint templates has a price for bright targets: with the pooled library the 13 bright calibration
+pairs give $\Delta\rho/\rho = -1.7 \pm 3.5$\,\% (against $-0.8 \pm 2.9$\,\%) and a median offset of 3.1\mas{}
+(2.4\mas), because the noise model is global. A full run should therefore use libraries and noise models
+per magnitude range.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/faint_validation.png}
+  \caption{Validation at the faint and red end. Left: detected fraction of injected companions for three flux
+  ratios, for the bright hosts of Sect.~\ref{sec:inject} (open, dashed) and for eight hosts with $G = 11$--13
+  (filled, solid). Right: relative separation error against ORB6 period for the bright calibration pairs (blue)
+  and the red ORB6 pairs (red; HU~1320 omitted). Filled symbols: the published orbit fits the epoch images
+  better than our linear or quadratic model. The dotted line marks $P = 20$\,yr.}
+  \label{fig:faint}
+\end{figure*}
+
 \subsection{Implementation}
 \label{sec:impl}
 
@@ -947,6 +996,24 @@ quantities are useful for ranking candidates. As a selection cut, however, their
 injections cannot test them, and they have been checked against detections only at $G < 10.5$. Our faintest
 companion ($f = 0.08$) has $A_\mathrm{h} = 0.34$ and an unshifted pseudocolour, so a catalogue cut would miss it.
 
+The harmonic amplitude also depends on where a star lies on the sky (Fig.~\ref{fig:hamp}). For single stars
+(RUWE\,$<$\,1.2) in the random sample the median $A_\mathrm{h}$ falls from 0.41 at $|\beta| < 10\degr$ to 0.05 at
+$|\beta| > 60\degr$, and near the ecliptic two thirds of all single stars exceed $A_\mathrm{h} = 0.3$. Near the
+ecliptic the scans cover a narrower range of position angles, so the $\cos 2\theta$ term of the IPD
+goodness-of-fit is poorly constrained and picks up any profile mismatch. Our detections still lie above the
+single-star distribution at every latitude, and the NSS nulls within it, but a fixed cut on $A_\mathrm{h}$ selects
+very different populations at different latitudes. A pre-selection must therefore be relative, e.g.\ to the
+median $A_\mathrm{h}$ of single stars at the same ecliptic latitude and magnitude.
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\columnwidth]{figs/hamp_beta.png}
+  \caption{IPD harmonic amplitude against ecliptic latitude. Grey band and line: 10--90 percentile range and median
+  for single stars (RUWE\,$<$\,1.2) of the 0.1\,\% random sample with $G < 13$. Dots: the image detections and the
+  NSS-orbit nulls of Sect.~\ref{sec:disc_nulls}.}
+  \label{fig:hamp}
+\end{figure}
+
 \begin{table}
   \caption{Stars with RUWE\,$>$\,1.4 in the 0.1\,\% random sample ($G < 13$), by IPD harmonic amplitude.}
   \label{tab:hamp}
@@ -1139,10 +1206,11 @@ companions with a frequency of 0.46 per primary, the log-normal period distribut
 orbits with random orientation and phase, and primary masses from $M_G$ on the main sequence (1.5\,M$_\odot$
 for giants, which make up 47\,\% of the sample and are counted only for $q > 0.97$). Applied to the
 6.7$\times10^6$ sample stars with $\varpi/\sigma_\varpi > 5$ and the completeness of
-Table~\ref{tab:inject} (40--60\mas{} for $f \ge 0.6$, 60--200\mas{} for $f \ge 0.1$), this gives
-$\approx 1.1\times10^5$ pairs: $1.1\times10^4$ at 40--60\mas, $5.9\times10^4$ at 60--120\mas{} and
-$4.2\times10^4$ at 120--200\mas, i.e.\ 1.7\,\% of all $G < 13$ stars, 92\,\% of them with dwarf primaries.
-About $7\times10^4$ lie below the 120\mas{} where the \gdr{} resolved pairs begin \citep{Dsilva2026}.
+Table~\ref{tab:inject} at $G < 11$ (40--60\mas{} for $f \ge 0.6$, 60--200\mas{} for $f \ge 0.1$) and of the
+faint grid at $G \ge 11$ ($f \ge 0.3$ from 60\mas, $f \ge 0.1$ from 90\mas; Sect.~\ref{sec:faint}), this gives
+$\approx 1.0\times10^5$ pairs: $1.1\times10^4$ at 40--60\mas, $4.8\times10^4$ at 60--120\mas{} and
+$4.2\times10^4$ at 120--200\mas, i.e.\ 1.5\,\% of all $G < 13$ stars, 92\,\% of them with dwarf primaries.
+About $6\times10^4$ lie below the 120\mas{} where the \gdr{} resolved pairs begin \citep{Dsilva2026}.
 The fraction of these pairs that have elevated RUWE is unknown; in the sample 20\,\% of all stars have
 RUWE\,$>$\,1.4, so a RUWE-selected run fits roughly ten stars per expected pair.
 
@@ -1156,15 +1224,16 @@ also makes bootstrap errors for every detection and a much larger injection grid
 subsample of $\sim$1\,\% of all $G < 13$ stars without any RUWE or amplitude cut ($7\times10^4$ sources,
 0.26\,TB) measures what the RUWE selection misses, in particular near-equal pairs (Sect.~\ref{sec:disc_stats}).
 
-\paragraph{Caveats.} The method has been validated at $G = 7.5$--11; 79\,\% of the RUWE- and
-amplitude-selected sample is fainter than $G = 11.5$. There the photon noise is higher, the background
-matters (Sect.~\ref{sec:errors}), and the harmonic amplitude is noisier: 26\,\% of the stars with
-RUWE\,$\le$\,1.4 have $A_\mathrm{h} > 0.3$. The template library, the noise model and the injection grid
-have to be extended to $G = 13$ before the full run. Stars with \texttt{ipd\_frac\_multi\_peak}\,$>$\,2
+\paragraph{Caveats.} At $G = 11$--13, where 79\,\% of the selected sample lies, the method works with about
+one magnitude less contrast, and faint companions ($f \approx 0.1$) come out at too small separations
+(Sect.~\ref{sec:faint}). The template libraries and noise models have to be split by magnitude, the background
+term added to the noise model, and the Keplerian model used for periods below $\sim$20\,yr. The harmonic
+amplitude depends on ecliptic latitude (Sect.~\ref{sec:disc_nulls}), so the amplitude cut in
+Table~\ref{tab:fullrun} has to be replaced by a relative one, which will change the numbers in that row. Stars with \texttt{ipd\_frac\_multi\_peak}\,$>$\,2
 ($3.5\times10^5$ with RUWE\,$>$\,1.4) are left out; most of them are presumably wider pairs whose double peak the IPD already sees.
 
 \paragraph{Expected results.} Beyond the catalogue of pairs itself ($10^4$--$10^5$, depending on how many
-of the $\approx 1.1\times10^5$ pairs within reach survive the pre-selection), a full run should give the
+of the $\approx 1.0\times10^5$ pairs within reach survive the pre-selection), a full run should give the
 following.
 
 \noindent\textit{Binary statistics} (Sect.~\ref{sec:disc_stats}):

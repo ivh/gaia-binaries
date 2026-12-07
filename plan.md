@@ -21,6 +21,17 @@ of caveats. DZA email sent 2026-12-06 (Sunday); wait for their answer before any
    4.6e5 sources; the limit is DZA volume. Threshold re-derived (>3, >5 if f<0.1); grid extended to f=0.03/0.05,
    rho=180 (inject_grid_lm3; lm3 = final fitter, all validation sets). Error floor corrected to 1.9 mas/axis. Remaining: G 11-13 validation; photocentre test for 929455872320756736;
    669956216039990656 (NSS null with faint 53-mas companion?);
+   hamp of SINGLE stars depends strongly on ecliptic latitude (scan-angle coverage): median 0.41 at |beta|<10,
+   0.05 at |beta|>60 (RUWE<1.2, 0.1 % sample); 65 % of single stars near the ecliptic have hamp>0.3. Pilot
+   detections vs NSS nulls still separate at matched |beta|, but the full-run cut must be relative, e.g. hamp /
+   median_single(|beta|, G). Paper Table 7/8 and Sect. 6.1 need this caveat.
+   Faint validation DONE 2026-12-07 (scripts/faint_sets.py; data/epoch_image/faint_*, templates_bf_{all,loo}):
+   G 11-13 injections (8 hosts): complete from 60 mas only for f>=0.3; f=0.1 from 90-130 mas with rho biased low
+   5-13 mas; f<=0.05 not recovered. Faint nulls: dchi2/win <= 0.64 (threshold 3 very safe; lowering it gains
+   only mislocated faint companions). 15 red ORB6 pairs (BP-RP 1.3-3.1, G 9-12.2): all detected; P>30 yr:
+   drho/rho -1.2 % +- 1.3 %; P<20 yr need Keplerian, ORB6 track fits images better than our model.
+   Pooled bright+faint library degrades bright calibration (-1.7 +- 3.5 % vs -0.8 +- 2.9 %; noise model A,B
+   global) -> use G-dependent libraries / noise model in the full run. Paper not yet updated with this.
    Still to do: (b) 1 % random control without RUWE/hamp cut (7e4 sources, 0.26 TB).
    (c) extend validation to G 11-13 (79 % of the selected sample is G>11.5). Note: DZA email may have quoted
    the old 1e5 / 0.4 TB estimate; real request is ~1.6 TB (+0.26 TB control).
