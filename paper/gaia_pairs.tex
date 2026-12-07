@@ -1092,9 +1092,17 @@ do not follow and that the scanning law turns into a dependence on scan angle. I
 pair with a projected separation of 20--30\mas{} at a position angle common to the field. It is the probable
 origin of the detection floor near 25\mas{} and of the fitted separations of the nulls ($\rho \le 23$\mas), and
 it implies that false pairs near the floor would be correlated within a field. Above $\sim$40\mas{} it is
-negligible (Sects.~\ref{sec:disc_nulls} and \ref{sec:inject}). Because single stars observed in the same visit
-share the change, it can in principle be calibrated with field stars (Sect.~\ref{sec:disc_outlook}). Per-CCD time
-corrections (Sect.~\ref{sec:lsf}) did not help, presumably because they are still binned in years.
+negligible (Sects.~\ref{sec:disc_nulls} and \ref{sec:inject}). Per-CCD time corrections (Sect.~\ref{sec:lsf}) did not help, presumably because they are still binned in years.
+
+Because single stars observed in the same visit share the change, it can be calibrated with field stars. We
+tested this with the injection hosts, which lie in the template fields: to each window we added the mean residual
+profile of the other templates of the same field, visit and field of view. For the bright hosts the uninjected
+fits become cleaner ($\Delta\chi^2/N_\mathrm{win} \le 0.39$ instead of 0.86, fitted $\rho \le 17$\mas{} instead of
+89\mas), and the median $|\Delta\rho|$ of companions at 25\mas{} drops from 2.4 to 0.6\mas; at $G = 11$--13 the
+accuracy at 40--60\mas{} improves from about 1.2 to 0.7\mas. The detection floor itself does not move (25\mas:
+10 instead of 9 of 18 bright and 2 of 24 faint injections found). Since the correction needs co-temporal field
+stars for every target and adds another empirical layer to the model, we do not use it in the standard fit, but
+as a check for candidates close to the floor, which should survive it.
 
 \subsection{Uncertainties and noise model}
 \label{sec:disc_errors}
@@ -1262,7 +1270,8 @@ term added to the noise model, and the Keplerian model used for periods below $\
 amplitude depends on ecliptic latitude (Sect.~\ref{sec:disc_nulls}), so the amplitude cut in
 Table~\ref{tab:fullrun} has to be replaced by a relative one, which will change the numbers in that row.
 Visit-to-visit changes of the image width set the detection floor near 25\mas{} and are common to a field
-(Sect.~\ref{sec:disc_scanlaw}); detections close to the floor need a field-level check. Stars with \texttt{ipd\_frac\_multi\_peak}\,$>$\,2
+(Sect.~\ref{sec:disc_scanlaw}); detections close to the floor need a check with the per-visit correction
+derived from field stars. Stars with \texttt{ipd\_frac\_multi\_peak}\,$>$\,2
 ($3.5\times10^5$ with RUWE\,$>$\,1.4) are left out; most of them are presumably wider pairs whose double peak the IPD already sees.
 
 \paragraph{Expected results.} Beyond the catalogue of pairs itself ($10^4$--$10^5$, depending on how many

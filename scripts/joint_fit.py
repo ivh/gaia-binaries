@@ -30,6 +30,8 @@ ap.add_argument("--orb6"); ap.add_argument("--quad", action="store_true")
 ap.add_argument("--nboot", type=int, default=0)
 ap.add_argument("--powell", action="store_true", help="old optimiser (Powell, cold x0 profiling) for comparison")
 ap.add_argument("--noplot", action="store_true")
+ap.add_argument("--visitcorr", help="npz from visit_corr.py: add the leave-one-out per-visit residual profile of "
+                "co-temporal field stars to each window's LSF (experimental)")
 ap.add_argument("--start", nargs=2, type=float, help="initial dra* ddec [mas]")
 ap.add_argument("--inject", nargs=6, metavar=("DRA", "DDEC", "MURA", "MUDEC", "F", "TRUTH_TDIR"),
                 help="add a synthetic companion drawn with the LSFs of TRUTH_TDIR (injection test)")
@@ -67,6 +69,33 @@ TREF = 2017.5 if a.inject else float(np.mean([w["year"] for w in wins]))
 GS = 0.5
 GRID = np.arange(-650, 650 + GS, GS)
 TAB = np.array([L.get_lsf(lsfs, w)(GRID) for w in wins])
+if a.visitcorr:
+    import visit_corr as VC
+    vc = np.load(a.visitcorr)
+    pos = {}
+    for f_ in ("data/a1223_templates.ecsv", "data/a2700_templates.ecsv", "data/faint_templates.ecsv"):
+        tt = Table.read(f_)
+        pos.update({int(s_): (float(r_), float(d_)) for s_, r_, d_ in zip(tt["source_id"], tt["ra"], tt["dec"])})
+    cell_sum, cell_cnt, own = {}, {}, {}
+    for k, sm, ct in zip(vc["keys"], vc["sums"], vc["cnts"]):
+        fld, v, fv, src = k.split("|")
+        key = (fld, int(v), int(fv))
+        cell_sum[key] = cell_sum.get(key, 0) + sm; cell_cnt[key] = cell_cnt.get(key, 0) + ct
+        own[key + (int(src),)] = (sm, ct)
+    nfix = 0
+    for i, w in enumerate(wins):
+        fld = VC.field_of(w["src"], pos)
+        v = int(np.searchsorted(vc[f"edges_{fld}"], w["year"], side="right") - 1)
+        key = (fld, v, w["fov"])
+        if key not in cell_sum:
+            continue
+        sm_o, ct_o = own.get(key + (w["src"],), (0, 0))
+        ct = cell_cnt[key] - ct_o
+        if np.min(ct) < 20:
+            continue
+        TAB[i] += np.interp(GRID, vc["grid"], (cell_sum[key] - sm_o) / np.maximum(ct, 1), left=0, right=0)
+        nfix += 1
+    print(f"visit correction applied to {nfix} of {len(wins)} windows")
 DTAB = np.gradient(TAB, GS, axis=1)
 X = np.array([w["x"] for w in wins])
 P = np.array([w["p"] for w in wins])
