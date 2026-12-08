@@ -731,8 +731,12 @@ but departs from it by up to 45\mas.
 
 Pooling the faint templates has a price for bright targets: with the pooled library the 13 bright calibration
 pairs give $\Delta\rho/\rho = -1.7 \pm 3.5$\,\% (against $-0.8 \pm 2.9$\,\%) and a median offset of 3.1\mas{}
-(2.4\mas), because the noise model is global. A full run should therefore use libraries and noise models
-per magnitude range.
+(2.4\mas), because the noise model is global. We therefore split the library at $G = 11$: bright targets are
+fitted with the bright templates only, faint ones with the 64 faint templates and their own noise model. For the
+faint hosts this reduces the bias of $f = 0.1$ companions from 6--14\mas{} to 2--5\mas{} at 90--130\mas{} and
+leaves the completeness and the nulls unchanged within the statistics of eight hosts; the red ORB6 pairs give
+the same accuracy as before. Since the remaining bias is small, we do not add a background term to the noise
+model.
 
 \begin{figure*}
   \centering
@@ -1016,8 +1020,10 @@ $|\beta| > 60\degr$, and near the ecliptic two thirds of all single stars exceed
 ecliptic the scans cover a narrower range of position angles, so the $\cos 2\theta$ term of the IPD
 goodness-of-fit is poorly constrained and picks up any profile mismatch. Our detections still lie above the
 single-star distribution at every latitude, and the NSS nulls within it, but a fixed cut on $A_\mathrm{h}$ selects
-very different populations at different latitudes. A pre-selection must therefore be relative, e.g.\ to the
-median $A_\mathrm{h}$ of single stars at the same ecliptic latitude and magnitude.
+very different populations at different latitudes. A pre-selection must therefore be relative. We require
+$A_\mathrm{h}$ to exceed the 90th percentile of single stars in the same bin of ecliptic latitude and magnitude
+(6 latitude $\times$ 3 magnitude bins from the random sample), which by construction passes 10\,\% of single stars
+everywhere. It keeps 13 of our 14 detections, two of the 24 NSS nulls and none of the RUWE\,$\approx$\,1 nulls.
 
 \begin{figure}
   \centering
@@ -1213,7 +1219,10 @@ We estimated the size of a full search from a 0.1\,\% random sample of \texttt{g
 RUWE, \texttt{ipd\_frac\_multi\_peak} and the IPD harmonic amplitude taken from \texttt{all\_source\_astrometry}
 because \texttt{gaia\_source} leaves them empty for NSS solutions (18\,\% of these stars). Table~\ref{tab:fullrun}
 gives the counts scaled to the full sky with the DZA traffic (3.5\,MB per source) and the CPU time of the
-joint fit (5\,s per source on one core).
+joint fit (10\,s per source on one core for the linear and the quadratic model). The final target list
+comes from a full query of \texttt{all\_source\_astrometry}: $1.07\times10^6$ stars with $G < 13$,
+RUWE\,$>$\,1.4 and \texttt{ipd\_frac\_multi\_peak}\,$\le$\,2, of which $3.54\times10^5$ pass the relative
+amplitude cut of Sect.~\ref{sec:disc_nulls}, spread over 1788 tiles of the DZA mirror.
 
 \begin{table}
   \caption{Size of a full run at $G < 13$, from a 0.1\,\% random sample (7287 stars), scaled to the sky.}
@@ -1224,19 +1233,20 @@ joint fit (5\,s per source on one core).
   Selection & $N$ & DZA & Fit \\
             &     & [TB] & [core-d] \\
   \hline
-  all $G < 13$                                  & $7.3\times10^6$ & 25.5 & 420 \\
+  all $G < 13$                                  & $7.3\times10^6$ & 25.5 & 840 \\
   \quad of which NSS flag                       & $1.8\times10^6$ &      &      \\
-  RUWE$>$1.4                          & $1.1\times10^6$ & 3.8  & 63 \\
-  \quad without NSS                             & $2.9\times10^5$ & 1.0  & 17 \\
-  RUWE$>$2                            & $6.6\times10^5$ & 2.3  & 38 \\
-  RUWE$>$3                            & $3.7\times10^5$ & 1.3  & 21 \\
-  RUWE$>$1.4, $A_\mathrm{h}>0.3$      & $4.6\times10^5$ & 1.6  & 27 \\
-  RUWE$>$1.4, $\varpi > 5$\mas        & $6.3\times10^4$ & 0.2  & 3.6 \\
+  RUWE$>$1.4                          & $1.1\times10^6$ & 3.8  & 126 \\
+  \quad without NSS                             & $2.9\times10^5$ & 1.0  & 34 \\
+  RUWE$>$2                            & $6.6\times10^5$ & 2.3  & 76 \\
+  RUWE$>$3                            & $3.7\times10^5$ & 1.3  & 42 \\
+  RUWE$>$1.4, $A_\mathrm{h} > A_{90}$ & $3.5\times10^5$ & 1.2  & 41 \\
+  RUWE$>$1.4, $\varpi > 5$\mas        & $6.3\times10^4$ & 0.2  & 7 \\
   \hline
   \end{tabular}
   \tablefoot{RUWE, mp (\texttt{ipd\_frac\_multi\_peak}) and $A_\mathrm{h}$
-  (\texttt{ipd\_gof\_harmonic\_amplitude}) from \texttt{all\_source\_astrometry}; all rows below the first two require mp\,$\le$\,2. Poisson errors on $N$ are
-  $\lesssim$\,5\,\% except for the last row (13\,\%). 3.5\,MB and 5\,s per source.}
+  (\texttt{ipd\_gof\_harmonic\_amplitude}) from \texttt{all\_source\_astrometry}; all rows below the first two require mp\,$\le$\,2. $A_{90}$: 90th percentile of single stars at the same ecliptic latitude and $G$
+  (Sect.~\ref{sec:disc_nulls}); this row is from the full query, the others are scaled from the sample (Poisson
+  errors $\lesssim$\,5\,\%, 13\,\% for the last row). 3.5\,MB and 10\,s per source (linear and quadratic fit).}
 \end{table}
 
 \paragraph{Expected yield.} A simple population model gives the number of pairs within reach. We draw
@@ -1253,10 +1263,9 @@ About $6\times10^4$ lie below the 120\mas{} where the \gdr{} resolved pairs begi
 The fraction of these pairs that have elevated RUWE is unknown; in the sample 20\,\% of all stars have
 RUWE\,$>$\,1.4, so a RUWE-selected run fits roughly ten stars per expected pair.
 
-\paragraph{Cost.} With the Levenberg--Marquardt fit (5\,s per source) the CPU time is no longer a limitation:
-the $4.6\times10^5$ sources with an elevated harmonic amplitude take about 27 core-days, i.e.\ under a week on a
-laptop, and even all $7.3\times10^6$ stars with $G < 13$ would take under three days on a 170-core server. The
-limitation is the data volume. The RUWE- and amplitude-selected samples need 1--2\,TB (two weeks at one
+\paragraph{Cost.} With the Levenberg--Marquardt fit (10\,s per source for both models) the CPU time is no
+longer a limitation: the $3.5\times10^5$ targets take about 41 core-days, i.e.\ about a week on a laptop or a few
+hours on a 170-core server. The limitation is the data volume. The targets need 1.2\,TB (two weeks at one
 connection), while all $G < 13$ stars would need 25\,TB, too much for a volunteer mirror. A screening stage in
 front of the joint fit, which we had planned when a fit took 45\,s, is therefore unnecessary; the cheap fit
 also makes bootstrap errors for every detection and a much larger injection grid affordable. A random
@@ -1265,10 +1274,10 @@ subsample of $\sim$1\,\% of all $G < 13$ stars without any RUWE or amplitude cut
 
 \paragraph{Caveats.} At $G = 11$--13, where 79\,\% of the selected sample lies, the method works with about
 one magnitude less contrast, and faint companions ($f \approx 0.1$) come out at too small separations
-(Sect.~\ref{sec:faint}). The template libraries and noise models have to be split by magnitude, the background
-term added to the noise model, and the Keplerian model used for periods below $\sim$20\,yr. The harmonic
-amplitude depends on ecliptic latitude (Sect.~\ref{sec:disc_nulls}), so the amplitude cut in
-Table~\ref{tab:fullrun} has to be replaced by a relative one, which will change the numbers in that row.
+(Sect.~\ref{sec:faint}), although with separate faint templates the bias is only 2--5\mas. For periods below
+$\sim$20\,yr the Keplerian model is needed, and its search still fails for some pairs. The relative amplitude
+cut has the same single-star pass rate at all latitudes, but whether real pairs pass it equally well near the
+ecliptic, where single stars scatter more, only the random control can tell.
 Visit-to-visit changes of the image width set the detection floor near 25\mas{} and are common to a field
 (Sect.~\ref{sec:disc_scanlaw}); detections close to the floor need a check with the per-visit correction
 derived from field stars. Stars with \texttt{ipd\_frac\_multi\_peak}\,$>$\,2

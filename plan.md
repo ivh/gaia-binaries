@@ -40,7 +40,13 @@ of caveats. DZA email sent 2026-12-06 (Sunday); wait for their answer before any
    only as a check for candidates near the floor (decided 2026-12-07). Keplerian on 9 short-period red ORB6 pairs: 6/9 ok,
    HDS 184 + YMG 3 search failures (kepler_fit still Powell), JNN 57 off ORB6. 929455872320756736 photocentre
    test inconclusive (direction ok, q>=0.42, but ~3 sigma vs image curvature).
-   Still to do: (b) 1 % random control without RUWE/hamp cut (7e4 sources, 0.26 TB).
+   2026-12-07 full run READY (waiting for DZA): data/targets/targets.ecsv = 3.54e5 sources (G<13, RUWE>1.4, mp<=2,
+   hamp > p90 of single stars per (|beta|, G), data/hamp_ref.ecsv), 1788 tiles, 1.24 TB; control
+   data/targets/control_1pc.ecsv = 72922 sources (0.26 TB). Run: DZA_MAX_MBPS=5 uv run scripts/full_run.py fetch
+   data/targets/targets.ecsv data/fullrun ; uv run scripts/full_run.py fit ... -j 6 --delete-images.
+   Libraries: G<11 templates_all, G>=11 templates_faint_all (split adopted: faint f=0.1 bias 6-14 -> 2-5 mas;
+   no background term). ~10 s/source (lin+quad) -> 41 core-days.
+   Old: (b) 1 % random control without RUWE/hamp cut (7e4 sources, 0.26 TB).
    (c) extend validation to G 11-13 (79 % of the selected sample is G>11.5). Note: DZA email may have quoted
    the old 1e5 / 0.4 TB estimate; real request is ~1.6 TB (+0.26 TB control).
 3. Larger template library (a few hundred single stars over many fields, matched in G/colour to targets):

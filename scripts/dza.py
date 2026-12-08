@@ -14,6 +14,7 @@ import bisect
 import csv
 import io
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -28,6 +29,20 @@ BASE = "https://xrootd01.desrc.tudastro.de:1095/data-gaia"
 ROOT = Path(__file__).resolve().parent.parent / "data" / "dza"
 ROOT.mkdir(parents=True, exist_ok=True)
 S = requests.Session()
+# politeness towards a volunteer mirror: optional cap on the average transfer rate (MB/s)
+MAX_MBPS = float(os.environ.get("DZA_MAX_MBPS", "0"))
+_RATE = {"t0": None, "bytes": 0}
+
+
+def _throttle(nbytes):
+    if MAX_MBPS <= 0:
+        return
+    if _RATE["t0"] is None:
+        _RATE["t0"] = time.time()
+    _RATE["bytes"] += nbytes
+    ahead = _RATE["bytes"] / (MAX_MBPS * 1e6) - (time.time() - _RATE["t0"])
+    if ahead > 0:
+        time.sleep(ahead)
 
 
 def get(url, a, n, tries=8):
@@ -37,6 +52,7 @@ def get(url, a, n, tries=8):
             r.raise_for_status()
             if len(r.content) != n:
                 raise IOError(f"short read {len(r.content)} of {n}")
+            _throttle(n)
             return r.content
         except Exception as e:  # noqa: BLE001
             if k == tries - 1:

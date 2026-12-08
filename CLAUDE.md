@@ -153,6 +153,9 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
 - CTI is measurable in template residuals (asymmetry vs source_dist_to_last_ci, 0.04 % of flux) but harmless;
   the real floor (~25 mas) comes from field-coherent visit-to-visit LSF width changes (scripts/cti_test.py).
   `dza.py ... --cols a,b,c` gives page-level reads for EpochAstrometry (~2.5 MB/source instead of 130 MB).
+- Full run: scripts/target_list.py (query/control/build; ESA async is fast again, ARI only sync fallback;
+  in_gaia_source is boolean at ESA), scripts/full_run.py (fetch per tile with DZA_MAX_MBPS cap + circuit breaker,
+  fit with library by G: <11 templates_all, >=11 templates_faint_all). Relative hamp cut: scripts/hamp_ref.py.
 - ipd_gof_harmonic_amplitude of single stars depends on ecliptic latitude (median 0.41 at |beta|<10, 0.05 at
   >60): never use a fixed hamp cut. lsf.py template dirs accept DZA parquet as well as csv.
 - Per-CCD time LSF corrections (LSF_TIME_PER_CCD=1): with LM neither help nor hurt (Powell-era 'overfitting' was
