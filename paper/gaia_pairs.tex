@@ -34,7 +34,9 @@ separations of 50--200\mas, i.e.\ below the on-ground double-image resolution
 limit of $\sim$0.12\arcsec\ and below the width of the along-scan line spread function (LSF; full width at half maximum, FWHM, $\approx$\,110\mas). A joint
 pixel-level fit with an empirical, gate-, time- and colour-corrected LSF reproduces 13 of 14
 orbits from the Sixth Catalog of Orbits of Visual Binary Stars (ORB6) to a median 2.4\mas{} in relative position
-($\Delta\rho/\rho = -0.8 \pm 2.9$\,\%); the images disfavour the fourteenth orbit.}
+($\Delta\rho/\rho = -0.8 \pm 2.9$\,\%); the images disfavour the fourteenth orbit. Framing: per-transit
+relative astrometry of sub-resolution pairs from public DR4 data, years before DR5 releases the LSF; first
+real-data counterpart of the simulations of Shahaf et al.\ (2026).}
 }
 
 \keywords{binaries: visual -- astrometry -- methods: data analysis -- techniques: high angular resolution}
@@ -92,8 +94,8 @@ give $\rho$, the position angle (PA) or $f$.
 \gdr{} is the first release to publish the epoch images themselves, i.e.\ the window samples of every
 astrometric-field (AF) charge-coupled device (CCD) transit \citep{GaiaBrown2026}. \citet{Hernandez2026} name double stars with separations
 below $\sim$0.5\arcsec{} as a main application and describe the image-level analysis as a substantial
-effort. The difficulty is the LSF. The calibrated LSF and point spread function (PSF) models used in the processing are not
-part of DR4, and the per-source profile must be known to a fraction of a percent to measure a broadening
+effort. The difficulty is the LSF. The calibrated LSF and point spread function (PSF) models used in the processing
+\citep{Rowell2026} are not part of DR4 and will only be published with DR5 \citep{GaiaBrown2026}, and the per-source profile must be known to a fraction of a percent to measure a broadening
 of that size. \citet{Harrison2026} combine the AF windows of $\sim$7 million $G \lesssim 13$ sources, after
 subtraction of the PSF model of the \gaia{} Data Processing and Analysis Consortium (DPAC), into residual images with $\sim$0.1\arcsec{} resolution within 0.5\arcsec{} of the
 source. They show that WDS binaries with orbits predicting 0.03--0.3\arcsec{} appear in these images, and they
@@ -101,15 +103,31 @@ identify a population of near-resolution binaries with a classifier. They do not
 or orbits, and they point out that the per-transit data could recover orbital parameters directly. The DPAC
 source-environment analysis \citep{Harrison2026sea} also stacks the windows into images and fits two-source
 models, but it searches for fainter and wider companions; its injection tests recover none close to the
-primary, and it does not model relative motion. DPAC
-has announced a dedicated paper on the identification and resolution of close source pairs for a later
-release.
+primary, and it does not model relative motion. Both groups list the next steps among the plans for DR5: an
+analysis of the per-transit data and a catalogue of nearly resolved binaries \citep{Harrison2026}, and an
+image-subtraction version of the source-environment analysis that is more sensitive to companions at small
+separations \citep{Harrison2026sea}. DPAC has also announced a dedicated paper on the identification and
+resolution of close source pairs in the image processing. DR5 itself is expected not before the end of 2030
+\citep{GaiaBrown2026}.
+
+\citet{Shahaf2026} developed a method with the same aim before the release. They model the windows of a
+source as a scene of moving point sources. Each window is first fitted with a few point sources, the resulting AL
+positions are triangulated across scan angles to find candidate companions, and a joint forward model of all
+windows then gives positions, flux ratios, relative proper motions and parallax differences. Their tests use simulated
+one-dimensional windows with an LSF that is known exactly (a Gaussian or a digitised \gaia{} LSF) and white noise.
+In these tests they reach a precision of $\sim$0.1\mas{} in separation for a companion at 75\mas{} with $f = 0.2$, and
+a contrast of $\sim$5\,mag at 50--150\mas. They show that small errors in the colour of the LSF bias positions
+by tens of milliarcseconds at $G = 14$. They have not yet applied the method to real windows, noting that
+this requires the calibrated LSF. \citet{Penoyre2026} give the analytic position and resolvability of
+blended sources with an elongated Gaussian PSF.
 
 Here we fit the epoch images transit by transit and pixel by pixel. We build an empirical LSF library from
 single stars in the public windows, with corrections for gate, epoch and colour, and fit all windows of a
 source jointly with a pair model in which the relative position of the components evolves with time. This gives
 $\rho$, PA, $f$ and the relative motion for pairs of 40--200\mas, below both the \gdr{} resolved-pair limit
-and the LSF width. We describe the data (Sect.~\ref{sec:data}) and the final method (Sect.~\ref{sec:method}); how the
+and the LSF width. The method needs nothing beyond the public DR4 data, so it gives now the kind of result that
+DPAC envisages for DR5. Unlike the simulations of \citet{Shahaf2026}, it is tested on real windows, with all their
+LSF systematics. We describe the data (Sect.~\ref{sec:data}) and the final method (Sect.~\ref{sec:method}); how the
 method was developed, including the approaches that failed, is told in Appendix~\ref{app:history}. We validate it on ORB6 orbits, on
 injected companions and on high-RUWE null samples, apply it blind to a pilot sample, and test the pilot pairs
 against their photocentre motion in the \gdr{} epoch astrometry (Sects.~\ref{sec:results} and
@@ -722,7 +740,9 @@ hosts per cell give only coarse fractions.
 
 The pilot pairs have projected separations of 4--12\,au and should therefore have orbital periods of a few
 decades or less. Such systems should also show photocentre motion in the \gdr{} epoch astrometry, even
-though none of them has an NSS solution. This provides an independent test. The epoch images constrain the
+though none of them has an NSS solution. This provides an independent test. A similar consistency argument
+validates DR3 acceleration solutions with resolved WDS companions: for 77\,\% of the plausible systems the
+acceleration points within 45\degr{} of the companion axis \citep{AnBrandt2026}. The epoch images constrain the
 relative orbit through the width and asymmetry of the profile; the epoch astrometry measures where the
 centroid of the light lies. If the barycentre moves uniformly, the photocentre follows
 \begin{equation}
@@ -978,6 +998,25 @@ term beyond a constant $\sigma_0$; at $G = 11$--13 the small remaining bias of f
 (Sect.~\ref{sec:faint}) shows that this is adequate. The sample values are in electrons (Sect.~\ref{sec:signal}), so the photon-noise term is on the
 right scale.
 
+\subsection{Real windows versus simulations}
+\label{sec:disc_sim}
+
+\citet{Shahaf2026} forecast from simulations a precision of $\sim$0.1\mas{} in separation and a contrast of
+$\sim$5\,mag ($f \approx 0.01$) at 50--150\mas, for one-dimensional windows of $G = 14$--18 stars (the precision for
+$G = 16$), an exactly known LSF and white noise. On real windows, with an LSF we have to calibrate ourselves, we reach 2.4\mas{} against
+ORB6 and an error floor of 1.9\mas{} per coordinate (Sect.~\ref{sec:errors}). We are complete only for
+$f \ge 0.1$ from 60\mas, and find $f = 0.03$ only at 180\mas{} (Sect.~\ref{sec:inject}), although our targets are brighter.
+The gap of more than an order of magnitude is the cost of an LSF known to a few $10^{-3}$ of the flux rather
+than exactly. It also comes from errors that are correlated between windows: the visit-to-visit width changes of
+Sect.~\ref{sec:disc_scanlaw}, which the scanning law turns into a spurious pair at 20--30\mas, and the gate and
+colour dependence of the LSF (Sect.~\ref{sec:lsf}). Their simulations point to the same weak spot as our
+data. An LSF that is too narrow in colour by 0.01\,$\mu$m$^{-1}$ produces false companions, and a colour error of
+0.007\,$\mu$m$^{-1}$ biases positions at $G = 14$ by 21--26\mas. Our colour term mainly removes such spurious
+signals in red targets (Sect.~\ref{sec:lsf}). Their forecast is therefore the limit for a perfect LSF; how closely the calibrated models of DR5
+will approach it remains to be seen. The two methods are complementary. Theirs handles several
+sources per window and the one-dimensional windows of fainter stars. Ours is calibrated on known orbits and uses
+the two-dimensional windows of stars with $G < 13$.
+
 \subsection{Model limitations: fast orbital motion}
 \label{sec:disc_model}
 
@@ -1171,6 +1210,11 @@ following.
 \item an empirical AF LSF library with gate, time and colour terms, the only route to this science until
   DR5 releases the LSF models, and its extension to the AL-only windows at $G = 13$--16.
 \end{itemize}
+
+All of this uses public DR4 data only. The relative astrometry of pairs below 120\mas{} and their orbits from per-transit
+data, which DPAC lists among the possibilities for DR5 \citep{Harrison2026}, thus become available about
+four years earlier, with DR4's 66-month baseline. When DR5 arrives, the same fits on 10.5 years with the DPAC LSF will
+extend the arcs and test our empirical calibration.
 
 The binary-statistics results depend on the open points listed under Caveats; the catalogue diagnostics and the
 relative astrometry of known pairs do not.

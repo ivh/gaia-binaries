@@ -16,6 +16,12 @@ HOW (short)
 - Detection: delta chi2 per window > 3 (> 5 if f < 0.1), set by 24 high-RUWE NSS-orbit stars that
   wobble but cannot be resolved.
 
+CONTEXT
+- DPAC releases the LSF/PSF models only with DR5 (not before end 2030) and lists per-transit fits of
+  nearly-resolved pairs among its DR5 possibilities; this does it now with public DR4 data.
+- Closest work: Shahaf, Hogg, El-Badry et al. 2026 (arXiv 2611.21510), same aim, simulations with a known
+  LSF only (0.1 mas forecast); here: real windows, empirical LSF, ORB6-calibrated (2.4 mas).
+
 VALIDATION
 - 14 ORB6 orbits with speckle data after 2018 (rho 69-193 mas, G 6-9.4): 13 agree, median offset 2.4 mas,
   drho/rho = -0.8 +- 2.9 %, PA rms 1.6 deg. HU 1320 does not: its ORB6 track is worse than our fit by
