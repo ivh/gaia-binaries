@@ -13,6 +13,7 @@ to retry). With --follow, fit keeps polling for newly fetched tiles until every 
 """
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -29,6 +30,8 @@ LIBRARIES = [(11.0, "data/epoch_image/templates_all"), (99.0, "data/epoch_image/
 # one BLAS thread per fit, otherwise -j N processes oversubscribe the cores
 # seconds of quiet between tiles, on top of the DZA_MAX_MBPS cap
 PAUSE = float(os.environ.get("DZA_PAUSE", "5"))
+# the scheduler piled most fits onto one socket (same fit 9.6 s vs 16.2 s): alternate them over the NUMA nodes
+NODES = len(list(Path("/sys/devices/system/node").glob("node[0-9]*"))) if shutil.which("numactl") else 0
 THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
 
 
@@ -90,8 +93,8 @@ def fit(a):
     tiles = by_tile(Table.read(a.list))
     env = os.environ | {v: os.environ.get(v, "1") for v in THREAD_VARS}
 
-    def run(job):
-        sid, g, img, model, out = job
+    def run(kjob):
+        k, (sid, g, img, model, out) = kjob
         out.parent.mkdir(parents=True, exist_ok=True)
         link = out.parent / img.name
         if not link.exists():
@@ -99,6 +102,8 @@ def fit(a):
         cmd = ["nice", "-n", "10", "uv", "run", str(Path(__file__).parent / "joint_fit.py"), str(link), library(g), "--noplot"]
         if model == "quad":
             cmd.append("--quad")
+        if NODES > 1:
+            cmd = ["numactl", f"--cpunodebind={k % NODES}", f"--membind={k % NODES}"] + cmd
         with open(out.parent / f"{sid}.log", "w") as fh:
             r = subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, env=env)
         link.unlink(missing_ok=True)
@@ -110,7 +115,7 @@ def fit(a):
         if jobs:
             print(f"{len(jobs)} fits to run", flush=True)
             with ThreadPoolExecutor(a.j) as ex:
-                for k, _ in enumerate(ex.map(run, jobs)):
+                for k, _ in enumerate(ex.map(run, enumerate(jobs))):
                     if (k + 1) % 500 == 0:
                         print(f"{k + 1}/{len(jobs)} fits done", flush=True)
             continue
