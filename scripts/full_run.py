@@ -1,16 +1,18 @@
 """Full run: fetch epoch images tile by tile from the DZA mirror and fit every source.
 
     DZA_MAX_MBPS=5 uv run scripts/full_run.py fetch LIST.ecsv ROOT [--max-tiles N]
-    uv run scripts/full_run.py fit LIST.ecsv ROOT [-j 6] [--delete-images]
+    uv run scripts/full_run.py fit LIST.ecsv ROOT [-j 6] [--follow]
     uv run scripts/full_run.py status LIST.ecsv ROOT
 
 LIST: source_id, g, tile, sorted by tile (scripts/target_list.py). Fetching is resumable per tile
 (ROOT/fetched/<tile>.done) and stops after three consecutive failed tiles (circuit breaker), so that a
 struggling mirror is not hammered. Fitting runs joint_fit.py with the linear and the quadratic model for every
-fetched source, with the template library for its magnitude range; with --delete-images the epoch images of a
-source are removed once both fits exist (3.5 MB per source; only the results are kept).
+fetched source, with the template library for its magnitude range; epoch images are kept (3.5 MB per source)
+for re-runs. A fit that writes no result leaves fits/<model>/<sid>.failed and is not retried (delete the markers
+to retry). With --follow, fit keeps polling for newly fetched tiles until every tile of LIST is fetched and fitted.
 """
 import argparse
+import os
 import subprocess
 import sys
 import time
@@ -24,6 +26,8 @@ import dza  # noqa: E402
 
 # template library and noise model per magnitude range (Sect. "Fainter and redder targets" of the paper)
 LIBRARIES = [(11.0, "data/epoch_image/templates_all"), (99.0, "data/epoch_image/templates_faint_all")]
+# one BLAS thread per fit, otherwise -j N processes oversubscribe the cores
+THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
 
 
 def library(g):
@@ -62,9 +66,7 @@ def fetch(a):
             break
 
 
-def fit(a):
-    root = Path(a.root)
-    tiles = by_tile(Table.read(a.list))
+def pending(root, tiles):
     jobs = []
     for tile, srcs in tiles.items():
         if not (root / "fetched" / f"{tile}.done").exists():
@@ -73,8 +75,15 @@ def fit(a):
             img = root / "images" / tile / f"{sid}.parquet"
             for model in ("lin", "quad"):
                 out = root / "fits" / model / f"{sid}_joint.ecsv"
-                if not out.exists() and img.exists():
+                if img.exists() and not out.exists() and not out.with_name(f"{sid}.failed").exists():
                     jobs.append((sid, g, img, model, out))
+    return jobs
+
+
+def fit(a):
+    root = Path(a.root)
+    tiles = by_tile(Table.read(a.list))
+    env = os.environ | {v: os.environ.get(v, "1") for v in THREAD_VARS}
 
     def run(job):
         sid, g, img, model, out = job
@@ -86,16 +95,23 @@ def fit(a):
         if model == "quad":
             cmd.append("--quad")
         with open(out.parent / f"{sid}.log", "w") as fh:
-            subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT)
+            r = subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, env=env)
         link.unlink(missing_ok=True)
-        if a.delete_images and all((root / "fits" / m / f"{sid}_joint.ecsv").exists() for m in ("lin", "quad")):
-            img.unlink(missing_ok=True)
+        if not out.exists():
+            out.with_name(f"{sid}.failed").write_text(f"exit {r.returncode}\n")
 
-    print(f"{len(jobs)} fits to run", flush=True)
-    with ThreadPoolExecutor(a.j) as ex:
-        for k, _ in enumerate(ex.map(run, jobs)):
-            if (k + 1) % 500 == 0:
-                print(f"{k + 1}/{len(jobs)} fits done", flush=True)
+    while True:
+        jobs = pending(root, tiles)
+        if jobs:
+            print(f"{len(jobs)} fits to run", flush=True)
+            with ThreadPoolExecutor(a.j) as ex:
+                for k, _ in enumerate(ex.map(run, jobs)):
+                    if (k + 1) % 500 == 0:
+                        print(f"{k + 1}/{len(jobs)} fits done", flush=True)
+            continue
+        if not a.follow or all((root / "fetched" / f"{t}.done").exists() for t in tiles):
+            break
+        time.sleep(300)
 
 
 def status(a):
@@ -104,13 +120,14 @@ def status(a):
     nt = sum((root / "fetched" / f"{t}.done").exists() for t in tiles)
     ns = sum(len(s) for t, s in tiles.items() if (root / "fetched" / f"{t}.done").exists())
     nf = {m: len(list((root / "fits" / m).glob("*_joint.ecsv"))) for m in ("lin", "quad")}
-    print(f"tiles fetched {nt}/{len(tiles)}, sources {ns}/{sum(len(s) for s in tiles.values())}, fits {nf}")
+    nfail = {m: len(list((root / "fits" / m).glob("*.failed"))) for m in ("lin", "quad")}
+    print(f"tiles fetched {nt}/{len(tiles)}, sources {ns}/{sum(len(s) for s in tiles.values())}, fits {nf}, failed {nfail}")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["fetch", "fit", "status"]); ap.add_argument("list"); ap.add_argument("root")
     ap.add_argument("--max-tiles", type=int, default=0); ap.add_argument("-j", type=int, default=6)
-    ap.add_argument("--delete-images", action="store_true")
+    ap.add_argument("--follow", action="store_true")
     a = ap.parse_args()
     {"fetch": fetch, "fit": fit, "status": status}[a.cmd](a)

@@ -43,7 +43,8 @@ of caveats. DZA email sent 2026-12-06 (Sunday); wait for their answer before any
    2026-12-07 full run READY (waiting for DZA): data/targets/targets.ecsv = 3.54e5 sources (G<13, RUWE>1.4, mp<=2,
    hamp > p90 of single stars per (|beta|, G), data/hamp_ref.ecsv), 1788 tiles, 1.24 TB; control
    data/targets/control_1pc.ecsv = 72922 sources (0.26 TB). Run: DZA_MAX_MBPS=5 uv run scripts/full_run.py fetch
-   data/targets/targets.ecsv data/fullrun ; uv run scripts/full_run.py fit ... -j 6 --delete-images.
+   data/targets/targets.ecsv data/fullrun ; uv run scripts/full_run.py fit ... -j 16 --follow (in parallel; keeps
+   images, .failed markers, BLAS threads = 1). -j 15 keeps pace with 5 MB/s at 10 s/source: time it on the server.
    Libraries: G<11 templates_all, G>=11 templates_faint_all (split adopted: faint f=0.1 bias 6-14 -> 2-5 mas;
    no background term). ~10 s/source (lin+quad) -> 41 core-days.
    Old: (b) 1 % random control without RUWE/hamp cut (7e4 sources, 0.26 TB).
