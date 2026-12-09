@@ -4,7 +4,7 @@
 - **Ingestion script** (one table, one row per source, from data/fullrun/fits/{lin,quad}): apply the blind model
   choice (quad if chi2 drops by > 0.5/window), detection class (dchi2/window > 3, > 5 if f < 0.1), errors from the
   recipe (formal x5 + 1.9 mas/axis floor in quadrature; no bootstraps in the full run), .failed flags, input
-  columns (G, BP-RP, RUWE, hamp, hamp_p90, ecl_lat, mp), cross-matches WDS / ORB6 / NSS. Logic exists in
+  columns (G, BP-RP, RUWE, hamp, hamp_p90, ecl_lat, mp; flag the 0.36 % without BP-RP: fitted without colour term), cross-matches WDS / ORB6 / NSS. Logic exists in
   choose_model.py, null_summary.py, boot_summary.py. Output SQLite (site backend, a download option)
   + FITS/ECSV/parquet (what astronomers want); the paper catalogue goes to CDS/VizieR anyway.
 - **Plots**: residual maps as in scripts/pair_residuals.py: 1.5 s and 150 KB per source (2026-12-09 timing) ->
