@@ -116,7 +116,8 @@ def lut(T, u, rows=None):
     if rows is None:
         rows = np.arange(len(u))
     off = (rows * NG).reshape((len(rows),) + (1,) * (u.ndim - 1))
-    idx = np.clip((u - GRID[0]) * (1 / GS), 0, NG - 1.000001)
+    # NaN from a wild trial step: map to the grid edge so the step gets a poor chi2 and is rejected
+    idx = np.clip(np.nan_to_num((u - GRID[0]) * (1 / GS), nan=0.0), 0, NG - 1.000001)
     i0 = idx.astype(np.intp)
     fr = idx - i0
     k = off + i0

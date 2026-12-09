@@ -47,7 +47,9 @@ def fetch(a):
     root = Path(a.root); (root / "fetched").mkdir(parents=True, exist_ok=True)
     tiles = by_tile(Table.read(a.list))
     fails, n = 0, 0
-    for tile, srcs in tiles.items():
+    for k, (tile, srcs) in enumerate(tiles.items()):
+        if k % a.shards != a.shard:
+            continue
         mark = root / "fetched" / f"{tile}.done"
         if mark.exists():
             continue
@@ -132,5 +134,8 @@ if __name__ == "__main__":
     ap.add_argument("cmd", choices=["fetch", "fit", "status"]); ap.add_argument("list"); ap.add_argument("root")
     ap.add_argument("--max-tiles", type=int, default=0); ap.add_argument("-j", type=int, default=6)
     ap.add_argument("--follow", action="store_true")
+    # parallel fetchers (single-stream reads are latency-bound): run --shard 0..N-1 --shards N, each with
+    # DZA_MAX_MBPS = total cap / N
+    ap.add_argument("--shard", type=int, default=0); ap.add_argument("--shards", type=int, default=1)
     a = ap.parse_args()
     {"fetch": fetch, "fit": fit, "status": status}[a.cmd](a)
