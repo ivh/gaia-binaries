@@ -55,9 +55,30 @@ of caveats. DZA email sent 2026-12-06 (Sunday); wait for their answer before any
    (colour term clipped at template range) and to retest the time/scan-angle leak.
 4. Second, larger calibration set (more ORB6/INT4 pairs with recent speckle) incl. small rho (< 70 mas) and
    larger Delta m; check HU 1320 against individual speckle measures (INT4).
-5. Open science questions from the pilot: 412879539795591552 mass too low (0.65–1.0 Msun vs ~1.8 expected;
-   rho underestimated at f~0.45?); 4437544958802101376 and 1670777776049708416 have faint but heavier
-   companions (triple / compact-companion candidates) -> look up spectroscopy, RVS epoch RVs, literature.
+5. Pilot follow-up, 2026-12-09 (after /tmp/minireview.md): DR4 epoch RVs (data/epoch_rv, DataLink
+   EPOCH_PARAMETERS_RVS_SINGLE) are in the paper (Sect. sec:rv). 412879: RV slope -0.43+-0.07 km/s/yr -> z ~ rho,
+   M 1.3-1.8 (the low Keplerian mass came from z ~ 0); 4437: periastron-like RV minimum ~2018 plus 1-2 km/s
+   short-term variation -> third body; 1246: vbroad 19-30 km/s and RV jump after 2018.9 -> lines separating.
+   Open: (a) Keplerian image chi2 is WORSE than the quadratic by 0.8/0.4 per window for 1246/4437 (quadratic accel
+   has 8/12 mas/yr2 non-radial component): Keplerian search failing or LSF-biased curvature? Try LM Keplerian /
+   more seeds / radial-only acceleration. (b) SB2 fit of epoch RVS spectra for 1246. (c) per-window forward model
+   of the blend centroid in photocentre.py (k, parallax; chi2/dof 60-200 now). (d) k_RVS vs k_G (colour).
+   (e) HIP 69214 = 1246: Kervella PMa S/N 6.4 -> HGCA in a joint fit. Only 1246 of the 5 is a Hipparcos star.
+5b. Review follow-ups that use the full-run output (no extra fetch), 2026-12-09:
+   - matched null sets: targets with nss_two_body_orbit P > 1 yr and expected rho < 10 mas (only hamp<2 required by
+     DPAC; our 24 nulls have P<1 yr -> hamp<0.5 by DPAC acceptance, Arenou+2026 App. B); control stars RUWE<1.2;
+     LPVs / red giants among the targets (vari_long_period_variable). Re-check thresholds 3 / 5 on these.
+   - calibration on DR4-resolved pairs at 120-250 mas among the targets (nss_resolved_pair / resolved_pair_orbit):
+     rho, PA, relative motion and DeltaG without orbit extrapolation.
+   - WDS controls: compare rho/PA with the latest WDS / INT4 measures; INT4 for HU 1320 and the ORB6 pairs.
+   - twins vs RUWE in the 1 % control (detected pairs with RUWE<1.4 as a function of f, rho).
+   - per-region injections (scan-angle coverage, ecliptic latitude) for the selection function.
+   - epoch RVs for all detections with G_RVS < 14 -> z and total mass with Eq. mmin.
+   - intermediate data product (seasonal relative positions with covariances, f fixed); SA_PHOTO check per pair.
+   - WIDE-COMPANION ALIASING (data/epoch_image/inject_wide, 2026-12-09): companions at 500 mas are found as false
+     pairs at 85-210 mas in 8/24 injections (dchi2/win 7-350); started at truth chi2 is 2e4-5e5 lower -> search
+     failure (seeds |w|<=250, rho grid <=190). Code frozen during the run: after it, refit all detections with seeds
+     to 550 mas (transit_scan wgrid and the coarse rho grid in joint_fit.py) and compare chi2.
 6. Joint Keplerian fit as the default model for detected pairs (with period profile); background term in
    the noise model before going to G 11–13.
 7. Later: binary-statistics discussion after the full run (TODO subsection in the paper); AL-only windows
