@@ -1,6 +1,6 @@
 """Full run: fetch epoch images tile by tile from the DZA mirror and fit every source.
 
-    DZA_MAX_MBPS=5 uv run scripts/full_run.py fetch LIST.ecsv ROOT [--max-tiles N]
+    DZA_MAX_MBPS=5 [DZA_PAUSE=5] uv run scripts/full_run.py fetch LIST.ecsv ROOT [--max-tiles N]
     uv run scripts/full_run.py fit LIST.ecsv ROOT [-j 6] [--follow]
     uv run scripts/full_run.py status LIST.ecsv ROOT
 
@@ -27,6 +27,8 @@ import dza  # noqa: E402
 # template library and noise model per magnitude range (Sect. "Fainter and redder targets" of the paper)
 LIBRARIES = [(11.0, "data/epoch_image/templates_all"), (99.0, "data/epoch_image/templates_faint_all")]
 # one BLAS thread per fit, otherwise -j N processes oversubscribe the cores
+# seconds of quiet between tiles, on top of the DZA_MAX_MBPS cap
+PAUSE = float(os.environ.get("DZA_PAUSE", "5"))
 THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
 
 
@@ -62,6 +64,7 @@ def fetch(a):
         fails = 0
         mark.touch(); n += 1
         print(f"tile {tile}: {len(srcs)} sources in {time.time() - t0:.0f} s", flush=True)
+        time.sleep(PAUSE)
         if a.max_tiles and n >= a.max_tiles:
             break
 

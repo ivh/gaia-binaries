@@ -43,6 +43,9 @@ def _throttle(nbytes):
     ahead = _RATE["bytes"] / (MAX_MBPS * 1e6) - (time.time() - _RATE["t0"])
     if ahead > 0:
         time.sleep(ahead)
+    elif ahead < -2:
+        # idle time (tile indexing, retries, pauses) must not bank credit for a later full-speed burst
+        _RATE["t0"], _RATE["bytes"] = time.time(), 0
 
 
 def get(url, a, n, tries=8):
