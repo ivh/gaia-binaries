@@ -1211,13 +1211,20 @@ About $6\times10^4$ lie below the 120\mas{} where the \gdr{} resolved pairs begi
 The fraction of these pairs that have elevated RUWE is unknown; in the sample 20\,\% of all stars have
 RUWE\,$>$\,1.4, so a RUWE-selected run fits roughly ten stars per expected pair.
 
-\paragraph{Cost.} With the Levenberg--Marquardt fit (10\,s per source for both models) the CPU time is no
-longer a limitation: the $3.5\times10^5$ targets take about 41 core-days, i.e.\ about a week on a laptop or a few
-hours on a 170-core server. The limitation is the data volume. The targets need 1.2\,TB (two weeks at one
-connection), while all $G < 13$ stars would need 25\,TB, too much for a volunteer mirror. No screening stage is needed in
+\paragraph{Cost.} With the Levenberg--Marquardt fit the CPU time is no longer a limitation. Both models
+together take 10\,s per source on a laptop core (Apple M4), i.e.\ 41 core-days for the $3.5\times10^5$ targets,
+about a week on a laptop. Server cores are slower: on a 172-core Xeon~6787P with 50 fits in parallel a source takes
+30\,s, about 120 core-days or under a day on the whole machine. The limitation is the data volume. The targets need
+1.2\,TB; a single connection is latency-bound at $\sim$2\,MB/s (a week), three in parallel reach the
+5\,MB/s we allowed ourselves (3--4 days), while all $G < 13$ stars would need 25\,TB, too much for a volunteer mirror. No screening stage is needed in
 front of the joint fit, and the cheap fit also makes bootstrap errors for every detection and a much larger injection grid affordable. A random
 subsample of $\sim$1\,\% of all $G < 13$ stars without any RUWE or amplitude cut ($7\times10^4$ sources,
 0.26\,TB) measures what the RUWE selection misses, in particular near-equal pairs (Sect.~\ref{sec:disc_stats}).
+\todo{replace the estimates by the actual cost of the full run (server, Dec 2026): total core time from the
+per-fit log timestamps in data/fullrun/fits/*/*.log (birth to last write; wall time of single-threaded fits, slightly
+above CPU time; 14\,s lin + 16.5\,s quad per source under load, 5--10\,s per model on a quiet core), transferred
+volume and fetch time from data/fullrun/fetch*.log (3 parallel fetchers, 1.6\,MB/s each), disk use
+($\sim$0.8\,MB per source as parquet, not 3.5\,MB).}
 
 \paragraph{Caveats.} At $G = 11$--13, where 79\,\% of the selected sample lies, the method works with about
 one magnitude less contrast, and faint companions ($f \approx 0.1$) come out at too small separations
