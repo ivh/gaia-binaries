@@ -20,6 +20,14 @@ Run both in tmux. The fitter sets the BLAS thread count to 1 for each fit. Faile
 Control afterwards (or in parallel): same commands with control_1pc.ecsv and a separate root, e.g. data/fullrun_control.
 Only start a large fetch once DZA has agreed (Tom's email of 2026-12-06).
 
+## Rules during the run
+- Freeze the method: every fit subprocess re-reads scripts/joint_fit.py, scripts/lsf.py and the *_lsf.pkl caches,
+  so editing them mid-run silently mixes two methods in the catalogue. Record the commit hash at the start
+  (`git rev-parse HEAD > data/fullrun/CODE_VERSION`); develop in a separate checkout if needed.
+- If fits fail or look odd, diagnose and report; don't add corrections or model terms on the fly. Tom weighs every
+  extra term against the credibility of the method: quantify the gain on the validation sets first.
+- Never commit data/ (not versioned).
+
 ## First steps on the server
 1. `uv sync`; check that the rsync kept the symlinks: `find data/epoch_image/templates_all data/epoch_image/templates_faint_all -xtype l`
    must print nothing (both libraries are relative symlinks into templates_a1223/... and faint_templates/).
