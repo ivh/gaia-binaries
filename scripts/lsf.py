@@ -1,6 +1,6 @@
 """Empirical Gaia AF line-spread functions from epoch_image windows, and a two-component fit.
 
-Library used by fit_pair.py. All positions are along-scan local-plane coordinates [mas].
+Library used by joint_fit.py and the other fitting scripts. All positions are along-scan local-plane coordinates [mas].
 """
 
 import os
@@ -211,8 +211,8 @@ def gate_group(g):
 
 
 YEAR_EDGES = [2016.0, 2017.3, 2018.6]
-# Per-CCD (FoV x strip) time corrections: lower the template residuals but did not help out of sample and
-# made the high-RUWE null tail worse (overfitting with ~50 templates), so they are off by default.
+# Per-CCD (FoV x strip) time corrections: lower the template residuals but neither help nor hurt out of sample
+# (the worse null tail seen first came from the Powell optimiser), so they are off by default.
 TIME_PER_CCD = os.environ.get("LSF_TIME_PER_CCD", "0") == "1"
 
 

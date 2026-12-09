@@ -1,8 +1,13 @@
 """Photocentre acceleration from DR4 epoch astrometry vs relative acceleration from the epoch-image pair fit.
 
     uv run scripts/photocentre.py EPOCH_ASTROMETRY.parquet IMAGE_JOINT.ecsv [--colour]
+                                  [--beta-eff IMAGE_WINDOWS TEMPLATE_DIR]
 
 --colour adds the AGIS pseudocolour term (C - nu_eff_used) * colour_factor_al as a free nuisance parameter.
+--beta-eff: the centroid of a partly resolved blend follows the companion less than the light centroid does.
+For every window of the target we build the blend (fitted Delta(t), f, the window's LSF), fit the single-star
+LSF and regress the centroid shift on the projected separation w; the slope beta_eff replaces beta in B.
+The error of k includes the error of the image acceleration (bootstrap std if present, else 5x formal).
 
 For a bound pair (barycentre unaccelerated) the photocentre moves as (beta - B) * Delta(t), with
 beta = f/(1+f) the light fraction and B = q/(1+q) the mass fraction of the secondary, Delta the
@@ -16,6 +21,7 @@ import pyarrow.parquet as pq
 from astropy.table import Table
 
 COLOUR = "--colour" in sys.argv
+BETA_EFF = sys.argv[sys.argv.index("--beta-eff") + 1:sys.argv.index("--beta-eff") + 3] if "--beta-eff" in sys.argv else None
 ea = pq.read_table(sys.argv[1]).to_pylist()
 img = Table.read(sys.argv[2])[0]
 tref = float(img["tref"])
@@ -65,11 +71,34 @@ if "acc_ra*" in img.colnames:
     f = float(img["f"]); beta = f / (1 + f)
     cosang = ap @ arel / (np.hypot(*ap) * np.hypot(*arel))
     k = ap @ arel / (arel @ arel)
-    ek = np.sqrt(eap @ eap) / np.hypot(*arel)
+    if "es_acc_ra*" in img.colnames:
+        earel = np.array([img["es_acc_ra*"], img["es_acc_dec"]])
+    else:  # formal errors are ~5x too small (Sect. Uncertainties)
+        earel = 5 * np.array([img["e_acc_ra*"], img["e_acc_dec"]])
+    ek = np.sqrt(eap @ eap + k**2 * (earel @ earel)) / np.hypot(*arel)
     B = beta - k
     print(f"image: Delta=({D[0]:.1f},{D[1]:.1f}) mas, a_rel=({arel[0]:.2f},{arel[1]:.2f}) mas/yr², f={f:.2f} (beta={beta:.3f})")
     print(f"cos(a_photo, a_rel) = {cosang:+.3f};  k = a_photo/a_rel = {k:+.4f} ± {ek:.4f}  ->  B = beta - k = {B:.3f}"
           + (f"  ->  q = {B / (1 - B):.2f}" if 0 < B < 1 else "  (unphysical B)"))
     # main-sequence expectation: q ~ f^(1/4.5) in G (rough L ~ M^4.5)
+    if BETA_EFF:
+        sys.path.insert(0, str(__import__("pathlib").Path(__file__).parent))
+        import lsf as L
+        from scipy.optimize import least_squares
+        lsfs = L.cached_lsfs(BETA_EFF[1])
+        tref = float(img["tref"]); mu = np.array([img["mu_ra*"], img["mu_dec"]])
+        num = den = 0.0
+        for w_ in L.read_windows(BETA_EFF[0]):
+            tau_ = w_["year"] - tref; th_ = np.radians(w_["theta"])
+            Dt = D + mu * tau_ + 0.5 * arel * tau_**2
+            wsep = Dt[0] * np.sin(th_) + Dt[1] * np.cos(th_)
+            l_ = L.get_lsf(lsfs, w_); x_ = w_["x"]
+            prof = (l_(x_) + f * l_(x_ - wsep)) / (1 + f)
+            c_ = least_squares(lambda qq: qq[1] * l_(x_ - qq[0]) - prof, [beta * wsep, 1.0]).x[0]
+            num += c_ * wsep; den += wsep * wsep
+        beff = num / den
+        Be = beff - k
+        print(f"beta_eff (centroid response of the blend) = {beff:.3f} (light fraction beta = {beta:.3f}) -> "
+              f"B = {Be:.3f}" + (f" -> q = {Be / (1 - Be):.2f}" if 0 < Be < 1 else " (unphysical B)"))
     qms = f ** (1 / 4.5)
     print(f"main-sequence expectation q ~ f^(1/4.5) = {qms:.2f} -> B = {qms / (1 + qms):.3f}, k_expected = {beta - qms / (1 + qms):+.3f}")

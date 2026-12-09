@@ -125,3 +125,38 @@ for stat in ("W", "W_ci"):
     print(f"  {stat:5s}: {len(ratios)} templates, ratio median {np.median(ratios):.2f}, "
           f"p < 0.01 for {np.sum(pvals < 0.01)} (expected {0.01 * len(pvals):.1f}), p < 0.05 for {np.sum(pvals < 0.05)} "
           f"(expected {0.05 * len(pvals):.1f})")
+
+# phase of the second harmonic: common to the stars of a field? (time-dependent LSF width mapped onto scan
+# angle by the scanning law would give a common phase; neighbours or star-specific effects a random one)
+pos = {}
+for f in ("data/a1223_templates.ecsv", "data/a2700_templates.ecsv", "data/faint_templates.ecsv"):
+    mt = Table.read(f)
+    pos.update({int(s): ("A1223" if d > 0 else "A2700") for s, d in zip(mt["source_id"], mt["dec"])})
+fld = np.array([pos[int(s)] for s in t["src"]])
+amp, ph, sf, sg = [], [], [], []
+for s in sorted(set(t["src"])):
+    m = np.asarray(t["src"]) == s
+    th = np.radians(np.asarray(t["theta"][m])); y = np.asarray(t["W"][m]) - np.mean(t["W"][m])
+    c, *_ = np.linalg.lstsq(np.c_[np.cos(2 * th), np.sin(2 * th)], y, rcond=None)
+    amp.append(np.hypot(*c)); ph.append(np.arctan2(c[1], c[0])); sf.append(pos[int(s)]); sg.append(meta.get(int(s), np.nan))
+amp, ph, sf, sg = map(np.array, (amp, ph, sf, sg))
+print("\nphase coherence of the second harmonic of W(theta) per field (mean resultant length R, Rayleigh p):")
+for F in ("A1223", "A2700"):
+    for lo, hi in ((7, 11), (11, 13.1)):
+        m = (sf == F) & (sg >= lo) & (sg < hi); n = m.sum()
+        R = np.hypot(np.mean(np.cos(ph[m])), np.mean(np.sin(ph[m])))
+        print(f"  {F} G {lo}-{hi}: N={n:2d}  amplitude median {1e3 * np.median(amp[m]):.2f}e-3  R={R:.2f} "
+              f"(random ~{1 / np.sqrt(n):.2f})  p~{np.exp(-n * R**2):.1e}")
+
+# field-averaged W per visit (visits = groups of transits separated by more than 20 days)
+yr, th_all, W = np.asarray(t["year"]), np.asarray(t["theta"]), np.asarray(t["W"])
+for F in ("A1223", "A2700"):
+    m = fld == F
+    o = np.argsort(yr[m]); y, w, a_ = yr[m][o], W[m][o], th_all[m][o]
+    cuts = np.r_[0, np.flatnonzero(np.diff(y) > 20 / 365.25) + 1, len(y)]
+    vals = [(np.median(y[i:j]), 1e3 * np.mean(w[i:j]), 1e3 * np.std(w[i:j]) / np.sqrt(j - i), np.median(a_[i:j]))
+            for i, j in zip(cuts[:-1], cuts[1:]) if j - i >= 100]
+    v = np.array([x[1] for x in vals])
+    print(f"\n{F}: {len(vals)} visits, field-mean W per visit (1e-3): range {v.min():+.2f} to {v.max():+.2f}, rms {v.std():.2f}")
+    for yy, mw, ew, aa in vals:
+        print(f"   {yy:.2f}  {mw:+6.2f} +- {ew:.2f}   theta {aa:5.0f}")

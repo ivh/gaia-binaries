@@ -144,6 +144,12 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
 - Model choice (blind): quadratic if it lowers chi2 by > 0.5/window (null max 0.48). Calibration with that rule:
   13 pairs w/o HU 1320: Δρ/ρ −0.8 % ± 2.9 %, PA rms 1.6°, median 2.4 mas (LM fits: data/epoch_image/*_lm3_*).
   Errors: bootstrap (×5 formal) + 1.9 mas/axis floor (scripts/boot_summary.py; the old 1.0 mas never reproduced).
+- 2026-12-09 independent check (/tmp/check.md) addressed: current runs are data/epoch_image/*_v4_* (consistent
+  profiling: single-star and ORB6-track chi2 use the same per-window min of cold/warm-from-best-x0 as the fit;
+  bootstrap = std, n_boot_mirror recorded). Pilot numbers always from the chosen model (pilot_v4_chosen).
+  photocentre.py --beta-eff: centroid response of the blend (beta_eff < f/(1+f)) -> q lower; k error includes the
+  image-acceleration bootstrap error. Period-profile ranges quoted for dchi2 < 25 and < 100 (heuristic cuts).
+  Frozen samples + how they were made: selections/README.md (some picks were manual).
 - LM fit subtleties: warm-start x0 only from the best point so far (rejected trial steps trapped x0 and froze
   bootstraps); the reported chi2 is the per-window min of warm and cold (grid) profiling, as the cold profiler
   sometimes lands in a worse x0 minimum at high S/N.

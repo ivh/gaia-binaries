@@ -143,12 +143,14 @@ WARM = dict(x0=None, wsep=None, f=None, cost=np.inf)
 LAST = dict(x0=None, wsep=None, f=None, F=None, u=None)
 
 
-def window_model(wsep, f, K=31, ngn=8, warm=False):
+def window_model(wsep, f, K=31, ngn=8, warm=False, x0_init=None):
     """Per-window model with F (linear) and x0 profiled out. Cold: grid search + ngn Gauss-Newton steps.
     Warm: start from the last x0 (re-grid only windows whose projected separation moved > 10 mas) and
     iterate Gauss-Newton to convergence; much cheaper inside a least-squares iteration."""
     allr = np.arange(NW)
-    if warm and WARM["x0"] is not None and abs(f - WARM["f"]) < 0.2:
+    if x0_init is not None:  # Gauss-Newton to convergence from a given start (e.g. the best-fit x0)
+        x0, ngn, warm_conv = np.array(x0_init, float), 25, True
+    elif warm and WARM["x0"] is not None and abs(f - WARM["f"]) < 0.2:
         x0 = WARM["x0"].copy()
         moved = np.flatnonzero(np.abs(wsep - WARM["wsep"]) > 10)
         if len(moved):
@@ -158,6 +160,7 @@ def window_model(wsep, f, K=31, ngn=8, warm=False):
             ngn = 6
     else:
         x0 = grid_x0(wsep, f, allr, K)
+    conv = warm or x0_init is not None
     for it in range(ngn):
         u = X - x0[:, None]
         m = (lut(TAB, u) + f * lut(TAB, u - wsep[:, None])) / (1 + f)
@@ -167,18 +170,27 @@ def window_model(wsep, f, K=31, ngn=8, warm=False):
         J = F[:, None] * dm
         step = np.clip(np.sum(J * r * W2, axis=1) / np.sum(J * J * W2, axis=1), -20, 20)
         x0 = x0 + step
-        if warm and np.max(np.abs(step)) < 1e-3:
+        if conv and np.max(np.abs(step)) < 1e-3:
             break
     u = X - x0[:, None]
     m = (lut(TAB, u) + f * lut(TAB, u - wsep[:, None])) / (1 + f)
     F = np.sum(m * P * W2, axis=1) / np.sum(m * m * W2, axis=1)
-    if warm:
-        LAST.update(x0=x0, wsep=wsep.copy(), f=f, F=F, u=u)
+    LAST.update(x0=x0, wsep=wsep.copy(), f=f, F=F, u=u)
     return F[:, None] * m - P
 
 
 def window_chi2(wsep, f, K=31, ngn=8, warm=False):
     return np.sum(window_model(wsep, f, K, ngn, warm) ** 2 * W2, axis=1)
+
+
+def profiled_chi2(wsep, f, x0_start):
+    """Per-window chi2 with the same profiling as the reported best fit: the better of the cold profile
+    (grid + Gauss-Newton) and Gauss-Newton started from x0_start (the best-fit x0)."""
+    cc = window_chi2(wsep, f)
+    if x0_start is None:
+        return cc
+    cw = np.sum(window_model(wsep, f, x0_init=x0_start) ** 2 * W2, axis=1)
+    return np.minimum(cc, cw)
 
 
 def sepv(q):
@@ -242,12 +254,15 @@ def fit_lm(q0, wts=None, fle1=False):
     # the cold profiler (grid + Gauss-Newton) occasionally leaves a window in a worse x0 minimum than the
     # warm-started one, so the reported chi2 takes the better of the two per window (before any A/B swap)
     qu = unpack(r.x)
-    cw = np.sum(window_model(sepv(qu), qu[4], warm=True) ** 2 * W2, axis=1)
-    cc = window_chi2(sepv(qu), qu[4])
+    cw = np.sum(window_model(sepv(qu), qu[4], warm=True) ** 2 * W2, axis=1); x0w = LAST["x0"].copy()
+    cc = window_chi2(sepv(qu), qu[4]); x0c = LAST["x0"].copy()
     c = np.minimum(cw, cc)
+    x0b = np.where(cw <= cc, x0w, x0c)
     q = qu if fle1 else canonicalise(qu)
+    if q[4] != qu[4]:  # components swapped: the new primary sits where the old companion was
+        x0b = x0b + sepv(qu)
     WARM.update(x0=None, cost=np.inf)
-    r.x, r.fun, r.nfev_total = q, float(np.sum(c if wts is None else wts * c)), r.nfev
+    r.x, r.fun, r.nfev_total, r.x0 = q, float(np.sum(c if wts is None else wts * c)), r.nfev, x0b
     return r
 
 
@@ -332,10 +347,12 @@ for q0 in starts:
     if not a.powell and any(min(np.hypot(*(q0[:2] - z[1][:2])), 1e9) < 5 for z in sols):
         continue  # seed already on a converged solution
     r = fit(q0)
-    sols.append((r.fun, r.x))
+    sols.append((r.fun, r.x, getattr(r, "x0", None)))
     print(f"  start {np.round(q0[:2]).astype(int)} -> {np.round(r.x, 1)}  chi2 {r.fun:.0f}  nfev {getattr(r, 'nfev_total', r.nfev)}", flush=True)
 sols.sort(key=lambda z: z[0])
-chi_b, q = sols[0]
+chi_b, q, X0B = sols[0]
+# single-star chi2 with the same profiling as the pair fit (cold, or Gauss-Newton from the best-fit x0)
+chi_single = float(np.sum(profiled_chi2(np.zeros(NW), 0.0, X0B)))
 # best solution of the opposite orientation, for the A/B ambiguity
 if a.powell:
     opp = [z for z in sols if (z[1][0] * q[0] + z[1][1] * q[1]) < 0]
@@ -372,7 +389,10 @@ if a.nboot:
         boot.append(fit(q.copy(), cnt[TID].astype(float)).x)
     boot = np.array(boot)
     eb = 1.4826 * np.median(np.abs(boot - np.median(boot, axis=0)), axis=0)
+    es = np.std(boot, axis=0, ddof=1)
+    n_mirror = int(np.sum(boot[:, 0] * q[0] + boot[:, 1] * q[1] < 0))  # resamples that jumped to the mirror
     print("  bootstrap (robust) errors: " + ", ".join(f"{n} {s_:.2f}" for n, s_ in zip(names, eb)))
+    print("  bootstrap std:             " + ", ".join(f"{n} {s_:.2f}" for n, s_ in zip(names, es)) + f"   (mirror jumps {n_mirror})")
 
 orb = None
 if a.orb6:
@@ -400,7 +420,7 @@ if orb:
     best_o = []
     for sgn in (1, -1):
         wsep_o = sgn * (oxw * S + oyw * C)
-        r_ = minimize_scalar(lambda ff: float(np.sum(window_chi2(wsep_o, ff))), bounds=(0.02, 1.0), method="bounded")
+        r_ = minimize_scalar(lambda ff: float(np.sum(profiled_chi2(wsep_o, ff, X0B))), bounds=(0.02, 1.0), method="bounded")
         best_o.append((r_.fun, r_.x))
     chi_orb, f_orb = min(best_o)
     print(f"ORB6 track (f={f_orb:.2f}): chi2 {chi_orb:.0f}  vs best fit {chi_b:.0f}  (d = {chi_orb - chi_b:.0f})")
@@ -447,5 +467,8 @@ if len(boot):
         row["eb_" + n] = s_
     rb = np.hypot(boot[:, 0], boot[:, 1])
     pb = (np.degrees(np.arctan2(boot[:, 0], boot[:, 1])) - pa + 180) % 360 - 180
-    row.update(eb_rho=mad(rb), eb_pa=mad(pb), n_boot=len(boot))
+    row.update(eb_rho=mad(rb), eb_pa=mad(pb), n_boot=len(boot), n_boot_mirror=n_mirror,
+               es_rho=float(np.std(rb, ddof=1)), es_pa=float(np.std(pb, ddof=1)))
+    for n, s_ in zip(names, es):
+        row["es_" + n] = s_
 Table(rows=[row]).write(f"{out}_joint.ecsv", overwrite=True)

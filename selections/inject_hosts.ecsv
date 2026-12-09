@@ -1,0 +1,28 @@
+# %ECSV 1.0
+# ---
+# datatype:
+# - name: source_id
+#   datatype: int64
+#   description: Unique source identifier (unique within a particular Data Release)
+#   meta: !!omap
+#   - {ucd: meta.id}
+# - name: g
+#   unit: mag
+#   datatype: float32
+#   description: G-band mean magnitude
+#   meta: !!omap
+#   - {ucd: phot.mag;em.opt}
+# - name: bp_rp
+#   unit: mag
+#   datatype: float32
+#   description: BP - RP colour
+#   meta: !!omap
+#   - {ucd: phot.color;em.opt.B;em.opt.R}
+# schema: astropy-2.0
+source_id g bp_rp
+1767176530302064000 7.7211585 0.780159
+2442331851497135104 9.255744 0.5787735
+2439538782723773824 9.813089 0.6685648
+1765704524751116544 10.209465 0.7670908
+1765969781930837120 10.479446 0.6964483
+2442357449502212992 10.899538 1.2707348

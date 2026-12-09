@@ -1,6 +1,8 @@
 """Evaluate a blind injection grid (scripts/inject_grid.py): detection, model choice, accuracy vs truth.
 
-    uv run scripts/inject_eval.py OUTDIR [--det 3.0] [--thr 0.5]
+    uv run scripts/inject_eval.py OUTDIR [--det 3.0] [--det-faint 5.0] [--thr 0.5]
+
+Detection: dchi2/window > --det, or > --det-faint if the fitted f < 0.1 (as in the paper).
 """
 import argparse
 from pathlib import Path
@@ -10,6 +12,7 @@ from astropy.table import Table
 
 ap = argparse.ArgumentParser()
 ap.add_argument("out"); ap.add_argument("--det", type=float, default=3.0); ap.add_argument("--thr", type=float, default=0.5)
+ap.add_argument("--det-faint", type=float, default=5.0)
 a = ap.parse_args()
 out = Path(a.out)
 truth = Table.read(out / "truth.ecsv")
@@ -35,19 +38,24 @@ nul = s[s["rho_t"] == 0]
 print(f"{len(s)} fits ({len(nul)} nulls).  Nulls: det median {np.median(nul['det']):.2f} max {np.max(nul['det']):.2f}, "
       f"rho max {np.max(nul['rho']):.1f}, quad chosen {np.sum(nul['model'] == 'quad')}/{len(nul)}")
 inj = s[s["rho_t"] > 0]
-print(f"\ndetection fraction (det > {a.det}) and accuracy of detected ones, by injected rho and f:")
+
+
+def detected(t):
+    return ((t["det"] > a.det) & (t["f"] >= 0.1)) | ((t["det"] > a.det_faint) & (t["f"] < 0.1))
+
+print(f"\ndetection fraction (det > {a.det}, > {a.det_faint} if f < 0.1) and accuracy of detected ones, by injected rho and f:")
 print(" rho   f    N  det_frac  med|drho|  med|dPA|  mirror  med df   med dmu")
 for rho in sorted(set(np.round(inj["rho_t"]))):
     for f in sorted(set(inj["f_t"])):
         m = (np.round(inj["rho_t"]) == rho) & (inj["f_t"] == f)
         if not m.any():
             continue
-        d = m & (inj["det"] > a.det)
+        d = m & detected(inj)
         fr = d.sum() / m.sum()
         print(f"{rho:4.0f} {f:4.2f} {m.sum():3d}  {fr:6.2f}   " + (
             f"{np.median(np.abs(inj['drho'][d])):7.1f}  {np.median(np.abs(inj['dpa'][d])):7.1f}  {np.mean(inj['mirror'][d]):5.2f}  "
             f"{np.median(inj['f'][d] - inj['f_t'][d]):+6.2f}  {np.median(inj['dmu'][d]):6.1f}" if d.any() else "   (none)"))
-d = inj["det"] > a.det
+d = detected(inj)
 print(f"\noverall: detected {d.sum()}/{len(inj)}; of detected: median |drho| {np.median(np.abs(inj['drho'][d])):.1f} mas, "
       f"rms drho/rho {np.std(inj['drho'][d] / inj['rho_t'][d]):.3f}, median |dPA| {np.median(np.abs(inj['dpa'][d])):.1f} deg, "
       f"mirror {np.mean(inj['mirror'][d]):.2f}, quad chosen {np.mean(inj['model'][d] == 'quad'):.2f}")

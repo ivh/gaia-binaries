@@ -17,6 +17,7 @@ from scipy.stats import chi2 as chi2dist
 ap = argparse.ArgumentParser()
 ap.add_argument("lin"); ap.add_argument("quad")
 ap.add_argument("--thr", type=float, default=0.5); ap.add_argument("--out")
+ap.add_argument("--mad", action="store_true", help="use the robust (MAD) bootstrap errors instead of the std")
 a = ap.parse_args()
 
 rows = []
@@ -27,14 +28,19 @@ for fl in sorted(Path(a.lin).glob("*_joint.ecsv")):
     if np.hypot(*(fit + o)) < np.hypot(*(fit - o)):  # A/B ambiguity
         o = -o
     d = fit - o
+    pre = "eb_" if a.mad or "es_dra*" not in r.colnames else "es_"
+    ex, ey = float(r[pre + "dra*"]), float(r[pre + "ddec"])
     rows.append(dict(name=" ".join(r["orb6"].split()), n_tr=r["n_tr"], dpos=np.hypot(*d),
-                     e_formal=np.hypot(r["e_dra*"], r["e_ddec"]), e_boot=np.hypot(r["eb_dra*"], r["eb_ddec"]),
-                     eb_rho=r["eb_rho"], eb_pa=r["eb_pa"], ex=r["eb_dra*"], ey=r["eb_ddec"],
-                     z_ra=d[0] / r["eb_dra*"], z_dec=d[1] / r["eb_ddec"], dx=d[0], dy=d[1]))
+                     e_formal=np.hypot(r["e_dra*"], r["e_ddec"]), e_boot=np.hypot(ex, ey),
+                     eb_rho=r[pre + "rho"], eb_pa=r[pre + "pa"], ex=ex, ey=ey,
+                     z_ra=d[0] / ex, z_dec=d[1] / ey, dx=d[0], dy=d[1],
+                     n_mirror=int(r["n_boot_mirror"]) if "n_boot_mirror" in r.colnames else -1))
 t = Table(rows=rows)
 if a.out:
     t.write(a.out, overwrite=True)
 
+print(f"bootstrap errors: {'MAD' if a.mad else 'std'}; resamples that jumped to the mirror solution: "
+      f"{int(np.sum(np.maximum(t['n_mirror'], 0)))} in total")
 ratio = t["e_boot"] / t["e_formal"]
 print(f"{len(t)} pairs; e_boot/e_formal median {np.median(ratio):.1f}; e_boot {t['e_boot'].min():.1f}-{t['e_boot'].max():.1f} mas "
       f"(median {np.median(t['e_boot']):.1f}); largest: {t['name'][np.argmax(t['e_boot'])]} (n_tr {t['n_tr'][np.argmax(t['e_boot'])]})")
