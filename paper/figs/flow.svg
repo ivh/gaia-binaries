@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1689" height="647" viewBox="0 0 1689 647" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14px">
+  <defs>
+    <marker id="r6e261c41-arrow-333333" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#333333"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1689" height="647" fill="#ffffff"/>
+  <path d="M48 40 H476 a8 8 0 0 1 8 8 V519 a8 8 0 0 1 -8 8 H48 a8 8 0 0 1 -8 -8 V48 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#8c8c8c"/>
+  <g font-size="17px">
+  <text x="262" y="71.45" fill="#000000" text-anchor="middle">Method</text>
+  </g>
+  <path d="M113 87 H411 a8 8 0 0 1 8 8 V153 a8 8 0 0 1 -8 8 H113 a8 8 0 0 1 -8 -8 V95 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#000000"/>
+  <g font-size="17px">
+  <text x="262" y="118.45" fill="#000000" text-anchor="middle">DR4 AF epoch-image windows</text>
+  <text x="262" y="141.45" fill="#666666" text-anchor="middle">G &lt; 13: 2-D, 18 × 12 samples</text>
+  </g>
+  <path d="M62 175 H462 a8 8 0 0 1 8 8 V241 a8 8 0 0 1 -8 8 H62 a8 8 0 0 1 -8 -8 V183 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#000000"/>
+  <g font-size="17px">
+  <text x="262" y="206.45" fill="#000000" text-anchor="middle">Template single stars</text>
+  <text x="262" y="229.45" fill="#666666" text-anchor="middle">54 bright (G &lt; 11), 64 faint (G 11–13)</text>
+  </g>
+  <path d="M87.5 263 H436.5 a8 8 0 0 1 8 8 V329 a8 8 0 0 1 -8 8 H87.5 a8 8 0 0 1 -8 -8 V271 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#000000"/>
+  <g font-size="17px">
+  <text x="262" y="294.45" fill="#000000" text-anchor="middle">Empirical LSF + noise model</text>
+  <text x="262" y="317.45" fill="#666666" text-anchor="middle">per CCD; gate, time, colour terms</text>
+  </g>
+  <path d="M87.5 351 H436.5 a8 8 0 0 1 8 8 V417 a8 8 0 0 1 -8 8 H87.5 a8 8 0 0 1 -8 -8 V359 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#000000"/>
+  <g font-size="17px">
+  <text x="262" y="382.45" fill="#000000" text-anchor="middle">Joint pair fit of all windows</text>
+  <text x="262" y="405.45" fill="#666666" text-anchor="middle">ρ, PA, f, motion (+ acceleration)</text>
+  </g>
+  <path d="M77.5 439 H446.5 a8 8 0 0 1 8 8 V505 a8 8 0 0 1 -8 8 H77.5 a8 8 0 0 1 -8 -8 V447 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#000000"/>
+  <g font-size="17px">
+  <text x="262" y="470.45" fill="#000000" text-anchor="middle">Detection</text>
+  <text x="262" y="493.45" fill="#666666" text-anchor="middle">Δχ² per window &gt; 3 (&gt; 5 if f &lt; 0.1)</text>
+  </g>
+  <path d="M540 40 H1039 a8 8 0 0 1 8 8 V519 a8 8 0 0 1 -8 8 H540 a8 8 0 0 1 -8 -8 V48 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#8c8c8c"/>
+  <g font-size="17px">
+  <text x="789.5" y="71.45" fill="#000000" text-anchor="middle">Validation</text>
+  </g>
+  <path d="M559 87 H1020 a8 8 0 0 1 8 8 V153 a8 8 0 0 1 -8 8 H559 a8 8 0 0 1 -8 -8 V95 a8 8 0 0 1 8 -8 Z" fill="#eef4fb" stroke="#5b84b1"/>
+  <g font-size="17px">
+  <text x="789.5" y="118.45" fill="#000000" text-anchor="middle">Nulls: 48 NSS-orbit stars, 6 RUWE ≈ 1, hosts</text>
+  <text x="789.5" y="141.45" fill="#666666" text-anchor="middle">→ detection threshold</text>
+  </g>
+  <path d="M569 175 H1010 a8 8 0 0 1 8 8 V241 a8 8 0 0 1 -8 8 H569 a8 8 0 0 1 -8 -8 V183 a8 8 0 0 1 8 -8 Z" fill="#eef4fb" stroke="#5b84b1"/>
+  <g font-size="17px">
+  <text x="789.5" y="206.45" fill="#000000" text-anchor="middle">Blind injections: 6 bright + 8 faint hosts</text>
+  <text x="789.5" y="229.45" fill="#666666" text-anchor="middle">→ completeness, floor ~25 mas</text>
+  </g>
+  <path d="M559 263 H1020 a8 8 0 0 1 8 8 V329 a8 8 0 0 1 -8 8 H559 a8 8 0 0 1 -8 -8 V271 a8 8 0 0 1 8 -8 Z" fill="#eef4fb" stroke="#5b84b1"/>
+  <g font-size="17px">
+  <text x="789.5" y="294.45" fill="#000000" text-anchor="middle">ORB6 orbits: 14 bright + 15 red pairs</text>
+  <text x="789.5" y="317.45" fill="#666666" text-anchor="middle">→ accuracy (Δρ/ρ 2.9 %), error floor 1.9 mas</text>
+  </g>
+  <path d="M610 351 H969 a8 8 0 0 1 8 8 V417 a8 8 0 0 1 -8 8 H610 a8 8 0 0 1 -8 -8 V359 a8 8 0 0 1 8 -8 Z" fill="#eef4fb" stroke="#5b84b1"/>
+  <g font-size="17px">
+  <text x="789.5" y="382.45" fill="#000000" text-anchor="middle">Photocentre test: epoch astrometry</text>
+  <text x="789.5" y="405.45" fill="#666666" text-anchor="middle">→ bound pairs, mass ratio q</text>
+  </g>
+  <path d="M554 439 H1025 a8 8 0 0 1 8 8 V505 a8 8 0 0 1 -8 8 H554 a8 8 0 0 1 -8 -8 V447 a8 8 0 0 1 8 -8 Z" fill="#eef4fb" stroke="#5b84b1"/>
+  <g font-size="17px">
+  <text x="789.5" y="470.45" fill="#000000" text-anchor="middle">Template residuals: CTI, visit-to-visit width</text>
+  <text x="789.5" y="493.45" fill="#666666" text-anchor="middle">→ origin of the floor</text>
+  </g>
+  <path d="M1103 40 H1641 a8 8 0 0 1 8 8 V599 a8 8 0 0 1 -8 8 H1103 a8 8 0 0 1 -8 -8 V48 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#8c8c8c"/>
+  <g font-size="17px">
+  <text x="1372" y="71.45" fill="#000000" text-anchor="middle">Application</text>
+  </g>
+  <path d="M1162 87 H1582 a8 8 0 0 1 8 8 V153 a8 8 0 0 1 -8 8 H1162 a8 8 0 0 1 -8 -8 V95 a8 8 0 0 1 8 -8 Z" fill="#f3f8ee" stroke="#6f9a4a"/>
+  <g font-size="17px">
+  <text x="1372" y="118.45" fill="#000000" text-anchor="middle">Pilot: 26 stars (12 new, 8 WDS, 6 nulls)</text>
+  <text x="1372" y="141.45" fill="#666666" text-anchor="middle">→ 5 new pairs, 71–132 mas</text>
+  </g>
+  <path d="M1117 175 H1627 a8 8 0 0 1 8 8 V585 a8 8 0 0 1 -8 8 H1117 a8 8 0 0 1 -8 -8 V183 a8 8 0 0 1 8 -8 Z" fill="#ffffff" stroke="#8c8c8c"/>
+  <g font-size="17px">
+  <text x="1372" y="206.45" fill="#000000" text-anchor="middle">Full run (pending)</text>
+  </g>
+  <path d="M1279 222 H1465 a8 8 0 0 1 8 8 V265 a8 8 0 0 1 -8 8 H1279 a8 8 0 0 1 -8 -8 V230 a8 8 0 0 1 8 -8 Z" fill="#f3f8ee" stroke="#6f9a4a"/>
+  <g font-size="17px">
+  <text x="1372" y="253.45" fill="#000000" text-anchor="middle">G &lt; 13: 7.3 × 10⁶</text>
+  </g>
+  <path d="M1177 287 H1567 a8 8 0 0 1 8 8 V330 a8 8 0 0 1 -8 8 H1177 a8 8 0 0 1 -8 -8 V295 a8 8 0 0 1 8 -8 Z" fill="#f3f8ee" stroke="#6f9a4a"/>
+  <g font-size="17px">
+  <text x="1372" y="318.45" fill="#000000" text-anchor="middle">RUWE &gt; 1.4, no multi-peak: 1.07 × 10⁶</text>
+  </g>
+  <path d="M1131 352 H1613 a8 8 0 0 1 8 8 V418 a8 8 0 0 1 -8 8 H1131 a8 8 0 0 1 -8 -8 V360 a8 8 0 0 1 8 -8 Z" fill="#f3f8ee" stroke="#6f9a4a"/>
+  <g font-size="17px">
+  <text x="1372" y="383.45" fill="#000000" text-anchor="middle">IPD amplitude above 90 % of single stars</text>
+  <text x="1372" y="406.45" fill="#666666" text-anchor="middle">at the same latitude and G: 3.5 × 10⁵ (1.2 TB)</text>
+  </g>
+  <path d="M1172 440 H1572 a8 8 0 0 1 8 8 V483 a8 8 0 0 1 -8 8 H1172 a8 8 0 0 1 -8 -8 V448 a8 8 0 0 1 8 -8 Z" fill="#f3f8ee" stroke="#6f9a4a"/>
+  <g font-size="17px">
+  <text x="1372" y="471.45" fill="#000000" text-anchor="middle">+ 1 % random control, no cuts: 7 × 10⁴</text>
+  </g>
+  <path d="M1253.5 505 H1490.5 a8 8 0 0 1 8 8 V571 a8 8 0 0 1 -8 8 H1253.5 a8 8 0 0 1 -8 -8 V513 a8 8 0 0 1 8 -8 Z" fill="#f3f8ee" stroke="#6f9a4a"/>
+  <g font-size="17px">
+  <text x="1372" y="536.45" fill="#000000" text-anchor="middle">Fit → catalogue</text>
+  <text x="1372" y="559.45" fill="#666666" text-anchor="middle">10⁴–10⁵ pairs expected</text>
+  </g>
+  <path d="M464 40 H476 a8 8 0 0 1 8 8 V60 a8 8 0 0 1 -8 8 H464 a8 8 0 0 1 -8 -8 V48 a8 8 0 0 1 8 -8 Z" fill="none" stroke="none"/>
+
+  <path d="M540 40 H552 a8 8 0 0 1 8 8 V60 a8 8 0 0 1 -8 8 H540 a8 8 0 0 1 -8 -8 V48 a8 8 0 0 1 8 -8 Z" fill="none" stroke="none"/>
+
+  <path d="M1027 40 H1039 a8 8 0 0 1 8 8 V60 a8 8 0 0 1 -8 8 H1027 a8 8 0 0 1 -8 -8 V48 a8 8 0 0 1 8 -8 Z" fill="none" stroke="none"/>
+
+  <path d="M1103 40 H1115 a8 8 0 0 1 8 8 V60 a8 8 0 0 1 -8 8 H1103 a8 8 0 0 1 -8 -8 V48 a8 8 0 0 1 8 -8 Z" fill="none" stroke="none"/>
+
+  <line x1="262" y1="161" x2="262" y2="175" stroke="#333333" stroke-width="1.6" marker-end="url(#r6e261c41-arrow-333333)"/>
+  <line x1="262" y1="249" x2="262" y2="263" stroke="#333333" stroke-width="1.6" marker-end="url(#r6e261c41-arrow-333333)"/>
+  <line x1="262" y1="337" x2="262" y2="351" stroke="#333333" stroke-width="1.6" marker-end="url(#r6e261c41-arrow-333333)"/>
+  <line x1="262" y1="425" x2="262" y2="439" stroke="#333333" stroke-width="1.6" marker-end="url(#r6e261c41-arrow-333333)"/>
+  <line x1="1372" y1="273" x2="1372" y2="287" stroke="#333333" stroke-width="1.6" marker-end="url(#r6e261c41-arrow-333333)"/>
+  <line x1="1372" y1="338" x2="1372" y2="352" stroke="#333333" stroke-width="1.6" marker-end="url(#r6e261c41-arrow-333333)"/>
+  <line x1="1372" y1="426" x2="1372" y2="440" stroke="#333333" stroke-width="1.6" marker-end="url(#r6e261c41-arrow-333333)"/>
+  <line x1="1372" y1="491" x2="1372" y2="505" stroke="#333333" stroke-width="1.6" marker-end="url(#r6e261c41-arrow-333333)"/>
+  <line x1="484" y1="54" x2="532" y2="54" stroke="#333333" stroke-width="1.6" marker-end="url(#r6e261c41-arrow-333333)"/>
+  <line x1="1047" y1="54" x2="1095" y2="54" stroke="#333333" stroke-width="1.6" marker-end="url(#r6e261c41-arrow-333333)"/>
+</svg>

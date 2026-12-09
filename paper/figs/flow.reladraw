@@ -1,0 +1,50 @@
+// Overview of the method, its validation and its application (paper Fig. 1)
+default edge  line: (path: square, corners: rounded)
+default node  text: (size: large)
+style test   fill: #eef4fb  border: #5b84b1
+style app    fill: #f3f8ee  border: #6f9a4a
+style dim    text: (color: #666666)
+
+// ------------------------------------------------------------------ method
+node method "Method" (inside top, align: center)  layout: column
+node method.data  "DR4 AF epoch-image windows / [dim]G < 13: 2-D, 18 × 12 samples[/dim]"
+node method.tmpl  "Template single stars / [dim]54 bright (G < 11), 64 faint (G 11–13)[/dim]"
+node method.lsf   "Empirical LSF + noise model / [dim]per CCD; gate, time, colour terms[/dim]"
+node method.fit   "Joint pair fit of all windows / [dim]ρ, PA, f, motion (+ acceleration)[/dim]"
+node method.det   "Detection / [dim]Δχ² per window > 3 (> 5 if f < 0.1)[/dim]"
+
+// ------------------------------------------------------------------ validation
+node valid "Validation" (inside top, align: center)  right of method  top even with method  layout: column
+node valid.nulls  "Nulls: 48 NSS-orbit stars, 6 RUWE ≈ 1, hosts / [dim]→ detection threshold[/dim]"  style: test
+node valid.inj    "Blind injections: 6 bright + 8 faint hosts / [dim]→ completeness, floor ~25 mas[/dim]"  style: test
+node valid.orb6   "ORB6 orbits: 14 bright + 15 red pairs / [dim]→ accuracy (Δρ/ρ 2.9 %), error floor 1.9 mas[/dim]"  style: test
+node valid.photo  "Photocentre test: epoch astrometry / [dim]→ bound pairs, mass ratio q[/dim]"  style: test
+node valid.cti    "Template residuals: CTI, visit-to-visit width / [dim]→ origin of the floor[/dim]"  style: test
+
+// ------------------------------------------------------------------ application
+node apply "Application" (inside top, align: center)  right of valid  top even with valid  layout: column
+node apply.pilot  "Pilot: 26 stars (12 new, 8 WDS, 6 nulls) / [dim]→ 5 new pairs, 71–132 mas[/dim]"  style: app
+node apply.full   "Full run (pending)" (inside top, align: center)  layout: column
+node apply.full.all    "G < 13: 7.3 × 10⁶"  style: app
+node apply.full.ruwe   "RUWE > 1.4, no multi-peak: 1.07 × 10⁶"  style: app
+node apply.full.hamp   "IPD amplitude above 90 % of single stars / [dim]at the same latitude and G: 3.5 × 10⁵ (1.2 TB)[/dim]"  style: app
+node apply.full.ctrl   "+ 1 % random control, no cuts: 7 × 10⁴"  style: app
+node apply.full.cat    "Fit → catalogue / [dim]10⁴–10⁵ pairs expected[/dim]"  style: app
+
+// ------------------------------------------------------------------ flow
+edge method.data -> method.tmpl  from: bottom  to: top
+edge method.tmpl -> method.lsf   from: bottom  to: top
+edge method.lsf  -> method.fit   from: bottom  to: top
+edge method.fit  -> method.det   from: bottom  to: top
+edge apply.full.all  -> apply.full.ruwe  from: bottom  to: top
+edge apply.full.ruwe -> apply.full.hamp  from: bottom  to: top
+edge apply.full.hamp -> apply.full.ctrl  from: bottom  to: top
+edge apply.full.ctrl -> apply.full.cat   from: bottom  to: top
+
+// short arrows between the columns, near their tops: invisible anchors on the frames
+node m_out "" inside method top-right (gap: none)  fill: none  border: none
+node v_in  "" inside valid top-left (gap: none)    fill: none  border: none
+node v_out "" inside valid top-right (gap: none)   fill: none  border: none
+node a_in  "" inside apply top-left (gap: none)    fill: none  border: none
+edge m_out -> v_in  from: right  to: left  line: (path: straight)
+edge v_out -> a_in  from: right  to: left  line: (path: straight)
