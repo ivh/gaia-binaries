@@ -161,7 +161,9 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
   `dza.py ... --cols a,b,c` gives page-level reads for EpochAstrometry (~2.5 MB/source instead of 130 MB).
 - Full run: scripts/target_list.py (query/control/build; ESA async is fast again, ARI only sync fallback;
   in_gaia_source is boolean at ESA), scripts/full_run.py (fetch per tile with DZA_MAX_MBPS cap + circuit breaker,
-  fit with library by G: <11 templates_all, >=11 templates_faint_all). Relative hamp cut: scripts/hamp_ref.py.
+  fit with library by G: <11 templates_all, >=11 templates_faint_all). Server run (2026-12-09, data/fullrun): one fetcher is
+  latency-bound at ~2 MB/s, so 3 tmux shards (`--shard i --shards 3`, DZA_MAX_MBPS=1.6, DZA_PAUSE=5 s between tiles)
+  give ~4.8 MB/s; fitter -j 50 in tmux `fullfit`. Fit time ~5-10 s per model. Relative hamp cut: scripts/hamp_ref.py.
 - ipd_gof_harmonic_amplitude of single stars depends on ecliptic latitude (median 0.41 at |beta|<10, 0.05 at
   >60): never use a fixed hamp cut. lsf.py template dirs accept DZA parquet as well as csv.
 - Per-CCD time LSF corrections (LSF_TIME_PER_CCD=1): with LM neither help nor hurt (Powell-era 'overfitting' was
