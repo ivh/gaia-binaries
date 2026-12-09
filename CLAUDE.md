@@ -137,10 +137,10 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
   solutions ≤ 2.4, rho ≤ 23 mas; one, 669956216039990656, 3.3 with f=0.05 at 53 mas). RUWE≈1 nulls are too easy.
   Injection grid (data/epoch_image/inject_grid_lm2): complete from 60 mas for f≥0.1, from 40 mas for f≥0.3;
   f=0.05 from 90–130 mas, f=0.03 only at 180 mas.
-- Pilot (26 sources): 8/8 WDS controls, 5 strong new pairs (57–132 mas; 929455872320756736 at 123 mas, f=0.07,
-  found only with LM, no photocentre test yet), 1 tentative (~26 mas). The first 4 strong
-  ones pass the photocentre test (scripts/photocentre.py): a_phot ∥ −a_rel, q MS-like for 3, q≈2.7 for
-  1670777776049708416 (triple?). Paper draft: paper/gaia_pairs.tex (Discussion lists the caveats).
+- Pilot (26 sources): 8/8 WDS controls, 5 strong new pairs (71–132 mas with the chosen model), 1 tentative
+  (~33 mas). The first 4 pass the geometric photocentre test (a_phot ∥ −a_rel); with beta_eff q is MS-like for 3;
+  1670777776049708416: k = −0.61 ± 0.50, heavier companion allowed, not required; 4437544958802101376 (Keplerian)
+  probably heavier (q 1.3–1.5). 929455872320756736: photocentre test inconclusive.
 - Model choice (blind): quadratic if it lowers chi2 by > 0.5/window (null max 0.48). Calibration with that rule:
   13 pairs w/o HU 1320: Δρ/ρ −0.8 % ± 2.9 %, PA rms 1.6°, median 2.4 mas (LM fits: data/epoch_image/*_lm3_*).
   Errors: bootstrap (×5 formal) + 1.9 mas/axis floor (scripts/boot_summary.py; the old 1.0 mas never reproduced).
