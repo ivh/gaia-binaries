@@ -620,7 +620,9 @@ are redder than their primaries. The exceptions are B~1870 ($+0.28$\,mag), HU~44
 ($-0.69$); the $\Delta V$ of speckle pairs are themselves often uncertain by a few tenths of a magnitude. The
 calibration pairs have $f = 0.33$--0.97, so the faint companions ($f \approx 0.1$) of several pilot pairs are
 covered only by the injections. Nine of the 14 pairs have \texttt{ipd\_frac\_multi\_peak}\,$> 2$ and would not
-be in the full-run selection (Sect.~\ref{sec:disc_outlook}); the calibration tests the fit, not the selection.
+be in the full-run selection (Sect.~\ref{sec:disc_outlook}); the calibration tests the fit, not the selection. \todo{second calibration on \gdr{}-resolved pairs at 120--250\mas{} among the full-run targets
+(\texttt{nss\_resolved\_pair}, \texttt{resolved\_pair\_orbit}): $\rho$, PA, relative motion and $\Delta G$ at the same
+epochs, no orbit extrapolation, small $f$ included; and individual INT4 measures instead of ORB6 ephemerides.}
 
 \subsection{Uncertainties}
 \label{sec:errors}
@@ -842,7 +844,7 @@ difference between the single-star and pair models per window, $\Delta\chi^2/N_\
 
 The RUWE\,$\approx$\,1 nulls give $\Delta\chi^2/N_\mathrm{win} \le 0.5$ and fitted $\rho \le 15$\mas.
 All eight WDS controls are detected ($\Delta\chi^2/N_\mathrm{win} = 16$--271, $\rho = 64$--150\mas, except
-PAT~8, see Sect.~\ref{sec:disc_model}). Of the 12 new candidates, five give strong detections
+PAT~8, see Sect.~\ref{sec:disc_model}). \todo{compare $\rho$ and PA of the WDS controls with their latest WDS/INT4 measures or orbits.} Of the 12 new candidates, five give strong detections
 (Table~\ref{tab:pilot}): $\rho = 71$--132\mas, i.e.\ 5.5--12\,au, with $f$ down to 0.07 ($\Delta G \approx 2.9$)
 and $\Delta\chi^2/N_\mathrm{win} = 13$--89. None of the five is in the WDS, the ninth catalogue of spectroscopic binary orbits (SB9;
 \citealt{Pourbaix2004}) or the Multiple Star Catalog \citep{Tokovinin2018}. Only 1246037121434919552 is a Hipparcos star
@@ -989,7 +991,8 @@ of 8 and 12\masyr$^{-2}$, which a two-body orbit cannot produce, and the Kepleri
 acceleration is a mean over a strongly curved arc, not the gravitational acceleration at $t_\mathrm{ref}$. The images
 alone also prefer the quadratic arc to the best Keplerian orbit found, by 0.8 and 0.4 in $\chi^2$ per window
 (0.04 for the other two pairs), so either the Keplerian search misses the best orbit or LSF errors bias the curvature
-of these arcs. Their Keplerian solutions are therefore less secure than those of the other two.
+of these arcs. Their Keplerian solutions are therefore less secure than those of the other two. \todo{resolve: Keplerian search (LM, more seeds) or a quadratic model with radial acceleration
+only; double-lined fit of the epoch RVS spectra of 1246037121434919552.}
 
 Total masses need the distance $z$ of the companion along the line of sight. The projected relative acceleration is
 $GM\rho/r^3$ with $r = (\rho^2 + z^2)^{1/2} \ge \rho$, which gives a lower limit that does not depend on the orbit,
@@ -1250,7 +1253,8 @@ computed from injections into the real windows of the targets. Our completeness 
 number of transits, and also on the distribution of scan angles, hence on ecliptic latitude and on the PA of the
 pair: near the ecliptic, where the scans cover a narrow range of directions, a pair oriented across the dominant scan
 direction has small projected separations in most transits. Our injections come from two fields; a selection function
-for the full run needs injections spread over the sky.
+for the full run needs injections spread over the sky. \todo{injections into targets across the sky, binned in ecliptic latitude, for the selection
+function; twins against RUWE from the 1\,\% control.}
 
 \paragraph{Mass ratios and twins.} The method measures the $G$-band flux ratio directly. For solar-type dwarf
 primaries, $f = 0.1$, 0.3 and 0.6 correspond roughly to $q \approx 0.6$, 0.77 and 0.89 ($q \approx f^{1/4.5}$), so the
