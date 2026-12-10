@@ -4,7 +4,7 @@ Goal: find low-hanging fruit in the fresh Gaia DR4 (released 2026-12-02), i.e. s
 papers and the first week of community papers have not done.
 
 Python via `uv` (project deps in pyproject.toml: astroquery ≥0.4.12, pyvo, astropy, requests, scipy, pyarrow,
-fastparquet, …). Handoff / next steps: `plan.md`. Paper draft: `paper/gaia_pairs.tex` (latexmk -pdf).
+fastparquet, …). Deferred / next steps: `LATER.md` and the `\todo`s in the paper. Paper draft: `paper/gaia_pairs.tex` (latexmk -pdf).
 Data go to `data/` (not versioned). Scripts in `scripts/`.
 
 ## What DR4 is
@@ -175,11 +175,11 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
 - CPU: run fits sequentially and niced; the laptop fan objects to 6 parallel runs.
 
 ## Scripts
-- Catalogue + website (plan.md 7b): `scripts/ingest.py LIST ROOT OUT.parquet` -> `scripts/fill_astrometry.py LIST` ->
+- Catalogue + website: `scripts/ingest.py LIST ROOT OUT.parquet` -> `scripts/fill_astrometry.py LIST` ->
   `scripts/site_plots.py CAT ROOT html/plots [--code DIR]` -> `scripts/build_site.py CAT --code-version HASH`;
   serve with `cd html && python3 -m http.server`. html/{data,plots,download,vendor} are generated, not versioned.
 - Server `boom` (full run in ~/gaia/data/fullrun): read-only ssh/rsync allowed for fetching output; never edit or
-  interfere there. Its branch diverged from the laptop's (fetch as boom/main, don't merge without asking).
+  interfere there. Sync code by `git fetch ssh://boom/home/tom/gaia main:refs/remotes/boom/main` + rebase (unpushed).
 - `scripts/epoch_image_look.py <csv> [--lsf-from single.csv] [--companion DRA DDEC] [--orb6 NAME]` —
   epoch-image windows, AL residuals vs an empirical LSF sorted by scan angle, ORB6 track + variance test.
 - `scripts/orb6.py data/orb6orbits.txt` — parse USNO Sixth Orbit Catalog, ρ/θ at any epoch.

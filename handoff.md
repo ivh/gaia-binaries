@@ -1,6 +1,6 @@
 # Handoff: full run on the server (2026-12-09)
 
-Context: project CLAUDE.md and plan.md (item 2, "full run READY"). This session has no access to the laptop's
+Context: project CLAUDE.md and LATER.md. This session has no access to the laptop's
 memory or global CLAUDE.md. Rules carried over: always run Python via `uv` (`uv run --with` for extra packages);
 commit finished work with short messages, never push or tag; give honest negative results.
 
