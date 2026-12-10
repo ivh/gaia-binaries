@@ -14,6 +14,12 @@ Rules (paper Sects. tref, disc_nulls, errors):
   (heuristic cuts for runaway fits, not validated);
 - errors: formal x 5 (median bootstrap/formal ratio of the calibration, 5.2) and, for positions, a floor of
   1.9 mas per axis in quadrature. The full run has no bootstraps, so these are recipe errors, not measured ones.
+
+Unprefixed parameters are those of the chosen model; lin_* and quad_* hold both fits (with recipe errors), so that
+users can apply their own model choice. Kepler checks of the quadratic fit (a projected relative acceleration
+points from the companion to the primary and is at most G M / rho^2): quad_acc_angle (deg between a and -r),
+quad_acc_tan_sig (tangential component / its error), quad_mdyn_min (M_sun needed for |a| at r = rho, from the
+parallax). lq_dpos: distance between the lin and quad positions at tref.
 """
 import argparse
 import csv
@@ -58,6 +64,25 @@ def fits_table(d, sids):
     return df, failed
 
 
+def params(C):
+    """Pair parameters of one set of fits with recipe errors (formal x BOOT_FACTOR, position floor)."""
+    out = pd.DataFrame(index=C.index)
+    for c, o in [("rho", "rho"), ("pa", "pa"), ("dra*", "dra"), ("ddec", "ddec"), ("mu_ra*", "mu_ra"),
+                 ("mu_dec", "mu_dec"), ("acc_ra*", "acc_ra"), ("acc_dec", "acc_dec"), ("f", "f")]:
+        out[o] = C[c] if c in C else np.nan
+        out["e_" + o + "_formal"] = C["e_" + c] if "e_" + c in C else np.nan
+    out["pa"] = out["pa"] % 360
+    out["dG"] = -2.5 * np.log10(out["f"])
+    out["mu_rel"] = np.hypot(out["mu_ra"], out["mu_dec"])
+    out["acc_rel"] = np.hypot(out["acc_ra"], out["acc_dec"])
+    for o in ["dra", "ddec", "rho"]:
+        out["e_" + o] = np.hypot(BOOT_FACTOR * out["e_" + o + "_formal"], FLOOR)
+    out["e_pa"] = np.hypot(BOOT_FACTOR * out["e_pa_formal"], np.degrees(FLOOR / out["rho"]))
+    for o in ["mu_ra", "mu_dec", "acc_ra", "acc_dec", "f"]:
+        out["e_" + o] = BOOT_FACTOR * out["e_" + o + "_formal"]
+    return out
+
+
 def build(list_path, root):
     t = Table.read(list_path)
     cat = pd.DataFrame({c: np.asarray(t[c]) for c in ["source_id", "g", "ecl_lat", "ruwe", "mp", "hamp", "hamp_p90", "tile"]})
@@ -86,25 +111,25 @@ def build(list_path, root):
 
     out = pd.DataFrame(index=both)
     out["model"] = np.where(use_q, "quad", "lin")
+    for pre, M in (("lin_", L), ("quad_", Q)):
+        par = params(M)
+        par = par.drop(columns=[c for c in par.columns if c.endswith("_formal") or (pre == "lin_" and "acc" in c)])
+        out = out.join(par.add_prefix(pre))
+        out[pre + "dchi2_win"] = (M["chi2_single"] - M["chi2"]) / M["n_win"]
+    out["lq_dpos"] = np.hypot(out["lin_dra"] - out["quad_dra"], out["lin_ddec"] - out["quad_ddec"])
+    ar, ad, xr, xd = (out["quad_" + c] for c in ("acc_ra", "acc_dec", "dra", "ddec"))
+    rho_q = np.hypot(xr, xd)
+    out["quad_acc_angle"] = np.degrees(np.arccos(np.clip(-(ar * xr + ad * xd) / (np.hypot(ar, ad) * rho_q), -1, 1)))
+    tr, td = -xd / rho_q, xr / rho_q   # unit vector perpendicular to r
+    out["quad_acc_tan_sig"] = np.abs(ar * tr + ad * td) / np.hypot(out["quad_e_acc_ra"] * tr, out["quad_e_acc_dec"] * td)
     out["tref"] = C["tref"]; out["n_win"] = C["n_win"].astype(int); out["n_tr"] = C["n_tr"].astype(int)
     out["chi2_single"] = C["chi2_single"]; out["chi2_lin"] = L["chi2"]; out["chi2_quad"] = Q["chi2"]
     out["dof"] = C["dof"].astype(int)
     out["dchi2_win"] = (C["chi2_single"] - C["chi2"]) / C["n_win"]
     out["quad_gain_win"] = gain
     out["mirror_dchi2_win"] = (C["chi2_opp"] - C["chi2"]) / C["n_win"]
-    for c, o in [("rho", "rho"), ("pa", "pa"), ("dra*", "dra"), ("ddec", "ddec"), ("mu_ra*", "mu_ra"),
-                 ("mu_dec", "mu_dec"), ("acc_ra*", "acc_ra"), ("acc_dec", "acc_dec"), ("f", "f")]:
-        out[o] = C[c]
-        out["e_" + o + "_formal"] = C["e_" + c]
-    out["pa"] = out["pa"] % 360
-    out["dG"] = -2.5 * np.log10(out["f"])
-    out["mu_rel"] = np.hypot(out["mu_ra"], out["mu_dec"])
-    out["acc_rel"] = np.hypot(out["acc_ra"], out["acc_dec"])
-    for o in ["dra", "ddec", "rho"]:
-        out["e_" + o] = np.hypot(BOOT_FACTOR * out["e_" + o + "_formal"], FLOOR)
-    out["e_pa"] = np.hypot(BOOT_FACTOR * out["e_pa_formal"], np.degrees(FLOOR / out["rho"]))
-    for o in ["mu_ra", "mu_dec", "acc_ra", "acc_dec", "f"]:
-        out["e_" + o] = BOOT_FACTOR * out["e_" + o + "_formal"]
+    par = params(C)
+    out[par.columns] = par
     out = out.drop(columns=[c for c in out.columns if c.endswith("_formal") and not c.startswith(("e_dra", "e_ddec"))])
 
     cat = cat.merge(out, left_on="source_id", right_index=True, how="left")
@@ -137,6 +162,8 @@ def add_caches(cat):
         cat = cat.merge(pd.read_parquet(ast), on="source_id", how="left")
         plx = cat["parallax"].where(cat["parallax"] > 0)
         cat["sep_au"] = cat["rho"] / plx
+        # a [mas/yr^2] <= 4 pi^2 M plx^3 / rho^2 (au, yr, M_sun; projected r <= true r)
+        cat["quad_mdyn_min"] = cat["quad_acc_rel"] * np.hypot(cat["quad_dra"], cat["quad_ddec"]) ** 2 / (4 * np.pi ** 2 * plx ** 3)
         cat["abs_g"] = cat["g"] + 5 * np.log10(plx / 100)
     return cat
 

@@ -78,11 +78,13 @@ function render(r) {
       <tr><td>relative motion</td><td>${pm("mu_ra", "e_mu_ra", 2)}, ${pm("mu_dec", "e_mu_dec", 2, "mas/yr")}</td></tr>
       ${quad ? `<tr><td>relative accel.</td><td>${pm("acc_ra", "e_acc_ra", 2)}, ${pm("acc_dec", "e_acc_dec", 2, "mas/yr²")}</td></tr>` : ""}
       <tr><td>reference epoch</td><td>${fmt(r.tref, 3)}</td></tr>
-      <tr><td>model</td><td>${quad ? "with acceleration" : "linear motion"} (quad gain ${fmt(r.quad_gain_win, 2)} per window; threshold ${M.rules.quad})</td></tr>
+      <tr><td>model</td><td>${quad ? "with acceleration" : "linear motion"} <span class="muted">(acceleration lowers χ² by ${fmt(r.quad_gain_win, 2)} per window;
+        preferred if &gt; ${M.rules.quad})</span></td></tr>
       <tr><td>Δχ²/N_win</td><td><b>${fmt(r.dchi2_win, 2)}</b> &nbsp;<span class="muted">(threshold ${r.f !== null && r.f < M.rules.f_faint ? M.rules.thr_faint + " for f < 0.1" : M.rules.thr})</span></td></tr>
       <tr><td>mirror Δχ²/N_win</td><td>${fmt(r.mirror_dchi2_win, 2)} <span class="muted">(opposite orientation, components swapped)</span></td></tr>
       <tr><td>χ² single / lin / quad</td><td>${fmt(r.chi2_single, 0)} / ${fmt(r.chi2_lin, 0)} / ${fmt(r.chi2_quad, 0)} &nbsp;<span class="muted">dof ${r.dof}</span></td></tr>
       <tr><td>data</td><td>${r.n_win} AF windows in ${r.n_tr} transits</td></tr></table>
+      ${models(r)}
       <p class="note">Errors: formal × ${M.rules.boot}${" "}and a ${M.rules.floor} mas per-axis floor in quadrature for positions (recipe from the
       calibration, no per-source bootstrap). ${r.cls === "near_floor" ? "<b>Below 40 mas</b> field-coherent LSF width changes can produce false pairs; check before use." : ""}
       ${r.cls === "suspect" ? `<b>Suspect fit</b> (${esc(r.flag)}): probably a runaway solution, parameters not meaningful.` : ""}
@@ -103,31 +105,80 @@ function render(r) {
   content.innerHTML = head + `<div class="src-grid">
     <div><div class="card"><h3 style="margin-top:0">Source</h3>${star}${links}</div>
       ${r.status === "ok" ? `<div class="card" style="margin-top:1rem"><h3 style="margin-top:0">Relative position of the fainter component</h3>${sky(r)}
-        <p class="note">Primary at the origin, north up, east left. Line: fitted relative track over the DR4 interval
-        (2014.6–2020.0); dot and ellipse: position at the reference epoch with its 1σ error; dashed circle: mirror position.</p></div>` : ""}</div>
+        <p class="note">Primary at the origin, north up, east left. Lines: fitted relative tracks over the DR4 interval
+        (2014.6–2020.0), solid = linear motion, dashed = with acceleration; the preferred model is drawn bold. Dot and ellipse:
+        position at the reference epoch with its 1σ error (preferred model); dashed circle: mirror position.</p></div>` : ""}</div>
     <div>${r.status === "ok" ? `<div class="card"><h3 style="margin-top:0">Pair fit</h3>${fit}</div>` : ""}${img}</div></div>`;
+}
+
+// both fits side by side, plus the Kepler checks of the acceleration fit
+function models(r) {
+  if (r.lin_rho === null || r.lin_rho === undefined) return "";
+  const q = r.model === "quad";
+  const val = (p, name, nd, unit = "") => {
+    const x = r[p + name], e = r[p + "e_" + name];
+    if (x === null || x === undefined) return "–";
+    return `${fmt(x, nd)}${e !== null && e !== undefined ? ` ± ${fmt(e, nd)}` : ""}${unit ? " " + unit : ""}`;
+  };
+  const row = (label, f) => `<tr><td>${label}</td><td${q ? "" : ` class="pref"`}>${f("lin_")}</td><td${q ? ` class="pref"` : ""}>${f("quad_")}</td></tr>`;
+  const chi = p => fmt(p === "lin_" ? r.chi2_lin : r.chi2_quad, 0);
+  const table = `<table class="kv cmp">
+    <tr><th></th><th${q ? "" : ` class="pref"`}>linear${q ? "" : " (preferred)"}</th><th${q ? ` class="pref"` : ""}>with acceleration${q ? " (preferred)" : ""}</th></tr>
+    ${row("Δχ²/N_win", p => fmt(r[p + "dchi2_win"], 2))}
+    ${row("χ²", chi)}
+    ${row("ρ", p => val(p, "rho", 1, "mas"))}
+    ${row("PA", p => val(p, "pa", 1, "°"))}
+    ${row("Δα*", p => val(p, "dra", 1, "mas"))}
+    ${row("Δδ", p => val(p, "ddec", 1, "mas"))}
+    ${row("f", p => val(p, "f", 3))}
+    ${row("μ_α*", p => val(p, "mu_ra", 2, "mas/yr"))}
+    ${row("μ_δ", p => val(p, "mu_dec", 2, "mas/yr"))}
+    ${row("a_α*", p => p === "lin_" ? "–" : val(p, "acc_ra", 2, "mas/yr²"))}
+    ${row("a_δ", p => p === "lin_" ? "–" : val(p, "acc_dec", 2, "mas/yr²"))}
+  </table>`;
+  const kep = `<table class="kv">
+    <tr><td>positions differ by</td><td>${fmt(r.lq_dpos, 1)} mas <span class="muted">(at tref; σ(pos) ≈ ${fmt(Math.hypot(r.e_dra, r.e_ddec), 1)} mas)</span></td></tr>
+    <tr><td>angle(a, −ρ)</td><td>${fmt(r.quad_acc_angle, 0)}° <span class="muted">(Kepler: 0°, a points to the primary)</span></td></tr>
+    <tr><td>tangential a</td><td>${fmt(r.quad_acc_tan_sig, 1)} σ <span class="muted">(Kepler: ~0)</span></td></tr>
+    <tr><td>mass needed</td><td>${r.quad_mdyn_min === null || r.quad_mdyn_min === undefined ? "– (no parallax)" : `≥ ${fmt(r.quad_mdyn_min, r.quad_mdyn_min < 10 ? 2 : 0)} M☉`}
+      <span class="muted">(for |a| at r = ρ; plausible: below the system mass)</span></td></tr></table>`;
+  return `<h3>Linear vs. accelerated motion</h3>${table}
+    <p class="note">Both models are fitted to every source; the preferred one supplies the values above. Acceleration checks
+    (a constant acceleration only approximates the orbit over the 5.5 yr):</p>${kep}`;
+}
+
+function track(p, r) {
+  const T0 = 2014.57, T1 = 2020.05, pts = [];
+  for (let k = 0; k <= 60; k++) {
+    const t = T0 + (T1 - T0) * k / 60, tau = t - r.tref, a = 0.5 * tau * tau;
+    pts.push([r[p + "dra"] + r[p + "mu_ra"] * tau + a * (r[p + "acc_ra"] || 0),
+              r[p + "ddec"] + r[p + "mu_dec"] * tau + a * (r[p + "acc_dec"] || 0)]);
+  }
+  return pts;
 }
 
 function sky(r) {
   const S = 300, c = S / 2;
-  const T0 = 2014.57, T1 = 2020.05;
-  const pts = [];
-  for (let k = 0; k <= 60; k++) {
-    const t = T0 + (T1 - T0) * k / 60, tau = t - r.tref;
-    const a = r.model === "quad" ? 0.5 * tau * tau : 0;
-    pts.push([r.dra + r.mu_ra * tau + a * (r.acc_ra || 0), r.ddec + r.mu_dec * tau + a * (r.acc_dec || 0)]);
-  }
-  const ext = Math.max(r.rho * 1.25, ...pts.map(p => Math.hypot(...p)) , 20);
+  const both = r.lin_dra !== null && r.lin_dra !== undefined;
+  const pref = both ? (r.model === "quad" ? "quad_" : "lin_") : "";
+  const other = pref === "quad_" ? "lin_" : "quad_";
+  const pts = track(pref, r), pts2 = both ? track(other, r) : [];
+  const ext = Math.max(r.rho * 1.25, ...pts.map(p => Math.hypot(...p)), ...pts2.map(p => Math.hypot(...p)), 20);
   const sc = (S / 2 - 22) / ext;
   const X = x => c - x * sc, Y = y => c - y * sc;   // east left
-  const path = pts.map((p, k) => `${k ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+  const path = P => P.map((p, k) => `${k ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
   const nice = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(s => s * sc > 40) || 500;
   const ex = Math.max(r.e_dra * sc, 1.5), ey = Math.max(r.e_ddec * sc, 1.5);
+  const dash = p => p === "quad_" ? ` stroke-dasharray="6 3"` : "";
+  const legend = both ? `<g class="legend">
+      <line class="track" x1="${S - 92}" y1="14" x2="${S - 70}" y2="14"${dash(pref)}/><text x="${S - 66}" y="18">${pref === "lin_" ? "linear" : "accel."}</text>
+      <line class="track2" x1="${S - 92}" y1="30" x2="${S - 70}" y2="30"${dash(other)}/><text x="${S - 66}" y="34">${other === "lin_" ? "linear" : "accel."}</text></g>` : "";
   return `<svg class="sky" viewBox="0 0 ${S} ${S}" width="100%" style="max-width:${S}px">
     <line class="axis" x1="${c}" y1="8" x2="${c}" y2="${S - 8}"/><line class="axis" x1="8" y1="${c}" x2="${S - 8}" y2="${c}"/>
     <text x="${c + 4}" y="16">N</text><text x="12" y="${c - 4}">E</text>
     <circle class="mirror" cx="${X(-r.dra)}" cy="${Y(-r.ddec)}" r="5"/>
-    <path class="track" d="${path}"/>
+    ${both ? `<path class="track2" d="${path(pts2)}"${dash(other)}/>` : ""}
+    <path class="track" d="${path(pts)}"${dash(pref)}/>${legend}
     <ellipse class="ell" cx="${X(r.dra)}" cy="${Y(r.ddec)}" rx="${ex}" ry="${ey}"/>
     <circle class="comp" cx="${X(r.dra)}" cy="${Y(r.ddec)}" r="4.5"/>
     <circle class="prim" cx="${c}" cy="${c}" r="4"/>
