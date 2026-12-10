@@ -1,6 +1,6 @@
 """Cache gaia_source astrometry (position, parallax, proper motion) for target lists, for the catalogue and the site.
 
-    uv run scripts/fill_astrometry.py LIST.ecsv [LIST2.ecsv ...] [--chunk 50000] [--max-chunks N]
+    uv run scripts/fill_astrometry.py LIST.ecsv [LIST2.ecsv ...] [--chunk 10000] [--max-chunks N]
 
 Writes/extends data/astrometry.parquet (one row per source_id; missing gaia_source rows stay NULL/NaN).
 """
@@ -39,7 +39,7 @@ def query(ids):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("lists", nargs="+"); ap.add_argument("--chunk", type=int, default=50_000)
+    ap.add_argument("lists", nargs="+"); ap.add_argument("--chunk", type=int, default=10_000)
     ap.add_argument("--max-chunks", type=int, default=0)
     a = ap.parse_args()
     cache = pd.read_parquet(CACHE) if CACHE.exists() else pd.DataFrame({"source_id": np.array([], np.int64)})
