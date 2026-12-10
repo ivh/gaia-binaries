@@ -40,3 +40,13 @@
   mass); intermediate data product (seasonal relative positions with covariances, f fixed); SA_PHOTO check per pair.
 - Joint Keplerian fit as the default model for detected pairs (with period profile).
 - Binary-statistics discussion after the full run; AL-only windows (G 13-16) as an extension.
+
+## EPSL transits drive spurious accelerations (found 2026-12-10, 1976393183398098816)
+- Its quad fit (rho 43, f 0.15, |a| 10.7 mas/yr^2 at 89 deg to -r, ~20x the Kepler maximum for 3 Msun at plx 2.04) is a
+  U-turn track. 11 of its 100 transits are EPSL (2014.595-2014.599, all theta ~ 143 deg); they carry 4.7k of the 11.7k
+  single-star chi2. Without them lin and quad agree (quad gain 1 in total): rho 73.6, PA 271.8, f 0.06, mu 2.2 mas/yr;
+  time chunks 2014.7-15.9 / 15.9-18.1 / 18.2-20.0 all give rho 70-75, PA 271-272. LSF time bins start at 2016.0,
+  so EPSL is not separately calibrated. Options: drop transits before ~2014.66, or give EPSL its own LSF time bin.
+- Catalogue-wide (93k fits): of 970 quad fits with |a|/err > 5, 25 % have a more than 58 deg from -r, and 45 % of
+  all quad fits exceed the Kepler maximum |a| for 3 Msun at rho = r. Physical-plausibility flag for quad fits, and
+  count EPSL transits per source (transit_id) to see how many detections they affect.
