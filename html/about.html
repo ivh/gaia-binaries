@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Method &amp; columns — Gaia DR4 close pairs</title>
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">Gaia DR4 close pairs</a>
+  <nav><a href="explore.html">Explore</a><a href="about.html" class="active">Method &amp; columns</a><a href="download.html">Download</a></nav>
+  <span class="spacer"></span>
+  <button class="theme" title="toggle light/dark">◐</button>
+</header>
+<main>
+<h1>Method</h1>
+<div style="max-width:52em">
+<p><b>Data.</b> Gaia DR4 epoch images (window samples of the AF CCDs, 2014.6–2020.0) for sources with G &lt; 13,
+whose windows are two-dimensional. Images were fetched from the DZA mirror of DR4. Gated windows with flagged gates
+(id ≥ 64) and the SM are not used.</p>
+<p><b>Targets.</b> G &lt; 13, RUWE &gt; 1.4, <code>ipd_frac_multi_peak</code> ≤ 2, and IPD harmonic amplitude above
+the 90th percentile of single stars at the same ecliptic latitude and magnitude (the amplitude of single stars
+depends strongly on |β|).</p>
+<p><b>Line-spread function.</b> Empirical cubic B-spline per field of view, CCD row and AF strip from single template
+stars, with additive corrections per gate, time bin and linear in BP−RP. Separate template libraries and noise models
+for G &lt; 11 and G ≥ 11.</p>
+<p><b>Fit.</b> Each window's samples are fitted with the LSF of one star or of two stars separated by the projected
+relative position <i>w</i> = Δα* sinθ + Δδ cosθ, where the relative position moves linearly (or with an additional
+constant acceleration, ½ a τ²) from the reference epoch, the mean epoch of the data. Per-window position and flux are
+profiled out; the global parameters are fitted with Levenberg–Marquardt from many seeds, including the mirror
+(swapped-component) solution. The flux ratio f is reported ≤ 1, so the position is that of the fainter component.</p>
+<p><b>Model choice.</b> The model with acceleration is kept if it lowers χ² by more than <span class="r" data-k="quad"></span> per window
+(above the largest gain seen in 24 unresolvable high-RUWE NSS-orbit nulls).</p>
+<p><b>Detection.</b> Δχ²/N<sub>win</sub> = (χ²<sub>single</sub> − χ²<sub>pair</sub>) / N<sub>win</sub> &gt; <span class="r" data-k="thr"></span>,
+or &gt; <span class="r" data-k="thr_faint"></span> if f &lt; <span class="r" data-k="f_faint"></span>. Detections with ρ &lt; <span class="r" data-k="near_floor"></span> mas
+are classed <i>near floor</i>: field-coherent visit-to-visit changes of the image width produce false pairs of 20–30 mas.
+Fits with ρ &gt; 600 mas, |μ<sub>rel</sub>| &gt; 100 mas/yr or a missing single-star χ² are classed <i>suspect</i> whatever their Δχ²
+(runaway fits; provisional cuts).</p>
+<p><b>Errors.</b> Formal (Hessian) errors are about five times smaller than bootstrap errors over transits, and those in
+turn need a 1.9 mas per-axis floor to match the ORB6 calibration pairs. The catalogue errors are formal ×
+<span class="r" data-k="boot"></span>, with <span class="r" data-k="floor"></span> mas per axis added in quadrature for positions (ρ, PA, Δα*, Δδ).</p>
+<p><b>Validation.</b> Injections, 13 ORB6 calibration pairs (Δρ/ρ −0.8 ± 2.9 %, PA rms 1.6°), WDS controls and null
+samples are described in the paper (in preparation).</p>
+</div>
+
+<h1>Columns</h1>
+<p class="small muted">Columns of the downloadable table. The explorer uses the subset marked ●.</p>
+<div class="card" style="padding:0"><table class="data wrap" id="cols"></table></div>
+</main>
+<script type="module">
+import { meta, initTheme, esc } from "./js/common.js";
+initTheme();
+const M = await meta();
+document.querySelectorAll(".r").forEach(s => s.textContent = M.rules[s.dataset.k]);
+const site = new Set(M.columns.map(c => c.name));
+const extra = [
+  ["source_id", "", "Gaia DR4 source_id"], ["tile", "", "DZA HEALPix tile of the epoch images"],
+  ["library", "", "template library: bright (G < 11) or faint"], ["status", "", "ok / failed / unfitted / unfetched"],
+  ["cls", "", "pair, near_floor, null, suspect, failed, unfitted"],
+  ["flag", "", "why a fit is suspect: no_single_chi2 (single-star χ² missing), rho>600 (beyond the seed range), mu_rel>100 (mas/yr; runaway motion)"],
+  ["detected", "", "detection rule passed"], ["model", "", "lin or quad (chosen model)"], ["tref", "yr", "reference epoch (mean epoch of the data)"],
+  ["chi2_single, chi2_lin, chi2_quad, dof", "", "χ² of the single-star, linear and quadratic pair fits"],
+  ["dra, ddec", "mas", "relative position of the fainter component (Δα*, Δδ) at tref"], ["e_dra_formal, e_ddec_formal", "mas", "formal errors"],
+  ["mu_ra, mu_dec", "mas/yr", "relative proper motion"], ["acc_ra, acc_dec", "mas/yr²", "relative acceleration (quad only)"],
+  ["e_*", "", "recipe errors (see Method)"], ["parallax_error, pmra, pmdec", "", "from gaia_source"],
+];
+const rows = M.columns.map(c => `<tr><td class="l mono">${c.name}</td><td class="l">●</td><td class="l">${esc(c.label)}</td><td class="l">${esc(c.unit)}</td><td class="l">${esc(c.desc)}</td></tr>`)
+  .concat(extra.map(([n, u, d]) => `<tr><td class="l mono">${n}</td><td></td><td></td><td class="l">${u}</td><td class="l">${esc(d)}</td></tr>`));
+document.getElementById("cols").innerHTML = `<thead><tr><th class="l">column</th><th class="l"></th><th class="l">label</th><th class="l">unit</th><th class="l">description</th></tr></thead><tbody>${rows.join("")}</tbody>`;
+</script>
+</body>
+</html>

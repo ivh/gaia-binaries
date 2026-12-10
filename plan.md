@@ -81,5 +81,19 @@ of caveats. DZA email sent 2026-12-06 (Sunday); wait for their answer before any
      to 550 mas (transit_scan wgrid and the coarse rho grid in joint_fit.py) and compare chi2.
 6. Joint Keplerian fit as the default model for detected pairs (with period profile); background term in
    the noise model before going to G 11–13.
+7b. Catalogue website prototype (2026-12-10), static html/ + plain JS + Plotly (vendored):
+   pipeline: scripts/ingest.py data/targets/targets.ecsv ROOT data/catalogue/fullrun.parquet [--sqlite]
+   (blind model choice, detection, recipe errors, classes pair/near_floor/null/suspect, flag) ->
+   scripts/fill_astrometry.py (ra/dec/plx cache) -> scripts/site_plots.py (residual WebPs, 80 kB each vs 141 kB PNG)
+   -> scripts/build_site.py (html/data: one binary file per column, 500-row JSON shards, completeness grids;
+   html/download). Pages: index, explore (rho-f plane + completeness, free scatter, CMD, histogram; range filters with
+   mini-histograms, box-select sets ranges, URL hash = shareable view, CSV of selection), source (fit, sky track,
+   residual map, prev/next through the selection), about, download. Tested with headless Chrome (playwright).
+   Built from 93k boom fits copied to data/fullrun_boom (+94 image files); plots rendered with boom's code
+   (boom/main ca58e71, fetched as remote-tracking ref, not merged: boom has f1cedff joint_fit NaN-step fix, laptop the paper).
+   Open: (a) suspect cuts rho>600 mas / |mu_rel|>100 mas/yr are ad hoc (894 of 93k; 20 'detections' had mu_rel>100);
+   (b) red-giant branch among detections in the CMD (BP-RP 2-6, M_G ~ -2): LPV/AGB photocentre or real? -> 5b null set;
+   (c) hosting (plots 15-65 GB, data ~35 MB of columns + ~120 MB shards at full scale); (d) residual maps on boom for all
+   detections; (e) WDS/ORB6/NSS cross-matches into ingest; (f) merge boom/main into main.
 7. Later: binary-statistics discussion after the full run (TODO subsection in the paper); AL-only windows
    (G 13–16) as an extension.

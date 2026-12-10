@@ -1,0 +1,136 @@
+import { meta, sourceRow, fmt, colInfo, esc, initTheme, classColour } from "./common.js";
+
+const M = await meta();
+const sid = new URLSearchParams(location.search).get("id") || "";
+const content = document.getElementById("content");
+initTheme();
+
+document.getElementById("go").onsubmit = e => {
+  e.preventDefault();
+  const v = document.getElementById("goid").value.trim().replace(/^Gaia DR4\s*/i, "");
+  if (/^\d+$/.test(v)) location.href = `source.html?id=${v}`;
+};
+
+// prev / next within the explorer's sorted selection
+const nav = JSON.parse(sessionStorage.getItem("pairs_nav") || "null");
+const navDiv = document.getElementById("nav");
+if (nav && nav.ids.includes(sid)) {
+  const k = nav.ids.indexOf(sid);
+  const link = (j, t) => j >= 0 && j < nav.ids.length ? `<a href="source.html?id=${nav.ids[j]}">${t}</a>` : `<span class="muted">${t}</span>`;
+  navDiv.innerHTML = `<a href="${esc(nav.back)}">← back to selection</a>
+    <span>${link(k - 1, "‹ previous")} &nbsp; ${k + 1} / ${nav.ids.length} &nbsp; ${link(k + 1, "next ›")}</span>`;
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "ArrowLeft" && k > 0) location.href = `source.html?id=${nav.ids[k - 1]}`;
+    if (e.key === "ArrowRight" && k + 1 < nav.ids.length) location.href = `source.html?id=${nav.ids[k + 1]}`;
+  });
+} else {
+  navDiv.innerHTML = `<a href="explore.html">← explore</a><span></span>`;
+}
+
+const r = /^\d+$/.test(sid) ? await sourceRow(sid) : null;
+if (!r) {
+  content.innerHTML = `<h1 class="mono">${esc(sid || "no source_id given")}</h1><p>Not in the target list of this catalogue
+    (G &lt; 13, RUWE &gt; 1.4, high IPD harmonic amplitude; see <a href="about.html">Method</a>).</p>`;
+} else {
+  document.title = `${sid} — Gaia DR4 close pairs`;
+  render(r);
+}
+
+function v(name, unit = true) {
+  const c = colInfo(M, name);
+  const x = r[name];
+  return fmt(x, c.nd) + (unit && c.unit && x !== null ? ` ${c.unit}` : "");
+}
+
+function pm(name, ename, nd, unit) {
+  if (r[name] === null) return "–";
+  return `${fmt(r[name], nd)} ± ${fmt(r[ename], nd)}${unit ? " " + unit : ""}`;
+}
+
+function render(r) {
+  const cls = M.classes.findIndex(c => c.id === r.cls);
+  const statusText = { ok: "", failed: "The fit failed for this source.", unfitted: "Epoch images fetched, fit not run yet.",
+    unfetched: "Not processed yet in this (partial) run." }[r.status];
+  const head = `<h1><span class="mono">Gaia DR4 ${sid}</span></h1>
+    <p>${cls >= 0 && r.status === "ok" ? `<span class="badge"><span class="dot" style="background:${classColour(cls)}"></span>${esc(M.classes[cls].label)}</span>` : ""}
+    ${statusText ? `<span class="badge">${statusText}</span>` : ""}
+    ${r.ra !== null && r.ra !== undefined ? `&nbsp; <span class="mono small">RA ${fmt(r.ra, 5)}°, Dec ${fmt(r.dec, 5)}° (J2017.5)</span>` : ""}</p>`;
+
+  const star = `<table class="kv">
+    <tr><td>G</td><td>${v("g")}</td></tr>
+    <tr><td>BP−RP</td><td>${v("bp_rp")}</td></tr>
+    <tr><td>parallax</td><td>${r.parallax !== null && r.parallax !== undefined ? pm("parallax", "parallax_error", 3, "mas") : "–"}</td></tr>
+    <tr><td>RUWE</td><td>${v("ruwe")}</td></tr>
+    <tr><td>IPD harmonic amp.</td><td>${v("hamp")} (${v("hamp_rel")} × p90 of single stars)</td></tr>
+    <tr><td>IPD multi-peak</td><td>${v("mp")}</td></tr>
+    <tr><td>ecliptic latitude</td><td>${v("ecl_lat")}</td></tr>
+    <tr><td>template library</td><td>${r.library}</td></tr></table>`;
+
+  let fit = "";
+  if (r.status === "ok") {
+    const quad = r.model === "quad";
+    fit = `<table class="kv">
+      <tr><td>separation ρ</td><td>${pm("rho", "e_rho", 1, "mas")}${r.sep_au !== null ? ` &nbsp;<span class="muted">(${fmt(r.sep_au, 1)} au projected)</span>` : ""}</td></tr>
+      <tr><td>position angle</td><td>${pm("pa", "e_pa", 1, "°")}</td></tr>
+      <tr><td>Δα*, Δδ</td><td>${pm("dra", "e_dra", 1)}, ${pm("ddec", "e_ddec", 1, "mas")}</td></tr>
+      <tr><td>flux ratio f</td><td>${pm("f", "e_f", 3)} &nbsp;<span class="muted">(ΔG = ${fmt(r.dG, 2)} mag)</span></td></tr>
+      <tr><td>relative motion</td><td>${pm("mu_ra", "e_mu_ra", 2)}, ${pm("mu_dec", "e_mu_dec", 2, "mas/yr")}</td></tr>
+      ${quad ? `<tr><td>relative accel.</td><td>${pm("acc_ra", "e_acc_ra", 2)}, ${pm("acc_dec", "e_acc_dec", 2, "mas/yr²")}</td></tr>` : ""}
+      <tr><td>reference epoch</td><td>${fmt(r.tref, 3)}</td></tr>
+      <tr><td>model</td><td>${quad ? "with acceleration" : "linear motion"} (quad gain ${fmt(r.quad_gain_win, 2)} per window; threshold ${M.rules.quad})</td></tr>
+      <tr><td>Δχ²/N_win</td><td><b>${fmt(r.dchi2_win, 2)}</b> &nbsp;<span class="muted">(threshold ${r.f !== null && r.f < M.rules.f_faint ? M.rules.thr_faint + " for f < 0.1" : M.rules.thr})</span></td></tr>
+      <tr><td>mirror Δχ²/N_win</td><td>${fmt(r.mirror_dchi2_win, 2)} <span class="muted">(opposite orientation, components swapped)</span></td></tr>
+      <tr><td>χ² single / lin / quad</td><td>${fmt(r.chi2_single, 0)} / ${fmt(r.chi2_lin, 0)} / ${fmt(r.chi2_quad, 0)} &nbsp;<span class="muted">dof ${r.dof}</span></td></tr>
+      <tr><td>data</td><td>${r.n_win} AF windows in ${r.n_tr} transits</td></tr></table>
+      <p class="note">Errors: formal × ${M.rules.boot}${" "}and a ${M.rules.floor} mas per-axis floor in quadrature for positions (recipe from the
+      calibration, no per-source bootstrap). ${r.cls === "near_floor" ? "<b>Below 40 mas</b> field-coherent LSF width changes can produce false pairs; check before use." : ""}
+      ${r.cls === "suspect" ? `<b>Suspect fit</b> (${esc(r.flag)}): probably a runaway solution, parameters not meaningful.` : ""}
+      ${r.cls === "null" ? "Not detected: the pair parameters are those of the best (insignificant) pair model." : ""}</p>`;
+  }
+
+  const links = r.ra !== null && r.ra !== undefined ? `<p class="small">
+    <a href="https://simbad.cds.unistra.fr/simbad/sim-coo?Coord=${r.ra}%20${r.dec}&Radius=5&Radius.unit=arcsec" target="_blank" rel="noopener">SIMBAD (5″)</a> ·
+    <a href="https://vizier.cds.unistra.fr/viz-bin/VizieR-4?-c=${r.ra}%20${r.dec}&-c.rs=5&-source=B/wds/wds" target="_blank" rel="noopener">WDS (5″)</a> ·
+    <a href="https://aladin.cds.unistra.fr/AladinLite/?target=${r.ra}%20${r.dec}&fov=0.05" target="_blank" rel="noopener">Aladin Lite</a></p>` : "";
+
+  const img = r.has_plot ? `<h2>Residual map</h2><a href="plots/${sid}.webp"><img src="plots/${sid}.webp" alt="residual map of ${sid}" loading="lazy"></a>
+    <p class="note">Each row is one AF window (sorted by scan angle), binned along scan in 10-mas steps; colour = residual / window flux.
+    Left: data minus best single star. Right: data minus best pair model (chosen model). A pair shows up as an antisymmetric pattern
+    on the left that moves with scan angle and vanishes on the right.</p>`
+    : r.status === "ok" ? `<h2>Residual map</h2><p class="muted">Not rendered for this source in the prototype.</p>` : "";
+
+  content.innerHTML = head + `<div class="src-grid">
+    <div><div class="card"><h3 style="margin-top:0">Source</h3>${star}${links}</div>
+      ${r.status === "ok" ? `<div class="card" style="margin-top:1rem"><h3 style="margin-top:0">Relative position of the fainter component</h3>${sky(r)}
+        <p class="note">Primary at the origin, north up, east left. Line: fitted relative track over the DR4 interval
+        (2014.6–2020.0); dot and ellipse: position at the reference epoch with its 1σ error; dashed circle: mirror position.</p></div>` : ""}</div>
+    <div>${r.status === "ok" ? `<div class="card"><h3 style="margin-top:0">Pair fit</h3>${fit}</div>` : ""}${img}</div></div>`;
+}
+
+function sky(r) {
+  const S = 300, c = S / 2;
+  const T0 = 2014.57, T1 = 2020.05;
+  const pts = [];
+  for (let k = 0; k <= 60; k++) {
+    const t = T0 + (T1 - T0) * k / 60, tau = t - r.tref;
+    const a = r.model === "quad" ? 0.5 * tau * tau : 0;
+    pts.push([r.dra + r.mu_ra * tau + a * (r.acc_ra || 0), r.ddec + r.mu_dec * tau + a * (r.acc_dec || 0)]);
+  }
+  const ext = Math.max(r.rho * 1.25, ...pts.map(p => Math.hypot(...p)) , 20);
+  const sc = (S / 2 - 22) / ext;
+  const X = x => c - x * sc, Y = y => c - y * sc;   // east left
+  const path = pts.map((p, k) => `${k ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+  const nice = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(s => s * sc > 40) || 500;
+  const ex = Math.max(r.e_dra * sc, 1.5), ey = Math.max(r.e_ddec * sc, 1.5);
+  return `<svg class="sky" viewBox="0 0 ${S} ${S}" width="100%" style="max-width:${S}px">
+    <line class="axis" x1="${c}" y1="8" x2="${c}" y2="${S - 8}"/><line class="axis" x1="8" y1="${c}" x2="${S - 8}" y2="${c}"/>
+    <text x="${c + 4}" y="16">N</text><text x="12" y="${c - 4}">E</text>
+    <circle class="mirror" cx="${X(-r.dra)}" cy="${Y(-r.ddec)}" r="5"/>
+    <path class="track" d="${path}"/>
+    <ellipse class="ell" cx="${X(r.dra)}" cy="${Y(r.ddec)}" rx="${ex}" ry="${ey}"/>
+    <circle class="comp" cx="${X(r.dra)}" cy="${Y(r.ddec)}" r="4.5"/>
+    <circle class="prim" cx="${c}" cy="${c}" r="4"/>
+    <line class="axis" x1="${S - 14 - nice * sc}" y1="${S - 14}" x2="${S - 14}" y2="${S - 14}" style="stroke:var(--text-secondary);stroke-width:2"/>
+    <text x="${S - 14 - nice * sc / 2}" y="${S - 19}" text-anchor="middle">${nice} mas</text></svg>`;
+}

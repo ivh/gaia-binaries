@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gaia DR4 close pairs from epoch images</title>
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">Gaia DR4 close pairs</a>
+  <nav><a href="explore.html">Explore</a><a href="about.html">Method &amp; columns</a><a href="download.html">Download</a></nav>
+  <span class="spacer"></span>
+  <button class="theme" title="toggle light/dark">◐</button>
+</header>
+<div class="prototype" id="proto">Prototype built from a partial full run.</div>
+<main>
+  <h1>Close binaries resolved in Gaia DR4 epoch images</h1>
+  <p style="max-width:52em">For every bright (G &lt; 13) Gaia DR4 source with an elevated RUWE and an image-shape signal
+  (IPD harmonic amplitude), we fitted the individual along-scan window samples of all AF transits with an
+  empirical line-spread function, as a single star and as a pair with relative motion. This catalogue lists the
+  fitted separation, position angle, flux ratio and motion for every source, with the detection strength
+  Δχ²/N<sub>win</sub>, and a residual map for the detected pairs.</p>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card" style="max-width:52em">
+    <h2 style="margin-top:0">Start here</h2>
+    <ul>
+      <li><a href="explore.html#tab=plane&cls=0,1">All detected pairs in the separation–flux-ratio plane</a>, with the injection completeness contours</li>
+      <li><a href="explore.html#tab=plane&cls=0&plot=1&sort=dchi2_win&dir=-1">Detected pairs with residual maps</a> (sorted by detection strength; use ← → on the source pages)</li>
+      <li><a href="explore.html#tab=cmd&cls=0,1&cmdy=abs_g">Colour–magnitude diagram of the detections</a></li>
+      <li><a href="explore.html#tab=hist&h=dchi2_win&hlx=1">Distribution of the detection strength</a>, all fitted sources against the selection</li>
+    </ul>
+    <p class="small muted">Look up a source: <code>source.html?id=&lt;Gaia DR4 source_id&gt;</code>, or use the box on any source page.</p>
+  </div>
+
+  <h2>Caveats</h2>
+  <ul style="max-width:52em" class="small">
+    <li>Detections below about 40 mas sit near the floor set by field-coherent visit-to-visit changes of the image width; they are flagged as <i>near floor</i>.</li>
+    <li>Errors follow a recipe calibrated on 13 ORB6 pairs (formal × 5, plus 1.9 mas per axis for positions), not per-source bootstraps.</li>
+    <li>Companions wider than about 0.5″ can alias into false pairs at 85–210 mas; the seeds of this run did not reach beyond ~250 mas.</li>
+    <li>Strongly curved orbits (fast periastron passages) are not described by the linear or quadratic motion model; ρ then depends on the model.</li>
+    <li>Completeness was measured on bright, near-solar-colour hosts; it does not transfer to very red or crowded targets.</li>
+  </ul>
+  <p class="small muted" id="built"></p>
+</main>
+<script type="module">
+import { meta, initTheme } from "./js/common.js";
+initTheme();
+const M = await meta();
+const n = k => M.classes.find(c => c.id === k).n;
+const tile = (v, l) => `<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+document.getElementById("tiles").innerHTML =
+  tile(M.n_targets.toLocaleString(), "targets (G < 13, RUWE > 1.4, high IPD amplitude)") +
+  tile(M.n_ok.toLocaleString(), `fitted so far (${(100 * M.n_ok / M.n_targets).toFixed(0)} %)`) +
+  tile(n("pair").toLocaleString(), "pairs detected, ρ ≥ 40 mas") +
+  tile(n("near_floor").toLocaleString(), "detections near the floor, ρ < 40 mas") +
+  tile(M.n_plots.toLocaleString(), "residual maps");
+document.getElementById("proto").textContent =
+  `Prototype built from a partial full run (${M.n_ok.toLocaleString()} of ${M.n_targets.toLocaleString()} targets); numbers will change.`;
+document.getElementById("built").textContent = `Built ${M.built} from fit code ${M.code_version}.`;
+</script>
+</body>
+</html>

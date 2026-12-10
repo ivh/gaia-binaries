@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explore — Gaia DR4 close pairs from epoch images</title>
+<link rel="stylesheet" href="css/site.css">
+<script src="vendor/plotly.min.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">Gaia DR4 close pairs</a>
+  <nav><a href="explore.html" class="active">Explore</a><a href="about.html">Method &amp; columns</a><a href="download.html">Download</a></nav>
+  <span class="spacer"></span>
+  <button class="theme" title="toggle light/dark">◐</button>
+</header>
+<div class="prototype">Prototype built from a partial full run: <span id="progress">…</span></div>
+<main class="wide">
+<div class="explore">
+  <aside class="card">
+    <h3 style="margin-top:0">Selection</h3>
+    <div class="checks" id="classes"></div>
+    <div class="checks" id="models" style="margin-top:6px"></div>
+    <div class="checks" style="margin-top:6px">
+      <label><input type="checkbox" id="plotonly"> only sources with a residual map</label>
+    </div>
+    <h3>Ranges</h3>
+    <div id="filters"></div>
+    <div style="margin-top:8px; display:flex; gap:6px">
+      <select id="addfilter"><option value="">+ add range filter…</option></select>
+      <button class="btn" id="reset">reset all</button>
+    </div>
+    <p class="note">Box- or lasso-select in the plot to set the ranges of its axes. Click a point to open the source.</p>
+  </aside>
+  <section>
+    <div class="tabs" id="tabs">
+      <button data-tab="plane">Detection plane ρ–f</button>
+      <button data-tab="scatter">Scatter</button>
+      <button data-tab="cmd">Colour–magnitude</button>
+      <button data-tab="hist">Histogram</button>
+    </div>
+    <div class="controls" id="controls"></div>
+    <div class="card" style="padding:6px"><div id="plot"></div></div>
+    <p class="note" id="caption"></p>
+    <div class="selbar">
+      <span class="count" id="count"></span>
+      <span class="muted small">table: first 200 of the selection, click a header to sort</span>
+      <span class="spacer" style="flex:1"></span>
+      <button class="btn" id="csv">CSV of selection</button>
+      <button class="btn" id="share">copy link to this view</button>
+    </div>
+    <div class="tablewrap"><table class="data" id="table"></table></div>
+  </section>
+</div>
+</main>
+<script type="module" src="js/explore.js"></script>
+</body>
+</html>

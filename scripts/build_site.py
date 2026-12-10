@@ -1,0 +1,152 @@
+"""Build the data part of the static catalogue website in html/ from the ingested catalogue.
+
+    uv run scripts/build_site.py CATALOGUE.parquet [--site html] [--code-version HASH] [--shard 500]
+
+Writes html/data/meta.json, html/data/col/<name>.<f32|u8|i64> (one binary column per file for the fitted
+sources, loaded lazily by the explorer), html/data/src/<k>.json (all columns of all targets, sorted by
+source_id, for the source pages), html/download/ and html/vendor/plotly.min.js (fetched once).
+The pages (html/*.html, js/, css/) are versioned; everything this script writes is not.
+Test locally with `cd html && python3 -m http.server` (ES modules and fetch() do not work from file://). Residual maps are expected in html/plots/<sid>.webp
+(scripts/site_plots.py); has_plot is set from what is there.
+"""
+import argparse
+import datetime
+import json
+import shutil
+import sqlite3
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from astropy.table import Table
+
+# name, label, unit, description, decimals; order = order in the explorer menus
+COLUMNS = [
+    ("g", "G", "mag", "Gaia G magnitude (target list)", 2),
+    ("bp_rp", "BP−RP", "mag", "colour used for the LSF colour term (NaN: fitted without it)", 2),
+    ("ruwe", "RUWE", "", "renormalised unit weight error", 2),
+    ("hamp", "IPD harmonic amp.", "", "ipd_gof_harmonic_amplitude", 3),
+    ("hamp_rel", "hamp / p90", "", "hamp relative to the 90th percentile of single stars at the same |β|, G", 2),
+    ("mp", "multi-peak %", "%", "ipd_frac_multi_peak", 0),
+    ("ecl_lat", "ecliptic lat. β", "deg", "ecliptic latitude", 1),
+    ("abs_g", "M_G", "mag", "G + 5 log10(parallax / 100 mas); no extinction correction", 2),
+    ("parallax", "parallax", "mas", "gaia_source parallax (NaN for NSS solutions without one)", 3),
+    ("rho", "ρ", "mas", "separation at tref (chosen model)", 1),
+    ("e_rho", "σ(ρ)", "mas", "recipe error: 5 × formal ⊕ 1.9 mas", 1),
+    ("pa", "PA", "deg", "position angle of the fainter component, N through E", 1),
+    ("f", "f", "", "flux ratio in G (≤ 1)", 3),
+    ("dG", "ΔG", "mag", "−2.5 log10 f", 2),
+    ("sep_au", "ρ/ϖ", "au", "projected separation ρ / parallax", 1),
+    ("dchi2_win", "Δχ²/N_win", "", "(χ² single − χ² pair) / number of windows: detection strength", 2),
+    ("quad_gain_win", "quad gain", "", "(χ² lin − χ² quad) / N_win; quad chosen if > 0.5", 2),
+    ("mirror_dchi2_win", "mirror Δχ²/N_win", "", "χ² penalty of the opposite orientation per window", 2),
+    ("mu_rel", "|μ_rel|", "mas/yr", "relative motion", 2),
+    ("acc_rel", "|a_rel|", "mas/yr²", "relative acceleration (quadratic model only)", 2),
+    ("n_tr", "N_transits", "", "transits used", 0),
+    ("n_win", "N_windows", "", "AF windows used", 0),
+    ("ra", "RA", "deg", "", 4),
+    ("dec", "Dec", "deg", "", 4),
+]
+CLASSES = [("pair", "pair (ρ ≥ 40 mas)"), ("near_floor", "pair near floor (ρ < 40 mas)"), ("null", "no detection"),
+           ("suspect", "suspect fit (see flag)")]
+MODELS = ["lin", "quad"]
+PLOTLY = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@3.7.0/plotly.min.js"
+DET = dict(thr=3.0, thr_faint=5.0, f_faint=0.1, quad=0.5, near_floor=40.0, boot=5.0, floor=1.9)
+
+
+def completeness(path):
+    e = Table.read(path)
+    e = e[e["f_t"] > 0]
+    det = ((e["det"] > DET["thr"]) & (e["f"] >= DET["f_faint"])) | ((e["det"] > DET["thr_faint"]) & (e["f"] < DET["f_faint"]))
+    rho, f = np.round(np.asarray(e["rho_t"]), 3), np.asarray(e["f_t"])
+    R, F = np.unique(rho), np.unique(f)
+    frac = [[float(np.mean(det[(rho == r) & (f == ff)])) if np.any((rho == r) & (f == ff)) else None for r in R] for ff in F]
+    n = int(np.sum((rho == R[0]) & (f == F[0])))
+    return dict(rho=R.tolist(), f=F.tolist(), frac=frac, n_per_cell=n, source=str(path))
+
+
+def clean(v, nd):
+    if v is pd.NA:
+        return None
+    if isinstance(v, (float, np.floating)):
+        return None if not np.isfinite(v) else round(float(v), nd)
+    if isinstance(v, (np.integer,)):
+        return int(v)
+    if isinstance(v, (np.bool_,)):
+        return bool(v)
+    return v
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("catalogue"); ap.add_argument("--site", default="html")
+    ap.add_argument("--code-version", default="unknown"); ap.add_argument("--shard", type=int, default=500)
+    a = ap.parse_args()
+    site = Path(a.site); data = site / "data"
+    for d in ("col", "src"):
+        shutil.rmtree(data / d, ignore_errors=True); (data / d).mkdir(parents=True)
+
+    vendor = site / "vendor" / "plotly.min.js"
+    if not vendor.exists():
+        vendor.parent.mkdir(parents=True, exist_ok=True)
+        urllib.request.urlretrieve(PLOTLY, vendor)
+
+    cat = pd.read_parquet(a.catalogue).sort_values("source_id").reset_index(drop=True)
+    plots = {int(p.stem) for p in (site / "plots").glob("*.webp")}
+    cat["has_plot"] = cat["source_id"].isin(plots)
+
+    ok = cat[cat["status"] == "ok"].reset_index(drop=True)
+    ok["source_id"].to_numpy(np.int64).tofile(data / "col" / "source_id.i64")
+    for name, *_ in COLUMNS:
+        ok[name].to_numpy(np.float32, na_value=np.nan).tofile(data / "col" / f"{name}.f32")
+    codes = {c: k for k, (c, _) in enumerate(CLASSES)}
+    ok["cls"].map(codes).to_numpy(np.uint8).tofile(data / "col" / "cls.u8")
+    ok["model"].map({m: k for k, m in enumerate(MODELS)}).to_numpy(np.uint8).tofile(data / "col" / "model.u8")
+    ok["has_plot"].to_numpy(np.uint8).tofile(data / "col" / "has_plot.u8")
+
+    # per-source shards (all targets), rows as arrays with one header per shard
+    nd = {name: d for name, *_, d in COLUMNS}
+    cols = [c for c in cat.columns]
+    first = []
+    for k, lo in enumerate(range(0, len(cat), a.shard)):
+        part = cat.iloc[lo:lo + a.shard]
+        rows = [[clean(v, nd.get(c, 4)) for c, v in zip(cols, r)] for r in part.itertuples(index=False)]
+        for r in rows:
+            r[0] = str(r[0])  # source_id: JS numbers lose int64 precision
+        (data / "src" / f"{k}.json").write_text(json.dumps(dict(cols=cols, rows=rows), separators=(",", ":")))
+        first.append(str(int(part["source_id"].iloc[0])))
+
+    D = Path("data/epoch_image")
+    meta = dict(
+        built=datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC"), code_version=a.code_version,
+        n_targets=len(cat), n_ok=len(ok), status=cat["status"].value_counts().to_dict(),
+        classes=[dict(id=c, label=l, n=int((ok["cls"] == c).sum())) for c, l in CLASSES],
+        models=MODELS, n_plots=int(ok["has_plot"].sum()), rules=DET,
+        columns=[dict(name=n, label=l, unit=u, desc=d, nd=k) for n, l, u, d, k in COLUMNS],
+        shards=first,
+        completeness=dict(bright=completeness(D / "inject_grid_v4" / "eval.ecsv"),
+                          faint=completeness(D / "faint_inject_v4" / "eval.ecsv")),
+    )
+    (data / "meta.json").write_text(json.dumps(meta, indent=1))
+
+    dl = site / "download"; dl.mkdir(exist_ok=True)
+    fitted = cat[cat["status"] != "unfetched"].drop(columns=["has_plot"])
+    fitted.to_parquet(dl / "gaia_pairs.parquet", index=False)
+    (dl / "gaia_pairs.sqlite").unlink(missing_ok=True)
+    with sqlite3.connect(dl / "gaia_pairs.sqlite") as db:
+        fitted.to_sql("pairs", db, index=False)
+        db.execute("CREATE UNIQUE INDEX i_sid ON pairs(source_id)")
+    fitted.to_csv(dl / "gaia_pairs.csv.gz", index=False, float_format="%.6g")
+    sizes = {p.name: p.stat().st_size for p in dl.iterdir()}
+    meta["downloads"] = sizes
+    (data / "meta.json").write_text(json.dumps(meta, indent=1))
+    colsize = sum(p.stat().st_size for p in (data / "col").iterdir())
+    srcsize = sum(p.stat().st_size for p in (data / "src").iterdir())
+    print(f"{len(ok)} fitted of {len(cat)}; columns {colsize / 1e6:.1f} MB ({colsize / len(ok) / len(COLUMNS):.1f} B/value), "
+          f"shards {len(first)} x {srcsize / len(first) / 1e3:.0f} kB; plots {meta['n_plots']}; downloads "
+          + ", ".join(f"{k} {v / 1e6:.1f} MB" for k, v in sizes.items()))
+
+
+if __name__ == "__main__":
+    main()

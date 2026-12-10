@@ -175,6 +175,11 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
 - CPU: run fits sequentially and niced; the laptop fan objects to 6 parallel runs.
 
 ## Scripts
+- Catalogue + website (plan.md 7b): `scripts/ingest.py LIST ROOT OUT.parquet` -> `scripts/fill_astrometry.py LIST` ->
+  `scripts/site_plots.py CAT ROOT html/plots [--code DIR]` -> `scripts/build_site.py CAT --code-version HASH`;
+  serve with `cd html && python3 -m http.server`. html/{data,plots,download,vendor} are generated, not versioned.
+- Server `boom` (full run in ~/gaia/data/fullrun): read-only ssh/rsync allowed for fetching output; never edit or
+  interfere there. Its branch diverged from the laptop's (fetch as boom/main, don't merge without asking).
 - `scripts/epoch_image_look.py <csv> [--lsf-from single.csv] [--companion DRA DDEC] [--orb6 NAME]` —
   epoch-image windows, AL residuals vs an empirical LSF sorted by scan angle, ORB6 track + variance test.
 - `scripts/orb6.py data/orb6orbits.txt` — parse USNO Sixth Orbit Catalog, ρ/θ at any epoch.

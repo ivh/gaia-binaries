@@ -1,0 +1,162 @@
+"""Build the catalogue from full-run fit results: one row per target, blind model choice, detection class,
+recipe errors, flags. Output parquet (+ optional SQLite / ECSV) for downloads and the website.
+
+    uv run scripts/ingest.py LIST.ecsv ROOT OUT.parquet [--sqlite OUT.sqlite] [--ecsv OUT.ecsv]
+
+LIST: target list of the run (source_id, g, ecl_lat, ruwe, mp, hamp, hamp_p90, tile). ROOT: full-run directory
+(fetched/<tile>.done, fits/{lin,quad}/<sid>_joint.ecsv or <sid>.failed). Optional caches joined in when present:
+data/colours.ecsv (BP-RP used by the fit), data/astrometry.parquet (scripts/fill_astrometry.py).
+
+Rules (paper Sects. tref, disc_nulls, errors):
+- model: quadratic if it lowers chi2 by more than 0.5 per window, else linear;
+- detected: dchi2/window > 3 (f >= 0.1) or > 5 (f < 0.1);
+- suspect (flag column, overrides the class): single-star chi2 missing, rho > 600 mas or |mu_rel| > 100 mas/yr
+  (heuristic cuts for runaway fits, not validated);
+- errors: formal x 5 (median bootstrap/formal ratio of the calibration, 5.2) and, for positions, a floor of
+  1.9 mas per axis in quadrature. The full run has no bootstraps, so these are recipe errors, not measured ones.
+"""
+import argparse
+import csv
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from astropy.table import Table
+
+THR_QUAD, THR_DET, THR_DET_FAINT, F_FAINT = 0.5, 3.0, 5.0, 0.1
+BOOT_FACTOR, FLOOR = 5.0, 1.9
+RHO_MAX, MU_MAX = 600.0, 100.0  # runaway fits: beyond the seed range / window half-width, or > 0.5" of motion in DR4
+NEAR_FLOOR_RHO = 40.0   # below ~40 mas field-coherent LSF width changes can fake pairs (Sect. disc_scanlaw)
+G_FAINT_LIB = 11.0      # full_run.LIBRARIES split
+STATUS = ["ok", "failed", "unfitted", "unfetched"]
+CLASSES = ["pair", "near_floor", "null", "suspect", "failed", "unfitted"]
+
+
+def read_fit(path):
+    """last two non-comment lines of a one-row ECSV; much faster than Table.read for 1e5 files."""
+    lines = [ln for ln in path.read_text().splitlines() if ln and not ln.startswith("#")]
+    head, row = lines[0].split(), next(csv.reader([lines[1]], delimiter=" ", quotechar='"'))
+    return {h: v for h, v in zip(head, row) if h not in ("target", "orb6")}
+
+
+def fits_table(d, sids):
+    names = {p.name for p in d.iterdir()} if d.exists() else set()
+    have = [s for s in sids if f"{s}_joint.ecsv" in names]
+    failed = {s for s in sids if f"{s}.failed" in names and f"{s}_joint.ecsv" not in names}
+    with ThreadPoolExecutor(16) as ex:  # small-file reads are latency-bound
+        rows = dict(zip(have, ex.map(lambda s: read_fit(d / f"{s}_joint.ecsv"), have)))
+    df = pd.DataFrame.from_dict(rows, orient="index").apply(pd.to_numeric, errors="coerce")
+    df.index = df.index.astype(np.int64)
+    return df, failed
+
+
+def build(list_path, root):
+    t = Table.read(list_path)
+    cat = pd.DataFrame({c: np.asarray(t[c]) for c in ["source_id", "g", "ecl_lat", "ruwe", "mp", "hamp", "hamp_p90", "tile"]})
+    cat["source_id"] = cat["source_id"].astype(np.int64)
+    cat["tile"] = cat["tile"].astype(str)
+    cat["hamp_rel"] = cat["hamp"] / cat["hamp_p90"]
+    cat["library"] = np.where(cat["g"] < G_FAINT_LIB, "bright", "faint")
+
+    root = Path(root)
+    done = {p.name[:-5] for p in (root / "fetched").glob("*.done")}
+    fetched = cat["tile"].isin(done).to_numpy()
+    sids = cat["source_id"].to_numpy()[fetched]
+    L, failL = fits_table(root / "fits" / "lin", sids)
+    Q, failQ = fits_table(root / "fits" / "quad", sids)
+    both = L.index.intersection(Q.index)
+    L, Q = L.loc[both], Q.loc[both]
+
+    gain = (L["chi2"] - Q["chi2"]) / L["n_win"]
+    use_q = gain > THR_QUAD
+    C = L.copy()
+    for c in Q.columns:
+        if c in C.columns:
+            C.loc[use_q, c] = Q.loc[use_q, c]
+        else:
+            C[c] = np.where(use_q, Q[c], np.nan)
+
+    out = pd.DataFrame(index=both)
+    out["model"] = np.where(use_q, "quad", "lin")
+    out["tref"] = C["tref"]; out["n_win"] = C["n_win"].astype(int); out["n_tr"] = C["n_tr"].astype(int)
+    out["chi2_single"] = C["chi2_single"]; out["chi2_lin"] = L["chi2"]; out["chi2_quad"] = Q["chi2"]
+    out["dof"] = C["dof"].astype(int)
+    out["dchi2_win"] = (C["chi2_single"] - C["chi2"]) / C["n_win"]
+    out["quad_gain_win"] = gain
+    out["mirror_dchi2_win"] = (C["chi2_opp"] - C["chi2"]) / C["n_win"]
+    for c, o in [("rho", "rho"), ("pa", "pa"), ("dra*", "dra"), ("ddec", "ddec"), ("mu_ra*", "mu_ra"),
+                 ("mu_dec", "mu_dec"), ("acc_ra*", "acc_ra"), ("acc_dec", "acc_dec"), ("f", "f")]:
+        out[o] = C[c]
+        out["e_" + o + "_formal"] = C["e_" + c]
+    out["pa"] = out["pa"] % 360
+    out["dG"] = -2.5 * np.log10(out["f"])
+    out["mu_rel"] = np.hypot(out["mu_ra"], out["mu_dec"])
+    out["acc_rel"] = np.hypot(out["acc_ra"], out["acc_dec"])
+    for o in ["dra", "ddec", "rho"]:
+        out["e_" + o] = np.hypot(BOOT_FACTOR * out["e_" + o + "_formal"], FLOOR)
+    out["e_pa"] = np.hypot(BOOT_FACTOR * out["e_pa_formal"], np.degrees(FLOOR / out["rho"]))
+    for o in ["mu_ra", "mu_dec", "acc_ra", "acc_dec", "f"]:
+        out["e_" + o] = BOOT_FACTOR * out["e_" + o + "_formal"]
+    out = out.drop(columns=[c for c in out.columns if c.endswith("_formal") and not c.startswith(("e_dra", "e_ddec"))])
+
+    cat = cat.merge(out, left_on="source_id", right_index=True, how="left")
+    for c in ("n_win", "n_tr", "dof"):
+        cat[c] = cat[c].astype("Int64")
+    sid = cat["source_id"]
+    cat["status"] = np.select(
+        [sid.isin(both), sid.isin(failL | failQ), fetched], ["ok", "failed", "unfitted"], "unfetched")
+    ok = cat["status"] == "ok"
+    det = ok & (((cat["dchi2_win"] > THR_DET) & (cat["f"] >= F_FAINT)) | ((cat["dchi2_win"] > THR_DET_FAINT) & (cat["f"] < F_FAINT)))
+    cat["detected"] = det
+    flags = {"no_single_chi2": cat["chi2_single"].isna(), f"rho>{RHO_MAX:.0f}": cat["rho"] > RHO_MAX,
+             f"mu_rel>{MU_MAX:.0f}": cat["mu_rel"] > MU_MAX}
+    cat["flag"] = [",".join(k for k, v in zip(flags, row) if v) for row in zip(*[(ok & m).to_numpy() for m in flags.values()])]
+    suspect = cat["flag"] != ""
+    cat["cls"] = np.select(
+        [suspect, det & (cat["rho"] >= NEAR_FLOOR_RHO), det, ok, cat["status"] == "failed"],
+        ["suspect", "pair", "near_floor", "null", "failed"], "unfitted")
+    return cat
+
+
+def add_caches(cat):
+    col = Path("data/colours.ecsv")
+    if col.exists():
+        c = Table.read(col)
+        c = pd.DataFrame({"source_id": np.asarray(c["source_id"], np.int64), "bp_rp": np.asarray(c["bp_rp"], float)})
+        cat = cat.merge(c, on="source_id", how="left")
+    ast = Path("data/astrometry.parquet")
+    if ast.exists():
+        cat = cat.merge(pd.read_parquet(ast), on="source_id", how="left")
+        plx = cat["parallax"].where(cat["parallax"] > 0)
+        cat["sep_au"] = cat["rho"] / plx
+        cat["abs_g"] = cat["g"] + 5 * np.log10(plx / 100)
+    return cat
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("list"); ap.add_argument("root"); ap.add_argument("out")
+    ap.add_argument("--sqlite"); ap.add_argument("--ecsv")
+    a = ap.parse_args()
+    cat = add_caches(build(a.list, a.root))
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    cat.to_parquet(a.out, index=False)
+    if a.sqlite:
+        Path(a.sqlite).unlink(missing_ok=True)
+        with sqlite3.connect(a.sqlite) as db:
+            cat.to_sql("pairs", db, index=False)
+            db.execute("CREATE UNIQUE INDEX i_sid ON pairs(source_id)")
+            db.execute("CREATE INDEX i_cls ON pairs(cls)")
+    if a.ecsv:
+        Table.from_pandas(cat[cat["status"] != "unfetched"]).write(a.ecsv, overwrite=True)
+    print(cat["status"].value_counts().to_string())
+    print(cat["cls"].value_counts().to_string())
+    ok = cat["status"] == "ok"
+    print(f"detected {cat['detected'].sum()} of {ok.sum()} fitted ({cat['detected'].sum() / max(ok.sum(), 1):.1%}); "
+          f"quad chosen {np.sum(cat['model'] == 'quad')}")
+
+
+if __name__ == "__main__":
+    main()

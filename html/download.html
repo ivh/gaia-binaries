@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download — Gaia DR4 close pairs</title>
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">Gaia DR4 close pairs</a>
+  <nav><a href="explore.html">Explore</a><a href="about.html">Method &amp; columns</a><a href="download.html" class="active">Download</a></nav>
+  <span class="spacer"></span>
+  <button class="theme" title="toggle light/dark">◐</button>
+</header>
+<main>
+<h1>Download</h1>
+<p style="max-width:52em">The full table, one row per processed target (fitted, failed or awaiting a fit), all columns
+described under <a href="about.html">Method &amp; columns</a>. For a subset, select it in the
+<a href="explore.html">explorer</a> and use <i>CSV of selection</i>.</p>
+<div class="card" style="max-width:40em; padding:0"><table class="data" id="dl"></table></div>
+<p class="small muted" style="max-width:52em">The SQLite file holds one table, <code>pairs</code>, indexed on <code>source_id</code>, e.g.
+<code>sqlite3 gaia_pairs.sqlite "select source_id, rho, pa, f from pairs where cls = 'pair' order by dchi2_win desc limit 20"</code>.
+The paper's catalogue will also go to CDS/VizieR.</p>
+</main>
+<script type="module">
+import { meta, initTheme } from "./js/common.js";
+initTheme();
+const M = await meta();
+const what = { "gaia_pairs.parquet": "Parquet (pandas, astropy, TOPCAT)", "gaia_pairs.csv.gz": "CSV, gzipped", "gaia_pairs.sqlite": "SQLite" };
+document.getElementById("dl").innerHTML = `<thead><tr><th class="l">file</th><th class="l">format</th><th>size</th></tr></thead><tbody>` +
+  Object.entries(M.downloads).map(([f, s]) => `<tr><td class="l mono"><a href="download/${f}" download>${f}</a></td><td class="l">${what[f] || ""}</td><td>${(s / 1e6).toFixed(1)} MB</td></tr>`).join("") + "</tbody>";
+</script>
+</body>
+</html>

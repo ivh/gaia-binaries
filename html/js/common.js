@@ -1,0 +1,99 @@
+// Shared helpers: metadata, lazily loaded binary columns, per-source shards, formatting, theme.
+
+let _meta = null;
+const _cols = new Map();
+
+export async function meta() {
+  if (!_meta) _meta = await (await fetch("data/meta.json")).json();
+  return _meta;
+}
+
+const KIND = { source_id: "i64", cls: "u8", model: "u8", has_plot: "u8" };
+
+export function loadCol(name) {
+  if (!_cols.has(name)) {
+    const kind = KIND[name] || "f32";
+    _cols.set(name, fetch(`data/col/${name}.${kind}`).then(r => {
+      if (!r.ok) throw new Error(`column ${name}: ${r.status}`);
+      return r.arrayBuffer();
+    }).then(b => kind === "i64" ? new BigInt64Array(b) : kind === "u8" ? new Uint8Array(b) : new Float32Array(b)));
+  }
+  return _cols.get(name);
+}
+
+export async function loadCols(names) {
+  const arr = await Promise.all(names.map(loadCol));
+  return Object.fromEntries(names.map((n, i) => [n, arr[i]]));
+}
+
+// all catalogue columns of one source, from the shard whose first id is <= sid
+export async function sourceRow(sid) {
+  const m = await meta();
+  const id = BigInt(sid);
+  let lo = 0, hi = m.shards.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (BigInt(m.shards[mid]) <= id) lo = mid; else hi = mid - 1;
+  }
+  const sh = await (await fetch(`data/src/${lo}.json`)).json();
+  const row = sh.rows.find(r => r[0] === String(sid));
+  if (!row) return null;
+  return Object.fromEntries(sh.cols.map((c, i) => [c, row[i]]));
+}
+
+export function fmt(v, nd = 2) {
+  if (v === null || v === undefined || (typeof v === "number" && !isFinite(v))) return "–";
+  if (typeof v !== "number") return String(v);
+  if (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0)) return v.toExponential(2);
+  return v.toFixed(nd);
+}
+
+export function colInfo(m, name) {
+  return m.columns.find(c => c.name === name) || { name, label: name, unit: "", nd: 2 };
+}
+
+export function axisTitle(m, name) {
+  const c = colInfo(m, name);
+  return c.unit ? `${c.label} [${c.unit}]` : c.label;
+}
+
+export function css(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+export const CLASS_VAR = ["--series-1", "--series-2", "--null", "--null"];
+
+export function classColour(k) {
+  return css(CLASS_VAR[k]);
+}
+
+export function initTheme(onChange) {
+  const saved = localStorage.getItem("theme");
+  if (saved) document.documentElement.dataset.theme = saved;
+  const b = document.querySelector("button.theme");
+  if (b) b.onclick = () => {
+    const dark = css("color-scheme") === "dark";
+    document.documentElement.dataset.theme = dark ? "light" : "dark";
+    localStorage.setItem("theme", document.documentElement.dataset.theme);
+    onChange && onChange();
+  };
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => onChange && onChange());
+}
+
+export function plotLayoutBase() {
+  const text = css("--text-primary"), sec = css("--text-secondary"), grid = css("--grid");
+  const ax = { gridcolor: grid, zerolinecolor: grid, linecolor: css("--border"), tickcolor: css("--border"),
+               color: sec, title: { font: { color: text, size: 13 } } };
+  return {
+    paper_bgcolor: css("--surface-1"), plot_bgcolor: css("--surface-1"),
+    font: { family: "system-ui, sans-serif", size: 12, color: sec },
+    margin: { l: 64, r: 20, t: 16, b: 52 }, xaxis: { ...ax }, yaxis: { ...ax },
+    legend: { orientation: "h", y: 1.02, yanchor: "bottom", x: 0, font: { color: text } },
+    hoverlabel: { font: { family: "ui-monospace, monospace", size: 12 } },
+    dragmode: "select",
+  };
+}
+
+export function esc(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}

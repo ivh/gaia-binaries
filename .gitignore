@@ -19,3 +19,9 @@ paper/*.log
 paper/*.out
 paper/*.pdf
 paper/*.synctex.gz
+
+# generated website content (scripts/build_site.py, scripts/site_plots.py)
+html/data/
+html/plots/
+html/download/
+html/vendor/
