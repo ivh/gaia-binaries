@@ -35,9 +35,15 @@ CLASSES = ["pair", "near_floor", "null", "suspect", "failed", "unfitted"]
 
 
 def read_fit(path):
-    """last two non-comment lines of a one-row ECSV; much faster than Table.read for 1e5 files."""
-    lines = [ln for ln in path.read_text().splitlines() if ln and not ln.startswith("#")]
-    head, row = lines[0].split(), next(csv.reader([lines[1]], delimiter=" ", quotechar='"'))
+    """last two non-comment lines of a one-row ECSV; much faster than Table.read for 1e5 files.
+    None if unreadable: joint_fit writes in place, so a running fit can leave a partial file."""
+    try:
+        lines = [ln for ln in path.read_text().splitlines() if ln and not ln.startswith("#")]
+        head, row = lines[0].split(), next(csv.reader([lines[1]], delimiter=" ", quotechar='"'))
+    except (OSError, IndexError, StopIteration):
+        return None
+    if len(row) != len(head):
+        return None
     return {h: v for h, v in zip(head, row) if h not in ("target", "orb6")}
 
 
@@ -46,7 +52,7 @@ def fits_table(d, sids):
     have = [s for s in sids if f"{s}_joint.ecsv" in names]
     failed = {s for s in sids if f"{s}.failed" in names and f"{s}_joint.ecsv" not in names}
     with ThreadPoolExecutor(16) as ex:  # small-file reads are latency-bound
-        rows = dict(zip(have, ex.map(lambda s: read_fit(d / f"{s}_joint.ecsv"), have)))
+        rows = {s: r for s, r in zip(have, ex.map(lambda s: read_fit(d / f"{s}_joint.ecsv"), have)) if r is not None}
     df = pd.DataFrame.from_dict(rows, orient="index").apply(pd.to_numeric, errors="coerce")
     df.index = df.index.astype(np.int64)
     return df, failed
