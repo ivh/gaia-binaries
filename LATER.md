@@ -15,3 +15,6 @@
   record, DOI) or object storage; not GitHub Pages (1 GB).
 - Maybe later: an interactive residual viewer in the browser (toggle single/pair model, sort by time or scan
   angle, hover per window). Much more work than static PNGs.
+- **Full-run failures** (3 of ~95k sources by 2026-12-10): 1944073004734892160 and 1948314851865330176 have 1-D
+  windows despite G < 13 (assert in joint_fit); 1944073004734918400 hits a singular matrix in np.linalg.inv.
+  Check the final failed list after the run; retry by deleting fits/<model>/<sid>.failed.
