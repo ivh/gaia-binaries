@@ -184,8 +184,9 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
   `ssh -L 8765:127.0.0.1:8765 boom`, never bind publicly). All of this only reads data/fullrun and is safe while the
   full run is fitting (ingest skips half-written fit files); keep site_plots -j well below the free cores.
 - Server `boom` (full run in ~/gaia/data/fullrun, fit -j 100 of 344 cores): from the laptop, read-only ssh/rsync is
-  allowed for fetching output; never edit or interfere there. Code reaches boom via GitHub (push from the laptop,
-  `git pull --ff-only` on boom); joint_fit.py/lsf.py/full_run.py must not change during the run.
+  allowed for fetching output; never edit or interfere there. boom cannot reach the private GitHub repo: the laptop
+  pushes to it directly (`git push ssh://boom/home/tom/gaia main:refs/heads/laptop`, when Tom asks), then
+  `git merge --ff-only laptop` on boom; joint_fit.py/lsf.py/full_run.py must not change during the run.
 - `scripts/epoch_image_look.py <csv> [--lsf-from single.csv] [--companion DRA DDEC] [--orb6 NAME]` —
   epoch-image windows, AL residuals vs an empirical LSF sorted by scan angle, ORB6 track + variance test.
 - `scripts/orb6.py data/orb6orbits.txt` — parse USNO Sixth Orbit Catalog, ρ/θ at any epoch.
