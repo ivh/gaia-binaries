@@ -175,11 +175,17 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
 - CPU: run fits sequentially and niced; the laptop fan objects to 6 parallel runs.
 
 ## Scripts
-- Catalogue + website: `scripts/ingest.py LIST ROOT OUT.parquet` -> `scripts/fill_astrometry.py LIST` ->
-  `scripts/site_plots.py CAT ROOT html/plots [--code DIR]` -> `scripts/build_site.py CAT --code-version HASH`;
-  serve with `cd html && python3 -m http.server`. html/{data,plots,download,vendor} are generated, not versioned.
-- Server `boom` (full run in ~/gaia/data/fullrun): read-only ssh/rsync allowed for fetching output; never edit or
-  interfere there. Sync code by `git fetch ssh://boom/home/tom/gaia main:refs/remotes/boom/main` + rebase (unpushed).
+- Catalogue + website (static html/, plain JS + vendored Plotly; generated html/{data,plots,download,vendor} not
+  versioned). Order: `scripts/ingest.py data/targets/targets.ecsv data/fullrun data/catalogue/fullrun.parquet`
+  -> `scripts/fill_astrometry.py data/targets/targets.ecsv` (TAP, ra/dec/plx cache) -> ingest again (adds them)
+  -> `scripts/site_plots.py CAT data/fullrun html/plots -j 32` (residual WebPs, ~1.5 s + 0.4 GB each)
+  -> `scripts/build_site.py CAT --code-version $(git rev-parse --short HEAD)`;
+  serve with `cd html && python3 -m http.server 8765 --bind 127.0.0.1` (ES modules/fetch need http; on boom view via
+  `ssh -L 8765:127.0.0.1:8765 boom`, never bind publicly). All of this only reads data/fullrun and is safe while the
+  full run is fitting (ingest skips half-written fit files); keep site_plots -j well below the free cores.
+- Server `boom` (full run in ~/gaia/data/fullrun, fit -j 100 of 344 cores): from the laptop, read-only ssh/rsync is
+  allowed for fetching output; never edit or interfere there. Code reaches boom via GitHub (push from the laptop,
+  `git pull --ff-only` on boom); joint_fit.py/lsf.py/full_run.py must not change during the run.
 - `scripts/epoch_image_look.py <csv> [--lsf-from single.csv] [--companion DRA DDEC] [--orb6 NAME]` —
   epoch-image windows, AL residuals vs an empirical LSF sorted by scan angle, ORB6 track + variance test.
 - `scripts/orb6.py data/orb6orbits.txt` — parse USNO Sixth Orbit Catalog, ρ/θ at any epoch.
