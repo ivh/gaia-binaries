@@ -35,10 +35,20 @@ def arr(cell):
     return np.array([float(x) if x.strip() not in ("", "null", "NaN") else np.nan for x in s.split(",")])
 
 
+def transit_rev(tid):
+    """OBMT revolution of a transit."""
+    return 204800 * ((int(tid) >> 17) & 0x000003FFFFFFFFFF) / 21600e9
+
+
 def transit_year(tid):
     # anchored at OBMT 1078.3795 rev = 2014-07-25 10:30, 4 rev/day
-    rev = 204800 * ((int(tid) >> 17) & 0x000003FFFFFFFFFF) / 21600e9
-    return 2010.0 + (1666.4375 + (rev - 1078.3795) / 4) / 365.25
+    return 2010.0 + (1666.4375 + (transit_rev(tid) - 1078.3795) / 4) / 365.25
+
+
+# Transits before the first decontamination (2014-09-23, OBMT ~1317; includes the EPSL) are dropped: the LSF was
+# broader then (core 1-2 % of window flux below the library, growing with time), single stars fit 5-15x worse than
+# later, and a broad single star mimics a near-equal close pair. No science data between rev 1315 and 1389.
+REV_MIN = 1317.0
 
 
 _COLOURS = None
@@ -105,6 +115,8 @@ def read_windows(fn):
         th = arr(r["scan_pos_angle"]); gates = arr(r["gates"])
         flat = arr(r["af19_samples"])
         tid = int(r["transit_id"]); fov = 1 + ((tid >> 15) & 3)
+        if transit_rev(tid) < REV_MIN:
+            continue
         k = 0
         for i in range(1, 10):
             n = nal[i] * nac[i]
@@ -400,7 +412,7 @@ def cached_lsfs(tdir):
     tdir = Path(tdir)
     cache = tdir.with_name(tdir.name + ("_lsf_v5.pkl" if TIME_PER_CCD else "_lsf.pkl"))
     files = template_files(tdir)
-    stamp = (len(files), max(f.stat().st_mtime for f in files), "v5-yearccd" if TIME_PER_CCD else "v4-colour")
+    stamp = (len(files), max(f.stat().st_mtime for f in files), "v5-yearccd" if TIME_PER_CCD else "v4-colour", f"revmin{REV_MIN:g}")
     if cache.exists():
         d = pickle.loads(cache.read_bytes())
         if d["stamp"] == stamp:

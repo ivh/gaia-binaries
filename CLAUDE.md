@@ -156,6 +156,9 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
 - G 11-13 (scripts/faint_sets.py, templates_bf_*): ~1 mag less contrast (f>=0.3 from 60 mas, f=0.1 from 90 mas
   with rho biased low); faint nulls <= 0.64; red ORB6 pairs fine for P>30 yr, P<20 yr need Keplerian. Pooling
   faint templates inflates the global noise model and hurts bright fits -> libraries per magnitude range.
+- Transits before the first decontamination (OBMT rev < 1317, 2014-09-23; EPSL included) are dropped in
+  lsf.read_windows (REV_MIN): broader LSF, single stars fit 5-15x worse, mimics close near-equal pairs and fake
+  accelerations. Full-run fits on boom up to 102d87d predate the cut (see LATER.md).
 - CTI is measurable in template residuals (asymmetry vs source_dist_to_last_ci, 0.04 % of flux) but harmless;
   the real floor (~25 mas) comes from field-coherent visit-to-visit LSF width changes (scripts/cti_test.py).
   `dza.py ... --cols a,b,c` gives page-level reads for EpochAstrometry (~2.5 MB/source instead of 130 MB).

@@ -41,12 +41,21 @@
 - Joint Keplerian fit as the default model for detected pairs (with period profile).
 - Binary-statistics discussion after the full run; AL-only windows (G 13-16) as an extension.
 
-## EPSL transits drive spurious accelerations (found 2026-12-10, 1976393183398098816)
-- Its quad fit (rho 43, f 0.15, |a| 10.7 mas/yr^2 at 89 deg to -r, ~20x the Kepler maximum for 3 Msun at plx 2.04) is a
-  U-turn track. 11 of its 100 transits are EPSL (2014.595-2014.599, all theta ~ 143 deg); they carry 4.7k of the 11.7k
-  single-star chi2. Without them lin and quad agree (quad gain 1 in total): rho 73.6, PA 271.8, f 0.06, mu 2.2 mas/yr;
-  time chunks 2014.7-15.9 / 15.9-18.1 / 18.2-20.0 all give rho 70-75, PA 271-272. LSF time bins start at 2016.0,
-  so EPSL is not separately calibrated. Options: drop transits before ~2014.66, or give EPSL its own LSF time bin.
-- Catalogue-wide (93k fits): of 970 quad fits with |a|/err > 5, 25 % have a more than 58 deg from -r, and 45 % of
-  all quad fits exceed the Kepler maximum |a| for 3 Msun at rho = r. Physical-plausibility flag for quad fits, and
-  count EPSL transits per source (transit_id) to see how many detections they affect.
+## Pre-decontamination transits dropped (2026-12-10; lsf.REV_MIN = 1317): refit the full run
+- Found via 1976393183398098816 (quad fit = U-turn, |a| 20x the Kepler maximum, at 89 deg to -r). Template and
+  single-star residuals (400 bright full-run nulls) per OBMT rev: before the first decontamination (2014-09-23, rev
+  ~1317; EPSL and the first month of NSL) the LSF is broader (core 1-2.3 % of window flux low, growing with time),
+  chi2/window 5-15x each source's median; right after it back to normal (1.5x, then ~1x). No data rev 1315-1389.
+  70 % of bright sources have such transits, median 2 % of their transits (max 12 %).
+- Validation with the cut (data/epoch_image/*_v6_*): bright NSS nulls dchi2/win 90 % 1.26 -> 0.68 (max 669956216039990656
+  3.3 -> 4.0, f = 0.05, still < 5); null quad gain max 0.49 -> 0.27 (faint 0.17 -> 0.10); pilot pairs +10-25 % dchi2,
+  positions within a few mas except the ~33-mas ones (PA 10-17 deg); faint nulls 90 % 0.22 -> 0.09; faint ORB6 robust
+  drho/rho 3.4 -> 2.5 %, PA 2.9 -> 2.1 deg. Bright ORB6 (13 w/o HU 1320) mixed: drho/rho -0.8 +- 2.9 % -> -1.6 +- 3.6 %
+  (A 730 -8 -> -12 %, lost 20/98 transits; A 883AB -2 -> -6 %, no transits lost: library change alone), PA rms
+  1.57 -> 1.32 deg, robust rms 2.5 -> 1.7 % / 0.5 -> 0.3 deg. 1976393183398098816 now lin: rho 71.3, PA 272.4, f 0.07.
+- After the full run: move fits/ aside, merge the code on boom, rerun `full_run.py fit` (all sources: the libraries
+  changed, ~15 h at -j 100). Then: quad threshold (0.5 was set by the 0.48 null max, now 0.27), injection grid,
+  paper numbers (calibration, noise model, thresholds). New runaway: faint null 77821032127794432 quad (rho 394,
+  f 1e-69, chi2_single NaN).
+- Catalogue-wide plausibility flag for quad fits still useful: of 970 quad fits with |a|/err > 5 in the 93k v4 fits,
+  25 % have a more than 58 deg from -r; 45 % of quad fits exceed the Kepler |a| maximum for 3 Msun at rho = r.
