@@ -103,7 +103,9 @@ def fit(a):
         if model == "quad":
             cmd.append("--quad")
         if NODES > 1:
-            cmd = ["numactl", f"--cpunodebind={k % NODES}", f"--membind={k % NODES}"] + cmd
+            # per source (jobs alternate lin/quad); no --membind: with one node's memory full of page cache, bound
+            # allocations stall in reclaim (quad fits went from ~45 s to ~800 s)
+            cmd = ["numactl", f"--cpunodebind={(k // 2) % NODES}"] + cmd
         with open(out.parent / f"{sid}.log", "w") as fh:
             r = subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, env=env)
         link.unlink(missing_ok=True)
