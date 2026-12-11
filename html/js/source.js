@@ -67,6 +67,12 @@ function render(r) {
     <tr><td>ecliptic latitude</td><td>${v("ecl_lat")}</td></tr>
     <tr><td>template library</td><td>${r.library}</td></tr></table>`;
 
+  const img = r.has_plot ? `<h3>Residual map</h3><a href="plots/${sid}.webp"><img src="plots/${sid}.webp" alt="residual map of ${sid}" loading="lazy"></a>
+    <p class="note">Each row is one AF window (sorted by scan angle), binned along scan in 10-mas steps; colour = residual / window flux.
+    Left: data minus best single star. Right: data minus best pair model (chosen model). A pair shows up as an antisymmetric pattern
+    on the left that moves with scan angle and vanishes on the right.</p>`
+    : r.status === "ok" ? `<h3>Residual map</h3><p class="muted">Not rendered for this source in the prototype.</p>` : "";
+
   let fit = "";
   if (r.status === "ok") {
     const quad = r.model === "quad";
@@ -84,6 +90,7 @@ function render(r) {
       <tr><td>mirror Δχ²/N_win</td><td>${fmt(r.mirror_dchi2_win, 2)} <span class="muted">(opposite orientation, components swapped)</span></td></tr>
       <tr><td>χ² single / lin / quad</td><td>${fmt(r.chi2_single, 0)} / ${fmt(r.chi2_lin, 0)} / ${fmt(r.chi2_quad, 0)} &nbsp;<span class="muted">dof ${r.dof}</span></td></tr>
       <tr><td>data</td><td>${r.n_win} AF windows in ${r.n_tr} transits</td></tr></table>
+      ${img}
       ${models(r)}
       <p class="note">Errors: formal × ${M.rules.boot}${" "}and a ${M.rules.floor} mas per-axis floor in quadrature for positions (recipe from the
       calibration, no per-source bootstrap). ${r.cls === "near_floor" ? "<b>Below 40 mas</b> field-coherent LSF width changes can produce false pairs; check before use." : ""}
@@ -96,19 +103,13 @@ function render(r) {
     <a href="https://vizier.cds.unistra.fr/viz-bin/VizieR-4?-c=${r.ra}%20${r.dec}&-c.rs=5&-source=B/wds/wds" target="_blank" rel="noopener">WDS (5″)</a> ·
     <a href="https://aladin.cds.unistra.fr/AladinLite/?target=${r.ra}%20${r.dec}&fov=0.05" target="_blank" rel="noopener">Aladin Lite</a></p>` : "";
 
-  const img = r.has_plot ? `<h2>Residual map</h2><a href="plots/${sid}.webp"><img src="plots/${sid}.webp" alt="residual map of ${sid}" loading="lazy"></a>
-    <p class="note">Each row is one AF window (sorted by scan angle), binned along scan in 10-mas steps; colour = residual / window flux.
-    Left: data minus best single star. Right: data minus best pair model (chosen model). A pair shows up as an antisymmetric pattern
-    on the left that moves with scan angle and vanishes on the right.</p>`
-    : r.status === "ok" ? `<h2>Residual map</h2><p class="muted">Not rendered for this source in the prototype.</p>` : "";
-
   content.innerHTML = head + `<div class="src-grid">
     <div><div class="card"><h3 style="margin-top:0">Source</h3>${star}${links}</div>
       ${r.status === "ok" ? `<div class="card" style="margin-top:1rem"><h3 style="margin-top:0">Relative position of the fainter component</h3>${sky(r)}
         <p class="note">Primary at the origin, north up, east left. Lines: fitted relative tracks over the DR4 interval
         (2014.6–2020.0), solid = linear motion, dashed = with acceleration; the preferred model is drawn bold. Dot and ellipse:
         position at the reference epoch with its 1σ error (preferred model); dashed circle: mirror position.</p></div>` : ""}</div>
-    <div>${r.status === "ok" ? `<div class="card"><h3 style="margin-top:0">Pair fit</h3>${fit}</div>` : ""}${img}</div></div>`;
+    <div>${r.status === "ok" ? `<div class="card"><h3 style="margin-top:0">Pair fit</h3>${fit}</div>` : ""}</div></div>`;
 }
 
 // both fits side by side, plus the Kepler checks of the acceleration fit
