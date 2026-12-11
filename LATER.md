@@ -80,3 +80,17 @@
   (mp <= 2 removes them); needs its own small fetch of nss_resolved_pair primaries at 160-250 mas.
 - Wide resolved companions at 1-1.5" lower the pair rate (0.07-0.15) and do not align with fitted PAs.
 - Yield: 35 % detected is far above the yield model's ~10 % per RUWE-selected target; the model ignored the hamp cut.
+
+## Detection thresholds: recalibrate on the matched null sets, add a candidate class (2026-12-11)
+- Builds on the paper todo "matched null sets from the full run" (Sect. disc_nulls: NSS P > 1 yr with expected
+  separation < 10 mas, RUWE < 1.2 controls, red giants/LPVs). Use them not only to re-check but to *set* the
+  thresholds from a chosen false-alarm rate (e.g. 99.9th percentile), separately for bright/faint library and
+  f >= 0.1 / f < 0.1; same for the quad threshold. Do it on the refitted (rev-cut) run.
+- Current rules are conservative and rest on 24 bright NSS nulls: f >= 0.1 nulls <= 2.4 (v6: 90 % 0.68), and the
+  f < 0.1 threshold of 5 on a single star (669956216039990656, f = 0.05 at 55 mas, 3.3 -> 4.0 with the cut), which
+  may itself be a real faint companion.
+- v4 catalogue (93k fits): 4900 non-detections at dchi2/win 2-3 (median rho 53 mas) and 2363 at 3-5 (all f < 0.1,
+  median rho 112 mas) — many look real by eye. Add a `candidate` class between the null tail and the strict
+  threshold (site + catalogue) instead of calling them "no detection".
+- dchi2/win is a mean over all windows: a signal confined to part of the scan angles or epochs is diluted.
+  Consider a statistic less sensitive to that (e.g. total dchi2 against the null distribution at the same N_win).
