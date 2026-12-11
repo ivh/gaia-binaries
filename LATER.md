@@ -59,3 +59,9 @@
   f 1e-69, chi2_single NaN).
 - Catalogue-wide plausibility flag for quad fits still useful: of 970 quad fits with |a|/err > 5 in the 93k v4 fits,
   25 % have a more than 58 deg from -r; 45 % of quad fits exceed the Kepler |a| maximum for 3 Msun at rho = r.
+- **Before any future full refit: speed up the fitter first.** Fit time grows with the data per source
+  (t ~ size^1.17 over 49k fits: 19 s at 0.8 MB, 55 s at 2 MB), and the ~200-transit sources near tile 5003 took
+  200 s (median) to 23 min per model, 3-4x above that law. The v5 refit (2026-12-10/13) needed ~3000+ core-hours.
+  Ideas: profile joint_fit on a 200-transit source (seed grid and per-window x0 profiling scale with the number of
+  windows); fit lin and quad in one process (shared reading, LSF lookup and seeds); in full_run, pin per source
+  (`(k // 2) % 2`), not per job (lin went to socket 0, the slower quad to socket 1); schedule the heaviest sources first.
