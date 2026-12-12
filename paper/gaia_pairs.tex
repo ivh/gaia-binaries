@@ -472,24 +472,21 @@ the library and rebuilt it from the remaining 48 stars. Into each host we inject
 combination of $\rho = 25$, 40, 60, 90, 130, 180\mas{} and $f = 0.03$, 0.05, 0.1, 0.3, 0.6, 0.9 ($\Delta G$ up to
 3.8), with random PA and random linear relative motion of 0--15\masyr{}. The companions were drawn with the full library and fitted with the reduced one.
 Every injection was fitted blind, from the seed stage (Sect.~\ref{sec:seeds}), with both the linear and the
-quadratic model; the model was chosen by the rule of Sect.~\ref{sec:tref}. Detections are counted here with the
-fixed threshold used before the full run, $\Delta\chi^2/N_\mathrm{win} > 3$, or $> 5$ if the fitted $f < 0.1$
-(Appendix~\ref{app:thr1}); the catalogue uses the $G$-dependent thresholds of Table~\ref{tab:thr}. Each host was
-also fitted once without injection. \todo{re-score this grid with Table~\ref{tab:thr}: at the $G$ of the hosts
-(7.7--10.9) the thresholds are 6--9 instead of 3, and 125 instead of 146 of the 216 injections pass; the lost ones are
-mostly poorly placed (rms $\Delta\rho/\rho$ of the detections 10\,\% $\to$ 2.7\,\%). Update
-Table~\ref{tab:inject}, Fig.~\ref{fig:inject} and the numbers below.}
+quadratic model; the model was chosen by the rule of Sect.~\ref{sec:tref}, and a detection requires
+$\Delta\chi^2/N_\mathrm{win}$ above the threshold of Table~\ref{tab:thr} for the $G$ of the host and the fitted $f$,
+8--9 for these hosts ($G = 7.7$--10.9) and $f \ge 0.1$, 4.9 for $f < 0.1$ (Sect.~\ref{sec:disc_nulls}). Each host was
+also fitted once without injection.
 
 The uninjected hosts give $\Delta\chi^2/N_\mathrm{win} \le 0.86$, as expected for single stars.
-Table~\ref{tab:inject} summarises the injections. For $f \ge 0.1$ ($\Delta G \le 2.5$) the search is complete from
-60\mas{} (one miss at 60\mas{} and $f = 0.1$), and for $f \ge 0.3$ from 40\mas. In that range the median
-$|\Delta\rho|$ is 0.4\mas{} (cell medians 0.1--5\mas), the median $|\Delta\mathrm{PA}|$ 0.4\degr, $f$ is
-within 0.06, and the motion within a few \masyr. Fainter companions are found only at larger separations:
+Table~\ref{tab:inject} summarises the injections. For $f \ge 0.3$ ($\Delta G \le 1.3$) the search is complete
+from 60\mas, for $f = 0.1$ ($\Delta G = 2.5$) from 130\mas{} (four of six at 60\mas, five of six at 90\mas). In that
+range the median $|\Delta\rho|$ is 0.4\mas{} (cell medians 0.1--2.5\mas), the median $|\Delta\mathrm{PA}|$ 0.4\degr,
+$f$ is within 0.06, and the median motion error 0.5\masyr. Fainter companions are found only at larger separations:
 $f = 0.05$ ($\Delta G = 3.3$) in half of the cases at 90\mas{} and nearly always from 130\mas, $f = 0.03$ only
-at 180\mas. At 40\mas{} and $f = 0.1$ two of six are found, with $\rho$ off by 25\mas, and at 25\mas{} only
-companions with $f \ge 0.3$ are found. Mirror solutions (components swapped) occur in 4\,\% of the detections,
-all at $\rho \le 40$\mas. The quadratic model was chosen for 4\,\% of the detections, none of which contained an
-acceleration. These numbers are best-case accuracies in three respects: the hosts are template-type stars with an
+at 180\mas. Close pairs pay for the high thresholds at the bright end: at 40\mas{} near-equal pairs ($f \ge 0.6$)
+are found in five of six cases and $f = 0.3$ in half, and at 25\mas{} only one or two of six near-equal pairs.
+Mirror solutions (components swapped) occur in 2\,\% of the detections, at $\rho \le 40$\mas. The quadratic model
+was chosen for 3\,\% of the detections, none of which contained an acceleration. These numbers are best-case accuracies in three respects: the hosts are template-type stars with an
 LSF similar to the library; they lie in the two template fields, so they share the scanning law and the
 visit-to-visit LSF changes of the library stars (Sect.~\ref{sec:disc_scanlaw}); and the companions are drawn with
 a library that contains the host itself. The calibration on real pairs (Sect.~\ref{sec:calib}) gives the realistic
@@ -504,10 +501,10 @@ accuracy, which is about twice as large in $\rho$.
   \hline\hline
   $\rho$ [mas] & $f=0.03$ & $f=0.05$ & $f=0.1$ & $f=0.3$ & $f=0.6$ & $f=0.9$ \\
   \hline
-  25  & 0/6 & 0/6 & 0/6 & 4/6 (2.6) & 5/6 (1.8) & 5/6 (1.0) \\
-  40  & 0/6 & 0/6 & 2/6 (26) & 6/6 (2.8) & 6/6 (0.3) & 6/6 (0.7) \\
-  60  & 0/6 & 1/6 (15) & 5/6 (1.6) & 6/6 (1.1) & 6/6 (0.5) & 6/6 (0.3) \\
-  90  & 0/6 & 3/6 (2.0) & 6/6 (5.0) & 6/6 (1.3) & 6/6 (0.2) & 6/6 (0.4) \\
+  25  & 0/6 & 0/6 & 0/6 & 0/6 & 2/6 (2.1) & 1/6 (0.5) \\
+  40  & 0/6 & 0/6 & 0/6 & 3/6 (3.4) & 5/6 (0.3) & 5/6 (0.7) \\
+  60  & 0/6 & 0/6 & 4/6 (2.9) & 6/6 (1.1) & 6/6 (0.5) & 6/6 (0.3) \\
+  90  & 0/6 & 3/6 (2.0) & 5/6 (3.8) & 6/6 (1.3) & 6/6 (0.2) & 6/6 (0.4) \\
   130 & 0/6 & 5/6 (3.8) & 6/6 (1.1) & 6/6 (0.2) & 6/6 (0.4) & 6/6 (0.1) \\
   180 & 2/6 (2.6) & 6/6 (3.6) & 6/6 (2.5) & 6/6 (0.4) & 6/6 (0.4) & 6/6 (0.1) \\
   \hline
@@ -519,8 +516,8 @@ accuracy, which is about twice as large in $\rho$.
   \includegraphics[width=\textwidth]{figs/inject_grid.png}
   \caption{Blind injection grid (six template-like hosts removed from the LSF library, 36 injections each).
   Left: detected fraction against injected separation for six flux ratios. Middle: detection strength
-  $\Delta\chi^2/N_\mathrm{win}$ of every injection (log scale); the dashed line is the detection threshold, the
-  dotted one the threshold for fitted $f < 0.1$, the grey band the range spanned by the uninjected hosts (crosses)
+  $\Delta\chi^2/N_\mathrm{win}$ of every injection divided by its threshold (Table~\ref{tab:thr}; log scale);
+  detections lie above the dashed line, the grey band is the range spanned by the uninjected hosts (crosses)
   and the 24 high-RUWE NSS nulls. Right: recovered against injected $\rho$ for the detections.}
   \label{fig:inject}
 \end{figure*}
@@ -846,8 +843,9 @@ together.
   \caption{Detection strength $\Delta\chi^2/N_\mathrm{win}$ for all classes of sources fitted blind (linear
   model unless stated): RUWE\,$\approx$\,1 nulls, uninjected injection hosts, high-RUWE NSS-orbit nulls with
   unresolvable separations (linear and quadratic model), the 12 pilot candidates and the 8 known close WDS pairs.
-  The dashed line is the fixed threshold of 3 used before the full run. \todo{redraw with the in-sample nulls
-  and the $G$-dependent thresholds of Table~\ref{tab:thr}.}}
+  The values are divided by the threshold of Table~\ref{tab:thr} for the $G$ and fitted $f$ of each star, so
+  detections lie above the dashed line. Grey: nulls; the in-sample nulls (Sect.~\ref{sec:disc_nulls}) are shown as
+  the 50th, 99.5th percentile and maximum per $G$ range.}
   \label{fig:classes}
 \end{figure}
 
