@@ -1,8 +1,10 @@
 """Evaluate a blind injection grid (scripts/inject_grid.py): detection, model choice, accuracy vs truth.
 
     uv run scripts/inject_eval.py OUTDIR [--det 3.0] [--det-faint 5.0] [--thr 0.5]
+        [--thr-table selections/det_threshold.ecsv --hosts HOSTS.ecsv [--unfloored]]
 
-Detection: dchi2/window > --det, or > --det-faint if the fitted f < 0.1 (as in the paper).
+Detection: dchi2/window > --det, or > --det-faint if the fitted f < 0.1 (as in the paper). With --thr-table, the
+per-G thresholds of scripts/det_threshold.py (host G from --hosts); --unfloored uses the raw null quantile q_null.
 """
 import argparse
 from pathlib import Path
@@ -13,7 +15,9 @@ from astropy.table import Table
 ap = argparse.ArgumentParser()
 ap.add_argument("out"); ap.add_argument("--det", type=float, default=3.0); ap.add_argument("--thr", type=float, default=0.5)
 ap.add_argument("--det-faint", type=float, default=5.0)
+ap.add_argument("--thr-table"); ap.add_argument("--hosts"); ap.add_argument("--unfloored", action="store_true")
 a = ap.parse_args()
+host_g = {int(r["source_id"]): float(r["g"]) for r in Table.read(a.hosts)} if a.hosts else {}
 out = Path(a.out)
 truth = Table.read(out / "truth.ecsv")
 rows = []
@@ -40,10 +44,24 @@ print(f"{len(s)} fits ({len(nul)} nulls).  Nulls: det median {np.median(nul['det
 inj = s[s["rho_t"] > 0]
 
 
-def detected(t):
-    return ((t["det"] > a.det) & (t["f"] >= 0.1)) | ((t["det"] > a.det_faint) & (t["f"] < 0.1))
+def threshold(t):
+    f = np.asarray(t["f"], float)
+    thr = np.where(f < 0.1, a.det_faint, a.det)
+    if a.thr_table:
+        g = np.array([host_g[int(h)] for h in t["host"]])
+        for r in Table.read(a.thr_table):
+            m = (g >= r["g0"]) & (g < r["g1"]) & ((f < 0.1) == (r["regime"] == "faint_companion"))
+            thr[m] = r["q_null"] if a.unfloored else r["thr"]
+    return thr
 
-print(f"\ndetection fraction (det > {a.det}, > {a.det_faint} if f < 0.1) and accuracy of detected ones, by injected rho and f:")
+
+def detected(t):
+    return t["det"] > threshold(t)
+
+
+print(f"nulls above threshold: {np.sum(detected(nul))}/{len(nul)}")
+
+print(f"\ndetection fraction ({'table ' + a.thr_table + (' unfloored' if a.unfloored else '') if a.thr_table else f'det > {a.det}, > {a.det_faint} if f < 0.1'}) and accuracy of detected ones, by injected rho and f:")
 print(" rho   f    N  det_frac  med|drho|  med|dPA|  mirror  med df   med dmu")
 for rho in sorted(set(np.round(inj["rho_t"]))):
     for f in sorted(set(inj["f_t"])):
