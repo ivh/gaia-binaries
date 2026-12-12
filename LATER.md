@@ -69,7 +69,7 @@
 ## In-sample checks on the partial v5 run (2026-12-12, 192.8k fitted; redo on the final run)
 - LPV / red (paper todo l.1401): data/xmatch/lpv.parquet (scripts/fetch_lpv.py). Red giants are not an excess
   (pair rate 0.22 vs 0.35 overall, same rho distribution). BP-RP > 3 (LPV or not) gives close near-equal fakes
-  (rho 40-50, f > 0.6: 12-22 % vs 2 %). ingest.py now writes warn = red/lpv; no colour threshold, no red templates.
+  (rho 40-50, f > 0.6). Now class suspect (flag red/lpv); no colour threshold, no red templates.
 - Matched nulls (todo l.825): targets with an astrometric NSS orbit (Orbital, AstroSpectroSB1) and predicted
   a(1+e) < 10 mas (17.7k; scripts/xmatch_nss.py): 0.2 % classed pair, almost all at rho 40-50 mas. Scaled to the run:
   ~460 false pairs of 68k, 12.5 % of bright pairs at 40-50 mas, < 2 % elsewhere. Bright nulls: 6 % have dchi2/win > 3
