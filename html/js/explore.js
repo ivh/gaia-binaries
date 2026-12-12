@@ -169,7 +169,7 @@ function buildControls() {
   const tick = (id, on, label) => `<label><input type="checkbox" id="${id}" ${on ? "checked" : ""}> ${label}</label>`;
   if (state.tab === "plane") {
     box.innerHTML = `<label>completeness contours from injections:
-      <select id="comp"><option value="bright">G &lt; 11 grid</option><option value="faint">G 11–13 grid</option><option value="none">none</option></select></label>`;
+      <select id="comp"><option value="bright">G &lt; 11 grid</option><option value="faint">G 11–13 grid</option><option value="faint_nss">G 11–13, faint companions (120 hosts)</option><option value="none">none</option></select></label>`;
     box.querySelector("#comp").value = state.comp;
   } else if (state.tab === "scatter") {
     box.innerHTML = `<label>x <select id="sx">${colOpts(state.x)}</select></label>${tick("lx", state.lx, "log")}
@@ -243,7 +243,7 @@ async function render() {
       const g = M.completeness[state.comp];
       for (const [lev, dash] of [[0.5, "solid"], [0.9, "dash"]]) {
         const c = contour(g, lev);
-        traces.push({ type: "scatter", mode: "lines+markers", x: c.xs, y: c.ys, name: `${lev * 100}% of injections detected (${state.comp === "bright" ? "G < 11" : "G 11–13"})`,
+        traces.push({ type: "scatter", mode: "lines+markers", x: c.xs, y: c.ys, name: `${lev * 100}% of injections detected (${state.comp === "bright" ? "G < 11" : state.comp === "faint" ? "G 11–13" : "G 11–13, f ≤ 0.1 grid"})`,
           line: { color: css("--text-primary"), width: 2, dash, shape: "linear" }, marker: { size: 6, color: css("--text-primary") }, hoverinfo: "skip" });
       }
     }
@@ -253,7 +253,7 @@ async function render() {
     ];
     L.annotations = [
       { x: Math.log10(40), y: 1, yref: "paper", text: "40 mas", showarrow: false, yanchor: "bottom", font: { size: 11, color: css("--text-secondary") } },
-      { x: 1, xref: "paper", y: Math.log10(0.1), text: "f = 0.1: Δχ²/N_win threshold 3 above, 5 below", showarrow: false, xanchor: "right", yanchor: "bottom", font: { size: 11, color: css("--text-secondary") } },
+      { x: 1, xref: "paper", y: Math.log10(0.1), text: "f = 0.1: Δχ²/N_win thresholds differ above and below (and with G)", showarrow: false, xanchor: "right", yanchor: "bottom", font: { size: 11, color: css("--text-secondary") } },
     ];
     const f = await loadCol("f"), rho = await loadCol("rho");
     let off = 0; for (const i of SEL) if (!(f[i] >= 0.004 && rho[i] >= 8 && rho[i] <= 700)) off++;

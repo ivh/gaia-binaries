@@ -23,7 +23,8 @@ points from the companion to the primary and is at most G M / rho^2): quad_acc_a
 quad_acc_tan_sig (tangential component / its error), quad_mdyn_min (M_sun needed for |a| at r = rho, from the
 parallax). lq_dpos: distance between the lin and quad positions at tref.
 warn (does not change the class): 'red' for BP-RP > 3, 'lpv' for DR4 long-period variables; both give close
-near-equal false pairs (rho 40-50 mas, f > 0.6) 6-10x more often than other targets. nss_type / nss_rmax: most
+near-equal false pairs (rho 40-50 mas, f > 0.6) 6-10x more often than other targets; 'faint_close' (detected,
+f < 0.1, rho < 60 mas: position unreliable) and 'faint_wide' (f < 0.06, rho > 150 mas: rho probably too small). nss_type / nss_rmax: most
 significant nss_two_body_orbit solution and its predicted maximum relative separation a(1+e) [mas] for 1.5 M_sun.
 """
 import argparse
@@ -43,6 +44,7 @@ RHO_MAX, MU_MAX = 600.0, 100.0  # runaway fits: beyond the seed range / window h
 NEAR_FLOOR_RHO = 40.0   # below ~40 mas field-coherent LSF width changes can fake pairs (Sect. disc_scanlaw)
 RED_BPRP = 3.0          # redder targets (mostly LPVs and other cool giants) fake close near-equal pairs
 NSS_MTOT = 1.5
+FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F = 60.0, 150.0, 0.06
 G_FAINT_LIB = 11.0      # full_run.LIBRARIES split
 STATUS = ["ok", "failed", "unfitted", "unfetched"]
 CLASSES = ["pair", "near_floor", "null", "suspect", "failed", "unfitted"]
@@ -191,6 +193,13 @@ def add_caches(cat):
     if lpv.exists():
         is_lpv = cat["source_id"].isin(pd.read_parquet(lpv, columns=["source_id"])["source_id"])
         warn = warn.where(~is_lpv, (warn + ",lpv").str.lstrip(","))
+    # injections (data/epoch_image/inject_nss_faint): fits of f < 0.1 companions are misplaced in >= 30 % of cases
+    # below 60 mas, and land near 115 mas for f < 0.06 at 180 mas
+    faint = cat["detected"] & (cat["f"] < F_FAINT)
+    for name, m in (("faint_close", faint & (cat["rho"] < FAINT_CLOSE)),
+                    ("faint_wide", faint & (cat["rho"] > FAINT_WIDE) & (cat["f"] < FAINT_WIDE_F))):
+        m = m.fillna(False).to_numpy(bool)
+        warn = warn.where(~m, (warn + "," + name).str.lstrip(","))
     cat["warn"] = warn
     nss = Path("data/xmatch/nss_orbit.parquet")
     if nss.exists():

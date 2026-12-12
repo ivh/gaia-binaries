@@ -14,14 +14,16 @@ import pandas as pd
 from astropy.table import Table
 
 FAR, N_MIN, RMAX, F_FAINT = 0.005, 250, 10.0, 0.1
-# f < 0.1 keeps the old fixed 5 until injections at G 11-13 show that fits of faint companions hold at dchi2 1-5
-THR_FLOOR = {"bright_companion": 1.0, "faint_companion": 5.0}
+# f < 0.1 without floor: injections into these nulls (data/epoch_image/inject_nss_faint) recover f = 0.05-0.1 at
+# 60-130 mas with ~10 % misplaced fits; the unreliable corners get warn faint_close / faint_wide in ingest.py
+THR_FLOOR = {"bright_companion": 1.0, "faint_companion": 0.0}
 EDGES = [5.0, 9.0, 11.0, 11.5, 12.0, 12.5, 13.5]  # 11 = library split; finer bins make the 0.5 % quantile an order statistic
 
 
 def nulls(cat):
     c = cat[(cat["status"] == "ok") & cat["nss_type"].isin(["Orbital", "AstroSpectroSB1"])
-            & (cat["nss_rmax"].astype(float) < RMAX) & (cat["warn"] == "")]
+            & (cat["nss_rmax"].astype(float) < RMAX)
+            & ~cat["warn"].str.contains("red|lpv")]
     return c[~c["flag"].astype(bool)]
 
 

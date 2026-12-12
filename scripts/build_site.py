@@ -39,6 +39,7 @@ COLUMNS = [
     ("dG", "ΔG", "mag", "−2.5 log10 f", 2),
     ("sep_au", "ρ/ϖ", "au", "projected separation ρ / parallax", 1),
     ("dchi2_win", "Δχ²/N_win", "", "(χ² single − χ² pair) / number of windows: detection strength", 2),
+    ("thr_det", "threshold", "", "detection threshold on Δχ²/N_win for this G and fitted f (0.5 % false alarms among in-sample nulls)", 2),
     ("quad_gain_win", "quad gain", "", "(χ² lin − χ² quad) / N_win; quad chosen if > 0.5", 2),
     ("mirror_dchi2_win", "mirror Δχ²/N_win", "", "χ² penalty of the opposite orientation per window", 2),
     ("mu_rel", "|μ_rel|", "mas/yr", "relative motion", 2),
@@ -56,13 +57,27 @@ CLASSES = [("pair", "pair (ρ ≥ 40 mas)"), ("near_floor", "pair near floor (ρ
            ("suspect", "suspect fit (see flag)")]
 MODELS = ["lin", "quad"]
 PLOTLY = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@3.7.0/plotly.min.js"
-DET = dict(thr=3.0, thr_faint=5.0, f_faint=0.1, quad=0.5, near_floor=40.0, boot=5.0, floor=1.9)
+THR_TABLE = Path("selections/det_threshold.ecsv")
+DET = dict(f_faint=0.1, quad=0.5, near_floor=40.0, boot=5.0, floor=1.9, faint_close=60.0, faint_wide=150.0,
+           faint_wide_f=0.06,
+           thresholds=[dict(regime=str(r["regime"]), g0=float(r["g0"]), g1=float(r["g1"]), thr=round(float(r["thr"]), 2),
+                            n_null=int(r["n_null"])) for r in Table.read(THR_TABLE)])
 
 
-def completeness(path):
+def threshold(g, f):
+    thr = np.full(len(g), np.nan)
+    for r in DET["thresholds"]:
+        m = (g >= r["g0"]) & (g < r["g1"]) & ((f < DET["f_faint"]) == (r["regime"] == "faint_companion"))
+        thr[m] = r["thr"]
+    return thr
+
+
+def completeness(path, hosts):
     e = Table.read(path)
     e = e[e["f_t"] > 0]
-    det = ((e["det"] > DET["thr"]) & (e["f"] >= DET["f_faint"])) | ((e["det"] > DET["thr_faint"]) & (e["f"] < DET["f_faint"]))
+    hg = {int(r["source_id"]): float(r["g"]) for r in Table.read(hosts)}
+    f = np.asarray(e["f"], float)
+    det = np.asarray(e["det"], float) > threshold(np.array([hg[int(h)] for h in e["host"]]), f)
     rho, f = np.round(np.asarray(e["rho_t"]), 3), np.asarray(e["f_t"])
     R, F = np.unique(rho), np.unique(f)
     frac = [[float(np.mean(det[(rho == r) & (f == ff)])) if np.any((rho == r) & (f == ff)) else None for r in R] for ff in F]
@@ -129,8 +144,9 @@ def main():
         models=MODELS, n_plots=int(ok["has_plot"].sum()), rules=DET,
         columns=[dict(name=n, label=l, unit=u, desc=d, nd=k) for n, l, u, d, k in COLUMNS],
         shards=first,
-        completeness=dict(bright=completeness(D / "inject_grid_v4" / "eval.ecsv"),
-                          faint=completeness(D / "faint_inject_v4" / "eval.ecsv")),
+        completeness=dict(bright=completeness(D / "inject_grid_v4" / "eval.ecsv", "selections/inject_hosts.ecsv"),
+                          faint=completeness(D / "faint_inject_v4" / "eval.ecsv", "selections/faint_hosts.ecsv"),
+                          faint_nss=completeness(D / "inject_nss_faint" / "eval.ecsv", "selections/inject_nss_hosts.ecsv")),
     )
     (data / "meta.json").write_text(json.dumps(meta, indent=1))
 

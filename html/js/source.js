@@ -86,7 +86,7 @@ function render(r) {
       <tr><td>reference epoch</td><td>${fmt(r.tref, 3)}</td></tr>
       <tr><td>model</td><td>${quad ? "with acceleration" : "linear motion"} <span class="muted">(acceleration lowers χ² by ${fmt(r.quad_gain_win, 2)} per window;
         preferred if &gt; ${M.rules.quad})</span></td></tr>
-      <tr><td>Δχ²/N_win</td><td><b>${fmt(r.dchi2_win, 2)}</b> &nbsp;<span class="muted">(threshold ${r.f !== null && r.f < M.rules.f_faint ? M.rules.thr_faint + " for f < 0.1" : M.rules.thr})</span></td></tr>
+      <tr><td>Δχ²/N_win</td><td><b>${fmt(r.dchi2_win, 2)}</b> &nbsp;<span class="muted">(threshold ${fmt(r.thr_det, 2)} for G = ${fmt(r.g, 1)} and ${r.f !== null && r.f < M.rules.f_faint ? "f < 0.1" : "f ≥ 0.1"})</span></td></tr>
       <tr><td>mirror Δχ²/N_win</td><td>${fmt(r.mirror_dchi2_win, 2)} <span class="muted">(opposite orientation, components swapped)</span></td></tr>
       <tr><td>χ² single / lin / quad</td><td>${fmt(r.chi2_single, 0)} / ${fmt(r.chi2_lin, 0)} / ${fmt(r.chi2_quad, 0)} &nbsp;<span class="muted">dof ${r.dof}</span></td></tr>
       <tr><td>data</td><td>${r.n_win} AF windows in ${r.n_tr} transits</td></tr></table>
@@ -95,7 +95,8 @@ function render(r) {
       <p class="note">Errors: formal × ${M.rules.boot}${" "}and a ${M.rules.floor} mas per-axis floor in quadrature for positions (recipe from the
       calibration, no per-source bootstrap). ${r.cls === "near_floor" ? "<b>Below 40 mas</b> field-coherent LSF width changes can produce false pairs; check before use." : ""}
       ${r.cls === "suspect" ? `<b>Suspect fit</b> (${esc(r.flag)}): probably a runaway solution, parameters not meaningful.` : ""}
-      ${r.cls === "null" ? "Not detected: the pair parameters are those of the best (insignificant) pair model." : ""}</p>`;
+      ${r.cls === "null" ? "Not detected: the pair parameters are those of the best (insignificant) pair model." : ""}</p>
+      ${warnNote(r)}`;
   }
 
   const links = r.ra !== null && r.ra !== undefined ? `<p class="small">
@@ -185,4 +186,17 @@ function sky(r) {
     <circle class="prim" cx="${c}" cy="${c}" r="4"/>
     <line class="axis" x1="${S - 14 - nice * sc}" y1="${S - 14}" x2="${S - 14}" y2="${S - 14}" style="stroke:var(--text-secondary);stroke-width:2"/>
     <text x="${S - 14 - nice * sc / 2}" y="${S - 19}" text-anchor="middle">${nice} mas</text></svg>`;
+}
+
+function warnNote(r) {
+  if (!r.warn) return "";
+  // inside the function: the page renders at top level before a module-level const would be initialised
+  const WARN = {
+    red: "Very red (BP−RP > 3): such targets, mostly long-period variables and other cool giants, give false close near-equal pairs (ρ 40–50 mas, f > 0.6) several times more often than others.",
+    lpv: "DR4 long-period variable: brightness and photocentre changes over the cycle can imitate a close near-equal pair.",
+    faint_close: () => `Faint companion (f < ${M.rules.f_faint}) closer than ${M.rules.faint_close} mas: in injections such fits are often misplaced; treat the position as unreliable.`,
+    faint_wide: () => `Faint companion (f < ${M.rules.faint_wide_f}) beyond ${M.rules.faint_wide} mas: in injections ρ comes out too small (fits near 115 mas for 180 mas injected).`,
+  };
+  const items = r.warn.split(",").map(w => WARN[w] ? `<li><b>${esc(w)}</b>: ${typeof WARN[w] === "function" ? WARN[w]() : WARN[w]}</li>` : `<li>${esc(w)}</li>`);
+  return `<div class="note"><b>Warnings</b> (do not change the class):<ul>${items.join("")}</ul></div>`;
 }

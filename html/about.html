@@ -31,12 +31,22 @@ constant acceleration, ½ a τ²) from the reference epoch, the mean epoch of th
 profiled out; the global parameters are fitted with Levenberg–Marquardt from many seeds, including the mirror
 (swapped-component) solution. The flux ratio f is reported ≤ 1, so the position is that of the fainter component.</p>
 <p><b>Model choice.</b> The model with acceleration is kept if it lowers χ² by more than <span class="r" data-k="quad"></span> per window
-(above the largest gain seen in 24 unresolvable high-RUWE NSS-orbit nulls).</p>
-<p><b>Detection.</b> Δχ²/N<sub>win</sub> = (χ²<sub>single</sub> − χ²<sub>pair</sub>) / N<sub>win</sub> &gt; <span class="r" data-k="thr"></span>,
-or &gt; <span class="r" data-k="thr_faint"></span> if f &lt; <span class="r" data-k="f_faint"></span>. Detections with ρ &lt; <span class="r" data-k="near_floor"></span> mas
+(exceeded by 0.6 % of the bright and 0.2 % of the faint in-sample nulls, see below).</p>
+<p><b>Detection.</b> Δχ²/N<sub>win</sub> = (χ²<sub>single</sub> − χ²<sub>pair</sub>) / N<sub>win</sub> must exceed a threshold that depends on G and
+on whether the fitted f is above or below <span class="r" data-k="f_faint"></span>. The thresholds are the 99.5th percentiles (0.5 % false alarms) of
+Δχ²/N<sub>win</sub> among in-sample nulls: targets with a DR4 astrometric orbit (<i>Orbital</i>, <i>AstroSpectroSB1</i>) whose predicted
+relative separation a(1+e) is below 10 mas, so that no resolvable pair is possible. Bright stars need higher thresholds: their remaining
+LSF mismatch grows faster than the photon noise. Injected faint companions (f = 0.03–0.1) into 120 of these nulls at G 11–13 are recovered with
+median |Δρ|/ρ ≈ 5 % at 60–130 mas.</p>
+<div class="card" style="padding:0;margin:0.5rem 0"><table class="data" id="thr"></table></div>
+<p>Detections with ρ &lt; <span class="r" data-k="near_floor"></span> mas
 are classed <i>near floor</i>: field-coherent visit-to-visit changes of the image width produce false pairs of 20–30 mas.
 Fits with ρ &gt; 600 mas, |μ<sub>rel</sub>| &gt; 100 mas/yr or a missing single-star χ² are classed <i>suspect</i> whatever their Δχ²
 (runaway fits; provisional cuts).</p>
+<p><b>Warnings</b> (column <span class="mono">warn</span>; they do not change the class): <i>red</i> (BP−RP &gt; 3) and <i>lpv</i> (DR4 long-period
+variable) give false close near-equal pairs several times more often than other targets; <i>faint_close</i> (detected, f &lt; 0.1,
+ρ &lt; <span class="r" data-k="faint_close"></span> mas) marks positions that injections show to be unreliable; <i>faint_wide</i>
+(f &lt; <span class="r" data-k="faint_wide_f"></span>, ρ &gt; <span class="r" data-k="faint_wide"></span> mas) marks separations that are probably too small.</p>
 <p><b>Errors.</b> Formal (Hessian) errors are about five times smaller than bootstrap errors over transits, and those in
 turn need a 1.9 mas per-axis floor to match the ORB6 calibration pairs. The catalogue errors are formal ×
 <span class="r" data-k="boot"></span>, with <span class="r" data-k="floor"></span> mas per axis added in quadrature for positions (ρ, PA, Δα*, Δδ).</p>
@@ -53,13 +63,18 @@ import { meta, initTheme, esc } from "./js/common.js";
 initTheme();
 const M = await meta();
 document.querySelectorAll(".r").forEach(s => s.textContent = M.rules[s.dataset.k]);
+document.getElementById("thr").innerHTML = `<thead><tr><th class="l">fitted f</th><th>G from</th><th>G to</th><th>threshold</th><th>nulls</th></tr></thead><tbody>` +
+  M.rules.thresholds.map(r => `<tr><td class="l">${r.regime === "faint_companion" ? "&lt; " : "≥ "}${M.rules.f_faint}</td><td>${r.g0}</td><td>${r.g1}</td><td>${r.thr}</td><td>${r.n_null}</td></tr>`).join("") + "</tbody>";
 const site = new Set(M.columns.map(c => c.name));
 const extra = [
   ["source_id", "", "Gaia DR4 source_id"], ["tile", "", "DZA HEALPix tile of the epoch images"],
   ["library", "", "template library: bright (G < 11) or faint"], ["status", "", "ok / failed / unfitted / unfetched"],
   ["cls", "", "pair, near_floor, null, suspect, failed, unfitted"],
   ["flag", "", "why a fit is suspect: no_single_chi2 (single-star χ² missing), rho>600 (beyond the seed range), mu_rel>100 (mas/yr; runaway motion)"],
-  ["detected", "", "detection rule passed"], ["model", "", "lin or quad (chosen model)"], ["tref", "yr", "reference epoch (mean epoch of the data)"],
+  ["detected", "", "detection rule passed (Δχ²/N_win > thr_det)"],
+  ["warn", "", "comma-separated warnings, class unchanged: red, lpv, faint_close, faint_wide (see Method)"],
+  ["nss_type, nss_period", "d", "most significant DR4 nss_two_body_orbit solution of the target and its period"],
+  ["nss_rmax", "mas", "predicted maximum relative separation a(1+e) of that orbit for 1.5 M☉ (from the period and parallax)"], ["model", "", "lin or quad (chosen model)"], ["tref", "yr", "reference epoch (mean epoch of the data)"],
   ["chi2_single, chi2_lin, chi2_quad, dof", "", "χ² of the single-star, linear and quadratic pair fits"],
   ["dra, ddec", "mas", "relative position of the fainter component (Δα*, Δδ) at tref"], ["e_dra_formal, e_ddec_formal", "mas", "formal errors"],
   ["mu_ra, mu_dec", "mas/yr", "relative proper motion"], ["acc_ra, acc_dec", "mas/yr²", "relative acceleration (quad only)"],
