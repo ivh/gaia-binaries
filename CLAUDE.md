@@ -4,7 +4,7 @@ Goal: find low-hanging fruit in the fresh Gaia DR4 (released 2026-12-02), i.e. s
 papers and the first week of community papers have not done.
 
 Python via `uv` (project deps in pyproject.toml: astroquery ≥0.4.12, pyvo, astropy, requests, scipy, pyarrow,
-fastparquet, …). Deferred / next steps: `LATER.md` and the `\todo`s in the paper. Paper draft: `paper/gaia_pairs.tex` (latexmk -pdf).
+fastparquet, …). Deferred / next steps: `LATER.md` and the `\todo`s in the paper. Paper draft: `paper/gaia_pairs.tex` (latexmk -pdf; on boom, without TeX installed: `cd paper && uvx tecto -X compile gaia_pairs.tex`, Tectonic, ~10 s).
 Data go to `data/` (not versioned). Scripts in `scripts/`.
 
 ## What DR4 is
@@ -130,7 +130,7 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
   orbit data after 2018 (ρ 68–193 mas): excluding HU 1320/HU 445 (12 pairs) median |Δpos| 2.2 mas,
   Δρ/ρ mean −1.2 %, rms 3.8 %, PA rms 0.7°; all 14: Δρ/ρ rms 11 % (the MAD values 1.9 %/0.4° flatter).
   Injections were started at the truth (bias test only, no blind recovery yet).
-- Paper draft (A&A class, methods written): `paper/gaia_pairs.tex`, build with `latexmk -pdf`.
+- Paper draft (A&A class, methods written): `paper/gaia_pairs.tex`, build with `latexmk -pdf` (boom: `uvx tecto -X compile gaia_pairs.tex`).
   Fast periastron passages (e.g. HU 445AB) need a Keplerian model; `chi2_orb6track` tests the
   published orbit directly. HU 1320 disagrees strongly with its ORB6 orbit (unexplained).
 - Detection threshold (since 2026-12-12): per G bin and fitted f ≥/< 0.1 from selections/det_threshold.ecsv
