@@ -10,7 +10,8 @@ data/xmatch/lpv.parquet (scripts/fetch_lpv.py), data/xmatch/nss_orbit.parquet (s
 
 Rules (paper Sects. tref, disc_nulls, errors):
 - model: quadratic if it lowers chi2 by more than 0.5 per window, else linear;
-- detected: dchi2/window > 3 (f >= 0.1) or > 5 (f < 0.1);
+- detected: dchi2/window > thr_det, from selections/det_threshold.ecsv (per G bin and f >= / < 0.1: 0.5 % false
+  alarms among in-sample NSS nulls, scripts/det_threshold.py); without the table > 3 (f >= 0.1) or > 5 (f < 0.1);
 - suspect (flag column, overrides the class): single-star chi2 missing, rho > 600 mas or |mu_rel| > 100 mas/yr
   (heuristic cuts for runaway fits, not validated);
 - errors: formal x 5 (median bootstrap/formal ratio of the calibration, 5.2) and, for positions, a floor of
@@ -35,7 +36,8 @@ import numpy as np
 import pandas as pd
 from astropy.table import Table
 
-THR_QUAD, THR_DET, THR_DET_FAINT, F_FAINT = 0.5, 3.0, 5.0, 0.1
+THR_QUAD, THR_DET, THR_DET_FAINT, F_FAINT = 0.5, 3.0, 5.0, 0.1  # fixed rule, used without THR_TABLE
+THR_TABLE = Path("selections/det_threshold.ecsv")  # per G and f regime, scripts/det_threshold.py
 BOOT_FACTOR, FLOOR = 5.0, 1.9
 RHO_MAX, MU_MAX = 600.0, 100.0  # runaway fits: beyond the seed range / window half-width, or > 0.5" of motion in DR4
 NEAR_FLOOR_RHO = 40.0   # below ~40 mas field-coherent LSF width changes can fake pairs (Sect. disc_scanlaw)
@@ -87,6 +89,16 @@ def params(C):
     for o in ["mu_ra", "mu_dec", "acc_ra", "acc_dec", "f"]:
         out["e_" + o] = BOOT_FACTOR * out["e_" + o + "_formal"]
     return out
+
+
+def det_threshold(g, f):
+    thr = np.where(f < F_FAINT, THR_DET_FAINT, THR_DET)
+    if THR_TABLE.exists():
+        t = Table.read(THR_TABLE)
+        for r in t:
+            m = (g >= r["g0"]) & (g < r["g1"]) & ((f < F_FAINT) == (r["regime"] == "faint_companion"))
+            thr[m] = r["thr"]
+    return thr
 
 
 def build(list_path, root):
@@ -145,7 +157,8 @@ def build(list_path, root):
     cat["status"] = np.select(
         [sid.isin(both), sid.isin(failL | failQ), fetched], ["ok", "failed", "unfitted"], "unfetched")
     ok = cat["status"] == "ok"
-    det = ok & (((cat["dchi2_win"] > THR_DET) & (cat["f"] >= F_FAINT)) | ((cat["dchi2_win"] > THR_DET_FAINT) & (cat["f"] < F_FAINT)))
+    cat["thr_det"] = det_threshold(cat["g"].to_numpy(float), cat["f"].to_numpy(float))
+    det = ok & (cat["dchi2_win"] > cat["thr_det"])
     cat["detected"] = det
     flags = {"no_single_chi2": cat["chi2_single"].isna(), f"rho>{RHO_MAX:.0f}": cat["rho"] > RHO_MAX,
              f"mu_rel>{MU_MAX:.0f}": cat["mu_rel"] > MU_MAX}
