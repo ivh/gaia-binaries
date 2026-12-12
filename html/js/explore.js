@@ -309,8 +309,8 @@ function attachPlotEvents() {
   plotDiv.on("plotly_click", ev => {
     const p = ev.points && ev.points[0];
     if (p && p.text && /^\d+$/.test(p.text)) {
-      saveNav(p.text);
-      location.href = `source.html?id=${p.text}`;
+      saveNav(p.text);   // the new tab inherits sessionStorage, so ‹ › work there
+      window.open(`source.html?id=${p.text}`, "_blank");
     }
   });
   plotDiv.on("plotly_selected", ev => {
@@ -344,6 +344,7 @@ async function renderTable() {
     return state.dir * (a - b);
   });
   sorted = idx;
+  resetTabs();
   const head = `<tr><th class="l">source_id</th><th class="l">class</th>` +
     TABLE.map(c => `<th data-c="${c}" class="${c === state.sort ? "sorted" : ""}" title="${esc(colInfo(M, c).desc)}">${esc(colInfo(M, c).label)}${c === state.sort ? (state.dir < 0 ? " ▾" : " ▴") : ""}</th>`).join("") +
     `<th>model</th><th>map</th></tr>`;
@@ -361,6 +362,28 @@ async function renderTable() {
   t.querySelectorAll("tbody a").forEach(a => a.onclick = () => saveNav(a.closest("tr").dataset.s));
 }
 let sorted = [];
+
+let tabPos = 0;
+const tabBtn = document.getElementById("opentabs");
+function resetTabs() { tabPos = 0; labelTabs(); }
+function labelTabs() {
+  const n = Math.min(tabPos + 10, sorted.length);
+  tabBtn.textContent = tabPos < sorted.length ? `open ${tabPos + 1}–${n} in tabs` : "all opened";
+  tabBtn.disabled = tabPos >= sorted.length;
+}
+tabBtn.onclick = () => {
+  const ids = sorted.slice(tabPos, tabPos + 10).map(sid);
+  if (!ids.length) return;
+  saveNav(ids[0]);   // new tabs inherit sessionStorage, so ‹ › work there
+  let opened = 0;
+  for (const id of ids) {
+    if (!window.open(`source.html?id=${id}`, "_blank")) break;   // pop-up blocker
+    opened++;
+  }
+  tabPos += opened; labelTabs();
+  if (opened < ids.length)
+    alert(`The browser blocked ${ids.length - opened} of ${ids.length} tabs. Allow pop-ups for this site and click again.`);
+};
 
 function saveNav(current) {
   const ids = sorted.slice(0, 5000).map(sid);

@@ -30,7 +30,7 @@
       <select id="addfilter"><option value="">+ add range filter…</option></select>
       <button class="btn" id="reset">reset all</button>
     </div>
-    <p class="note">Box- or lasso-select in the plot to set the ranges of its axes. Click a point to open the source.</p>
+    <p class="note">Box- or lasso-select in the plot to set the ranges of its axes. Click a point to open the source in a new tab.</p>
   </aside>
   <section>
     <div class="tabs" id="tabs">
@@ -47,6 +47,7 @@
       <span class="muted small">table: first 200 of the selection, click a header to sort</span>
       <span class="spacer" style="flex:1"></span>
       <button class="btn" id="csv">CSV of selection</button>
+      <button class="btn" id="opentabs" title="open the next 10 table rows in new tabs (allow pop-ups for this site)">open 1–10 in tabs</button>
       <button class="btn" id="share">copy link to this view</button>
     </div>
     <div class="tablewrap"><table class="data" id="table"></table></div>
