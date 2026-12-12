@@ -622,9 +622,57 @@ are redder than their primaries. The exceptions are B~1870 ($+0.28$\,mag), HU~44
 ($-0.69$); the $\Delta V$ of speckle pairs are themselves often uncertain by a few tenths of a magnitude. The
 calibration pairs have $f = 0.33$--0.97, so the faint companions ($f \approx 0.1$) of several pilot pairs are
 covered only by the injections. Nine of the 14 pairs have \texttt{ipd\_frac\_multi\_peak}\,$> 2$ and would not
-be in the full-run selection (Sect.~\ref{sec:disc_outlook}); the calibration tests the fit, not the selection. \todo{second calibration on \gdr{}-resolved pairs at 120--250\mas{} among the full-run targets
-(\texttt{nss\_resolved\_pair}, \texttt{resolved\_pair\_orbit}): $\rho$, PA, relative motion and $\Delta G$ at the same
-epochs, no orbit extrapolation, small $f$ included; and individual INT4 measures instead of ORB6 ephemerides.}
+be in the full-run selection (Sect.~\ref{sec:disc_outlook}); the calibration tests the fit, not the selection. \todo{individual INT4 measures instead of ORB6 ephemerides.}
+
+\subsection{Calibration against \gdr{} resolved pairs}
+\label{sec:calib_dr4}
+
+The ORB6 comparison depends on orbits extrapolated to the \gaia{} epochs and on speckle magnitudes. \gdr{} itself
+resolves pairs and fits both components jointly (the published \texttt{nss\_resolved\_pair} table starts at
+160\mas{}; \todo{the introduction quotes 120\mas{} from \citet{Dsilva2026}: check which applies}), with relative positions, motions and in some
+cases accelerations at J2017.5 \citep{Dsilva2026}. These pairs give a second calibration at the same epochs, with
+no extrapolation and with \gaia{} photometry for the flux ratio. None of the full-run targets has such a solution
+below 600\mas{}, because the IPD sees both peaks (\texttt{ipd\_frac\_multi\_peak}\,$> 2$), so we selected them
+separately: from 10\,\% of the sky (\texttt{random\_index}\,$< 2\times10^8$), 1099 pairs in
+\texttt{nss\_resolved\_pair} with separations of 160--250\mas, $G = 7$--13 for the brighter component and
+$G_\mathrm{BP}-G_\mathrm{RP} \le 3$, of which we drew up to 15 per bin of $G$ (7--11, 11--13) and $\Delta G$ (0--1, 1--2,
+2--3, 3--4.5): 71 pairs with $\Delta G = 0.0$--3.0 ($f = 0.06$--1). Pairs with $\Delta G > 2$ are rare at these
+separations, 11 in the whole selection. We fitted the brighter component blind with the library for its $G$, chose the
+model as in Sect.~\ref{sec:tref}, and propagated the \gdr{} relative position to the reference epoch of our fit with
+the \gdr{} relative motion and acceleration. The \gdr{} relative positions are uncertain by 0.24\mas{} (median), an
+order of magnitude less than ours, so the differences measure our errors.
+
+All 71 are detected. Four near-equal pairs ($\Delta G \le 0.6$) come out mirrored, i.e.\ we and \gdr{} disagree on
+which component is brighter. For the other 67 the median $|\Delta\mathrm{pos}|$ is 1.7\mas{} (1.0\mas{} at
+$G < 11$, 2.5\mas{} at $G \ge 11$), $\Delta\rho/\rho$ has a median of $-0.5$\,\% and an rms of 2.6\,\% (robust
+1.0\,\%), the PA a robust scatter of 0.28\degr{} (rms 1.45\degr), the flux ratio agrees with the \gdr{} photometry to
+$\Delta G = 0.00 \pm 0.16$\,mag, and the relative motion to 0.6\masyr{} (median). The accuracy depends on the
+contrast (Table~\ref{tab:calib_dr4}). For $\Delta G < 2$ ($f > 0.16$) separations agree to about 1\,\%. All 11
+pairs with $\Delta G \ge 2$ have $\rho$ too small, by 0.3--18\,\% (median 2.7\,\%; worst 3395348295201131136,
+$\Delta G = 2.9$, 190 against 231\mas), the bias towards smaller separations for faint companions already seen in the
+injections (Sect.~\ref{sec:faint}). This sample tests the fit and not the full-run selection; it lies at the wide end
+of our range, where the components are nearly resolved.
+
+\begin{table}
+  \caption{Calibration against 67 \gdr{} resolved pairs (160--250\mas; four mirrored near-equal pairs left out).}
+  \label{tab:calib_dr4}
+  \centering
+  \begin{tabular}{lrcccc}
+  \hline\hline
+  & $N$ & $|\Delta\mathrm{pos}|$ & $\Delta\rho/\rho$ & $\Delta\mathrm{PA}$ & $\Delta(\Delta G)$ \\
+  &     & mas & med (rob.) [\%] & rob. [\degr] & rms [mag] \\
+  \hline
+  $\Delta G < 1$   & 26 & 0.8 & $-0.1$ (0.4) & 0.13 & 0.23 \\
+  $\Delta G = 1$--2 & 30 & 1.9 & $-0.7$ (1.2) & 0.35 & 0.12 \\
+  $\Delta G \ge 2$ & 11 & 8.2 & $-2.7$ (1.8) & 1.50 & 0.05 \\
+  \hline
+  $G < 11$          & 40 & 1.0 & $-0.1$ (0.5) & 0.27 & 0.15 \\
+  $G \ge 11$        & 27 & 2.5 & $-1.2$ (1.3) & 0.31 & 0.18 \\
+  \hline
+  \end{tabular}
+  \tablefoot{Median $|\Delta\mathrm{pos}|$; robust scatters are 1.4826 times the median absolute deviation.
+  $\Delta(\Delta G)$: fitted minus \gdr{} magnitude difference. Selection: \texttt{selections/resolved\_calib.ecsv}.}
+\end{table}
 
 \subsection{Uncertainties}
 \label{sec:errors}
