@@ -42,9 +42,9 @@ median |Δρ|/ρ ≈ 5 % at 60–130 mas.</p>
 <p>Detections with ρ &lt; <span class="r" data-k="near_floor"></span> mas
 are classed <i>near floor</i>: field-coherent visit-to-visit changes of the image width produce false pairs of 20–30 mas.
 Fits with ρ &gt; 600 mas, |μ<sub>rel</sub>| &gt; 100 mas/yr or a missing single-star χ² are classed <i>suspect</i> whatever their Δχ²
-(runaway fits; provisional cuts).</p>
-<p><b>Warnings</b> (column <span class="mono">warn</span>; they do not change the class): <i>red</i> (BP−RP &gt; 3) and <i>lpv</i> (DR4 long-period
-variable) give false close near-equal pairs several times more often than other targets; <i>faint_close</i> (detected, f &lt; 0.1,
+(runaway fits; provisional cuts), and so are very red stars (BP−RP &gt; 3) and DR4 long-period variables: 83–89 % of them are
+detected, mostly as close near-equal pairs (ρ &lt; 50 mas, f &gt; 0.6, against 4 % of other targets), so these detections are not credible.</p>
+<p><b>Warnings</b> (column <span class="mono">warn</span>; they do not change the class): <i>faint_close</i> (detected, f &lt; 0.1,
 ρ &lt; <span class="r" data-k="faint_close"></span> mas) marks positions that injections show to be unreliable; <i>faint_wide</i>
 (f &lt; <span class="r" data-k="faint_wide_f"></span>, ρ &gt; <span class="r" data-k="faint_wide"></span> mas) marks separations that are probably too small.</p>
 <p><b>Errors.</b> Formal (Hessian) errors are about five times smaller than bootstrap errors over transits, and those in
@@ -70,9 +70,9 @@ const extra = [
   ["source_id", "", "Gaia DR4 source_id"], ["tile", "", "DZA HEALPix tile of the epoch images"],
   ["library", "", "template library: bright (G < 11) or faint"], ["status", "", "ok / failed / unfitted / unfetched"],
   ["cls", "", "pair, near_floor, null, suspect, failed, unfitted"],
-  ["flag", "", "why a fit is suspect: no_single_chi2 (single-star χ² missing), rho>600 (beyond the seed range), mu_rel>100 (mas/yr; runaway motion)"],
+  ["flag", "", "why a fit is suspect: no_single_chi2 (single-star χ² missing), rho>600 (beyond the seed range), mu_rel>100 (mas/yr; runaway motion), red (BP−RP > 3), lpv (DR4 long-period variable)"],
   ["detected", "", "detection rule passed (Δχ²/N_win > thr_det)"],
-  ["warn", "", "comma-separated warnings, class unchanged: red, lpv, faint_close, faint_wide (see Method)"],
+  ["warn", "", "comma-separated warnings, class unchanged: faint_close, faint_wide (see Method)"],
   ["nss_type, nss_period", "d", "most significant DR4 nss_two_body_orbit solution of the target and its period"],
   ["nss_rmax", "mas", "predicted maximum relative separation a(1+e) of that orbit for 1.5 M☉ (from the period and parallax)"], ["model", "", "lin or quad (chosen model)"], ["tref", "yr", "reference epoch (mean epoch of the data)"],
   ["chi2_single, chi2_lin, chi2_quad, dof", "", "χ² of the single-star, linear and quadratic pair fits"],

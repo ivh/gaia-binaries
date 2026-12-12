@@ -3,7 +3,7 @@
 
     uv run scripts/det_threshold.py CATALOGUE.parquet selections/det_threshold.ecsv
 
-CATALOGUE from ingest.py (needs nss_type, nss_rmax, warn). Per flux-ratio regime (f >= 0.1, f < 0.1), G bins are
+CATALOGUE from ingest.py (needs nss_type, nss_rmax, flag; flagged = suspect fits, red stars, LPVs are left out). Per flux-ratio regime (f >= 0.1, f < 0.1), G bins are
 merged until each holds >= N_MIN nulls; the threshold on dchi2/window is the (1 - FAR) quantile of the nulls, but at
 least THR_FLOOR. Nulls with an accepted orbit are biased towards clean images, so these thresholds are optimistic.
 """
@@ -22,8 +22,7 @@ EDGES = [5.0, 9.0, 11.0, 11.5, 12.0, 12.5, 13.5]  # 11 = library split; finer bi
 
 def nulls(cat):
     c = cat[(cat["status"] == "ok") & cat["nss_type"].isin(["Orbital", "AstroSpectroSB1"])
-            & (cat["nss_rmax"].astype(float) < RMAX)
-            & ~cat["warn"].str.contains("red|lpv")]
+            & (cat["nss_rmax"].astype(float) < RMAX)]
     return c[~c["flag"].astype(bool)]
 
 

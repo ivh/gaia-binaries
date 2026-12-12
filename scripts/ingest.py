@@ -13,7 +13,8 @@ Rules (paper Sects. tref, disc_nulls, errors):
 - detected: dchi2/window > thr_det, from selections/det_threshold.ecsv (per G bin and f >= / < 0.1: 0.5 % false
   alarms among in-sample NSS nulls, scripts/det_threshold.py); without the table > 3 (f >= 0.1) or > 5 (f < 0.1);
 - suspect (flag column, overrides the class): single-star chi2 missing, rho > 600 mas or |mu_rel| > 100 mas/yr
-  (heuristic cuts for runaway fits, not validated);
+  (heuristic cuts for runaway fits, not validated); 'red' (BP-RP > 3) or 'lpv' (DR4 long-period variable): 83-89 %
+  of these are detected, mostly as close near-equal pairs (rho < 50 mas, f > 0.6), so the detections are not credible;
 - errors: formal x 5 (median bootstrap/formal ratio of the calibration, 5.2) and, for positions, a floor of
   1.9 mas per axis in quadrature. The full run has no bootstraps, so these are recipe errors, not measured ones.
 
@@ -22,8 +23,7 @@ users can apply their own model choice. Kepler checks of the quadratic fit (a pr
 points from the companion to the primary and is at most G M / rho^2): quad_acc_angle (deg between a and -r),
 quad_acc_tan_sig (tangential component / its error), quad_mdyn_min (M_sun needed for |a| at r = rho, from the
 parallax). lq_dpos: distance between the lin and quad positions at tref.
-warn (does not change the class): 'red' for BP-RP > 3, 'lpv' for DR4 long-period variables; both give close
-near-equal false pairs (rho 40-50 mas, f > 0.6) 6-10x more often than other targets; 'faint_close' (detected,
+warn (does not change the class): 'faint_close' (detected,
 f < 0.1, rho < 60 mas: position unreliable) and 'faint_wide' (f < 0.06, rho > 150 mas: rho probably too small). nss_type / nss_rmax: most
 significant nss_two_body_orbit solution and its predicted maximum relative separation a(1+e) [mas] for 1.5 M_sun.
 """
@@ -186,13 +186,18 @@ def add_caches(cat):
         # a [mas/yr^2] <= 4 pi^2 M plx^3 / rho^2 (au, yr, M_sun; projected r <= true r)
         cat["quad_mdyn_min"] = cat["quad_acc_rel"] * np.hypot(cat["quad_dra"], cat["quad_ddec"]) ** 2 / (4 * np.pi ** 2 * plx ** 3)
         cat["abs_g"] = cat["g"] + 5 * np.log10(plx / 100)
-    warn = pd.Series("", index=cat.index)
+    ok = cat["status"] == "ok"
+    extra = {}
     if "bp_rp" in cat:
-        warn = warn.where(~(cat["bp_rp"] > RED_BPRP), "red")
+        extra["red"] = cat["bp_rp"] > RED_BPRP
     lpv = Path("data/xmatch/lpv.parquet")
     if lpv.exists():
-        is_lpv = cat["source_id"].isin(pd.read_parquet(lpv, columns=["source_id"])["source_id"])
-        warn = warn.where(~is_lpv, (warn + ",lpv").str.lstrip(","))
+        extra["lpv"] = cat["source_id"].isin(pd.read_parquet(lpv, columns=["source_id"])["source_id"])
+    for name, m in extra.items():
+        m = (ok & m).fillna(False).to_numpy(bool)
+        cat.loc[m, "flag"] = (cat.loc[m, "flag"] + "," + name).str.lstrip(",")
+        cat.loc[m, "cls"] = "suspect"
+    warn = pd.Series("", index=cat.index)
     # injections (data/epoch_image/inject_nss_faint): fits of f < 0.1 companions are misplaced in >= 30 % of cases
     # below 60 mas, and land near 115 mas for f < 0.06 at 180 mas
     faint = cat["detected"] & (cat["f"] < F_FAINT)

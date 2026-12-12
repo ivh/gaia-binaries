@@ -54,7 +54,7 @@ COLUMNS = [
     ("dec", "Dec", "deg", "", 4),
 ]
 CLASSES = [("pair", "pair (ρ ≥ 40 mas)"), ("near_floor", "pair near floor (ρ < 40 mas)"), ("null", "no detection"),
-           ("suspect", "suspect fit (see flag)")]
+           ("suspect", "suspect (see flag)")]
 MODELS = ["lin", "quad"]
 PLOTLY = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@3.7.0/plotly.min.js"
 THR_TABLE = Path("selections/det_threshold.ecsv")
