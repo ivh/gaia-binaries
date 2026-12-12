@@ -94,3 +94,12 @@
   threshold (site + catalogue) instead of calling them "no detection".
 - dchi2/win is a mean over all windows: a signal confined to part of the scan angles or epochs is diluted.
   Consider a statistic less sensitive to that (e.g. total dchi2 against the null distribution at the same N_win).
+- 2026-12-12 partly done: selections/det_threshold.ecsv (scripts/det_threshold.py), 0.995 quantile of 17k in-sample
+  NSS nulls per G bin; f < 0.1 still floored at 5 pending the injection run data/epoch_image/inject_nss_faint.
+  Open: candidate class, quad threshold, total-dchi2 statistic, final-run recalibration.
+
+## Release: mirror of the downloaded epoch data (Tom, 2026-12-12)
+- When making everything public, also package the fetched per-source epoch images (data/fullrun/images, parquet;
+  328 GB for ~2e5 sources on 2026-12-12, so ~0.6 TB for all 3.5e5 targets) into reasonably sized chunks (e.g. per HEALPix tile, a few GB each,
+  with a source_id -> chunk index), so the release doubles as a mirror for these sources. Check DZA/ESA terms
+  (DR4 data are public; credit both) and hosting limits (Zenodo 50 GB per record -> several records, or the university).
