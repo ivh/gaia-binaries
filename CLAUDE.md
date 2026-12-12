@@ -142,6 +142,10 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
   Old rule (3, or 5 if f < 0.1) is the fallback without the table. RUWE≈1 nulls are too easy.
   Older injection grid (data/epoch_image/inject_grid_lm2, old rule): complete from 60 mas for f≥0.1, from 40 mas
   for f≥0.3; f=0.05 from 90–130 mas, f=0.03 only at 180 mas.
+- DR4 resolved-pair calibration (scripts/resolved_calib.py, data/epoch_image/resolved_calib, 71 pairs 160-250 mas,
+  DR4 rel. pos. errors 0.24 mas): all detected, 4 near-equal mirrored; others median |dpos| 1.7 mas, drho/rho -0.5 %
+  (robust 1.0 %), PA robust 0.28 deg, dG 0.00 +- 0.16; dG >= 2: rho low in all 11 (median -2.7 %). The ESA TAP
+  three-table join times out: query in 0.5 % random_index chunks (cached in data/resolved_calib_chunks).
 - Pilot (26 sources): 8/8 WDS controls, 5 strong new pairs (71–132 mas with the chosen model), 1 tentative
   (~33 mas). The first 4 pass the geometric photocentre test (a_phot ∥ −a_rel); with beta_eff q is MS-like for 3;
   1670777776049708416: k = −0.61 ± 0.50, heavier companion allowed, not required; 4437544958802101376 (Keplerian)
