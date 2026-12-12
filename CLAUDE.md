@@ -133,10 +133,15 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
 - Paper draft (A&A class, methods written): `paper/gaia_pairs.tex`, build with `latexmk -pdf`.
   Fast periastron passages (e.g. HU 445AB) need a Keplerian model; `chi2_orb6track` tests the
   published orbit directly. HU 1320 disagrees strongly with its ORB6 orbit (unexplained).
-- Detection threshold: Δχ²/window > 3, or > 5 if fitted f < 0.1 (24 high-RUWE NSS-orbit nulls: all f≥0.1
-  solutions ≤ 2.4, rho ≤ 23 mas; one, 669956216039990656, 3.3 with f=0.05 at 53 mas). RUWE≈1 nulls are too easy.
-  Injection grid (data/epoch_image/inject_grid_lm2): complete from 60 mas for f≥0.1, from 40 mas for f≥0.3;
-  f=0.05 from 90–130 mas, f=0.03 only at 180 mas.
+- Detection threshold (since 2026-12-12): per G bin and fitted f ≥/< 0.1 from selections/det_threshold.ecsv
+  (scripts/det_threshold.py: 99.5 % of in-sample nulls = full-run targets with an astrometric NSS orbit and
+  a(1+e) < 10 mas, 17k). f ≥ 0.1: 9.2 (G<9), 8.0 (9-11), 3.7 (11-11.5), 1.7-2.5 (fainter); f < 0.1: 4.9 (G<11),
+  0.35-0.9 (fainter). Bright stars are systematics-limited, not worse. Faint-companion injections into 120 of
+  these nulls (data/epoch_image/inject_nss_faint): f=0.05-0.1 at 60-130 mas recovered with ~10 % misplaced;
+  < 60 mas or f < 0.06 at > 150 mas unreliable -> warn faint_close / faint_wide (ingest.py; also red, lpv).
+  Old rule (3, or 5 if f < 0.1) is the fallback without the table. RUWE≈1 nulls are too easy.
+  Older injection grid (data/epoch_image/inject_grid_lm2, old rule): complete from 60 mas for f≥0.1, from 40 mas
+  for f≥0.3; f=0.05 from 90–130 mas, f=0.03 only at 180 mas.
 - Pilot (26 sources): 8/8 WDS controls, 5 strong new pairs (71–132 mas with the chosen model), 1 tentative
   (~33 mas). The first 4 pass the geometric photocentre test (a_phot ∥ −a_rel); with beta_eff q is MS-like for 3;
   1670777776049708416: k = −0.61 ± 0.50, heavier companion allowed, not required; 4437544958802101376 (Keplerian)
