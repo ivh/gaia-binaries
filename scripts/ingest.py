@@ -5,7 +5,8 @@ recipe errors, flags. Output parquet (+ optional SQLite / ECSV) for downloads an
 
 LIST: target list of the run (source_id, g, ecl_lat, ruwe, mp, hamp, hamp_p90, tile). ROOT: full-run directory
 (fetched/<tile>.done, fits/{lin,quad}/<sid>_joint.ecsv or <sid>.failed). Optional caches joined in when present:
-data/colours.ecsv (BP-RP used by the fit), data/astrometry.parquet (scripts/fill_astrometry.py).
+data/colours.ecsv (BP-RP used by the fit), data/astrometry.parquet (scripts/fill_astrometry.py),
+data/xmatch/lpv.parquet (scripts/fetch_lpv.py), data/xmatch/nss_orbit.parquet (scripts/xmatch_nss.py).
 
 Rules (paper Sects. tref, disc_nulls, errors):
 - model: quadratic if it lowers chi2 by more than 0.5 per window, else linear;
@@ -20,6 +21,9 @@ users can apply their own model choice. Kepler checks of the quadratic fit (a pr
 points from the companion to the primary and is at most G M / rho^2): quad_acc_angle (deg between a and -r),
 quad_acc_tan_sig (tangential component / its error), quad_mdyn_min (M_sun needed for |a| at r = rho, from the
 parallax). lq_dpos: distance between the lin and quad positions at tref.
+warn (does not change the class): 'red' for BP-RP > 3, 'lpv' for DR4 long-period variables; both give close
+near-equal false pairs (rho 40-50 mas, f > 0.6) 6-10x more often than other targets. nss_type / nss_rmax: most
+significant nss_two_body_orbit solution and its predicted maximum relative separation a(1+e) [mas] for 1.5 M_sun.
 """
 import argparse
 import csv
@@ -35,6 +39,8 @@ THR_QUAD, THR_DET, THR_DET_FAINT, F_FAINT = 0.5, 3.0, 5.0, 0.1
 BOOT_FACTOR, FLOOR = 5.0, 1.9
 RHO_MAX, MU_MAX = 600.0, 100.0  # runaway fits: beyond the seed range / window half-width, or > 0.5" of motion in DR4
 NEAR_FLOOR_RHO = 40.0   # below ~40 mas field-coherent LSF width changes can fake pairs (Sect. disc_scanlaw)
+RED_BPRP = 3.0          # redder targets (mostly LPVs and other cool giants) fake close near-equal pairs
+NSS_MTOT = 1.5
 G_FAINT_LIB = 11.0      # full_run.LIBRARIES split
 STATUS = ["ok", "failed", "unfitted", "unfetched"]
 CLASSES = ["pair", "near_floor", "null", "suspect", "failed", "unfitted"]
@@ -165,6 +171,24 @@ def add_caches(cat):
         # a [mas/yr^2] <= 4 pi^2 M plx^3 / rho^2 (au, yr, M_sun; projected r <= true r)
         cat["quad_mdyn_min"] = cat["quad_acc_rel"] * np.hypot(cat["quad_dra"], cat["quad_ddec"]) ** 2 / (4 * np.pi ** 2 * plx ** 3)
         cat["abs_g"] = cat["g"] + 5 * np.log10(plx / 100)
+    warn = pd.Series("", index=cat.index)
+    if "bp_rp" in cat:
+        warn = warn.where(~(cat["bp_rp"] > RED_BPRP), "red")
+    lpv = Path("data/xmatch/lpv.parquet")
+    if lpv.exists():
+        is_lpv = cat["source_id"].isin(pd.read_parquet(lpv, columns=["source_id"])["source_id"])
+        warn = warn.where(~is_lpv, (warn + ",lpv").str.lstrip(","))
+    cat["warn"] = warn
+    nss = Path("data/xmatch/nss_orbit.parquet")
+    if nss.exists():
+        o = pd.read_parquet(nss, columns=["source_id", "solution_type", "period", "eccentricity", "significance"])
+        o = o.sort_values("significance", ascending=False).drop_duplicates("source_id")
+        cat = cat.merge(o[["source_id", "solution_type", "period", "eccentricity"]].rename(
+            columns={"solution_type": "nss_type", "period": "nss_period"}), on="source_id", how="left")
+        if "parallax" in cat:
+            a_rel = (NSS_MTOT * (cat["nss_period"].astype(float) / 365.25) ** 2) ** (1 / 3) * cat["parallax"].where(cat["parallax"] > 0)
+            cat["nss_rmax"] = a_rel * (1 + cat["eccentricity"].astype(float).fillna(0))
+        cat = cat.drop(columns="eccentricity")
     return cat
 
 

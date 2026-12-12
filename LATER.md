@@ -65,3 +65,18 @@
   Ideas: profile joint_fit on a 200-transit source (seed grid and per-window x0 profiling scale with the number of
   windows); fit lin and quad in one process (shared reading, LSF lookup and seeds); in full_run, pin per source
   (`(k // 2) % 2`), not per job (lin went to socket 0, the slower quad to socket 1); schedule the heaviest sources first.
+
+## In-sample checks on the partial v5 run (2026-12-12, 192.8k fitted; redo on the final run)
+- LPV / red (paper todo l.1401): data/xmatch/lpv.parquet (scripts/fetch_lpv.py). Red giants are not an excess
+  (pair rate 0.22 vs 0.35 overall, same rho distribution). BP-RP > 3 (LPV or not) gives close near-equal fakes
+  (rho 40-50, f > 0.6: 12-22 % vs 2 %). ingest.py now writes warn = red/lpv; no colour threshold, no red templates.
+- Matched nulls (todo l.825): targets with an astrometric NSS orbit (Orbital, AstroSpectroSB1) and predicted
+  a(1+e) < 10 mas (17.7k; scripts/xmatch_nss.py): 0.2 % classed pair, almost all at rho 40-50 mas. Scaled to the run:
+  ~460 false pairs of 68k, 12.5 % of bright pairs at 40-50 mas, < 2 % elsewhere. Bright nulls: 6 % have dchi2/win > 3
+  (mostly near_floor); quad gain > 0.5 in 0.6 % (bright) / 0.2 % (faint). Caveat: hosts with an accepted orbit are
+  biased towards clean single-LSF images. SB1/EB hosts at < 10 mas: 33 % pairs (tertiaries: their RUWE/hamp cannot
+  come from the inner orbit). Consider raising NEAR_FLOOR_RHO to ~50 for the bright library.
+- DR4-resolved calibration (todo l.623) is impossible inside the run: no target has a resolved companion < 600 mas
+  (mp <= 2 removes them); needs its own small fetch of nss_resolved_pair primaries at 160-250 mas.
+- Wide resolved companions at 1-1.5" lower the pair rate (0.07-0.15) and do not align with fitted PAs.
+- Yield: 35 % detected is far above the yield model's ~10 % per RUWE-selected target; the model ignored the hamp cut.
