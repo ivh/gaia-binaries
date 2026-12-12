@@ -402,9 +402,10 @@ the data tell which component is brighter. The single-star $\chi^2$ is the same 
 A linear-motion fit to a curved arc reproduces the positions where the data are dense and extrapolates
 poorly to other epochs. We therefore quote positions at the mean epoch of the data, which also decorrelates
 position and motion, and fit every source with and without a constant relative acceleration. The acceleration term is kept if it
-lowers $\chi^2$ by more than 0.5 per window. The threshold comes from the 24 high-RUWE nulls of
-Sect.~\ref{sec:disc_nulls}, for which the acceleration term never gains more than 0.49 per window (median 0.21),
-although these stars are certainly not resolvable pairs.
+lowers $\chi^2$ by more than 0.5 per window. The value was set just above the largest gain (0.49 per window,
+median 0.21) among the 24 high-RUWE nulls of Sect.~\ref{sec:disc_nulls}, which are certainly not resolvable pairs.
+Among the much larger set of in-sample nulls of the full run (Sect.~\ref{sec:disc_nulls}) the gain exceeds it in
+0.6\,\% of the stars with $G < 11$ and 0.2\,\% of the fainter ones.
 
 \subsection{Keplerian relative orbits}
 \label{sec:kepler}
@@ -471,9 +472,13 @@ the library and rebuilt it from the remaining 48 stars. Into each host we inject
 combination of $\rho = 25$, 40, 60, 90, 130, 180\mas{} and $f = 0.03$, 0.05, 0.1, 0.3, 0.6, 0.9 ($\Delta G$ up to
 3.8), with random PA and random linear relative motion of 0--15\masyr{}. The companions were drawn with the full library and fitted with the reduced one.
 Every injection was fitted blind, from the seed stage (Sect.~\ref{sec:seeds}), with both the linear and the
-quadratic model; the model was chosen by the rule of Sect.~\ref{sec:tref}, and a detection requires
-$\Delta\chi^2/N_\mathrm{win} > 3$, or $> 5$ if the fitted $f < 0.1$ (Sect.~\ref{sec:disc_nulls}). Each host was
-also fitted once without injection.
+quadratic model; the model was chosen by the rule of Sect.~\ref{sec:tref}. Detections are counted here with the
+fixed threshold used before the full run, $\Delta\chi^2/N_\mathrm{win} > 3$, or $> 5$ if the fitted $f < 0.1$
+(Appendix~\ref{app:thr1}); the catalogue uses the $G$-dependent thresholds of Table~\ref{tab:thr}. Each host was
+also fitted once without injection. \todo{re-score this grid with Table~\ref{tab:thr}: at the $G$ of the hosts
+(7.7--10.9) the thresholds are 6--9 instead of 3, and 125 instead of 146 of the 216 injections pass; the lost ones are
+mostly poorly placed (rms $\Delta\rho/\rho$ of the detections 10\,\% $\to$ 2.7\,\%). Update
+Table~\ref{tab:inject}, Fig.~\ref{fig:inject} and the numbers below.}
 
 The uninjected hosts give $\Delta\chi^2/N_\mathrm{win} \le 0.86$, as expected for single stars.
 Table~\ref{tab:inject} summarises the injections. For $f \ge 0.1$ ($\Delta G \le 2.5$) the search is complete from
@@ -666,12 +671,49 @@ The injection grid (Fig.~\ref{fig:faint}, left) shows that the method works at $
 magnitude less contrast. Companions with $f \ge 0.3$ are found from 60\mas{} on (87 of 88; at 40\mas{} seven
 of eight for $f \ge 0.6$ and three of eight for $f = 0.3$), with a median $|\Delta\rho|$ of 0.8\mas. Companions
 with $f = 0.1$ are found in six of eight cases at 90\mas{} and always from 130\mas, with $\rho$ biased low by a
-median of 2--6\mas; companions with $f \le 0.05$ are practically not found. The nulls are quieter than at the
+median of 2--6\mas; companions with $f \le 0.05$ are practically not found. These fractions use the fixed
+threshold of 3 (5 for fitted $f < 0.1$) under which the grid was run. The nulls are quieter than at the
 bright end: 24 NSS-orbit stars with $G = 11.1$--13.0, expected separations of 2.7--11.7\mas{} and RUWE 3.3--13.1
 give $\Delta\chi^2/N_\mathrm{win} \le 0.42$ (0.46 with acceleration; largest acceleration gain 0.17), and the
-uninjected hosts $\le 0.57$, because photon noise dominates at these magnitudes. A lower threshold would recover a few more injections at 25--40\mas,
-but the faint companions it adds are misplaced by 20--40\mas, so we keep the threshold of
-Sect.~\ref{sec:disc_nulls} and use the faint grid as the selection function at $G > 11$.
+uninjected hosts $\le 0.57$, because photon noise dominates at these magnitudes. Correspondingly, the thresholds
+derived from the in-sample nulls of the full run (Sect.~\ref{sec:disc_nulls}, Table~\ref{tab:thr}) are low at
+$G > 11$: 1.7--2.5 for fitted $f \ge 0.1$ and 0.35--0.9 for $f < 0.1$.
+
+With these thresholds faint companions become detectable, so we tested them with a second grid. Eight hosts from
+two fields give only coarse fractions; instead we injected companions into 120 of the in-sample nulls with
+$G = 11$--13, 24 in each of five bins of ecliptic latitude ($|\beta| = 0$--10--20--35--55--90\degr), one for each
+combination of $\rho = 40$, 60, 90, 130, 180\mas{} and $f = 0.03$, 0.05, 0.07, 0.1, with random PA and motion as in
+Sect.~\ref{sec:inject}, and fitted them blind with the faint library of the full run (Table~\ref{tab:faintinj}).
+One of the 120 uninjected hosts exceeds its threshold, as expected at a false-alarm rate of 0.5\,\%. Companions with
+$f = 0.05$--0.1 are found in 96--100\,\% of cases from 90\mas{} and in 30--84\,\% at 60\mas, and those with
+$f = 0.03$ in 61--93\,\% at 90--180\mas. From 60 to 130\mas{} with $f \ge 0.05$, 0--19\,\% of the detections are
+misplaced by more than 30\,\% of $\rho$; the others have a median $|\Delta\rho|/\rho$ of about 5\,\% and $|\Delta\mathrm{PA}|$
+of about 3\degr, and the fitted $f$ is unbiased. Two regions are unreliable. Below 60\mas{} the few faint companions
+found are mostly misplaced, and at 180\mas{} companions with $f \le 0.05$ are found but placed near 115\mas{} with
+roughly the right PA, a failure of the search (Sect.~\ref{sec:seeds}) rather than of the detection. The catalogue
+flags detections in these regions (Sect.~\ref{sec:disc_nulls}). The detected fraction shows no dependence on
+ecliptic latitude (94--100\,\% in each bin for $\rho = 90$--130\mas{} and $f = 0.05$). Two effects flatter these
+numbers slightly: the companions were drawn with the library used for fitting, which matters little at $f \le 0.1$,
+and the hosts are as clean as the nulls that set the thresholds.
+
+\begin{table}
+  \caption{Faint companions injected into 120 in-sample nulls with $G = 11$--13: detected fraction and, in brackets,
+  the fraction of detections misplaced by more than 30\,\% of $\rho$ (per cent).}
+  \label{tab:faintinj}
+  \centering
+  \begin{tabular}{rcccc}
+  \hline\hline
+  $\rho$ [mas] & $f = 0.03$ & 0.05 & 0.07 & 0.10 \\
+  \hline
+  40  & 2 (100) & 5 (100) & 12 (50) & 25 (30) \\
+  60  & 8 (80)  & 30 (19) & 68 (10) & 84 (11) \\
+  90  & 61 (14) & 96 (10) & 97 (7)  & 100 (4) \\
+  130 & 93 (26) & 99 (13) & 100 (5) & 100 (0) \\
+  180 & 84 (46) & 98 (20) & 100 (0) & 100 (0) \\
+  \hline
+  \end{tabular}
+  \tablefoot{120 injections per cell; thresholds of Table~\ref{tab:thr}.}
+\end{table}
 
 For a real-pair test we selected ORB6 orbits with $V_1 = 10.5$--13.5, $\rho(2017.5) = 40$--200\mas, $P > 5$\,yr,
 grade $\le 3$ and measurements after 2015. Of 20, 15 have an unambiguous DR4 counterpart with $G < 13$ (for three of them DR4 also lists the
@@ -720,15 +762,13 @@ photocentre wobble, but not the other causes of a scan-angle-dependent profile m
 selected for large $A_\mathrm{h}$, may have.
 
 With the linear-motion model they give $\Delta\chi^2/N_\mathrm{win}$ of median 0.28, 90th percentile 1.26;
-with the acceleration term median 0.52, 90th percentile 1.66. Several exceed 1.5, three times the largest RUWE\,$\approx$\,1 null,
-so we adopt a threshold of $\Delta\chi^2/N_\mathrm{win} = 3$. All nulls with a
-fitted $f \ge 0.1$ stay below 1.9 with the linear model ($\rho \le 17$\mas) and below 2.4 with the acceleration
-term ($\rho \le 23$\mas). One star, 669956216039990656, reaches 3.3 (3.5 with
-acceleration) with a faint companion ($f = 0.05$) at 53\mas. It may have a real faint companion, but since we
-cannot tell, we require $\Delta\chi^2/N_\mathrm{win} > 5$ for
-solutions with $f < 0.1$. All five strong pilot detections (12--78) and the tentative one (8.0) remain
-above the threshold. A detection floor of $\rho \gtrsim 25$\mas{} for this magnitude range also follows from the
-fitted separations of the nulls.
+with the acceleration term median 0.52, 90th percentile 1.66, three times the largest RUWE\,$\approx$\,1 null. All
+nulls with a fitted $f \ge 0.1$ stay below 2.4 ($\rho \le 23$\mas); one star, 669956216039990656, reaches 3.3 (3.5
+with acceleration) with a faint companion ($f = 0.05$) at 53\mas. All five strong pilot detections (12--78) and the
+tentative one (8.0) lie well above these values. A detection floor of $\rho \gtrsim 25$\mas{} for this magnitude
+range also follows from the fitted separations of the nulls. These 24 stars set the fixed threshold used until the
+full run (Appendix~\ref{app:thr1}); the thresholds of the catalogue come from the much larger in-sample null set
+described at the end of this section.
 
 Two catalogue quantities tell these populations apart without any fit. The first is the IPD harmonic amplitude
 $A_\mathrm{h}$ (\texttt{ipd\_gof\_harmonic\_amplitude}), which measures how the goodness of fit of the
@@ -806,23 +846,101 @@ together.
   \caption{Detection strength $\Delta\chi^2/N_\mathrm{win}$ for all classes of sources fitted blind (linear
   model unless stated): RUWE\,$\approx$\,1 nulls, uninjected injection hosts, high-RUWE NSS-orbit nulls with
   unresolvable separations (linear and quadratic model), the 12 pilot candidates and the 8 known close WDS pairs.
-  The dashed line is the adopted threshold of 3.}
+  The dashed line is the fixed threshold of 3 used before the full run. \todo{redraw with the in-sample nulls
+  and the $G$-dependent thresholds of Table~\ref{tab:thr}.}}
   \label{fig:classes}
 \end{figure}
 
-The null set has three limitations. Its RUWE range (3--6.6) does not reach the highest RUWE of the pilot (up to 32).
-Its images are clean by selection, whereas the full-run targets are selected for large $A_\mathrm{h}$. And 24 stars
-with no false detection limit the false-alarm rate only to $< 12$\,\% (95\,\% confidence). This matters: with
-roughly ten targets per real pair in the full run (Sect.~\ref{sec:disc_outlook}), a false-alarm rate of 5\,\% would
-make a third of the catalogue false. The threshold must therefore be re-checked on null sets matched to the targets
-in $G$, colour, ecliptic latitude and $A_\mathrm{h}$, of several hundred stars. The full run provides them without
-extra data: (i) targets with \gdr{} orbital solutions of $P > 1$\,yr, for which only $A_\mathrm{h} < 2$ was required,
-and expected separations below 10\mas; (ii) the stars of the random control sample with RUWE\,$<$\,1.2, a few per
-cent of which are real pairs; and (iii) red giants and long-period variables, whose colour changes and photocentre
-noise could mimic a pair through the scanning law. Optical pairs are a minor contaminant: at a few
-$10^{-4}$--$10^{-3}$ chance companions within 0.2\arcsec{} per star in the Galactic plane they amount to tens to
-hundreds of the $3.5\times10^5$ targets, and most of them show a relative motion faster than a bound orbit allows.
-\todo{matched null sets from the full run.}
+The null set has three limitations. Its RUWE range (3--6.6) does not reach that of the targets, its images are
+clean by selection whereas the targets are selected for large $A_\mathrm{h}$, and 24 stars without a false
+detection limit the false-alarm rate only to $< 12$\,\% (95\,\% confidence).
+
+\paragraph{In-sample nulls.} The full run contains a much larger null set that passed the same selection as the
+targets. \todo{All numbers from here to the end of the section are from the $2.2\times10^5$ targets fitted by
+2026-12-12; update from the final run.} 17\,222 fitted targets have a \gdr{} astrometric orbit (\texttt{Orbital} or
+\texttt{AstroSpectroSB1}) whose largest relative separation $a(1+e)$, from the period and parallax of the solution
+and a total mass of 1.5\,M$_\odot$, is below 10\mas{} (median 3.3\mas), far below the 40\mas{} floor; very red stars
+and long-period variables (see below) and suspect fits are left out. They span $G = 5.7$--13.0, RUWE 1.5--17 and all
+ecliptic latitudes. 91\,\% of them have $P > 1$\,yr, for which DPAC required only $A_\mathrm{h} < 2$
+\citep{Arenou2026}, so unlike the first null set they are not clean by construction. A star in this set can still
+have a real resolvable companion, a third star, so false-alarm rates derived from it are upper limits.
+
+\paragraph{Detection threshold.} We set the threshold on $\Delta\chi^2/N_\mathrm{win}$ at the 99.5th percentile of
+these nulls, a nominal false-alarm rate of 0.5\,\%, separately for fitted $f \ge 0.1$ and $f < 0.1$ and in bins of
+$G$ with at least 250 nulls (Table~\ref{tab:thr}). For $f \ge 0.1$ the threshold rises from 1.7--2.5 at
+$G > 11.5$ to 8 at $G = 9$--11 and 9 at $G < 9$. Bright stars are not worse data but limited by systematics: the
+remaining mismatch between template and true LSF (gate dependence, visit-to-visit width changes;
+Sects.~\ref{sec:lsf} and \ref{sec:disc_scanlaw}) is a fixed fraction of the window flux, so its contribution to
+$\chi^2$ grows with the flux, while that of the photon noise grows only with its square root. A fixed threshold per
+window therefore admits more of it the brighter the star, and the false detections it produces are fitted as close
+companions just above the 40\mas{} floor. The same signal-to-noise ratio makes bright stars more sensitive: despite thresholds up to four times higher,
+51\,\% of the targets are detected at $G < 11$, as at $G > 11$. They need a stricter threshold, not less trust.
+For fitted $f < 0.1$ the thresholds at $G > 11$ (0.35--0.9) are far below the earlier fixed value of 5;
+injections into these nulls show that the faint companions they admit are placed correctly from 60 to 130\mas{}
+(Sect.~\ref{sec:faint}, Table~\ref{tab:faintinj}). Detections with $\rho < 40$\mas{} keep the class \emph{near floor}.
+\todo{check the 51\,\% at both ends on the final run.}
+
+\begin{table}
+  \caption{Detection thresholds on $\Delta\chi^2/N_\mathrm{win}$: 99.5th percentiles of the in-sample nulls.}
+  \label{tab:thr}
+  \centering
+  \begin{tabular}{lcrr}
+  \hline\hline
+  fitted $f$ & $G$ & $N_\mathrm{null}$ & threshold \\
+  \hline
+  $\ge 0.1$ & $< 9$      & 436  & 9.17 \\
+            & 9--11      & 892  & 8.01 \\
+            & 11--11.5   & 2043 & 3.66 \\
+            & 11.5--12   & 3258 & 1.84 \\
+            & 12--12.5   & 1976 & 1.69 \\
+            & 12.5--13   & 838  & 2.55 \\
+  $< 0.1$   & $< 11$     & 425  & 4.86 \\
+            & 11--12     & 901  & 0.90 \\
+            & 12--12.5   & 3032 & 0.35 \\
+            & 12.5--13   & 3421 & 0.44 \\
+  \hline
+  \end{tabular}
+  \tablefoot{Bins were merged until each holds at least 250 nulls; for $f \ge 0.1$ the threshold is at least 1
+  (never reached). From \texttt{selections/det\_threshold.ecsv}. \todo{final run.}}
+\end{table}
+
+\paragraph{False alarms on the targets.} The rate of 0.5\,\% holds for the nulls as a whole. Within them it rises
+with $A_\mathrm{h}$ relative to the selection cut, from 0.2\,\% at 1--1.2 times the cut to 1--3\,\% above twice the
+cut, and the targets have higher $A_\mathrm{h}$ than the nulls (median 2.6 against 1.2 times the cut). Reweighted to
+the $A_\mathrm{h}$ distribution of the targets, the nulls predict about 3100 false detections, 2.7\,\% of the
+$1.13\times10^5$ detected targets. Since some nulls with high $A_\mathrm{h}$ may have real tertiaries, this is an
+upper limit. Three quarters of the false detections among the nulls lie at $\rho < 60$\mas, so detections at larger
+separations are cleaner still. The quadratic model is chosen for 0.6\,\% of the nulls with $G < 11$ and 0.2\,\% of
+the fainter ones, which supports the model-choice threshold of Sect.~\ref{sec:tref}.
+
+\paragraph{Spectroscopic hosts.} Targets with a spectroscopic or eclipsing-binary solution and an equally small
+predicted separation (10\,167) behave very differently: 49\,\% of them are detected, as many as among all targets
+(51\,\%), with the same distributions of $\rho$ and $f$. Their inner orbits cannot produce an elevated RUWE or
+$A_\mathrm{h}$, so something else must, most plausibly a third star, which close binaries often have
+\todo{cite Tokovinin et al. 2006 (tertiaries of close spectroscopic binaries); add via ADS from the laptop}. An
+astrometric orbit, in contrast, explains the RUWE of its host by itself.
+
+\paragraph{Red giants and long-period variables.} Colour or photocentre changes over a pulsation cycle, mapped onto
+scan angle by the scanning law, could imitate a pair, and the reddest stars lie outside the colour range of the
+templates. We cross-matched the targets with the $4.8\times10^5$ \gdr{} long-period variables with model
+$G < 14$ (944 fitted targets). Red giants as such are not a problem: giants ($M_G < 1$) with
+$G_\mathrm{BP}-G_\mathrm{RP} = 1.3$--3 are detected in 35--40\,\% of cases, less often than the targets overall,
+with similar $\rho$ and $f$. The reddest targets are: of those with $G_\mathrm{BP}-G_\mathrm{RP} > 3$, 89\,\% of the
+long-period variables and 83\,\% of the other stars, mostly cool giants, are detected, and 74 and 48\,\% of them as
+close, near-equal pairs ($\rho < 50$\mas, $f > 0.6$), against 4\,\% of all other targets. Long-period variables
+bluer than this behave like other targets in this respect (14\,\%). Since these detections are not credible, and
+since it is unclear whether the variability or the colour beyond the templates causes them, we flag both groups.
+
+\paragraph{Warnings.} The catalogue therefore carries warnings that do not change the class: \emph{red}
+($G_\mathrm{BP}-G_\mathrm{RP} > 3$), \emph{lpv} (\gdr{} long-period variable), \emph{faint\_close} (detected with
+$f < 0.1$ at $\rho < 60$\mas) and \emph{faint\_wide} ($f < 0.06$ at $\rho > 150$\mas); the last two mark the
+regions of Table~\ref{tab:faintinj} where positions are unreliable. 7\,\% of the detections carry a warning.
+
+\paragraph{What remains open.} The in-sample nulls measure false alarms but not what the target selection misses.
+That needs the stars of the random control sample with RUWE\,$<$\,1.2, which are not part of the full run
+(Sect.~\ref{sec:disc_stats}). Optical pairs are a minor contaminant: at a few $10^{-4}$--$10^{-3}$ chance
+companions within 0.2\arcsec{} per star in the Galactic plane they amount to tens to hundreds of the
+$3.5\times10^5$ targets, and most of them show a relative motion faster than a bound orbit allows.
 
 %--------------------------------------------------------------------
 \section{Results}
@@ -1398,10 +1516,9 @@ derived from field stars. Stars with \texttt{ipd\_frac\_multi\_peak}\,$>$\,2
 ($3.5\times10^5$ with RUWE\,$>$\,1.4) are left out; most of them are presumably wider pairs whose double peak the IPD already sees.
 The target list does not exclude variables or giants. Red giants and long-period variables lie partly outside the
 colour range of the templates, and colour or photocentre changes over the pulsation cycle, mapped onto scan angle by the
-scanning law, could imitate a pair. A null set of such stars has not been fitted yet (Sect.~\ref{sec:disc_nulls}). \todo{red and variable nulls from the full-run output: giants with
-$G_\mathrm{BP}-G_\mathrm{RP} > 1.3$ and RUWE\,$< 1.2$ from the 1\,\% control sample, and cross-matches of targets and control
-with \texttt{vari\_long\_period\_variable}; detection rate and fitted $\rho$, $f$ against colour and amplitude; then
-decide between a colour-dependent threshold, red templates, or flagging long-period variables.}
+scanning law, could imitate a pair. In the full run red giants are not over-represented among the detections,
+but the reddest targets ($G_\mathrm{BP}-G_\mathrm{RP} > 3$, most of them long-period variables) are nearly all
+detected as close near-equal pairs; they are flagged rather than excluded (Sect.~\ref{sec:disc_nulls}).
 
 \paragraph{Expected results.} Beyond the catalogue of pairs itself ($10^4$--$10^5$, depending on how many
 of the $\approx 1.0\times10^5$ pairs within reach survive the pre-selection), a full run should give the
@@ -1697,6 +1814,21 @@ search.
 They used one host, one position angle, one flux ratio and no motion. They showed that the joint fit with the
 gate-corrected LSF is unbiased at the 1--3\,\% level and that the LSF carries over between fields, but said nothing
 about completeness, false alarms or the global search, which the blind grid of Sect.~\ref{sec:inject} measures.
+
+\subsection{Fixed detection threshold}
+\label{app:thr1}
+
+Until the full run the detection threshold was fixed at $\Delta\chi^2/N_\mathrm{win} = 3$, or 5 for fitted
+$f < 0.1$, from the 24 bright NSS nulls of Sect.~\ref{sec:disc_nulls}. Several of them exceeded 1.5, three times
+the largest RUWE\,$\approx$\,1 null, and all with $f \ge 0.1$ stayed below 2.4; the higher value for faint companions
+came from a single star, 669956216039990656 ($f = 0.05$ at 53\mas, 3.3), which may itself have a real faint
+companion. At $G = 11$--13 a lower threshold recovered a few more injections at 25--40\mas, misplaced by 20--40\mas,
+and the rule was kept. The in-sample nulls of the full run replaced it (Table~\ref{tab:thr}). At $G < 11$ 6\,\% of
+them exceed 3, and their 99.5th percentile is 8--9. At $G > 11.5$ the rule was stricter than needed, most of all for
+faint companions, whose null percentiles are 0.35--0.9 instead of 5: with the fixed rule, companions with
+$f \le 0.05$ at $G = 11$--13 were practically never detected, with the new thresholds they are found from 90\mas{}
+(Sect.~\ref{sec:faint}). On the partial full run the change removed 2900 detections at $G < 11.5$ and added
+4100 with $f \ge 0.1$ and 16\,000 with $f < 0.1$ at $G > 11$.
 
 \subsection{First calibration run}
 \label{app:calib1}
