@@ -17,7 +17,10 @@ OUT = Path("paper/figs")
 # drawn at printed size (A&A text width 17 cm, column 8.8 cm) so that the fonts stay 7-8 pt in print
 TW, CW = 6.69, 3.46
 plt.rcParams.update({"font.size": 8, "axes.labelsize": 8, "legend.fontsize": 6.5, "xtick.labelsize": 7, "ytick.labelsize": 7})
-FCOL = {0.03: "#a6761d", 0.05: "#66a61e", 0.1: "#1b9e77", 0.3: "#d95f02", 0.6: "#7570b3", 0.9: "#e7298a"}
+# flux ratio is ordered: sequential viridis (colour-blind safe) over its full range, with markers and dark marker
+# edges so that the pale yellow end keeps its contrast on white
+FCOL = {f: matplotlib.colormaps["viridis"](x) for f, x in zip((0.03, 0.05, 0.1, 0.3, 0.6, 0.9), np.linspace(0.0, 0.97, 6))}
+FMRK = {0.03: "v", 0.05: "s", 0.1: "D", 0.3: "o", 0.6: "^", 0.9: "P"}
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
 from ingest import det_threshold  # noqa: E402  (selections/det_threshold.ecsv, per G and fitted f)
@@ -51,11 +54,11 @@ for f, c in FCOL.items():
     m = np.isclose(inj["f_t"], f)
     ok = inj["rel"] > 1
     frac = [np.mean(ok[m & (np.round(inj["rho_t"]) == r)]) for r in rhos]
-    ax[0].plot(rhos, frac, "o-", color=c, label=f"f = {f}")
+    ax[0].plot(rhos, frac, "-", marker=FMRK[f], ms=4.5, color=c, mec="0.15", mew=0.5, label=f"f = {f}")
     jit = 1 + 0.03 * (list(FCOL).index(f) - 2.5)
-    ax[1].plot(inj["rho_t"][m] * jit, np.clip(inj["rel"][m], 0.003, None), "o", ms=3.5, color=c, label=f"f = {f}")
+    ax[1].plot(inj["rho_t"][m] * jit, np.clip(inj["rel"][m], 0.003, None), FMRK[f], ms=3.5, color=c, mec="0.15", mew=0.4, label=f"f = {f}")
     d = m & ok
-    ax[2].plot(inj["rho_t"][d] * jit, inj["rho"][d], "o", ms=3.5, color=c)
+    ax[2].plot(inj["rho_t"][d] * jit, inj["rho"][d], FMRK[f], ms=3.5, color=c, mec="0.15", mew=0.4)
 ax[0].set_xlabel("injected $\\rho$ [mas]"); ax[0].set_ylabel("detected fraction")
 ax[0].set_ylim(-0.05, 1.05); ax[0].legend(loc="lower right")
 ax[1].set_yscale("log")
