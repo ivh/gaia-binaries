@@ -17,7 +17,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 import lsf as L  # noqa: E402
 
 D = Path("data/epoch_image"); OUT = Path("paper/figs")
-plt.rcParams.update({"font.size": 9, "axes.labelsize": 9})
+plt.rcParams.update({"font.size": 8, "axes.labelsize": 8, "legend.fontsize": 6.5, "xtick.labelsize": 7, "ytick.labelsize": 7})
+TW = 6.69  # A&A text width [in]: drawn at printed size
 LIB = pickle.loads((D / "templates_faint_all_lsf.pkl").read_bytes())["lsfs"]   # all three stars have G >= 11
 XB = np.arange(-600, 601, 20.0)          # residual bins [mas]
 VMAX = 0.02
@@ -70,7 +71,7 @@ def draw_rows(ax, rows, by_angle=True, maxh=6.0):
         ax.set_ylim(-0.5, len(rows) - 0.5)
         k = np.linspace(0, len(rows) - 1, 7).astype(int)
         ax.set_yticks(k); ax.set_yticklabels([f"{th[i]:.0f}°" for i in k])
-    ax.set_xlabel("AL offset from the fitted position [mas]")
+    ax.set_xlabel("AL offset [mas]"); ax.set_xticks([-500, 0, 500])
 
 
 def library_model(w):
@@ -95,16 +96,16 @@ def median_model(w):
 
 rows_med, rows_lib = residual_rows(wins, median_model), residual_rows(wins, library_model)
 rms = lambda rows: np.sqrt(np.nanmean(np.concatenate([r[np.abs(0.5 * (XB[1:] + XB[:-1])) < 300] for _, r in rows]) ** 2))
-fig, ax = plt.subplots(1, 3, figsize=(10.8, 3.6), gridspec_kw=dict(width_ratios=[1.1, 1, 1], wspace=0.38))
+fig, ax = plt.subplots(1, 3, figsize=(TW, 2.45), gridspec_kw=dict(width_ratios=[1.1, 1, 1], wspace=0.42))
 ax[0].plot(U, V, ".", ms=1, color="0.55", alpha=0.4, rasterized=True)
 ax[0].plot(grid, med, "k-", lw=1.2, label="median of this star")
-ax[0].annotate("shoulder", (-170, 0.045), (-470, 0.15), fontsize=8, arrowprops=dict(arrowstyle="->", lw=0.8))
-ax[0].set_xlim(-600, 600); ax[0].set_xlabel("AL offset from the peak [mas]"); ax[0].set_ylabel("sample / window flux")
-ax[0].legend(fontsize=7.5, loc="upper right"); ax[0].set_title("(a) all AF2--9 samples", fontsize=9)
+ax[0].annotate("shoulder", (-170, 0.045), (-470, 0.15), fontsize=7, arrowprops=dict(arrowstyle="->", lw=0.8))
+ax[0].set_xlim(-600, 600); ax[0].set_xlabel("AL offset [mas]"); ax[0].set_ylabel("sample / window flux")
+ax[0].legend(fontsize=6.5, loc="upper right"); ax[0].set_title("(a) all AF2–9 samples", fontsize=7.5)
 draw_rows(ax[1], rows_med, by_angle=False); ax[1].set_ylabel("transits, sorted by scan angle")
-ax[1].set_title(f"(b) against its own median LSF (rms {100 * rms(rows_med):.1f} %)", fontsize=9)
+ax[1].set_title(f"(b) own median, rms {100 * rms(rows_med):.1f} %", fontsize=7.5)
 draw_rows(ax[2], rows_lib, by_angle=False); ax[2].set_yticklabels([])
-ax[2].set_title(f"(c) against the library LSF (rms {100 * rms(rows_lib):.1f} %)", fontsize=9)
+ax[2].set_title(f"(c) library LSF, rms {100 * rms(rows_lib):.1f} %", fontsize=7.5)
 sm = plt.cm.ScalarMappable(cmap="RdBu_r", norm=plt.Normalize(-VMAX, VMAX))
 fig.colorbar(sm, ax=ax[1:], fraction=0.03, pad=0.02, label="residual / window flux")
 fig.savefig(OUT / "single_profiles.png", dpi=170, bbox_inches="tight")
@@ -115,7 +116,7 @@ print("single star: rms median", rms(rows_med), "library", rms(rows_lib), len(wi
 # appears at (1 - beta) w and the target at -beta w; for the wide pair the fit locks on the target (beta -> 0).
 pairs = [("142034778935338752", -505.7, -563.4, 0.0, "0.76″ pair, companion 2.3 mag fainter"),
          ("5620442208407597824", -180.4, 16.3, 1 / (1 + 10 ** (-0.4 * 0.51)), "181-mas pair, companion 0.5 mag brighter")]
-fig, axs = plt.subplots(1, 4, figsize=(9.6, 3.8), gridspec_kw=dict(width_ratios=[1, 0.045, 0.32, 1.1]))
+fig, axs = plt.subplots(1, 4, figsize=(TW, 2.7), gridspec_kw=dict(width_ratios=[1, 0.045, 0.55, 1.1]))
 axs[2].axis("off"); ax = [axs[0], axs[3]]; cax = axs[1]
 th = np.linspace(0, 360, 721)
 # (a) wide pair: residual lobe follows the predicted AL offset of the companion
@@ -123,7 +124,7 @@ sid, dra, dde = "142034778935338752", -505.7, -563.4
 draw_rows(ax[0], residual_rows(L.read_windows(D / f"{sid}.csv"), library_model))
 w = dra * np.sin(np.radians(th)) + dde * np.cos(np.radians(th))
 ax[0].plot(w, th, "k-", lw=0.7, alpha=0.8)
-ax[0].set_ylabel("scan angle [deg]"); ax[0].set_title("(a) 0.76″ pair: residuals and predicted offset", fontsize=9)
+ax[0].set_ylabel("scan angle [deg]"); ax[0].set_title("(a) 0.76″ pair: residuals", fontsize=7.5)
 fig.colorbar(sm, cax=cax, label="residual / window flux")
 # (b) unresolved near-equal pair: excess second moment against scan angle, Delta sigma^2 = w^2 f / (1 + f)^2
 sid, dra, dde, dG = "5620442208407597824", -180.4, 16.3, 0.51
@@ -142,8 +143,8 @@ ax[1].plot(tt, ds, "o", ms=3.5, color="C0", label="per transit")
 ax[1].plot(th, scale * pred, "k-", lw=1, label=f"$w^2 f/(1+f)^2$, scaled by {scale:.2f}")
 ax[1].axhline(0, color="0.6", lw=0.6)
 ax[1].set_xlim(0, 360); ax[1].set_xticks(range(0, 361, 60))
-ax[1].set_xlabel("scan angle [deg]"); ax[1].set_ylabel("excess second moment $\\Delta\\sigma^2$ [mas$^2$]")
-ax[1].set_title("(b) 181-mas near-equal pair: profile broadening", fontsize=9); ax[1].legend(fontsize=7.5, loc="upper right")
+ax[1].set_xlabel("scan angle [deg]"); ax[1].set_ylabel("$\\Delta\\sigma^2$ [mas$^2$]")
+ax[1].set_title("(b) 181-mas pair: broadening", fontsize=7.5); ax[1].legend(fontsize=6, loc="upper center")
 print("181-mas pair: moment scale", scale)
 fig.savefig(OUT / "geom_076.png", dpi=170, bbox_inches="tight")
 print("wrote", OUT / "single_profiles.png", OUT / "geom_076.png")

@@ -14,7 +14,9 @@ from astropy.table import Table
 
 D = Path("data/epoch_image")
 OUT = Path("paper/figs")
-plt.rcParams.update({"font.size": 9, "axes.labelsize": 9, "legend.fontsize": 7.5})
+# drawn at printed size (A&A text width 17 cm, column 8.8 cm) so that the fonts stay 7-8 pt in print
+TW, CW = 6.69, 3.46
+plt.rcParams.update({"font.size": 8, "axes.labelsize": 8, "legend.fontsize": 6.5, "xtick.labelsize": 7, "ytick.labelsize": 7})
 FCOL = {0.03: "#a6761d", 0.05: "#66a61e", 0.1: "#1b9e77", 0.3: "#d95f02", 0.6: "#7570b3", 0.9: "#e7298a"}
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
@@ -43,7 +45,7 @@ def det_of(path, g_of):
 e = Table.read(D / "inject_grid_v4" / "eval.ecsv")
 e["rel"] = rel_det(e, host_g("selections/inject_hosts.ecsv"))
 inj, nul = e[e["rho_t"] > 0], e[e["rho_t"] == 0]
-fig, ax = plt.subplots(1, 3, figsize=(10.5, 3.4))
+fig, ax = plt.subplots(1, 3, figsize=(TW, 2.35))
 rhos = np.array(sorted(set(np.round(inj["rho_t"]))))
 for f, c in FCOL.items():
     m = np.isclose(inj["f_t"], f)
@@ -70,7 +72,7 @@ lim = [0, 200]
 ax[2].plot(lim, lim, "k:", lw=0.8)
 ax[2].set_xlabel("injected $\\rho$ [mas]"); ax[2].set_ylabel("recovered $\\rho$ [mas] (detections)")
 for a in ax:
-    a.set_xticks(rhos)
+    a.set_xticks(rhos); a.set_xticklabels([f"{r:.0f}" if r != 25 else "" for r in rhos])
 fig.tight_layout(); fig.savefig(OUT / "inject_grid.png", dpi=150)
 
 # ---------------------------------------------------------------- 2. detection statistics by class
@@ -86,11 +88,11 @@ groups = [("RUWE $\\approx$ 1\nnulls", pil_rel[pil["kind"] == "null"]),
           ("injection hosts\n(no injection)", nul["rel"]),
           ("NSS nulls\nlinear", nss_lin),
           ("NSS nulls\nquadratic", det_of(D / "nssnull_v4_quad", nss_g)),
-          (f"in-sample nulls\nG<11 ({ins_bright.sum()})", ins_rel[ins_bright]),
-          (f"in-sample nulls\nG$\\geq$11 ({(~ins_bright).sum()})", ins_rel[~ins_bright]),
+          (f"in-sample\nnulls, G<11\n({ins_bright.sum()})", ins_rel[ins_bright]),
+          (f"in-sample\nnulls, G$\\geq$11\n({(~ins_bright).sum()})", ins_rel[~ins_bright]),
           ("pilot\ncandidates", pil_rel[pil["kind"] == "new"]),
           ("WDS controls\n($\\rho\\lesssim$0.2\")", pil_rel[pil["kind"] == "wds_close"])]
-fig, ax = plt.subplots(figsize=(7.4, 3.4))
+fig, ax = plt.subplots(figsize=(TW, 2.7))
 rng = np.random.default_rng(1)
 for k, (lab, v) in enumerate(groups):
     v = np.clip(np.asarray(v, float), 0.003, None)
@@ -103,7 +105,7 @@ for k, (lab, v) in enumerate(groups):
             color="0.4" if k < 6 else ("C3" if k == 6 else "C0"))
 ax.set_yscale("log"); ax.axhline(1, color="k", ls="--", lw=1)
 ax.text(len(groups) - 0.55, 1.15, "threshold", ha="right", fontsize=7.5)
-ax.set_xticks(range(len(groups)), [g[0] for g in groups], fontsize=7)
+ax.set_xticks(range(len(groups)), [g[0] for g in groups], fontsize=6.5)
 ax.set_ylabel("$\\Delta\\chi^2/N_{win}$ / threshold")
 fig.tight_layout(); fig.savefig(OUT / "detection_classes.png", dpi=150)
 
@@ -112,7 +114,7 @@ s = Table.read(D / "calib_v4_chosen" / "calib_summary.ecsv")
 b = Table.read(D / "calib_v4_chosen" / "boot_summary.ecsv")
 eb = {" ".join(n.split()): float(x) for n, x in zip(b["name"], b["e_boot"])}
 SYS = 1.9
-fig, ax = plt.subplots(1, 2, figsize=(9, 3.4))
+fig, ax = plt.subplots(1, 2, figsize=(TW, 2.5))
 YMAX = 13
 for r in s:
     n = " ".join(r["name"].split())
@@ -149,7 +151,7 @@ def orb6_offsets(lin_dir, quad_dir, periods):
 
 ef = Table.read(D / "faint_inject_v4" / "eval.ecsv")
 ef["rel"] = rel_det(ef, host_g("selections/faint_hosts.ecsv"))
-fig, ax = plt.subplots(1, 2, figsize=(9, 3.4))
+fig, ax = plt.subplots(1, 2, figsize=(TW, 2.5))
 for f in (0.1, 0.3, 0.6):
     c = FCOL[f]
     for tab, ls, mk, lab in ((e, "--", "o", "G 7.5–11"), (ef, "-", "s", "G 11–13")):
@@ -173,7 +175,7 @@ ax[1].plot([], [], "o", color="0.5", mfc="0.5", label="ORB6 track fits better th
 ax[1].plot([], [], "o", color="0.5", mfc="white", label="our model fits better")
 ax[1].set_xscale("log"); ax[1].axhline(0, color="k", lw=0.6); ax[1].axvline(20, color="0.6", ls=":", lw=1)
 ax[1].set_xticks([5, 10, 20, 50, 100], ["5", "10", "20", "50", "100"])
-ax[1].set_xlabel("ORB6 period [yr]"); ax[1].set_ylabel("$\\Delta\\rho/\\rho$ [%]"); ax[1].legend(fontsize=6.5, loc="lower right")
+ax[1].set_xlabel("ORB6 period [yr]"); ax[1].set_ylabel("$\\Delta\\rho/\\rho$ [%]"); ax[1].legend(fontsize=5.5, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False)
 fig.tight_layout(); fig.savefig(OUT / "faint_validation.png", dpi=150)
 
 # ---------------------------------------------------------------- 5. IPD harmonic amplitude vs ecliptic latitude
@@ -189,7 +191,7 @@ med = [np.nanmedian(h[single & (beta >= a) & (beta < b)]) for a, b in zip(edges[
 p10 = [np.nanpercentile(h[single & (beta >= a) & (beta < b)], 10) for a, b in zip(edges[:-1], edges[1:])]
 p90 = [np.nanpercentile(h[single & (beta >= a) & (beta < b)], 90) for a, b in zip(edges[:-1], edges[1:])]
 hc = Table.read("data/hamp_check.ecsv")
-fig, ax = plt.subplots(figsize=(4.4, 3.2))
+fig, ax = plt.subplots(figsize=(CW, 2.6))
 ax.fill_between(mid, p10, p90, color="0.85", label="single stars, 10–90 %")
 ax.plot(mid, med, "k-", lw=1.2, label="single stars, median")
 for cls, col, lab in (("nss_null", "0.35", "NSS-orbit nulls"), ("detected", "C3", "image detections")):
@@ -197,12 +199,12 @@ for cls, col, lab in (("nss_null", "0.35", "NSS-orbit nulls"), ("detected", "C3"
     ax.plot(np.abs(hc["ecl_lat"][m]), hc["hamp"][m], "o", ms=4, color=col, label=lab)
 ax.set_yscale("log"); ax.set_xlim(0, 90)
 ax.set_xlabel("|ecliptic latitude| [deg]"); ax.set_ylabel("IPD harmonic amplitude $A_\\mathrm{h}$")
-ax.legend(fontsize=6.5, loc="lower left")
+ax.legend(fontsize=5.5, loc="lower left", framealpha=0.85)
 fig.tight_layout(); fig.savefig(OUT / "hamp_beta.png", dpi=150)
 # ---------------------------------------------------------------- 6. DR4 NSS photocentre orbits (P 2-6 yr)
 ns = Table.read(D / "nss_orbit_test" / "summary.ecsv").to_pandas()
 gd = ns[ns["good"]]
-fig, ax = plt.subplots(1, 3, figsize=(10.5, 3.3))
+fig, ax = plt.subplots(1, 3, figsize=(TW, 2.35))
 ax[0].scatter(gd["f"], gd["q"], s=8, c="C0", alpha=0.7, lw=0)
 ff = np.linspace(0.02, 1, 100)
 ax[0].plot(ff, ff ** (1 / 4.5), "k--", lw=1, label="main sequence, $q \\approx f^{1/4.5}$")
@@ -216,7 +218,7 @@ ax[1].set_xscale("log"); ax[1].set_yscale("log"); ax[1].set_xlim(lim); ax[1].set
 from matplotlib.ticker import FixedLocator, NullLocator, ScalarFormatter
 for a_ in (ax[1].xaxis, ax[1].yaxis):
     a_.set_major_locator(FixedLocator([0.5, 1, 2, 4, 8])); a_.set_minor_locator(NullLocator()); a_.set_major_formatter(ScalarFormatter())
-ax[1].set_xlabel("$M$ expected [M$_\\odot$] (main sequence from $M_G$, $q$)"); ax[1].set_ylabel("$M_\\mathrm{dyn}$ [M$_\\odot$]")
+ax[1].set_xlabel("$M_\\mathrm{MS}$ [M$_\\odot$] (from $M_G$, $q$)"); ax[1].set_ylabel("$M_\\mathrm{dyn}$ [M$_\\odot$]")
 ax[2].scatter(gd["P_nss"], gd["P_free"], s=8, c=np.where(gd["ti_corr"].abs() > 0.9, "C0", "C3"), alpha=0.7, lw=0)
 ax[2].plot([1.5, 7], [1.5, 7], "k--", lw=1)
 ax[2].set_xlim(1.5, 6.5); ax[2].set_ylim(0, 12)
@@ -228,7 +230,7 @@ fig.tight_layout(); fig.savefig(OUT / "nss_orbits.png", dpi=150)
 # ---------------------------------------------------------------- 7. DR4 resolved pairs
 rc = Table.read(D / "resolved_calib" / "compare.ecsv").to_pandas()
 rc = rc[~rc["flipped"]]
-fig, ax = plt.subplots(1, 3, figsize=(10.5, 3.3))
+fig, ax = plt.subplots(1, 3, figsize=(TW, 2.35))
 col = np.where(rc["g"] < 11, "C0", "C1")
 ax[0].scatter(rc["dg"], 100 * rc["drho_rel"], s=12, c=col); ax[0].axhline(0, color="k", lw=0.6)
 ax[0].set_xlabel("$\\Delta G$ (Gaia DR4)"); ax[0].set_ylabel("$\\Delta\\rho/\\rho$ [%]")
@@ -244,7 +246,7 @@ fig.tight_layout(); fig.savefig(OUT / "resolved_calib.png", dpi=150)
 cn = pd.read_parquet("data/catalogue/fullrun.parquet")
 nl = cn[(cn["status"] == "ok") & cn["nss_type"].isin(["Orbital", "AstroSpectroSB1"]) & (cn["nss_rmax"] < 10)
         & ~cn["flag"].astype(bool) & ~cn["warn"].fillna("").str.contains("red|lpv") & cn["dchi2_win"].notna()]
-fig, ax = plt.subplots(1, 2, figsize=(8.5, 3.3))
+fig, ax = plt.subplots(1, 2, figsize=(0.8 * TW, 2.4))
 gb = np.arange(6.0, 13.01, 0.5)
 for regime, sel, c, lab in (("bright_companion", nl["f"] >= 0.1, "C0", "fitted $f \\geq 0.1$"),
                             ("faint_companion", nl["f"] < 0.1, "C1", "fitted $f < 0.1$")):
@@ -261,7 +263,7 @@ for regime, sel, c, lab in (("bright_companion", nl["f"] >= 0.1, "C0", "fitted $
         if r_["regime"] == regime:
             ax[0].plot([max(r_["g0"], 6.0), min(r_["g1"], 13.0)], [r_["thr"]] * 2, color=c, lw=3, alpha=0.4)
 ax[0].set_yscale("log"); ax[0].set_xlabel("$G$"); ax[0].set_ylabel("$\\Delta\\chi^2/N_{win}$ of the in-sample nulls")
-ax[0].legend(fontsize=6.5, loc="upper right")
+ax[0].legend(fontsize=5.5, loc="lower left", framealpha=0.85)
 hb = [1, 1.2, 1.5, 2, 3, 5, 100]
 hr = nl["hamp_rel"].to_numpy(float); det = nl["detected"].to_numpy(bool)
 cen, frac, err = [], [], []

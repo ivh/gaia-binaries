@@ -240,9 +240,9 @@ every transit in which it lies outside the core (Fig.~\ref{fig:geom}). For a nea
 5620442208407597824, the profile broadens with scan angle exactly as Eq.~(\ref{eq:dvar}) predicts from the catalogue
 positions, vanishing where the projected separation passes through zero (Fig.~\ref{fig:geom}b).
 
-\begin{figure}
+\begin{figure*}
   \centering
-  \includegraphics[width=\columnwidth]{figs/geom_076.png}
+  \includegraphics[width=\textwidth]{figs/geom_076.png}
   \caption{Geometry check with two pairs that \gdr{} lists as two sources. (a) 142034778935338752 and its companion
   0.76\arcsec{} away ($\Delta G = 2.3$): residuals per transit against a single-star LSF, at the scan angle of the
   transit, with the AL offset of the companion predicted from the catalogue positions (line). (b) 5620442208407597824
@@ -250,7 +250,7 @@ positions, vanishing where the projected separation passes through zero (Fig.~\r
   angle, with $w^2 f/(1+f)^2$ (Eq.~\ref{eq:dvar}) from the catalogue positions, scaled by 1.25 because the moments are
   taken within $\pm$300\mas.}
   \label{fig:geom}
-\end{figure}
+\end{figure*}
 
 \subsection{Empirical LSF library}
 \label{sec:lsf}
@@ -766,9 +766,9 @@ all source classes on this scale, and Fig.~\ref{fig:thresholds} the null distrib
   (never reached). From \texttt{selections/det\_threshold.ecsv}. \todo{final run.}}
 \end{table}
 
-\begin{figure}
+\begin{figure*}
   \centering
-  \includegraphics[width=\columnwidth]{figs/detection_classes.png}
+  \includegraphics[width=\textwidth]{figs/detection_classes.png}
   \caption{Detection strength $\Delta\chi^2/N_\mathrm{win}$ for all classes of sources fitted blind (linear
   model unless stated): RUWE\,$\approx$\,1 nulls, uninjected injection hosts, high-RUWE NSS-orbit nulls with
   unresolvable separations (linear and quadratic model), the 12 pilot candidates and the 8 known close WDS pairs.
@@ -776,7 +776,7 @@ all source classes on this scale, and Fig.~\ref{fig:thresholds} the null distrib
   detections lie above the dashed line. Grey: nulls; the in-sample nulls (Sect.~\ref{sec:disc_nulls}) are shown as
   the 50th, 99.5th percentile and maximum per $G$ range.}
   \label{fig:classes}
-\end{figure}
+\end{figure*}
 
 \paragraph{False alarms on the targets.} The rate of 0.5\,\% holds for the nulls as a whole, but within them it rises
 with $A_\mathrm{h}$, from 0.2\,\% just above the selection cut to 1--3\,\% above twice the cut, and the targets have higher
@@ -808,13 +808,13 @@ unchanged: \emph{red} and \emph{lpv} mark the remaining detections of very red s
 Table~\ref{tab:faintinj} where the positions of real faint companions are unreliable. 6\,\% of the detections carry a
 warning. \todo{final-run fraction.} Figure~\ref{fig:classes_tree} shows how a target ends up in its class.
 
-\begin{figure}
+\begin{figure*}
   \centering
-  \includegraphics[width=\columnwidth]{figs/classes_tree.pdf}
+  \includegraphics[width=\textwidth]{figs/classes_tree.pdf}
   \caption{Classes, flags and warnings of the catalogue, in the order in which they are assigned, with the counts of
   the partial full run. \todo{final-run counts (scripts/classes\_tree.py).}}
   \label{fig:classes_tree}
-\end{figure}
+\end{figure*}
 
 \paragraph{What remains open.} The in-sample nulls measure false alarms, but not what the target selection misses. That
 needs the random control sample (Sect.~\ref{sec:disc_stats}). Chance alignments are a minor contaminant: they amount to
