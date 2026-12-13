@@ -12,9 +12,9 @@ Rules (paper Sects. tref, disc_nulls, errors):
 - model: quadratic if it lowers chi2 by more than 0.5 per window, else linear;
 - detected: dchi2/window > thr_det and not suspect; thr_det from selections/det_threshold.ecsv (per G bin and f >= / < 0.1: 0.5 % false
   alarms among in-sample NSS nulls, scripts/det_threshold.py); without the table > 3 (f >= 0.1) or > 5 (f < 0.1);
-- suspect (flag column, overrides the class): single-star chi2 missing, rho > 600 mas or |mu_rel| > 100 mas/yr
-  (heuristic cuts for runaway fits, not validated); 'red' (BP-RP > 3) or 'lpv' (DR4 long-period variable): 83-89 %
-  of these are detected, mostly as close near-equal pairs (rho < 50 mas, f > 0.6), so the detections are not credible;
+- suspect (flag column, overrides the class): single-star chi2 missing (detection cannot be judged); for detections,
+  rho > 600 mas or |mu_rel| > 100 mas/yr (runaway fits); 'red' (BP-RP > 3) or 'lpv' (DR4 long-period variable) with rho < 60 mas and
+  f > 0.4, where such stars give false close near-equal pairs many times more often than other targets;
 - errors: formal x 5 (median bootstrap/formal ratio of the calibration, 5.2) and, for positions, a floor of
   1.9 mas per axis in quadrature. The full run has no bootstraps, so these are recipe errors, not measured ones.
 
@@ -23,7 +23,7 @@ users can apply their own model choice. Kepler checks of the quadratic fit (a pr
 points from the companion to the primary and is at most G M / rho^2): quad_acc_angle (deg between a and -r),
 quad_acc_tan_sig (tangential component / its error), quad_mdyn_min (M_sun needed for |a| at r = rho, from the
 parallax). lq_dpos: distance between the lin and quad positions at tref.
-warn (does not change the class): 'faint_close' (detected,
+warn (does not change the class): 'red' / 'lpv' (all such targets), 'faint_close' (detected,
 f < 0.1, rho < 60 mas: position unreliable) and 'faint_wide' (f < 0.06, rho > 150 mas: rho probably too small). nss_type / nss_rmax: most
 significant nss_two_body_orbit solution and its predicted maximum relative separation a(1+e) [mas] for 1.5 M_sun.
 """
@@ -42,7 +42,8 @@ THR_TABLE = Path("selections/det_threshold.ecsv")  # per G and f regime, scripts
 BOOT_FACTOR, FLOOR = 5.0, 1.9
 RHO_MAX, MU_MAX = 600.0, 100.0  # runaway fits: beyond the seed range / window half-width, or > 0.5" of motion in DR4
 NEAR_FLOOR_RHO = 40.0   # below ~40 mas field-coherent LSF width changes can fake pairs (Sect. disc_scanlaw)
-RED_BPRP = 3.0          # redder targets (mostly LPVs and other cool giants) fake close near-equal pairs
+RED_BPRP = 3.0          # redder targets (mostly LPVs and other cool giants) fake close near-equal pairs ...
+RED_FAKE_RHO, RED_FAKE_F = 60.0, 0.4  # ... in this region only
 NSS_MTOT = 1.5
 FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F = 60.0, 150.0, 0.06
 G_FAINT_LIB = 11.0      # full_run.LIBRARIES split
@@ -163,7 +164,11 @@ def build(list_path, root):
     det = ok & (cat["dchi2_win"] > cat["thr_det"])
     flags = {"no_single_chi2": cat["chi2_single"].isna(), f"rho>{RHO_MAX:.0f}": cat["rho"] > RHO_MAX,
              f"mu_rel>{MU_MAX:.0f}": cat["mu_rel"] > MU_MAX}
-    cat["flag"] = [",".join(k for k, v in zip(flags, row) if v) for row in zip(*[(ok & m).to_numpy() for m in flags.values()])]
+    # pair parameters of a non-detection are unconstrained (f -> 0), so runaway values matter only for detections;
+    # without a single-star chi2 the detection itself cannot be judged
+    gate = {"no_single_chi2": ok}
+    cat["flag"] = [",".join(k for k, v in zip(flags, row) if v)
+                   for row in zip(*[(gate.get(k, det) & m).to_numpy() for k, m in flags.items()])]
     suspect = cat["flag"] != ""
     cat["cls"] = np.select(
         [suspect, det & (cat["rho"] >= NEAR_FLOOR_RHO), det, ok, cat["status"] == "failed"],
@@ -193,12 +198,18 @@ def add_caches(cat):
     lpv = Path("data/xmatch/lpv.parquet")
     if lpv.exists():
         extra["lpv"] = cat["source_id"].isin(pd.read_parquet(lpv, columns=["source_id"])["source_id"])
-    for name, m in extra.items():
-        m = (ok & m).fillna(False).to_numpy(bool)
-        cat.loc[m, "flag"] = (cat.loc[m, "flag"] + "," + name).str.lstrip(",")
-        cat.loc[m, "cls"] = "suspect"
-        cat.loc[m, "detected"] = False
+    # red stars and LPVs exceed normal targets only for close near-equal detections (rho < 60, f > 0.4); elsewhere
+    # they are detected at or below the normal rate, so there they only get a warning
+    fake = (cat["rho"] < RED_FAKE_RHO) & (cat["f"] > RED_FAKE_F)
     warn = pd.Series("", index=cat.index)
+    for name, m in extra.items():
+        m = (ok & m).fillna(False)
+        sus = (m & cat["detected"] & fake).fillna(False).to_numpy(bool)
+        cat.loc[sus, "flag"] = (cat.loc[sus, "flag"] + "," + name).str.lstrip(",")
+        cat.loc[sus, "cls"] = "suspect"
+        cat.loc[sus, "detected"] = False
+        m = m.to_numpy(bool)
+        warn = warn.where(~m, (warn + "," + name).str.lstrip(","))
     # injections (data/epoch_image/inject_nss_faint): fits of f < 0.1 companions are misplaced in >= 30 % of cases
     # below 60 mas, and land near 115 mas for f < 0.06 at 180 mas
     faint = cat["detected"] & (cat["f"] < F_FAINT)

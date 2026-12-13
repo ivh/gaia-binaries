@@ -94,7 +94,7 @@ function render(r) {
       ${models(r)}
       <p class="note">Errors: formal × ${M.rules.boot}${" "}and a ${M.rules.floor} mas per-axis floor in quadrature for positions (recipe from the
       calibration, no per-source bootstrap). ${r.cls === "near_floor" ? "<b>Below 40 mas</b> field-coherent LSF width changes can produce false pairs; check before use." : ""}
-      ${r.cls === "suspect" ? `<b>Suspect</b> (${esc(r.flag)}): ${/red|lpv/.test(r.flag) ? "very red star or long-period variable; such targets are nearly all fitted as close near-equal pairs, so the detection is not credible." : "probably a runaway solution, parameters not meaningful."}` : ""}
+      ${r.cls === "suspect" ? `<b>Suspect</b> (${esc(r.flag)}): ${/red|lpv/.test(r.flag) ? "close near-equal solution of a very red star or long-period variable; such stars give false pairs of this kind many times more often than other targets, so the detection is not credible." : "probably a runaway solution, parameters not meaningful."}` : ""}
       ${r.cls === "null" ? "Not detected: the pair parameters are those of the best (insignificant) pair model." : ""}</p>
       ${warnNote(r)}`;
   }
@@ -192,6 +192,8 @@ function warnNote(r) {
   if (!r.warn) return "";
   // inside the function: the page renders at top level before a module-level const would be initialised
   const WARN = {
+    red: "Very red star (BP−RP > 3): outside the colour range of the templates; this detection is outside the region of their false pairs (ρ < 60 mas, f > 0.4).",
+    lpv: "DR4 long-period variable: this detection is outside the region of their false pairs (ρ < 60 mas, f > 0.4).",
     faint_close: () => `Faint companion (f < ${M.rules.f_faint}) closer than ${M.rules.faint_close} mas: in injections such fits are often misplaced; treat the position as unreliable.`,
     faint_wide: () => `Faint companion (f < ${M.rules.faint_wide_f}) beyond ${M.rules.faint_wide} mas: in injections ρ comes out too small (fits near 115 mas for 180 mas injected).`,
   };

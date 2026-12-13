@@ -13,24 +13,27 @@ import pandas as pd
 from matplotlib.patches import FancyBboxPatch, Polygon
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
-from ingest import FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F, F_FAINT, MU_MAX, NEAR_FLOOR_RHO, RED_BPRP, RHO_MAX, THR_QUAD  # noqa: E402
+from ingest import FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F, F_FAINT, MU_MAX, NEAR_FLOOR_RHO, RED_BPRP, RED_FAKE_F, RED_FAKE_RHO, RHO_MAX, THR_QUAD  # noqa: E402
 
 d = pd.read_parquet(sys.argv[1])
 ok = d[d["status"] == "ok"]
 flag = ok["flag"].fillna("")
-runaway = flag.str.contains("no_single|rho>|mu_rel")
-redlpv = flag.str.contains("red|lpv") & ~runaway
+nosingle = flag.str.contains("no_single")
+runaway = flag.str.contains("rho>|mu_rel") & ~nosingle
+redlpv = flag.str.contains("red|lpv") & ~nosingle & ~runaway
 clean = ok[flag == ""]
 det = clean[clean["detected"]]
 n = dict(all=len(d), unfit=int((d["status"] != "ok").sum()), ok=len(ok), quad=int((ok["model"] == "quad").sum()),
-         runaway=int(runaway.sum()), redlpv=int(redlpv.sum()), null=int((~clean["detected"]).sum()),
+         nosingle=int(nosingle.sum()), runaway=int(runaway.sum()), redlpv=int(redlpv.sum()),
+         null=int((ok["cls"] == "null").sum()), above=int((ok["cls"] != "null").sum() - nosingle.sum()),
          det=len(det), nf=int((det["rho"] < NEAR_FLOOR_RHO).sum()), pair=int((det["rho"] >= NEAR_FLOOR_RHO).sum()),
-         fc=int(det["warn"].str.contains("faint_close").sum()), fw=int(det["warn"].str.contains("faint_wide").sum()))
+         fc=int(det["warn"].str.contains("faint_close").sum()), fw=int(det["warn"].str.contains("faint_wide").sum()),
+         rl=int(det["warn"].str.contains("red|lpv").sum()))
 fmt = lambda k: f"{n[k]:,}".replace(",", " ")
 
 INK, CLS, DEC, WARN = "#222", "#dbe9f7", "#f4f4f4", "#fbe3c6"
-fig, ax = plt.subplots(figsize=(7.2, 7.6))
-ax.set_xlim(0, 100); ax.set_ylim(6, 116); ax.axis("off")
+fig, ax = plt.subplots(figsize=(7.2, 8.0))
+ax.set_xlim(0, 100); ax.set_ylim(2, 116); ax.axis("off")
 
 
 def box(x, y, w, h, s, fc=CLS, size=7.5, bold=False):
@@ -53,42 +56,45 @@ def arrow(x1, y1, x2, y2, s=None, side="right", dy=0):
 X = 38  # main column
 box(X, 111, 62, 7, "target: $G < 13$, RUWE $> 1.4$, multi-peak $\\leq 2$ %, $A_h$ above the single-star p90\n"
     f"{fmt('all')} sources", fc="white")
-arrow(X, 107.3, X, 102.6)
-diamond(X, 99, 30, 7, "epoch images\nfetched and fitted?")
-arrow(X + 15, 99, 80, 99, "no", dy=1.3)
-box(88, 99, 18, 6, f"unfitted / failed\n{fmt('unfit')}", fc="white", size=7)
-arrow(X, 95.5, X, 90.6, "yes")
-box(X, 87, 46, 7, f"fit with linear motion and with acceleration ({fmt('ok')})\n"
+arrow(X, 107.3, X, 103.6)
+diamond(X, 100, 30, 7, "epoch images\nfetched and fitted?")
+arrow(X + 15, 100, 80, 100, "no", dy=1.3)
+box(88, 100, 18, 6, f"unfitted / failed\n{fmt('unfit')}", fc="white", size=7)
+arrow(X, 96.5, X, 92.6, "yes")
+box(X, 89, 46, 7, f"fit with linear motion and with acceleration ({fmt('ok')})\n"
     f"acceleration kept if $\\chi^2$ drops by $> {THR_QUAD}$ per window ({fmt('quad')})", fc="white", size=7)
-arrow(X, 83.3, X, 78.6)
-diamond(X, 74.5, 38, 8, f"runaway fit? single-star $\\chi^2$ missing,\n$\\rho > {RHO_MAX:.0f}$ mas or $|\\mu_{{rel}}| > {MU_MAX:.0f}$ mas/yr", size=6.8)
-arrow(X + 19, 74.5, 80, 74.5, "yes", dy=1.3)
-arrow(X, 70.5, X, 65.6, "no")
-diamond(X, 61.5, 38, 8, f"$G_{{BP}}-G_{{RP}} > {RED_BPRP:.0f}$ or a\nDR4 long-period variable?", size=6.8)
-arrow(X + 19, 61.5, 80, 61.5, "yes", dy=1.3)
-box(88, 68, 18, 15, f"flag: runaway\n{fmt('runaway')}\n\nflag: red / lpv\n{fmt('redlpv')}", size=7)
-ax.text(88, 77.2, "suspect", ha="center", fontsize=7.5, weight="bold")
-arrow(X, 57.5, X, 52.6, "no")
-diamond(X, 48.5, 38, 8, "$\\Delta\\chi^2/N_{win}$ above the threshold\nfor its $G$ and fitted $f$?", size=6.8)
-ax.plot([X - 19, 9], [48.5, 48.5], color=INK, lw=0.8)
-ax.text(X - 21, 49.8, "no", fontsize=6.8, ha="right", style="italic")
-arrow(9, 48.5, 9, 45.4)
-box(9, 42, 14, 6, f"no pair\n{fmt('null')}", size=7.5, bold=True)
-arrow(X, 44.5, X, 39.6, f"yes ({fmt('det')})")
-diamond(X, 35.5, 26, 7, f"$\\rho < {NEAR_FLOOR_RHO:.0f}$ mas?")
-ax.plot([X - 13, 9], [35.5, 35.5], color=INK, lw=0.8)
-ax.text(X - 15, 36.8, "yes", fontsize=6.8, ha="right", style="italic")
-arrow(9, 35.5, 9, 32.4)
-box(9, 29, 14, 6, f"near floor\n{fmt('nf')}", bold=True)
-arrow(X, 32, X, 26.1, "no")
-box(X, 22.5, 22, 6.5, f"pair\n{fmt('pair')}", bold=True, size=8.5)
-# warnings
-ax.plot([X + 11, 62], [22.5, 22.5], color=INK, lw=0.8, ls=":")
-ax.plot([9, 9, 77, 77], [25.6, 12.5, 12.5, 14.6], color=INK, lw=0.8, ls=":")
-box(77, 22.5, 30, 15, f"warnings (class unchanged),\nfitted $f < {F_FAINT}$ only:\n\n"
-    f"faint_close: $\\rho < {FAINT_CLOSE:.0f}$ mas\n{fmt('fc')}\n\n"
-    f"faint_wide: $f < {FAINT_WIDE_F}$, $\\rho > {FAINT_WIDE:.0f}$ mas\n{fmt('fw')}", fc=WARN, size=6.8)
-ax.text(2, 8.5, "Classes: blue boxes. Counts from the catalogue of " + str(pd.Timestamp.now().date()) +
+arrow(X, 85.3, X, 81.1)
+diamond(X, 77.5, 30, 7, "single-star $\\chi^2$\nmissing?", size=6.8)
+arrow(X + 15, 77.5, 80, 77.5, "yes", dy=1.3)
+arrow(X, 74, X, 69.6, "no")
+diamond(X, 65.5, 38, 8, "$\\Delta\\chi^2/N_{win}$ above the threshold\nfor its $G$ and fitted $f$?", size=6.8)
+ax.plot([X - 19, 9], [65.5, 65.5], color=INK, lw=0.8)
+ax.text(X - 21, 66.8, "no", fontsize=6.8, ha="right", style="italic")
+arrow(9, 65.5, 9, 61.9)
+box(9, 58.5, 14, 6, f"no pair\n{fmt('null')}", size=7.5, bold=True)
+arrow(X, 61.5, X, 57.1, f"yes ({fmt('above')})")
+diamond(X, 53, 38, 8, f"runaway: $\\rho > {RHO_MAX:.0f}$ mas or\n$|\\mu_{{rel}}| > {MU_MAX:.0f}$ mas/yr?", size=6.8)
+arrow(X + 19, 53, 80, 53, "yes", dy=1.3)
+arrow(X, 49, X, 44.6, "no")
+diamond(X, 40.5, 40, 8.5, f"$G_{{BP}}-G_{{RP}} > {RED_BPRP:.0f}$ or DR4 LPV,\nwith $\\rho < {RED_FAKE_RHO:.0f}$ mas and $f > {RED_FAKE_F}$?", size=6.6)
+arrow(X + 20, 40.5, 80, 40.5, "yes", dy=1.3)
+box(88, 59, 18, 41, f"no single $\\chi^2$\n{fmt('nosingle')}\n\n\n\n\nrunaway\n{fmt('runaway')}\n\n\n\n\nred / lpv\n{fmt('redlpv')}", size=7)
+ax.text(88, 81.3, "suspect", ha="center", fontsize=7.5, weight="bold")
+arrow(X, 36.25, X, 32.1, f"no ({fmt('det')})")
+diamond(X, 28.5, 26, 7, f"$\\rho < {NEAR_FLOOR_RHO:.0f}$ mas?")
+ax.plot([X - 13, 9], [28.5, 28.5], color=INK, lw=0.8)
+ax.text(X - 15, 29.8, "yes", fontsize=6.8, ha="right", style="italic")
+arrow(9, 28.5, 9, 25.4)
+box(9, 22, 14, 6, f"near floor\n{fmt('nf')}", bold=True)
+arrow(X, 25, X, 20.6, "no")
+box(X, 17, 22, 6.5, f"pair\n{fmt('pair')}", bold=True, size=8.5)
+ax.plot([X + 11, 62], [17, 17], color=INK, lw=0.8, ls=":")
+ax.plot([9, 9, 77, 77], [18.6, 8.8, 8.8, 9.6], color=INK, lw=0.8, ls=":")
+box(77, 17, 30, 14.5, f"warnings (class unchanged):\n\n"
+    f"red / lpv (other detections)  {fmt('rl')}\n"
+    f"faint_close: $f < {F_FAINT}$, $\\rho < {FAINT_CLOSE:.0f}$ mas  {fmt('fc')}\n"
+    f"faint_wide: $f < {FAINT_WIDE_F}$, $\\rho > {FAINT_WIDE:.0f}$ mas  {fmt('fw')}", fc=WARN, size=6.6)
+ax.text(2, 4.5, "Classes: blue boxes. Counts from the catalogue of " + str(pd.Timestamp.now().date()) +
         "; suspect fits do not count as detections.", fontsize=6.3, color="#555")
 fig.tight_layout()
 for ext in ("pdf", "png"):

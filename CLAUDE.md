@@ -138,7 +138,7 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
   a(1+e) < 10 mas, 17k). f ≥ 0.1: 9.2 (G<9), 8.0 (9-11), 3.7 (11-11.5), 1.7-2.5 (fainter); f < 0.1: 4.9 (G<11),
   0.35-0.9 (fainter). Bright stars are systematics-limited, not worse. Faint-companion injections into 120 of
   these nulls (data/epoch_image/inject_nss_faint): f=0.05-0.1 at 60-130 mas recovered with ~10 % misplaced;
-  < 60 mas or f < 0.06 at > 150 mas unreliable -> warn faint_close / faint_wide (ingest.py). BP-RP > 3 and DR4 LPVs are class suspect (flag red/lpv).
+  < 60 mas or f < 0.06 at > 150 mas unreliable -> warn faint_close / faint_wide (ingest.py). BP-RP > 3 / DR4 LPV: suspect only for detections with rho < 60, f > 0.4 (flag red/lpv), else warn red/lpv. Runaway (rho > 600, mu_rel > 100) suspect only if detected; no single chi2 always suspect.
   Old rule (3, or 5 if f < 0.1) is the fallback without the table. RUWE≈1 nulls are too easy.
   Older injection grid (data/epoch_image/inject_grid_lm2, old rule): complete from 60 mas for f≥0.1, from 40 mas
   for f≥0.3; f=0.05 from 90–130 mas, f=0.03 only at 180 mas.
