@@ -120,5 +120,5 @@
 - Release as local inputs, next to the image mirror: data/targets/{targets,control_list}.ecsv, data/xmatch/,
   data/xmatch_control/, data/colours.ecsv, data/astrometry.parquet, the fit results (data/fullrun{,_control}/fits),
   selections/, template libraries (data/epoch_image/templates_*all), ORB6/WDS files, and the empirical LSF as FITS
-  (scripts/export_lsf.py -> data/release/lsf/, reader scripts/lsf_release.py; verified identical to lsf.get_lsf). fetch_inputs.py regenerates them
-  from the archive; finalize.py and the master script should only read them.
+  (scripts/export_lsf.py -> data/release/lsf/, reader scripts/lsf_release.py; verified identical to lsf.get_lsf).
+  fetch_inputs.py regenerates the inputs from the archive; finalize.py and the master script should only read them.
