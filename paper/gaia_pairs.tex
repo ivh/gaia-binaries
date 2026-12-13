@@ -284,10 +284,7 @@ terms halve the template residuals, from 0.87\,\% to 0.45\,\% of the window flux
 targets redder than the templates: for one pilot star it reduced a spurious pair signal fourfold, while two real
 detections did not change. Further corrections per CCD and time bin brought no gain (Appendix~\ref{app:perccd}).
 
-\paragraph{Release.} Both libraries are released as FITS tables: the base profiles per CCD, the corrections and the noise
-model, tabulated on the 0.5\mas{} grid that the fits use, with a short reader. Until the calibrated LSF appears with
-DR5, they allow pixel-level work on the \gdr{} epoch images of $G < 13$ stars, such as the forward modelling of
-\citet{Shahaf2026}, without building a library first.
+Both libraries are released (Sect.~\ref{sec:release}).
 
 \subsection{Joint pixel-level fit}
 \label{sec:joint}
@@ -1383,6 +1380,44 @@ The binary-statistics results depend on the open points listed under Caveats; th
 relative astrometry of known pairs do not.
 
 %--------------------------------------------------------------------
+\section{Data and code release}
+\label{sec:release}
+
+Everything needed to use, check or repeat this work is public \todo{hosting and URLs: Zenodo records with DOIs
+(50\,GB per record), repository, website; the catalogue also at CDS}. The release has six parts.
+
+\paragraph{Catalogue.} One row per target, $3.5\times10^5$ in all, with the class, flags and warnings
+(Fig.~\ref{fig:classes_tree}), the detection strength and its threshold, the parameters and errors of the chosen model,
+and those of both models, so that users can apply their own model choice. A second table holds the control sample.
+Both come as Parquet, FITS, CSV and SQLite files.
+
+\paragraph{Epoch images.} The \gdr{} epoch-image windows of all targets and of the control sample, about 0.6\,TB as
+Parquet files in chunks per HEALPix tile with a \texttt{source\_id} index. This is a partial mirror of the
+\texttt{EpochImage} table for the stars studied here, identical to the archive product, so that the fits can be
+repeated without loading the archive or the DZA mirror again.
+
+\paragraph{LSF libraries.} The two empirical LSF libraries of Sect.~\ref{sec:lsf} as FITS tables: the base profiles
+per CCD, the gate, time and colour corrections and the noise model, tabulated on the grid that the fits use, with a
+short reader that needs only numpy and astropy. Until the calibrated LSF appears with DR5, they allow pixel-level work
+on the epoch images of $G < 13$ stars, such as the forward modelling of \citet{Shahaf2026}, without building a library
+first.
+
+\paragraph{Inputs and validation sets.} The target and control lists, the cross-matches with the \gdr{} NSS and
+long-period-variable tables, the colours and astrometry used, the template stars, the null, calibration and injection
+samples, and the result files of every fit, including those of the full run.
+
+\paragraph{Code.} The complete repository with its version history, which starts on 2026 December 6, two days into
+the project. The history complements Appendix~\ref{app:history}: from then on, every change of the method, including
+those later undone, can be traced to the commit that made it. All access to the archive is collected in one script, which is needed only to
+regenerate the inputs; a second script builds the catalogue, the thresholds, the figures and the paper from the local
+files alone and records the code version with its products. \todo{master script for the whole chain on a random
+subset of chosen size; decide whether to release the AI session transcripts.}
+
+\paragraph{Website.} An interactive explorer of the catalogue: selections and plots in the separation--flux-ratio plane,
+colour--magnitude and other diagrams, a page per source with the fitted parameters, the relative track and the residual
+maps of single-star and pair model, and the downloads.
+
+%--------------------------------------------------------------------
 \section{Use of AI}
 \label{sec:ai}
 
@@ -1413,8 +1448,8 @@ how the method changed, including the errors found along the way.
 The author works on spectrograph instrumentation and data reduction, not on binary stars, and is confident that
 the claims follow from the methods and, inspecting the code, finds no reason to doubt the results. Whether the
 methods are adequate for the binary-star science is a judgement that also rests on the referee and on the
-colleagues who read the manuscript. All code and data products are public \todo{URL; decide whether to include
-the session transcripts}, so that the analysis can be repeated and checked by anybody, or by anybody's AI agent.
+colleagues who read the manuscript. All code and data products are public (Sect.~\ref{sec:release}), so that the
+analysis can be repeated and checked by anybody, or by anybody's AI agent.
 
 \begin{acknowledgements}
 This work has made use of data from the European Space Agency (ESA) mission \gaia{}
