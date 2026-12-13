@@ -107,6 +107,10 @@ parallax-bias recipe (no PDF yet), Sahlmann exoplanet orbits, brown-dwarf desert
 epoch RVS, APs, general variability, transiting planets. All DR4 papers: arXiv 2612.02xxx–2612.06xxx
 (A&A special issue, DOIs 10.1051/0004-6361/20266xxxx; aanda.org blocks scripted downloads).
 Paper list: https://www.cosmos.esa.int/web/gaia/dr4-papers
+Paper style: write like an experienced author who homes in on the important points, not an eager grad student
+cramming everything in. Lead each paragraph with its point, short sentences, only the numbers a reader needs to judge
+a claim (quote a result once, table or text), detail into tables, captions or Appendix A; superseded numbers and the
+reasons for changes go to Appendix A (development history), the main text has the current method only.
 Before claiming an idea is new, search arXiv for community DR4 papers since 2026-12-02.
 Bibliography (`paper/gaia_pairs.bib`): add new papers only as the ADS BibTeX export
 (`https://api.adsabs.harvard.edu/v1/export/bibtex/<bibcode>`, token in Keychain `ads-api-token`), not
