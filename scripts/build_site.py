@@ -136,6 +136,10 @@ def main():
         (data / "src" / f"{k}.json").write_text(json.dumps(dict(cols=cols, rows=rows), separators=(",", ":")))
         first.append(str(int(part["source_id"].iloc[0])))
 
+    tree = Path("paper/figs/classes_tree.png")  # scripts/classes_tree.py, shown on the About page
+    if tree.exists():
+        shutil.copy(tree, data / "classes_tree.png")
+
     D = Path("data/epoch_image")
     meta = dict(
         built=datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC"), code_version=a.code_version,
