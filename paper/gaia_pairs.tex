@@ -218,14 +218,15 @@ Second, because each transit falls at a different sub-sample phase, the stack tr
 (Fig.~\ref{fig:single}). The residuals from a single median LSF are about 1\,\% of the window flux, seven times the
 photon noise. They are systematic, change coherently from transit to transit, and include a shoulder at
 $-170$\mas{} that looks just like a faint companion. The LSF can therefore not be taken from the target itself; it
-must be modelled per CCD and epoch from other, single stars.
+must be modelled per CCD and epoch from other, single stars. Built that way (Sect.~\ref{sec:lsf}), it halves the
+residuals of this star (Fig.~\ref{fig:single}c).
 
 \begin{figure*}
   \centering
   \includegraphics[width=\textwidth]{figs/single_profiles.png}
-  \caption{\todo{draft figure.} Single star 142367965317026048. Left: all AF2--9 samples, normalised by window flux and centred
-  on the fitted peak, coloured by scan angle; the black line is the median LSF. Right: residual of each transit from
-  that LSF, sorted by scan angle.}
+  \caption{Single star 142367965317026048 ($G = 11.1$). (a) All AF2--9 samples, normalised by the window flux and centred on
+  the fitted peak, with their median. (b) Residuals of each transit (rows, sorted by scan angle) from that median, and
+  (c) from the library LSF of Sect.~\ref{sec:lsf}, per CCD and with gate, time and colour terms; rms within $\pm$300\mas.}
   \label{fig:single}
 \end{figure*}
 
@@ -235,15 +236,19 @@ must be modelled per CCD and epoch from other, single stars.
 To fix the sign conventions of $\theta$ and of the AL coordinate we used a pair that \gdr{} resolves: DR4
 142034778935338752 ($G = 12.1$) with a $G = 14.4$ neighbour 0.76\arcsec{} away. In the residuals the companion is a
 compact lobe, and with the transits sorted by scan angle over the full 360\degr{} it follows Eq.~(\ref{eq:w}) in
-every transit in which it lies outside the core (Fig.~\ref{fig:geom}). A near-equal pair at 181\mas,
-5620442208407597824, behaves the same way, down to the lobe vanishing where the projection passes through zero.
+every transit in which it lies outside the core (Fig.~\ref{fig:geom}). For a near-equal pair at 181\mas,
+5620442208407597824, the profile broadens with scan angle exactly as Eq.~(\ref{eq:dvar}) predicts from the catalogue
+positions, vanishing where the projected separation passes through zero (Fig.~\ref{fig:geom}b).
 
 \begin{figure}
   \centering
   \includegraphics[width=\columnwidth]{figs/geom_076.png}
-  \caption{\todo{draft figure; replace by a clean two-panel version.} Residuals of the resolved
-  0.76\arcsec{} pair 142034778935338752 against a single-star LSF, sorted by full scan angle, with the
-  predicted companion offset from the catalogue positions (black dots).}
+  \caption{Geometry check with two pairs that \gdr{} lists as two sources. (a) 142034778935338752 and its companion
+  0.76\arcsec{} away ($\Delta G = 2.3$): residuals per transit against a single-star LSF, at the scan angle of the
+  transit, with the AL offset of the companion predicted from the catalogue positions (line). (b) 5620442208407597824
+  and its companion 181\mas{} away, 0.5\,mag brighter: excess second moment of the profile per transit against scan
+  angle, with $w^2 f/(1+f)^2$ (Eq.~\ref{eq:dvar}) from the catalogue positions, scaled by 1.25 because the moments are
+  taken within $\pm$300\mas.}
   \label{fig:geom}
 \end{figure}
 
