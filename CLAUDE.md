@@ -199,6 +199,11 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
   allowed for fetching output; never edit or interfere there. boom cannot reach the private GitHub repo: the laptop
   pushes to it directly (`git push ssh://boom/home/tom/gaia main:refs/heads/laptop`, when Tom asks), then
   `git merge --ff-only laptop` on boom; joint_fit.py/lsf.py/full_run.py must not change during the run.
+- `scripts/finalize.py [--control] [--no-xmatch] [--keep-thresholds] [--dry-run]` — catalogue products in order:
+  ingest -> xmatch_nss -> ingest -> det_threshold -> ingest (-> control: ingest/xmatch/control_stats) -> classes_tree,
+  paper_figs, paper; writes data/catalogue/BUILD_INFO. Site afterwards (site_plots, build_site).
+- `scripts/control_stats.py prepare|analyse` — 1 % control (data/targets/control_list.ecsv, data/fullrun_control):
+  selection completeness, twins vs RUWE, thresholds on an unselected sample. `ingest.py --xmatch DIR` per list.
 - `scripts/epoch_image_look.py <csv> [--lsf-from single.csv] [--companion DRA DDEC] [--orb6 NAME]` —
   epoch-image windows, AL residuals vs an empirical LSF sorted by scan angle, ORB6 track + variance test.
 - `scripts/orb6.py data/orb6orbits.txt` — parse USNO Sixth Orbit Catalog, ρ/θ at any epoch.
