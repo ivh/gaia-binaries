@@ -76,7 +76,7 @@ ax[2].plot(lim, lim, "k:", lw=0.8)
 ax[2].set_xlabel("injected $\\rho$ [mas]"); ax[2].set_ylabel("recovered $\\rho$ [mas] (detections)")
 for a in ax:
     a.set_xticks(rhos); a.set_xticklabels([f"{r:.0f}" if r != 25 else "" for r in rhos])
-fig.tight_layout(); fig.savefig(OUT / "inject_grid.png", dpi=150)
+fig.tight_layout(); fig.savefig(OUT / "inject_grid.pdf", dpi=300)
 
 # ---------------------------------------------------------------- 2. detection statistics by class
 pil = Table.read(D / "pilot_v4_chosen" / "pilot_summary.ecsv")
@@ -110,7 +110,7 @@ ax.set_yscale("log"); ax.axhline(1, color="k", ls="--", lw=1)
 ax.text(len(groups) - 0.55, 1.15, "threshold", ha="right", fontsize=7.5)
 ax.set_xticks(range(len(groups)), [g[0] for g in groups], fontsize=6.5)
 ax.set_ylabel("$\\Delta\\chi^2/N_{win}$ / threshold")
-fig.tight_layout(); fig.savefig(OUT / "detection_classes.png", dpi=150)
+fig.tight_layout(); fig.savefig(OUT / "detection_classes.pdf", dpi=300)
 
 # ---------------------------------------------------------------- 3. calibration with errors
 s = Table.read(D / "calib_v4_chosen" / "calib_summary.ecsv")
@@ -135,7 +135,7 @@ for r in s:
 ax[0].set_ylim(0, YMAX); ax[0].set_xlabel("ORB6 $\\rho$ [mas]"); ax[0].set_ylabel("|position $-$ ORB6| [mas]")
 ax[1].axhline(0, color="k", lw=0.6); ax[1].set_xlabel("ORB6 $\\rho$ [mas]"); ax[1].set_ylabel("$\\Delta\\rho/\\rho$ [%]")
 ax[1].set_ylim(-25, 10)
-fig.tight_layout(); fig.savefig(OUT / "calib_errors.png", dpi=150)
+fig.tight_layout(); fig.savefig(OUT / "calib_errors.pdf", dpi=300)
 
 # ---------------------------------------------------------------- 4. validation at G = 11-13
 def orb6_offsets(lin_dir, quad_dir, periods):
@@ -157,13 +157,13 @@ ef["rel"] = rel_det(ef, host_g("selections/faint_hosts.ecsv"))
 fig, ax = plt.subplots(1, 2, figsize=(TW, 2.5))
 for f in (0.1, 0.3, 0.6):
     c = FCOL[f]
-    for tab, ls, mk, lab in ((e, "--", "o", "G 7.5–11"), (ef, "-", "s", "G 11–13")):
+    for tab, ls, lab in ((e, "--", "G 7.5–11"), (ef, "-", "G 11–13")):   # as Fig. inject: colour and marker by f
         t_ = tab[tab["rho_t"] > 0]
         ok = t_["rel"] > 1
         m = np.isclose(t_["f_t"], f)
         frac = [np.mean(ok[m & (np.round(t_["rho_t"]) == r)]) for r in rhos]
-        ax[0].plot(rhos, frac, ls, marker=mk, ms=4, color=c, mfc="white" if ls == "--" else c,
-                   label=f"f = {f}, {lab}")
+        ax[0].plot(rhos, frac, ls, marker=FMRK[f], ms=4.5, color=c, mec="0.15", mew=0.5,
+                   mfc="white" if ls == "--" else c, label=f"f = {f}, {lab}")
 ax[0].set_xticks(rhos); ax[0].set_ylim(-0.05, 1.05)
 ax[0].set_xlabel("injected $\\rho$ [mas]"); ax[0].set_ylabel("detected fraction"); ax[0].legend(fontsize=6.5, ncol=2, loc="lower right")
 cm = Table.read("data/calib_targets.ecsv"); fm = Table.read("data/faint_orb6.ecsv")
@@ -179,7 +179,7 @@ ax[1].plot([], [], "o", color="0.5", mfc="white", label="our model fits better")
 ax[1].set_xscale("log"); ax[1].axhline(0, color="k", lw=0.6); ax[1].axvline(20, color="0.6", ls=":", lw=1)
 ax[1].set_xticks([5, 10, 20, 50, 100], ["5", "10", "20", "50", "100"])
 ax[1].set_xlabel("ORB6 period [yr]"); ax[1].set_ylabel("$\\Delta\\rho/\\rho$ [%]"); ax[1].legend(fontsize=5.5, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False)
-fig.tight_layout(); fig.savefig(OUT / "faint_validation.png", dpi=150)
+fig.tight_layout(); fig.savefig(OUT / "faint_validation.pdf", dpi=300)
 
 # ---------------------------------------------------------------- 5. IPD harmonic amplitude vs ecliptic latitude
 from astropy.coordinates import SkyCoord
@@ -203,7 +203,7 @@ for cls, col, lab in (("nss_null", "0.35", "NSS-orbit nulls"), ("detected", "C3"
 ax.set_yscale("log"); ax.set_xlim(0, 90)
 ax.set_xlabel("|ecliptic latitude| [deg]"); ax.set_ylabel("IPD harmonic amplitude $A_\\mathrm{h}$")
 ax.legend(fontsize=5.5, loc="lower left", framealpha=0.85)
-fig.tight_layout(); fig.savefig(OUT / "hamp_beta.png", dpi=150)
+fig.tight_layout(); fig.savefig(OUT / "hamp_beta.pdf", dpi=300)
 # ---------------------------------------------------------------- 6. DR4 NSS photocentre orbits (P 2-6 yr)
 ns = Table.read(D / "nss_orbit_test" / "summary.ecsv").to_pandas()
 gd = ns[ns["good"]]
@@ -228,7 +228,7 @@ ax[2].set_xlim(1.5, 6.5); ax[2].set_ylim(0, 12)
 ax[2].set_xlabel("$P$ of the NSS orbit [yr]"); ax[2].set_ylabel("$P$ of the free Keplerian fit [yr]")
 ax[2].plot([], [], "o", ms=4, color="C0", label="orbit shape as NSS ($|r| > 0.9$)")
 ax[2].plot([], [], "o", ms=4, color="C3", label="different shape"); ax[2].legend(fontsize=7, loc="upper left")
-fig.tight_layout(); fig.savefig(OUT / "nss_orbits.png", dpi=150)
+fig.tight_layout(); fig.savefig(OUT / "nss_orbits.pdf", dpi=300)
 
 # ---------------------------------------------------------------- 7. DR4 resolved pairs
 rc = Table.read(D / "resolved_calib" / "compare.ecsv").to_pandas()
@@ -243,7 +243,7 @@ ax[2].scatter(rc["dg"], rc["dg_fit"], s=12, c=col); ax[2].plot([0, 3.2], [0, 3.2
 ax[2].set_xlabel("$\\Delta G$ (Gaia DR4)"); ax[2].set_ylabel("$\\Delta G = -2.5 \\log f$ (images)")
 ax[0].plot([], [], "o", color="C0", label="$G < 11$"); ax[0].plot([], [], "o", color="C1", label="$G \\geq 11$")
 ax[0].legend(fontsize=7, loc="lower left")
-fig.tight_layout(); fig.savefig(OUT / "resolved_calib.png", dpi=150)
+fig.tight_layout(); fig.savefig(OUT / "resolved_calib.pdf", dpi=300)
 
 # ---------------------------------------------------------------- 8. detection threshold against G, false alarms against A_h
 cn = pd.read_parquet("data/catalogue/fullrun.parquet")
@@ -280,5 +280,5 @@ ax2 = ax[1].twinx(); ax2.hist(tg[np.isfinite(tg)], bins=np.geomspace(1, 30, 30),
 ax2.set_yticks([]); ax[1].set_zorder(ax2.get_zorder() + 1); ax[1].patch.set_visible(False)
 ax[1].set_xscale("log"); ax[1].set_xlabel("$A_\\mathrm{h}$ / selection cut"); ax[1].set_ylabel("detected [%]")
 ax[1].legend(fontsize=7, loc="upper left"); ax[1].text(0.98, 0.95, "grey: targets", transform=ax[1].transAxes, ha="right", va="top", fontsize=7)
-fig.tight_layout(); fig.savefig(OUT / "thresholds.png", dpi=150)
-print("wrote", [p.name for p in OUT.glob("*.png")])
+fig.tight_layout(); fig.savefig(OUT / "thresholds.pdf", dpi=300)
+print("wrote", sorted(p.name for p in OUT.glob("*.pdf")))

@@ -61,9 +61,16 @@ def draw_rows(ax, rows, by_angle=True, maxh=6.0):
         lo, hi = np.maximum(mid[:-1], th - maxh / 2), np.minimum(mid[1:], th + maxh / 2)
     else:
         lo, hi = np.arange(len(rows)) - 0.5, np.arange(len(rows)) + 0.5
+    # one mesh for all transits (separate images get anti-aliased edges in the PDF); gaps become empty rows
+    edges, data = [], []
     for (t, r), a, b in zip(rows, lo, hi):
-        ax.imshow(r[None, :], extent=[XB[0], XB[-1], a, b], aspect="auto", cmap="RdBu_r",
-                  vmin=-VMAX, vmax=VMAX, interpolation="nearest")
+        if edges and a > edges[-1] + 1e-9:
+            data.append(np.full(len(XB) - 1, np.nan)); edges.append(a)
+        if not edges:
+            edges.append(a)
+        data.append(r); edges.append(b)
+    ax.pcolormesh(XB, np.array(edges), np.ma.masked_invalid(np.array(data)), cmap="RdBu_r", vmin=-VMAX, vmax=VMAX,
+                  shading="flat", edgecolors="none", antialiased=False, rasterized=True)
     ax.set_xlim(XB[0], XB[-1])
     if by_angle:
         ax.set_ylim(0, 360); ax.set_yticks(range(0, 361, 60))
@@ -108,7 +115,7 @@ draw_rows(ax[2], rows_lib, by_angle=False); ax[2].set_yticklabels([])
 ax[2].set_title(f"(c) library LSF, rms {100 * rms(rows_lib):.1f} %", fontsize=7.5)
 sm = plt.cm.ScalarMappable(cmap="RdBu_r", norm=plt.Normalize(-VMAX, VMAX))
 fig.colorbar(sm, ax=ax[1:], fraction=0.03, pad=0.02, label="residual / window flux")
-fig.savefig(OUT / "single_profiles.png", dpi=170, bbox_inches="tight")
+fig.savefig(OUT / "single_profiles.pdf", dpi=300, bbox_inches="tight")
 print("single star: rms median", rms(rows_med), "library", rms(rows_lib), len(wins), "windows")
 
 # ------------------------------------------------------------------ Fig. 3: two resolved pairs
@@ -144,7 +151,7 @@ ax[1].plot(th, scale * pred, "k-", lw=1, label=f"$w^2 f/(1+f)^2$, scaled by {sca
 ax[1].axhline(0, color="0.6", lw=0.6)
 ax[1].set_xlim(0, 360); ax[1].set_xticks(range(0, 361, 60))
 ax[1].set_xlabel("scan angle [deg]"); ax[1].set_ylabel("$\\Delta\\sigma^2$ [mas$^2$]")
-ax[1].set_title("(b) 181-mas pair: broadening", fontsize=7.5); ax[1].legend(fontsize=6, loc="upper center")
+ax[1].set_title("(b) 181-mas pair: broadening", fontsize=7.5)
 print("181-mas pair: moment scale", scale)
-fig.savefig(OUT / "geom_076.png", dpi=170, bbox_inches="tight")
-print("wrote", OUT / "single_profiles.png", OUT / "geom_076.png")
+fig.savefig(OUT / "geom_076.pdf", dpi=300, bbox_inches="tight")
+print("wrote", OUT / "single_profiles.pdf", OUT / "geom_076.pdf")
