@@ -33,6 +33,7 @@ QUERIES = {
         JOIN gaiadr4.resolved_pair_orbit AS o ON (o.source_id = u.source_id OR o.source_id_secondary = u.source_id)""",
     "nss_orbit": """SELECT o.source_id, o.solution_type, o.period, o.period_error, o.eccentricity, o.semi_major_axis,
         o.semi_major_axis_error, o.parallax, o.parallax_error, o.inclination, o.mass_ratio, o.significance,
+        o.t_periastron, o.arg_periastron, o.pos_ascending_node,
         o.a_thiele_innes, o.b_thiele_innes, o.f_thiele_innes, o.g_thiele_innes, o.semi_amplitude_primary,
         o.semi_amplitude_secondary, o.flags
         FROM tap_upload.ids AS u JOIN gaiadr4.nss_two_body_orbit AS o ON o.source_id = u.source_id""",
@@ -48,7 +49,7 @@ def main(lst, out):
         parts = []
         for i in range(0, len(ids), CHUNK):
             # keyed by the ids, not the chunk index: a later run with more fitted targets has different chunks
-            key = hashlib.sha1(ids[i:i + CHUNK].tobytes()).hexdigest()[:12]
+            key = hashlib.sha1(ids[i:i + CHUNK].tobytes() + q.encode()).hexdigest()[:12]  # ids and query
             cache = out / "chunks" / f"{name}_{key}.parquet"
             if not cache.exists():
                 f = tmp / f"ids{i}.xml"
