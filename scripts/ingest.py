@@ -1,7 +1,7 @@
 """Build the catalogue from full-run fit results: one row per target, blind model choice, detection class,
 recipe errors, flags. Output parquet (+ optional SQLite / ECSV) for downloads and the website.
 
-    uv run scripts/ingest.py LIST.ecsv ROOT OUT.parquet [--sqlite OUT.sqlite] [--ecsv OUT.ecsv]
+    uv run scripts/ingest.py LIST.ecsv ROOT OUT.parquet [--sqlite OUT.sqlite] [--ecsv OUT.ecsv] [--xmatch DIR]
 
 LIST: target list of the run (source_id, g, ecl_lat, ruwe, mp, hamp, hamp_p90, tile). ROOT: full-run directory
 (fetched/<tile>.done, fits/{lin,quad}/<sid>_joint.ecsv or <sid>.failed). Optional caches joined in when present:
@@ -177,7 +177,7 @@ def build(list_path, root):
     return cat
 
 
-def add_caches(cat):
+def add_caches(cat, xmatch="data/xmatch"):
     col = Path("data/colours.ecsv")
     if col.exists():
         c = Table.read(col)
@@ -195,7 +195,9 @@ def add_caches(cat):
     extra = {}
     if "bp_rp" in cat:
         extra["red"] = cat["bp_rp"] > RED_BPRP
-    lpv = Path("data/xmatch/lpv.parquet")
+    lpv = Path(xmatch) / "lpv.parquet"
+    if not lpv.exists():  # all DR4 LPVs, not specific to a target list
+        lpv = Path("data/xmatch/lpv.parquet")
     if lpv.exists():
         extra["lpv"] = cat["source_id"].isin(pd.read_parquet(lpv, columns=["source_id"])["source_id"])
     # red stars and LPVs exceed normal targets only for close near-equal detections (rho < 60, f > 0.4); elsewhere
@@ -218,7 +220,7 @@ def add_caches(cat):
         m = m.fillna(False).to_numpy(bool)
         warn = warn.where(~m, (warn + "," + name).str.lstrip(","))
     cat["warn"] = warn
-    nss = Path("data/xmatch/nss_orbit.parquet")
+    nss = Path(xmatch) / "nss_orbit.parquet"
     if nss.exists():
         o = pd.read_parquet(nss, columns=["source_id", "solution_type", "period", "eccentricity", "significance"])
         o = o.sort_values("significance", ascending=False).drop_duplicates("source_id")
@@ -235,8 +237,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("list"); ap.add_argument("root"); ap.add_argument("out")
     ap.add_argument("--sqlite"); ap.add_argument("--ecsv")
+    ap.add_argument("--xmatch", default="data/xmatch", help="directory of nss_orbit.parquet (xmatch_nss.py) for this list")
     a = ap.parse_args()
-    cat = add_caches(build(a.list, a.root))
+    cat = add_caches(build(a.list, a.root), a.xmatch)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     cat.to_parquet(a.out, index=False)
     if a.sqlite:
