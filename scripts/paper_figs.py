@@ -9,6 +9,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from astropy.table import Table
 
 D = Path("data/epoch_image")
@@ -198,4 +199,81 @@ ax.set_yscale("log"); ax.set_xlim(0, 90)
 ax.set_xlabel("|ecliptic latitude| [deg]"); ax.set_ylabel("IPD harmonic amplitude $A_\\mathrm{h}$")
 ax.legend(fontsize=6.5, loc="lower left")
 fig.tight_layout(); fig.savefig(OUT / "hamp_beta.png", dpi=150)
+# ---------------------------------------------------------------- 6. DR4 NSS photocentre orbits (P 2-6 yr)
+ns = Table.read(D / "nss_orbit_test" / "summary.ecsv").to_pandas()
+gd = ns[ns["good"]]
+fig, ax = plt.subplots(1, 3, figsize=(10.5, 3.3))
+ax[0].scatter(gd["f"], gd["q"], s=8, c="C0", alpha=0.7, lw=0)
+ff = np.linspace(0.02, 1, 100)
+ax[0].plot(ff, ff ** (1 / 4.5), "k--", lw=1, label="main sequence, $q \\approx f^{1/4.5}$")
+ax[0].set_xlabel("flux ratio $f$ (images)"); ax[0].set_ylabel("mass ratio $q$ (images + NSS orbit)")
+ax[0].set_xlim(0, 1.02); ax[0].set_ylim(0, 1.6); ax[0].legend(fontsize=7, loc="upper left")
+ok = np.isfinite(gd["M_ms"])
+ax[1].scatter(gd["M_ms"][ok], gd["M_dyn"][ok], s=8, c="C0", alpha=0.7, lw=0)
+lim = [0.4, 8]
+ax[1].plot(lim, lim, "k--", lw=1)
+ax[1].set_xscale("log"); ax[1].set_yscale("log"); ax[1].set_xlim(lim); ax[1].set_ylim(lim)
+from matplotlib.ticker import FixedLocator, NullLocator, ScalarFormatter
+for a_ in (ax[1].xaxis, ax[1].yaxis):
+    a_.set_major_locator(FixedLocator([0.5, 1, 2, 4, 8])); a_.set_minor_locator(NullLocator()); a_.set_major_formatter(ScalarFormatter())
+ax[1].set_xlabel("$M$ expected [M$_\\odot$] (main sequence from $M_G$, $q$)"); ax[1].set_ylabel("$M_\\mathrm{dyn}$ [M$_\\odot$]")
+ax[2].scatter(gd["P_nss"], gd["P_free"], s=8, c=np.where(gd["ti_corr"].abs() > 0.9, "C0", "C3"), alpha=0.7, lw=0)
+ax[2].plot([1.5, 7], [1.5, 7], "k--", lw=1)
+ax[2].set_xlim(1.5, 6.5); ax[2].set_ylim(0, 12)
+ax[2].set_xlabel("$P$ of the NSS orbit [yr]"); ax[2].set_ylabel("$P$ of the free Keplerian fit [yr]")
+ax[2].plot([], [], "o", ms=4, color="C0", label="orbit shape as NSS ($|r| > 0.9$)")
+ax[2].plot([], [], "o", ms=4, color="C3", label="different shape"); ax[2].legend(fontsize=7, loc="upper left")
+fig.tight_layout(); fig.savefig(OUT / "nss_orbits.png", dpi=150)
+
+# ---------------------------------------------------------------- 7. DR4 resolved pairs
+rc = Table.read(D / "resolved_calib" / "compare.ecsv").to_pandas()
+rc = rc[~rc["flipped"]]
+fig, ax = plt.subplots(1, 3, figsize=(10.5, 3.3))
+col = np.where(rc["g"] < 11, "C0", "C1")
+ax[0].scatter(rc["dg"], 100 * rc["drho_rel"], s=12, c=col); ax[0].axhline(0, color="k", lw=0.6)
+ax[0].set_xlabel("$\\Delta G$ (Gaia DR4)"); ax[0].set_ylabel("$\\Delta\\rho/\\rho$ [%]")
+ax[1].scatter(rc["dg"], rc["dpa"], s=12, c=col); ax[1].axhline(0, color="k", lw=0.6)
+ax[1].set_xlabel("$\\Delta G$ (Gaia DR4)"); ax[1].set_ylabel("$\\Delta$PA [deg]")
+ax[2].scatter(rc["dg"], rc["dg_fit"], s=12, c=col); ax[2].plot([0, 3.2], [0, 3.2], "k--", lw=1)
+ax[2].set_xlabel("$\\Delta G$ (Gaia DR4)"); ax[2].set_ylabel("$\\Delta G = -2.5 \\log f$ (images)")
+ax[0].plot([], [], "o", color="C0", label="$G < 11$"); ax[0].plot([], [], "o", color="C1", label="$G \\geq 11$")
+ax[0].legend(fontsize=7, loc="lower left")
+fig.tight_layout(); fig.savefig(OUT / "resolved_calib.png", dpi=150)
+
+# ---------------------------------------------------------------- 8. detection threshold against G, false alarms against A_h
+cn = pd.read_parquet("data/catalogue/fullrun.parquet")
+nl = cn[(cn["status"] == "ok") & cn["nss_type"].isin(["Orbital", "AstroSpectroSB1"]) & (cn["nss_rmax"] < 10)
+        & ~cn["flag"].astype(bool) & ~cn["warn"].fillna("").str.contains("red|lpv") & cn["dchi2_win"].notna()]
+fig, ax = plt.subplots(1, 2, figsize=(8.5, 3.3))
+gb = np.arange(6.0, 13.01, 0.5)
+for regime, sel, c, lab in (("bright_companion", nl["f"] >= 0.1, "C0", "fitted $f \\geq 0.1$"),
+                            ("faint_companion", nl["f"] < 0.1, "C1", "fitted $f < 0.1$")):
+    x = nl[sel]
+    gc, qs = [], []
+    for lo, hi in zip(gb[:-1], gb[1:]):
+        v = x["dchi2_win"][(x["g"] >= lo) & (x["g"] < hi)].to_numpy(float)
+        if len(v) >= 30:
+            gc.append((lo + hi) / 2); qs.append(np.percentile(v, [50, 90, 99.5]))
+    qs = np.array(qs)
+    ax[0].plot(gc, qs[:, 2], "-", color=c, lw=1.5, label=f"99.5 %, {lab}")
+    ax[0].plot(gc, qs[:, 1], "--", color=c, lw=1, label="90 %" if regime == "bright_companion" else None)
+    for r_ in Table.read("selections/det_threshold.ecsv"):
+        if r_["regime"] == regime:
+            ax[0].plot([max(r_["g0"], 6.0), min(r_["g1"], 13.0)], [r_["thr"]] * 2, color=c, lw=3, alpha=0.4)
+ax[0].set_yscale("log"); ax[0].set_xlabel("$G$"); ax[0].set_ylabel("$\\Delta\\chi^2/N_{win}$ of the in-sample nulls")
+ax[0].legend(fontsize=6.5, loc="upper right")
+hb = [1, 1.2, 1.5, 2, 3, 5, 100]
+hr = nl["hamp_rel"].to_numpy(float); det = nl["detected"].to_numpy(bool)
+cen, frac, err = [], [], []
+for lo, hi in zip(hb[:-1], hb[1:]):
+    m = (hr >= lo) & (hr < hi)
+    if m.sum():
+        cen.append(np.sqrt(lo * min(hi, 10))); frac.append(100 * det[m].mean()); err.append(100 * np.sqrt(det[m].mean() * (1 - det[m].mean()) / m.sum()))
+ax[1].errorbar(cen, frac, yerr=err, fmt="o-", color="C0", capsize=2, label="in-sample nulls")
+tg = cn[cn["status"] == "ok"]["hamp_rel"].to_numpy(float)
+ax2 = ax[1].twinx(); ax2.hist(tg[np.isfinite(tg)], bins=np.geomspace(1, 30, 30), color="0.8", zorder=0)
+ax2.set_yticks([]); ax[1].set_zorder(ax2.get_zorder() + 1); ax[1].patch.set_visible(False)
+ax[1].set_xscale("log"); ax[1].set_xlabel("$A_\\mathrm{h}$ / selection cut"); ax[1].set_ylabel("detected [%]")
+ax[1].legend(fontsize=7, loc="upper left"); ax[1].text(0.98, 0.95, "grey: targets", transform=ax[1].transAxes, ha="right", va="top", fontsize=7)
+fig.tight_layout(); fig.savefig(OUT / "thresholds.png", dpi=150)
 print("wrote", [p.name for p in OUT.glob("*.png")])

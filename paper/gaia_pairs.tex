@@ -510,7 +510,17 @@ All 71 are detected. Four near-equal pairs come out mirrored, i.e.\ we and \gdr{
 brighter. For the other 67 the separations agree to 1\,\% (robust scatter; median offset $-0.5$\,\%), the position
 angles to 0.3\degr, the magnitude differences to 0.16\,mag rms without bias, and the median position offset is
 1.7\mas{} (Table~\ref{tab:calib_dr4}). The exception are faint companions: all 11 pairs with $\Delta G \ge 2$ come out
-too close, by a median of 2.7\,\% and up to 18\,\%, the bias also seen in the faint injections (Sect.~\ref{sec:faint}).
+too close, by a median of 2.7\,\% and up to 18\,\%, the bias also seen in the faint injections (Sect.~\ref{sec:faint};
+Fig.~\ref{fig:resolved_calib}).
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/resolved_calib.png}
+  \caption{Calibration against 67 \gdr{} resolved pairs at 160--250\mas, against the magnitude difference given by \gdr{}:
+  relative separation error (left), position-angle error (middle) and magnitude difference from the fitted flux ratio
+  (right). Blue: $G < 11$, orange: $G \ge 11$.}
+  \label{fig:resolved_calib}
+\end{figure*}
 
 \begin{table}
   \caption{Calibration against 67 \gdr{} resolved pairs (160--250\mas; four mirrored near-equal pairs left out).}
@@ -553,8 +563,22 @@ for 80\,\% of the pairs), are those expected for main-sequence pairs with the ob
 light fraction $\beta$ rather than the centroid response of the blend (Sect.~\ref{sec:disc_photo}), which would lower
 them somewhat. With the NSS period and parallax, the relative semi-major axis from the images gives a total dynamical
 mass, from \gaia{} data alone and without the period degeneracy of short arcs: for 244 pairs the median is
-1.35\,M$_\odot$, 1.13 times (0.97--1.45 for half of them) a rough main-sequence expectation from $M_G$ and $q$.
-\todo{figure: $q$ against $f$ and $M_\mathrm{dyn}$ against the main-sequence mass; $\beta_\mathrm{eff}$ correction.}
+1.35\,M$_\odot$, 1.13 times (0.97--1.45 for half of them) a rough main-sequence expectation from $M_G$ and $q$
+(Fig.~\ref{fig:nss_orbits}). The mass ratios follow the main-sequence relation closely; the masses scatter by about a
+factor of two, as expected when $a_\mathrm{rel}$ enters cubed. The free Keplerian period agrees with the NSS one up to
+$P \approx 4.5$\,yr and drifts longer beyond, where the 5.5-yr window no longer covers a full orbit.
+\todo{$\beta_\mathrm{eff}$ correction of $q$.}
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/nss_orbits.png}
+  \caption{Pairs with \gdr{} photocentre orbits of $P = 2$--6\,yr (detected, physical sign; partial run). Left: mass ratio from
+  the scale between relative and photocentre orbit, against the flux ratio from the images, with the main-sequence
+  expectation. Middle: total dynamical mass from the NSS period and parallax and the relative semi-major axis from the
+  images, against a rough main-sequence mass. Right: period of the free Keplerian fit against the NSS period; blue where
+  the fitted orbit has the NSS shape.}
+  \label{fig:nss_orbits}
+\end{figure*}
 
 This also shows where our own search falls short: orbits that close within the window are in the data
 (Sect.~\ref{sec:disc_model}), but a blind search seeded from linear or quadratic tracks does not find them. With an
@@ -698,7 +722,18 @@ signal-to-noise ratio makes bright stars more sensitive: despite the higher thre
 detected at $G < 11$ as at $G > 11$. For faint companions ($f < 0.1$) at $G > 11$ the thresholds are low (0.35--0.9),
 and the injections show that the companions they admit are placed correctly from 60 to 130\mas{}
 (Sect.~\ref{sec:faint}). Detections below 40\mas{} keep the class \emph{near floor}. Figure~\ref{fig:classes} compares
-all source classes on this scale. \todo{check on the final run (50 and 49\,\% on 2026-12-13).}
+all source classes on this scale, and Fig.~\ref{fig:thresholds} the null distribution against $G$.
+\todo{check on the final run (50 and 49\,\% on 2026-12-13).}
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=0.8\textwidth]{figs/thresholds.png}
+  \caption{Left: $\Delta\chi^2/N_\mathrm{win}$ of the in-sample nulls against $G$ (90th and 99.5th percentiles in 0.5-mag bins),
+  for fitted $f \ge 0.1$ (blue) and $f < 0.1$ (orange); the broad bars are the adopted thresholds (Table~\ref{tab:thr}).
+  Right: fraction of the in-sample nulls classed as detected, against $A_\mathrm{h}$ relative to the selection cut, with the
+  distribution of the targets in grey. Partial run.}
+  \label{fig:thresholds}
+\end{figure*}
 
 \begin{table}
   \caption{Detection thresholds on $\Delta\chi^2/N_\mathrm{win}$: 99.5th percentiles of the in-sample nulls.}
