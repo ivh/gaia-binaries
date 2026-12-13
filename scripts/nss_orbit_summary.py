@@ -1,0 +1,40 @@
+"""Summary of the NSS-orbit test (scripts/nss_orbit_fit.py over data/epoch_image/nss_orbit_test).
+
+    uv run scripts/nss_orbit_summary.py [CATALOGUE.parquet]
+
+Prints the agreement statistics and writes data/epoch_image/nss_orbit_test/summary.ecsv (one row per source, with
+the dynamical total mass M = (a_rel/plx)^3 / P^2 from the NSS period and parallax and the image a_rel).
+"""
+import glob
+import sys
+
+import numpy as np
+import pandas as pd
+from astropy.table import Table, vstack
+
+D = "data/epoch_image/nss_orbit_test"
+cat = sys.argv[1] if len(sys.argv) > 1 else "data/catalogue/fullrun.parquet"
+r = vstack([Table.read(f) for f in glob.glob(f"{D}/[0-9]*.ecsv")]).to_pandas()
+d = pd.read_parquet(cat, columns=["source_id", "detected", "thr_det", "abs_g", "hamp_rel"])
+o = pd.read_parquet("data/xmatch/nss_orbit.parquet")
+o = o[o.solution_type.isin(["Orbital", "AstroSpectroSB1", "OrbitalAlternative"])]
+o = o.sort_values("significance", ascending=False).drop_duplicates("source_id")[["source_id", "solution_type", "parallax"]]
+r = r.merge(d, on="source_id").merge(o, on="source_id")
+r["det"] = r.detected.astype(bool)
+r["gain_fix"] = (r.chi2_quad - r.chi2_fixed) / r.n_win
+r["sig_fix"] = (r.chi2_single - r.chi2_fixed) / r.n_win
+r["good"] = r.det & (r.s < 0) & (r.sig_fix > r.thr_det)
+r["dP"] = (r.P_free - r.P_nss) / r.P_nss
+r["M_dyn"] = (r.a_rel / r.parallax) ** 3 / r.P_nss ** 2
+m1 = np.interp(r.abs_g, [0, 2, 3, 4, 5, 6, 7, 8], [3.0, 2.0, 1.5, 1.15, 0.9, 0.75, 0.62, 0.5])  # rough main sequence
+r["M_ms"] = m1 * (1 + r.q.clip(0, 1.2))
+for name, m in (("detected", r.det), ("not detected", ~r.det)):
+    x = r[m]; y = x[x.good | (~x.det & (x.s < 0) & (x.sig_fix > x.thr_det))]
+    print(f"{name}: {len(x)}; NSS shape beats quad {np.mean(x.gain_fix > 0):.2f}; NSS-shape pair detected "
+          f"{np.mean(x.sig_fix > x.thr_det):.2f}; physical sign {np.mean(x.s < 0):.2f}; consistent {len(y)}: free-fit shape "
+          f"|corr|>0.9 {np.mean(y.ti_corr.abs() > 0.9):.2f}, |dP|<10% {np.mean(y.dP.abs() < 0.1):.2f}; q median {y.q.median():.2f} "
+          f"(10-90% {y.q.quantile(.1):.2f}-{y.q.quantile(.9):.2f})")
+g = r[r.good]
+print(f"dynamical masses ({len(g)}): median {g.M_dyn.median():.2f} Msun (10-90% {g.M_dyn.quantile(.1):.2f}-{g.M_dyn.quantile(.9):.2f}); "
+      f"M_dyn / M_ms median {np.nanmedian(g.M_dyn / g.M_ms):.2f} (25-75% {np.nanquantile(g.M_dyn / g.M_ms, .25):.2f}-{np.nanquantile(g.M_dyn / g.M_ms, .75):.2f})")
+Table.from_pandas(r).write(f"{D}/summary.ecsv", overwrite=True)

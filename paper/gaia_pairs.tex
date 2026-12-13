@@ -97,8 +97,9 @@ We show that the public DR4 data suffice. We build an empirical LSF from single 
 fit all windows of a source jointly with a pair whose relative position moves with time. This gives $\rho$, position
 angle, $f$ and the relative motion of pairs at 40--200\mas, below both the resolved-pair limit and the LSF width. We
 validate the method on injected companions, on 14 ORB6 orbits and on 71 pairs that \gdr{} resolves, which it
-reproduces to 1--3\,\% in separation, and set the detection threshold on stars whose \gdr{} orbits are too small to
-resolve. We then apply it to all $3.5\times10^5$ stars with $G < 13$ and elevated RUWE that pass a selection on the
+reproduces to 1--3\,\% in separation, and on 257 pairs with \gdr{} photocentre orbits of a few years, whose orbits it
+confirms independently and for which it gives mass ratios and dynamical masses from \gaia{} data alone. The detection
+threshold is set on stars whose \gdr{} orbits are too small to resolve. We then apply it to all $3.5\times10^5$ stars with $G < 13$ and elevated RUWE that pass a selection on the
 harmonic amplitude, and find a pair in about half of them \todo{final-run numbers}. A pilot sample, tested against its
 photocentre motion and epoch radial velocities, shows that the pairs are real and gives first mass ratios.
 
@@ -531,6 +532,33 @@ too close, by a median of 2.7\,\% and up to 18\,\%, the bias also seen in the fa
   \tablefoot{Median $|\Delta\mathrm{pos}|$; robust scatters are 1.4826 times the median absolute deviation.
   $\Delta(\Delta G)$: fitted minus \gdr{} magnitude difference. Selection: \texttt{selections/resolved\_calib.ecsv}.}
 \end{table}
+
+\subsection{Short orbits: \gdr{} photocentre orbits}
+\label{sec:calib_nss}
+
+The calibrations so far cover arcs of long-period orbits. For periods of a few years the test can be much stronger,
+because \gdr{} itself gives the orbit: the NSS photocentre orbit and the relative orbit of the components share $P$,
+$e$, $T_0$, $i$ and $\Omega$, and the photocentre orbit is the relative one scaled by $k = \beta - B$, which is negative
+(the photocentre moves opposite to the companion). Among the full-run targets, 418 have an astrometric NSS orbit with
+$P = 2$--6\,yr and an expected relative semi-major axis of at least 40\mas{}; 257 of them are detected, even with the
+linear and quadratic models, which cannot follow such orbits \todo{final-run numbers}. For each we fitted the images
+twice: with the companion on the NSS photocentre orbit scaled by a free factor $s = 1/k$, and with a free Keplerian
+orbit started from it. The NSS periastron time counts from J2017.5; with J2016.0 the fits are far worse.
+
+The two independent measurements agree. For the detected pairs the NSS orbit shape fits the images better than our
+quadratic model in 71\,\% of the cases, and the scale has the physical sign, $s < 0$, in 96\,\%, against 50\,\% by
+chance. For 73\,\% of them the free Keplerian fit returns the NSS orbit shape (correlation of the Thiele--Innes
+constants above 0.9) and a period within 10\,\% of the NSS one. The resulting mass ratios, $q = 0.84$ (median; 0.60--1.03
+for 80\,\% of the pairs), are those expected for main-sequence pairs with the observed flux ratios; they still use the
+light fraction $\beta$ rather than the centroid response of the blend (Sect.~\ref{sec:disc_photo}), which would lower
+them somewhat. With the NSS period and parallax, the relative semi-major axis from the images gives a total dynamical
+mass, from \gaia{} data alone and without the period degeneracy of short arcs: for 244 pairs the median is
+1.35\,M$_\odot$, 1.13 times (0.97--1.45 for half of them) a rough main-sequence expectation from $M_G$ and $q$.
+\todo{figure: $q$ against $f$ and $M_\mathrm{dyn}$ against the main-sequence mass; $\beta_\mathrm{eff}$ correction.}
+
+This also shows where our own search falls short: orbits that close within the window are in the data
+(Sect.~\ref{sec:disc_model}), but a blind search seeded from linear or quadratic tracks does not find them. With an
+NSS orbit as a start, it does.
 
 \subsection{Uncertainties}
 \label{sec:errors}
