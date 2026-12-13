@@ -16,11 +16,14 @@
   detections (site_plots.py); WDS/ORB6/NSS cross-matches in ingest.py.
 - Maybe later: an interactive residual viewer in the browser (toggle single/pair model, sort by time or scan
   angle, hover per window). Much more work than static PNGs.
-- **Full-run failures** (3 of ~95k sources by 2026-12-10): 1944073004734892160 and 1948314851865330176 have 1-D
-  windows despite G < 13 (assert in joint_fit); 1944073004734918400 hits a singular matrix in np.linalg.inv.
-  Check the final failed list after the run; retry by deleting fits/<model>/<sid>.failed.
-
-## Runaway fits (found while building the site, 2026-12-10, 93k fits)
+- **Full-run failures (final, 2026-12-13)**: targets 14 of 353 837, control 8 of 72 872 so far (both models fail).
+  1-D windows despite G < 13 (assert in joint_fit), 15: targets 1944073004734892160, 1948314851865330176,
+  2946199994282611200, 2963996552049322496, 3692180425693195776, 4976628088198255744, 4977328236589241856,
+  5434554786883227008, 5507243706750645888, 5508320403509792256; control 1831175494401029760, 1901878764976334080,
+  2063229416304378624, 2966320885269443456, 3371298024535018496, 4913415652884478848, 4930318238982171008.
+  Singular matrix (np.linalg.inv), 3: 1944073004734918400, 2034702312284213376; control 4718779279903509760.
+  Non-finite residuals at the initial point, 2: 5350358584502438528, 2944434075525436544.
+  Retry by deleting fits/<model>/<sid>.failed after fixing.
 - 894 fits classed `suspect` by ad-hoc cuts in ingest.py: rho > 600 mas (68), |mu_rel| > 100 mas/yr (885; 20 of them
   passed the detection rule), chi2_single NaN (88, mostly the rho > 600 ones). Two "detections" at rho = 6e5 and
   1.8e9 mas (450211567322380032, 1862790405060141184). Understand why LM runs away (f -> 0 with a free position?
