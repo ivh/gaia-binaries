@@ -770,8 +770,15 @@ binary orbits (SB9; \citealt{Pourbaix2004}) or in the Multiple Star Catalog \cit
 candidate, at 33\mas{} and just above its threshold, is tentative; the remaining six are not detected. The pair model
 removes the symmetric core--flank pattern that a single star leaves in the residuals (Fig.~\ref{fig:pilot}). For the
 three pairs with an acceleration term, $\rho$ at the mean epoch depends on the motion model by up to 36\mas; the
-Keplerian fits below describe them better. \todo{compare $\rho$ and PA of the WDS controls with their latest WDS/INT4
-measures or orbits.}
+Keplerian fits below describe them better.
+
+Four of the WDS controls have orbits in ORB6, which we tested by placing the companion on the published track at every
+transit epoch. For RST~2094 ($P = 245$\,yr) the published track fits the images nearly as well as our fit, and the
+positions agree to 3.5\mas. For PAT~8 ($P = 20$\,yr) and BAG~7 ($P = 2.8$\,yr) the published orbits fit better than
+our models: PAT~8 passes periastron within the \gaia{} window, and BAG~7 completes two revolutions in it, which no
+linear or quadratic motion can follow (Sect.~\ref{sec:disc_model}). For TOK~594Aa,Ab ($P = 3.8$\,yr, grade 3) the
+published orbit fits clearly worse than our model, an open case like HU~1320. The other four controls have no orbits,
+and the public WDS gives their last measures only to 0.1\arcsec.
 
 \begin{table}
   \caption{The five strong new pairs of the pilot (model chosen as in Sect.~\ref{sec:tref}: q = with acceleration,
@@ -972,121 +979,95 @@ Eq.~(\ref{eq:mmin}) into a total mass.
 \section{Discussion}
 \label{sec:discussion}
 
-We discuss the main caveats of the method and of the pilot results, the tests we ran to address them, and
-what remains open.
+We discuss the main caveats of the method and of the results, the tests we ran to address them, and what remains open.
 
 \subsection{How accurate is the calibration?}
 \label{sec:disc_calib}
 
-Plain rather than robust statistics are needed here, because median-based ones hid the failures of a first
-calibration run (Appendix~\ref{app:calib1}). Over all 14 pairs the mean $\Delta\rho/\rho$ is $-2.0$\,\% with
-5.1\,\% rms, and without HU~1320 it is $-0.8$\,\% with 2.9\,\% rms. A residual tendency to small $\rho$ at
-intermediate $f$ remains possible (A~730: $-8$\,\% at $f = 0.55$) and would be the signature of an LSF
-template slightly too broad for the target; a 14-pair sample cannot establish it.
+Two independent calibrations agree. Against 13 ORB6 orbits the separations come out $0.8$\,\% too small with 2.9\,\% rms,
+against 67 \gdr{} resolved pairs $0.5$\,\% too small with a robust scatter of 1\,\%. We quote plain rather than robust
+statistics for ORB6, because median-based ones hid the failures of a first calibration run (Appendix~\ref{app:calib1}).
+Both samples show the same weakness: faint companions come out too close, by a few per cent at $\Delta G \ge 2$. The
+likely cause is an LSF template slightly too broad for the target, which the fit compensates by moving a faint
+companion inwards.
 
-The model choice is blind, but its threshold (0.5 per window) sits only just above the largest null gain (0.49), and two calibration pairs
-lie within 0.01 of it. A~2700 helped to shape the method (it exposed the reference-epoch problem of
-Sect.~\ref{sec:tref}), and its field supplied half of the template library, so it is not an independent
-test. Excluding it changes the statistics by less than 0.5\,\% in $\rho$ and 0.1\degr{} in PA
-(Sect.~\ref{sec:calib}). The other 13 targets lie in fields without templates, so
-the result does test the transfer of the pooled LSF library between fields.
+The ORB6 pairs lie mostly in fields without templates, the \gdr{} pairs all over the sky, so both test the transfer
+of the template libraries between fields. A~2700 helped to shape the method and its field supplied half of the bright
+library; leaving it out changes nothing that matters. The model choice is blind, and its threshold is supported by the
+in-sample nulls, of which only 0.2--0.6\,\% exceed it (Sect.~\ref{sec:tref}).
 
 \subsection{What the injections test}
 \label{sec:disc_inject}
 
-The blind injection grid (Sect.~\ref{sec:inject}) measures completeness, accuracy and false alarms of the full
-search for template-like hosts. The search is complete above 60\mas{} down to $f = 0.1$ and above 40\mas{} for
-$f \ge 0.3$, finds companions with $f = 0.03$--0.05 only from 90--180\mas{} on, and the floor lies near 25\mas{}
-(Table~\ref{tab:inject}, Fig.~\ref{fig:inject}). All five strong pilot pairs lie in the complete regime
-of the injections, and the tentative detection at 33\mas{} lies near the floor. The grid has three limitations. Its hosts have colours and gates close to the templates, so
-LSF mismatch is milder than for the bright, often redder targets. It contains no orbital curvature. And six
-hosts per cell give only coarse fractions.
+The injections measure completeness and accuracy for hosts like the templates. At $G < 11$ the search is complete from
+60\mas{} for $f \ge 0.3$ and from 130\mas{} for $f = 0.1$; at $G = 11$--13, where the thresholds are lower, faint
+companions down to $f = 0.05$ are found from 90\mas{} on (Sects.~\ref{sec:inject} and \ref{sec:faint}). The pilot pairs
+lie where the grids find all or most injections, the tentative detection at 33\mas{} near the floor. The grids have
+three limitations. Their hosts resemble the templates in colour and gate, so the LSF mismatch is milder than for the
+bright, often redder targets. They contain no orbital curvature. And the bright grid has only six hosts per cell; the
+faint-companion grid with 120 hosts all over the sky is the better guide.
 
 \subsection{Time-dependent LSF errors and the scanning law}
 \label{sec:disc_scanlaw}
 
-For a given field the scanning law ties scan angle to the time of year. A residual time-dependent LSF error
-could therefore appear as a scan-angle-dependent profile change with a preferred position angle, which is
-exactly the signature of a pair. Our time correction has only four bins and is global across CCDs. The false
-pair solutions of the null stars do not cluster in position angle (mean resultant length of $2\,\mathrm{PA}$
-$R = 0.15$, Rayleigh $p \approx 0.59$, for the linear and $R = 0.22$, $p \approx 0.31$, for the quadratic fits),
-but this is a weak test, with 24 stars in 24 different fields.
+For a given field the scanning law ties scan angle to the time of year. A time-dependent LSF error could therefore
+show up as a profile change that depends on scan angle, with a preferred position angle: exactly the signature of a
+pair. We tested the templates for two such effects.
 
-We therefore tested the templates directly, prompted by the question whether charge-transfer inefficiency
-(CTI) in the TDI readout distorts the profiles. For each of the 69\,212 windows of the 118 templates we fitted
-the LSF and measured an asymmetry $A$ (mean residual at $+60$ to $+300$\mas{} minus that at $-60$ to $-300$\mas)
-and a width $W$ (mean residual within 60\mas{} of the centre minus that at 100--300\mas), and took the time
-since the last charge injection on that CCD from the epoch astrometry. CTI is detected: $A$ depends on that
-time at 14$\sigma$ and changes sign between transits shortly after an injection ($-0.36\times10^{-3}$ of the
-window flux) and long after one ($+0.46\times10^{-3}$), as expected for traps that the injection fills. The
-effect is ten times smaller than the LSF residual floor, and an asymmetry fixed in the CCD frame cannot imitate a
-pair, whose signature is a broadening that varies with scan angle.
+Charge-transfer inefficiency is detected: the asymmetry of the profiles depends on the time since the last charge
+injection, at 14$\sigma$. But the effect is ten times smaller than the LSF residuals, and an asymmetry fixed in the CCD
+frame cannot imitate a pair.
 
-The width, however, does vary with scan angle. For 70 of the 118 templates the second harmonic of $W(\theta)$
-exceeds a permutation null at $p < 0.01$, and its phase is common to the stars of a field (mean resultant length
-0.64--0.98, Rayleigh $p < 10^{-5}$ in both fields, at $G < 11$ as well as at $G = 11$--13). It does not depend on
-the injection timing. Averaged over the field and over a visit, $W$ changes by up to $\pm 3\times10^{-3}$ from one
-visit to the next, most strongly in 2014--2016 ($-8\times10^{-3}$ in the first visit of the A~2700 field). This is a
-change of the image width with time, presumably from focus and contamination changes, that our four time bins
-do not follow and that the scanning law turns into a dependence on scan angle. In amplitude it corresponds to a
-pair with a projected separation of 20--30\mas{} at a position angle common to the field. It is the probable
-origin of the detection floor near 25\mas{} and of the fitted separations of the nulls ($\rho \le 23$\mas), and
-it implies that false pairs near the floor would be correlated within a field. Above $\sim$40\mas{} it is
-negligible (Sects.~\ref{sec:disc_nulls} and \ref{sec:inject}). Per-CCD time corrections (Sect.~\ref{sec:lsf}) did not help, presumably because they are still binned in years.
+The width of the profile does matter. For most templates it varies with scan angle, with a phase common to the stars
+of a field and independent of the charge injections. Averaged over a field and a visit, the width changes by up to
+0.3\,\% of the window flux from one visit to the next, most strongly in 2014--2016, presumably through changes of focus
+and contamination that our four time bins cannot follow. The scanning law turns this into a dependence on scan angle
+that looks like a pair at 20--30\mas{} with a position angle common to the field. This is the probable origin of the
+detection floor near 25\mas{}, and the reason why detections below 40\mas{} are classed as near floor. Above
+$\sim$40\mas{} it is negligible.
 
-Because single stars observed in the same visit share the change, it can be calibrated with field stars. We
-tested this with the injection hosts, which lie in the template fields: to each window we added the mean residual
-profile of the other templates of the same field, visit and field of view. For the bright hosts the uninjected
-fits become cleaner ($\Delta\chi^2/N_\mathrm{win} \le 0.39$ instead of 0.86, fitted $\rho \le 17$\mas{} instead of
-89\mas), and the median $|\Delta\rho|$ of companions at 25\mas{} drops from 2.4 to 0.6\mas; at $G = 11$--13 the
-accuracy at 40--60\mas{} improves from about 1.2 to 0.7\mas. The detection floor itself does not move (25\mas:
-10 instead of 9 of 18 bright and 2 of 24 faint injections found). Since the correction needs co-temporal field
-stars for every target and adds another empirical layer to the model, we do not use it in the standard fit, but
-as a check for candidates close to the floor, which should survive it.
+Since stars observed in the same visit share the change, it can be calibrated with field stars. Adding the mean
+residual of the other templates of the same field and visit to each window cleaned the fits of the injection hosts and
+improved the accuracy at 25--60\mas{}, but did not move the floor. Because it needs simultaneous field stars for every
+target and adds another empirical layer, we use it only as a check: candidates near the floor should survive it.
 
 \subsection{Uncertainties and noise model}
 \label{sec:disc_errors}
 
-The formal errors are about ten times smaller than the deviations from the reference orbits. A bootstrap over
-transits gains a factor of about five but still underestimates the deviations by a factor of about two
-(Sect.~\ref{sec:errors}). This is the expected behaviour of errors dominated by the shared LSF model rather
-than by noise. A floor of 1.9\mas{} per coordinate, estimated from the calibration, closes the gap. It is
-derived from only 13 pairs and includes the reference-orbit errors, so it should be revisited with a larger
-calibration sample and with injections whose companions are drawn from an LSF library independent of the
-fitting one. The noise model's systematic terms are calibrated on template residuals, so the targets come out
-at $\chi^2/\mathrm{dof} = 0.2$--0.8. Absolute $\Delta\chi^2$ values therefore have no probabilistic meaning;
-only thresholds calibrated on suitable nulls (Sect.~\ref{sec:disc_nulls}) do. The model has no background
-term beyond a constant $\sigma_0$; at $G = 11$--13 the small remaining bias of faint companions
-(Sect.~\ref{sec:faint}) shows that this is adequate. The sample values are in electrons (Sect.~\ref{sec:signal}), so the photon-noise term is on the
-right scale.
+The formal errors are about ten times too small, and a bootstrap over transits still underestimates the deviations from
+the reference orbits by a factor of two (Sect.~\ref{sec:errors}). That is what errors dominated by a shared LSF model
+rather than by noise look like. The floor of 1.9\mas{} per coordinate that closes the gap rests on 13 pairs and includes
+the orbit errors; the \gdr{} resolved pairs, with a median offset of 1.7\mas, suggest that it is about right. Because
+the systematic terms of the noise model are calibrated on template residuals, the targets come out at
+$\chi^2/\mathrm{dof} = 0.2$--0.8, and absolute $\Delta\chi^2$ values have no probabilistic meaning; only thresholds
+calibrated on nulls do (Sect.~\ref{sec:disc_nulls}).
 
 \subsection{Real windows versus simulations}
 \label{sec:disc_sim}
 
-\citet{Shahaf2026} forecast from simulations a precision of $\sim$0.1\mas{} in separation and a contrast of
-$\sim$5\,mag ($f \approx 0.01$) at 50--150\mas, for one-dimensional windows of $G = 14$--18 stars (the precision for
-$G = 16$), an exactly known LSF and white noise. On real windows, with an LSF we have to calibrate ourselves, we reach 2.4\mas{} against
-ORB6 and an error floor of 1.9\mas{} per coordinate (Sect.~\ref{sec:errors}). We are complete only for
-$f \ge 0.1$ from 60\mas, and find $f = 0.03$ only at 180\mas{} (Sect.~\ref{sec:inject}), although our targets are brighter.
-The gap of more than an order of magnitude is the cost of an LSF known to a few $10^{-3}$ of the flux rather
-than exactly. It also comes from errors that are correlated between windows: the visit-to-visit width changes of
-Sect.~\ref{sec:disc_scanlaw}, which the scanning law turns into a spurious pair at 20--30\mas, and the gate and
-colour dependence of the LSF (Sect.~\ref{sec:lsf}). Their simulations point to the same weak spot as our
-data. An LSF that is too narrow in colour by 0.01\,$\mu$m$^{-1}$ produces false companions, and a colour error of
-0.007\,$\mu$m$^{-1}$ biases positions at $G = 14$ by 21--26\mas. Our colour term mainly removes such spurious
-signals in red targets (Sect.~\ref{sec:lsf}). Their forecast is therefore the limit for a perfect LSF; how closely the calibrated models of DR5
-will approach it remains to be seen. The two methods are complementary. Theirs handles several
-sources per window and the one-dimensional windows of fainter stars. Ours is calibrated on known orbits and uses
-the two-dimensional windows of stars with $G < 13$.
+\citet{Shahaf2026} forecast from simulations a precision of $\sim$0.1\mas{} in separation and a contrast of $\sim$5\,mag
+at 50--150\mas{}, for one-dimensional windows of fainter stars, an exactly known LSF and white noise. On real windows,
+with an LSF we calibrated ourselves, we reach about 2\mas{} and a contrast of 2.5--3.3\,mag (complete for $f \ge 0.1$
+from 90--130\mas, $f = 0.05$ from 90\mas{} at $G > 11$), although our stars are brighter. The difference of more than an
+order of magnitude is the price of an LSF known to a few $10^{-3}$ of the flux rather than exactly, and of LSF errors
+that are correlated between windows, such as the visit-to-visit width changes above and the dependence on gate and
+colour. Their simulations point to the same weak spot: a colour error of the LSF of 0.007\,$\mu$m$^{-1}$ biases positions
+by more than 20\mas{} at $G = 14$. Their forecast is thus the limit for a perfect LSF; how closely the calibrated LSF of
+DR5 will approach it remains to be seen. The two methods are complementary: theirs handles several sources per window
+and the one-dimensional windows of fainter stars, ours is calibrated on real pairs and uses the two-dimensional windows
+of stars brighter than $G = 13$.
 
 \subsection{Model limitations: fast orbital motion}
 \label{sec:disc_model}
 
-A position-plus-acceleration model cannot follow a periastron passage within the \gaia{} window. This was
-the reason for the failures of HU~445AB and PAT~8. The Keplerian model of Sect.~\ref{sec:kepler} resolves
-both: it recovers the periastron time of HU~445AB and finds periastron of PAT~8 at 2017.2. It does not solve
-the deeper problem that a short arc leaves $P$, $e$ and $a$ degenerate. Combined with the photocentre, this
-degeneracy propagates into the mass ratio and the total mass (Sect.~\ref{sec:disc_photo}).
+A position-plus-acceleration model cannot follow a periastron passage within the \gaia{} window, which is why HU~445AB
+and PAT~8 failed at first. The Keplerian model of Sect.~\ref{sec:kepler} resolves both. Orbits much shorter than the window are a different matter. For the WDS control BAG~7 ($P = 2.8$\,yr)
+the published orbit fits the images almost as well as a single star fits a single star ($\chi^2$ of 3844 against 63\,209
+for our best fit), so the data contain such orbits, but our search cannot find them: its Keplerian starting points come
+from the linear or quadratic track, which says nothing about an orbit that closes twice within the window. A search over
+short periods, seeded on the images themselves, would recover them. It does not solve the
+deeper problem that a short arc leaves $P$, $e$ and $a$ degenerate, which propagates into the mass ratio and the total
+mass (Sect.~\ref{sec:disc_photo}).
 
 \subsection{Implications for binary statistics}
 \label{sec:disc_stats}
