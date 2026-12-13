@@ -1100,15 +1100,32 @@ A-type and early-F stars, seen to 1--2\,kpc, to several hundred au. This range c
 log-normal separation distribution of solar-type binaries ($\log P \approx 5$, i.e.\ a few tens of au;
 \citealt{DuquennoyMayor1991,Raghavan2010}). It also bridges the two \gdr{} binary products: the NSS photocentre
 solutions \citep{Arenou2026} below and the resolved pairs \citep{Dsilva2026} above. A homogeneous sample there
-lets the three products be joined into a single separation distribution, whose shape across the gap has so far
-been interpolated between techniques with different selection functions \citep{MoeDiStefano2017}. Unlike speckle
-and AO samples, which are assembled from targeted programmes \citep{DucheneKraus2013}, the selection function can be
-computed from injections into the real windows of the targets. Our completeness depends on $\rho$, $f$, $G$ and the
-number of transits, and also on the distribution of scan angles, hence on ecliptic latitude and on the PA of the
-pair: near the ecliptic, where the scans cover a narrow range of directions, a pair oriented across the dominant scan
-direction has small projected separations in most transits. Our injections come from two fields; a selection function
-for the full run needs injections spread over the sky. \todo{injections into targets across the sky, binned in ecliptic latitude, for the selection
-function; twins against RUWE from the 1\,\% control.}
+lets the three products be joined into a single separation distribution, whose shape across the gap has so far been
+interpolated between techniques with different selection functions \citep{MoeDiStefano2017}.
+
+\paragraph{Homogeneity and its limits.} This is the main strength of the catalogue: one instrument, one epoch range,
+one method and one detection rule for $3.5\times10^5$ stars over the whole sky, with completeness and false alarms
+measured on real windows rather than assumed. Speckle and AO samples, in contrast, are assembled from targeted
+programmes with different limits \citep{DucheneKraus2013}. But the sample is homogeneous in method, not unbiased in
+selection, and four things limit what it says about binary statistics.
+\begin{itemize}
+\item \emph{The selection on RUWE.} The targets were chosen for astrometric wobble. Near-equal pairs barely wobble,
+  because their photocentre stays near the barycentre, so twins are under-represented among the targets in a way that
+  depends on $q$, $f$ and the period. The control sample, which is fitted without any selection, measures this
+  \todo{numbers from control\_stats.py}.
+\item \emph{The selection on the image.} The cut on $A_\mathrm{h}$ is relative to single stars at the same latitude and
+  magnitude and thus similar everywhere, but its completeness for pairs also comes only from the control sample. The
+  cut on \texttt{ipd\_frac\_multi\_peak} removes pairs that the IPD already resolves, i.e.\ bright companions at the wide
+  end; there the separation distribution must be joined with the \gdr{} resolved pairs rather than read from our catalogue.
+\item \emph{The magnitude limit.} The sample is limited at $G = 13$, not in volume, so the range of projected separations
+  differs between dwarfs and giants and with distance, and so does the flux-ratio limit in terms of mass ratio.
+\item \emph{Completeness and contamination.} Completeness depends on $\rho$, $f$, $G$ (through the thresholds), the number
+  of transits and the scan geometry. The faint-companion grid shows no dependence on ecliptic latitude, but the bright
+  grid has only six hosts per cell. False alarms are below 3\,\% (Sect.~\ref{sec:disc_nulls}), but unresolved third
+  stars, which inflate the flux ratio, are not identified.
+\end{itemize}
+None of these is a problem for the relative astrometry of individual pairs; all of them matter for distributions,
+which therefore have to be corrected with the control sample and the injections, not read off the catalogue.
 
 \paragraph{Mass ratios and twins.} The method measures the $G$-band flux ratio directly. For solar-type dwarf
 primaries, $f = 0.1$, 0.3 and 0.6 correspond roughly to $q \approx 0.6$, 0.77 and 0.89 ($q \approx f^{1/4.5}$), so the
