@@ -1,6 +1,6 @@
 """Decision tree of the catalogue classes, flags and warnings (rules of scripts/ingest.py), with counts.
 
-    uv run scripts/classes_tree.py data/catalogue/fullrun.parquet paper/figs/classes_tree   (writes .pdf and .png)
+    uv run scripts/classes_tree.py data/catalogue/fullrun.parquet paper/figs/classes_tree   (writes .pdf for the paper and .svg for the site)
 """
 import sys
 
@@ -97,6 +97,6 @@ box(77, 17, 30, 14.5, f"warnings (class unchanged):\n\n"
 ax.text(2, 4.5, "Classes: blue boxes. Counts from the catalogue of " + str(pd.Timestamp.now().date()) +
         "; suspect fits do not count as detections.", fontsize=6.3, color="#555")
 fig.tight_layout()
-for ext in ("pdf", "png"):
+for ext in ("pdf", "svg"):
     fig.savefig(f"{sys.argv[2]}.{ext}", dpi=170)
 print(n)
