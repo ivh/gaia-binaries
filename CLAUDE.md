@@ -111,6 +111,8 @@ Paper style: write like an experienced author who homes in on the important poin
 cramming everything in. Lead each paragraph with its point, short sentences, only the numbers a reader needs to judge
 a claim (quote a result once, table or text), detail into tables, captions or Appendix A; superseded numbers and the
 reasons for changes go to Appendix A (development history), the main text has the current method only.
+Figures: draw at printed size (A&A text width 17 cm = 6.69 in, column 8.8 cm = 3.46 in; scripts use TW/CW) with 7-8 pt
+fonts, so lettering matches the text (A&A guideline; WCAG-style contrast, colour-blind-safe maps such as RdBu, blue/orange).
 Before claiming an idea is new, search arXiv for community DR4 papers since 2026-12-02.
 Bibliography (`paper/gaia_pairs.bib`): add new papers only as the ADS BibTeX export
 (`https://api.adsabs.harvard.edu/v1/export/bibtex/<bibcode>`, token in Keychain `ads-api-token`), not
