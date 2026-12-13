@@ -1,0 +1,1857 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (part 1 of 2)
+=========================================================================
+
+Session of 2026-12-04 to 2026-12-06 (Fri-Sun), Thomas Marquart with Claude
+Code (Opus 5.5), in ~/gaia. Edited from the raw Claude Code export (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands (/export, /rename) and loop wake-ups are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+- Part 2 (session2_edited.txt) continues with PROMPT 21.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> let's have some fun with the fresh Gaia DR4. pls read
+> https://www.cosmos.esa.int/web/gaia/data-release-4 and make a CLAUDE.md with
+> the relevant basics on how to get and use data. write some first example
+> script to get data.
+>  also add the handful of most important papers liked there to myzenodo, and
+> read them.
+> The overall goal is to find some low-hanging fruit that has not been plucked
+> yet. After you know what data there is now, spend some time to come up with 3
+> ideas on what to pursue, check if they have been done, and if not present to
+> me to discuss.
+
+[In between, condensed]
+  - A web-fetch agent read the DR4 overview, content table, papers list, known
+    issues and pre-release pages: 66 months of data, ~2.8 G sources, ~400 TB
+    (mostly epoch data); catalogue tables via TAP, epoch data via DataLink; a
+    long known-issues list (e.g. has_epoch_rv wrong for many sources, OBMT
+    time stamps in ap_*_epoch, ~3 M NSS sources without parallax/pm).
+  - Checked live access: ESA TAP works (schema gaiadr4, Gaia BH3 present),
+    DataLink epoch astrometry works but resets connections (77 transits for
+    BH3), astroquery 0.4.12 knows the DR4 retrieval types.
+  - Wrote scripts/fetch_example.py (TAP row + NSS orbit + epoch astrometry +
+    epoch photometry for one source, default BH3). Fixes on the way: retries
+    for DataLink, per-CCD scan angles and used_by_agis_al, dropped the AGIS
+    excess noise from the weights (it absorbed the orbit: chi2/dof 1.01 ->
+    ~6650), photometry times are days, not ns. BH3 shows +-13 mas AL residuals
+    against a single-star model.
+  - Papers: arXiv rate-limited, no ADS token at the time, aanda.org refuses
+    scripts (403). DOIs from Crossref, arXiv IDs found by the reading agents
+    -> 10 DR4 papers in Zotero "Astronomy/Gaia DR4", 9 with PDFs (Lindegren's
+    parallax-bias recipe has no preprint).
+  - Five reading agents summarised: Content & Properties (2612.06191), epoch
+    RVS (Blomme+), APs (Creevey+), transiting planets (Binnenfeld+), general
+    variability (Gavras+), dormant BHs, brown-dwarf desert, Sahlmann exoplanet
+    pipeline, astrometric solution (Hernandez+): what was done, explicit gaps,
+    candidate projects. Wrote CLAUDE.md.
+  - Scanned the first two days of community DR4 papers (crowded: compact
+    companions, joint astrometry+RV tools, streams, GW background).
+  - Idea triage with arXiv checks: SB2 dynamical masses largely covered (MLR
+    paper, Bashi+); transit RV fits done by the transit paper; joint
+    RV+astrometry crowded; Ca IRT has Wang+ (3 Dec); emission-line/Be epoch
+    RVS spectra open, and confirmed to be served (29 epochs for
+    429302051629352960).
+  - (A later /loop wake-up only repeated the ranking; dropped.)
+
+--- Claude (done Friday 1:31 PM) ---
+I've set up the project and the example script, put 10 DR4 papers in Zotero
+and had them read, and narrowed things to three ideas. All three passed an
+arXiv novelty check as of today. One assumption: I took "myzenodo" to mean
+your Zotero library.
+
+Setup
+
+- CLAUDE.md: what DR4 contains, how to access it (anonymous TAP queries on
+  schema gaiadr4; epoch data only through the separate DataLink download
+  service, with all retrieval-type names), data formats and gotchas I hit
+  while testing.
+- scripts/fetch_example.py [source_id]: fetches the catalogue row, the
+  binary-orbit (NSS) solution, epoch astrometry and epoch photometry for one
+  star, then does a single-star 5-parameter fit to the along-scan (AL)
+  positions.
+  - The default star is Gaia BH3. Residuals are ±13 mas (χ²/dof ≈ 6650), as
+    expected for its 27 mas orbit.
+  - Run it with uv run scripts/fetch_example.py.
+- The DataLink download service keeps resetting connections (release week), so
+  the script retries. Downloading epoch RVS spectra needed 4–5 attempts.
+
+Literature
+
+- Zotero: collection Astronomy/Gaia DR4, 10 papers. Nine have arXiv PDFs.
+  - Lindegren's parallax-bias recipe has no preprint; use "Find Full Text".
+  - The Content & Properties paper came in with author "Collaboration"; fix it
+    to "Gaia Collaboration" by hand.
+- Reading: I read the 9 papers with PDFs in full, plus Frémat (emission-line
+  stars) and Distefano (magnetic activity).
+- Already done, so I dropped these:
+  - Phase-locked RV vetting of the transit candidates: Binnenfeld+ did it.
+  - OB-star multiplicity: the DPAC massive-star paper.
+  - Dynamical masses for spectroscopically double-lined (SB2) binaries that
+    also have an astrometric orbit: the mass-luminosity paper, about 200
+    systems.
+  - K1 for 500k astrometric binaries: Bashi+.
+- Crowded within two days of release:
+  - Dark/compact companions: El-Badry, Wen ×2, Marín Pina, Kaczmarek.
+  - Joint RV + epoch-astrometry fits of known planets: CLS-Gaia, Thompson's
+    G23H sample, harv, kima, Kanodia.
+
+Three ideas
+
+1. Emission-line and Be-star variability from the epoch RVS spectra. This has
+the lowest competition.
+- Frémat+ only flag and classify these stars. They nulled all RVs (bit 3) and
+  close by saying the epoch spectra "additionally provide information on the
+  variability". Nobody has done that analysis.
+- I checked that the epoch spectra are still served. For 429302051629352960
+  there are 29 epochs with double-peaked Paschen + Ca II lines and visible V/R
+  and EW changes (plot: data/els_429302051629352960.png).
+
+| Sample (all_source_rvs)       | N     |
+|-------------------------------|-------|
+| fraction_emission_lines > 0.1 | 5,451 |
+| same, G_RVS < 12              | 5,414 |
+| > 0.4, G_RVS < 12             | 2,571 |
+
+- Science: disc build-up and loss over 5.5 yr, V/R cycles, and links to the
+  G-band outbursts in epoch photometry. Hα from epoch BP/RP spectra could be
+  added; DPAC zeroed that measurement in ap_xp_epoch.
+- Risk: carbon stars and Miras contaminate the classifier. The pipeline
+  continuum is biased low for bright stars, so I'd redo the normalisation.
+
+2. Epoch-resolved Ca II IRT chromospheric activity.
+- Published activity indices so far come only from mean spectra (DPAC ESP-CS,
+  about 20 M stars).
+- Distefano+ list 3.1 M photometric activity-cycle candidates
+  (vari_rotation_modulation.cycle_period) and 52,840 RV periods, but use no
+  line diagnostics.
+- Project: a per-epoch IRT core index for FGK/M dwarfs with G_RVS ≲ 10, as a
+  spectroscopic test of the photometric cycles, plus a relation between IRT
+  index and RV jitter (relevant to PLATO and ANDES targets).
+- Risk: medium. Wang et al. (A&A, 3 Dec) built a mean-spectrum IRT method "for
+  DR4" and will likely extend it.
+
+3. Double-lined (K2) extraction along the astrometric orbits, giving dynamical
+masses.
+- nss_two_body_orbit has 3.41 M astrometric Orbital solutions, but only 6,699
+  SB2 and 1,156 AstroSpectroSB2 solutions.
+- The DPAC double-lined search ran only for G_RVS < 11 with at least 10
+  double-lined epochs and 28 templates.
+- Project: with P, e, ω and T0 fixed from astrometry, fit a two-template model
+  to the epoch spectra (2-D CCF integrated along the orbit). Free parameters
+  are K1, K2, γ and the flux ratio. That gives M1, M2 and an orbital parallax
+  for systems with luminous companions. This sits closest to your CCF/RV
+  expertise.
+- Risk: medium–high. Bashi+ already integrate CCFs along the astrometric orbit
+  for K1 and mention twin binaries as a next step.
+
+My ranking: 1 > 3 > 2. Idea 1 has the clearest gap and an explicit invitation
+in the paper, and I've shown the data works. Idea 3 has the most science per
+system but carries scoop risk.
+
+For idea 3 I couldn't get the count of astrometric orbits brighter than G_RVS
+12; the query timed out and needs to be rerun as an async job.
+
+Which one do you want to pursue? I'd start with a 50-star pilot fetch for
+whichever you pick.
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> hmm, these sound like "low-hanging" only in the sense that s/o else mentioned
+> them already, and it will prob be done soon anyway. let's try find sth new
+> together. walk me through the main content/columns of the DR4 and how the
+> initial bunch of papers make use of it. for each of them, also try to
+> imagaine sth that they might have missed.
+
+[In between, condensed]
+  - Pulled the /tables metadata for all 120 gaiadr4 tables and the Content
+    paper's sections on the exotic products (on-board detections, BAM, epoch
+    images, diffuse light, solar system).
+  - Feasibility query for one idea: no NSS solution type combines an eclipsing
+    and an astrometric orbit. 6,478 sources have both; 6,447 have very
+    different periods (eclipsing ~0.87 d, astrometric ~1000 d), i.e.
+    hierarchical triples. Checked DR3 for precedent (partly taken, see reply).
+
+--- Claude (done Friday 5:30 PM) ---
+I went through the actual table schemas (/tables metadata for all 120 gaiadr4
+tables), the Content & Properties paper, and the eight papers we read. Below,
+for each data family: what is in it, how the first papers used it, and what
+they may have missed.
+
+The "missed" items are my own ideas. Only one has been novelty-checked so far,
+the triples in §5, and that one turned out to be partly taken.
+
+---
+
+1. Core catalogue: gaia_source (2.0 B rows) and all_source_astrometry /
+all_source_photometry (2.79 B)
+
+Contents. 123 columns in gaia_source. Beyond the usual astrometry and
+photometry, the DR4-specific ones are:
+- astrometry_origin: astrometry may come from AGIS, an NSS orbit, the
+  source-environment pipeline (SEAPipe) or crowded-field processing.
+- pseudocolour: colour derived from astrometric chromaticity, for 6-parameter
+  solutions.
+- tentative_parallax_bias; median about −46 µas.
+- unreliable_astrometry (24 % of 6p solutions).
+- astrometric_gof_al, which should replace ruwe.
+- The ipd_gof_harmonic_amplitude/phase image-shape diagnostics.
+
+gaia_source is now a curated "best value" table; the all_source_* tables hold
+everything, including spurious sources.
+
+How it was used.
+- Hernández+ describe the solution itself.
+- PV papers: the LMC's 3-D geometry, global quasar proper-motion patterns,
+  clusters, the bottom of the main sequence (gbms), and the nearest stars
+  within 10 pc (nearest_stars_dynamics).
+
+Possibly missed.
+- Astrometric radial velocities. nearest_stars_dynamics.rv_astrom gives RVs
+  from perspective acceleration, but only within 10 pc. The moving-cluster
+  method (Hyades, Praesepe, UMa group) gives RVs that are free of every
+  spectroscopic effect. Spectroscopic RV minus astrometric RV then equals
+  gravitational redshift plus convective blueshift, as a function of T_eff and
+  log g.
+  - That is a line-shift physics question, close to your RV-instrument
+    expertise.
+  - Earlier versions used Hipparcos and DR2 (Dravins, Leão). DR4 parallaxes
+    and proper motions are 2–3× better.
+- pseudocolour vs bp_rp mismatch. For an unresolved pair with very different
+  component colours, the chromatic photocentre should give a pseudocolour
+  inconsistent with the photometric colour. This could be a cheap,
+  catalogue-level detector of composite-colour binaries (WD+M, hot
+  subdwarf+K). I haven't tested whether the signal is above the calibration
+  noise.
+
+2. Epoch astrometry (1.3×10¹¹ CCD rows, DataLink)
+
+Contents.
+- Per transit: 10-element per-CCD arrays (SM, AF1–AF9) of centroid_pos_al,
+  obs_time_tcb (ns), scan_pos_angle, colour_factor_al, used_by_agis_al,
+  multipeak and blended.
+- One parallax_factor_al/ac per transit.
+- The across-scan coordinate is computed, not measured. Don't use the SM CCD.
+
+How it was used.
+- NSS (3.4 M astrometric orbits).
+- The exoplanet pipeline (Sahlmann; volume to 200 pc).
+- BHs, with bootstrap refits and Cyg X-1 folded at its known period.
+- The BD desert.
+- The mass-luminosity relation (resolved-pair orbits).
+- The community within 48 h: LB-1, AS 386, BH27, harv/kima/periapsis tools,
+  and a GW-background search in astrometric residuals.
+
+Possibly missed.
+- Variability-induced motion as a companion finder. If a variable star has an
+  unresolved constant companion, the photocentre moves along the binary axis
+  in step with the flux. Epoch astrometry and epoch photometry share
+  transit_id, so you can regress AL residual against flux per scan angle. That
+  yields separation × flux ratio and the position angle of a hidden
+  companion.
+  - Targets: 4.4 M LPVs, 19 k Cepheids, 2.4 M eclipsing binaries.
+  - DPAC fitted only 200 VIMO solutions. Decin+ did nearby pulsators, but as
+    convective jitter, not companion detection.
+  - Companions to Cepheids matter for the distance scale.
+- Within-transit motion. The 9 AF CCDs span about 40 s. For stars this is
+  noise, but it is a free test of fast photocentre motion.
+
+3. Epoch images (epoch_image, 113 TB), residual images and source environment
+
+Contents.
+- Raw window samples per CCD transit: 2-D windows for G ≲ 13, 1-D
+  line-spread-function profiles for fainter stars. Bias-corrected only.
+- residual_image: PSF-subtracted stacks within about 1.3″ of 7 M isolated
+  stars with G < 13, about 0.1″ resolution in the inner 0.5″.
+- gaia_source_environment: 109 M neighbours around 99 M sources.
+- Crowded-field products for 9 fields.
+
+How it was used.
+- Harrison+ (diffuse-light imaging, source environment), Ducourant+ (galaxy
+  and QSO-host profiles), Mints+ (crowded fields).
+- The BD paper used residual images to vet candidates.
+- Hernández+: epoch images for pairs below about 0.5″ "could entail very
+  substantial efforts". No one tried.
+- The calibrated LSF/PSF models are not released; they come with DR5.
+
+Possibly missed. This is my favourite for you.
+- Super-resolving 20–120 mas binaries from 1-D profiles seen at ~30 scan
+  angles. Each transit gives a 1-D projection of the binary along a different
+  direction, so the profiles taken together are a tomography problem.
+  - Fitting a two-component LSF per transit gives projected separation and
+    flux ratio vs scan angle. Over 5.5 yr that is a relative orbit for pairs
+    below the 0.12″ resolution limit, which nobody has.
+  - Combined with the NSS photocentre orbit, it gives the mass ratio, and with
+    the parallax, individual masses.
+  - The missing LSF calibration is the obstacle. You'd build an empirical LSF
+    from single neighbour stars (same CCD, epoch, colour), which is your
+    extraction and slit-function territory (SlitDec).
+  - High effort, therefore low competition.
+- Residual images as a mini coronagraph survey for faint companions to nearby
+  stars, cross-matched with NSS accelerations. Harrison+ concentrated on
+  disks.
+
+4. On-board detections (onboard_detection_af_xp 1.5×10¹¹,
+onboard_detection_rvs 1×10¹⁰)
+
+Contents.
+- Every confirmed on-board detection: positions to about 50 mas, g_mag,
+  g_class, virtual_object_flag.
+- This includes detections never downlinked or never matched to a source.
+- The RVS table is "the only record of the lost and/or unused observations".
+
+How it was used. One illustrative figure in Content & Properties (detections
+outlining NGC 6543), plus a suggestion to use them for diffuse objects.
+Nothing else.
+
+Possibly missed.
+- Orphan detections. These are detections that never repeat at that position
+  and have no catalogue source.
+  - A real source must be seen in both the SM and AF1 CCDs, so most cosmic
+    rays are already rejected.
+  - Matched against ultracool dwarfs and faint M dwarfs below the G = 21
+    limit: a census of their flares, seen only when they brighten above the
+    limit.
+  - Matched against the GRB and FRB timing record: a search for optical
+    counterparts.
+  - Spurious detections around bright stars and planet passages (listed in the
+    event log) are the obvious contaminant.
+- This is also the raw material for the true Gaia selection function; the
+  GaiaUnlimited people will surely use it.
+
+5. Epoch photometry (G/BP/RP per transit: 1.2×10¹¹ rows; G per CCD: another
+1.2×10¹¹)
+
+Contents. Per transit: times in days, fluxes and flags; per-CCD G in a
+separate product. Error renormalisation coefficients are on the known-issues
+page.
+
+How it was used. Practically every variability paper:
+- General variability detection (281 M variables).
+- Classifiers: supervised (Chornay), unsupervised neural network (Huijse),
+  MACCHININOS.
+- Specialised modules: LPVs, RR Lyrae and Cepheids, YSOs, AGN, microlensing
+  (1,360 events, including astrometric microlensing), transits (Binnenfeld),
+  magnetic activity (17 M rotation periods, 3.1 M cycle candidates, 89 k
+  flaring stars), short-timescale variables, compact-companion ellipsoidals.
+
+Possibly missed.
+- Eclipsing binaries × astrometric orbits. I checked this one. 6,478 sources
+  have both an EclipsingBinary solution and an Orbital/AstroSpectroSB1
+  solution. DPAC never combines them; no "EclipsingAstro" solution type
+  exists.
+  - 6,447 have P_astro/P_ecl > 10: median inner (eclipsing) period 0.87 d,
+    median outer (astrometric) period about 1000 d. These are hierarchical
+    triples with a full 3-D outer orbit.
+  - 22 have the same period with i ≈ 74–106°, which makes a nice sanity check.
+  - Negative: Czavalinga+ 2022 (arXiv 2212.02903) did the DR3 version. The
+    Borkovits/Rappaport group will redo it with DR4 plus TESS eclipse timing,
+    so this is not unplucked.
+  - What may be new: the outer orbit predicts the eclipse light-travel-time
+    delay. Gaia's own eclipse times over 5.5 yr could test that prediction
+    without TESS. Mutual inclinations would also follow (eclipses fix the
+    inner i; the astrometry gives the outer orbit's i and Ω).
+- Per-CCD photometry at 4.4 s spacing to catch eclipse ingress/egress of
+  white-dwarf eclipsers inside a single transit. Niche.
+
+6. BP/RP (XP) spectra: mean (1.8 B), epoch (2.1 B sources, 119 TB, not
+flux-calibrated)
+
+How it was used.
+- APs from mean spectra (GSP-Phot on 1 B stars), synthetic photometry,
+  external calibration (Montegriffo).
+- Hα pseudo-EW from mean spectra (ESP-ELS).
+- Epoch XP processed only for 8,796 ultracool dwarfs (ap_xp_epoch, with Hα
+  zeroed by a bug).
+
+Possibly missed.
+- Epoch XP of every historical Gaia alert. science_alerts holds 10,856 alerts
+  from 2014–2020, many never spectroscopically classified. Epoch XP gives free
+  low-resolution spectra during the transient: SN typing, CV outbursts, YSO
+  bursts. Sanity check: the alerts team used BP/RP for real-time triage, but a
+  retrospective classification of the full archive looks undone.
+- Epoch XP Hα variability for Be stars and T Tauri stars (only UCDs were
+  done).
+
+7. RVS: epoch spectra (6.9 B for 296 M sources), epoch RVs (40 M at G_RVS ≤
+14), mean spectra (250 M)
+
+Contents.
+- Epoch spectra: 961 px over 846–870 nm, R ≈ 11 500, barycentric frame. 83 %
+  have S/N < 1.
+- rvs_epoch_parameters_single: RV, rv_systematic_corr, els_probability.
+- rvs_transit_description: per-CCD status.
+- all_source_rvs: 101 columns, including 47 RV, line-broadening and G_RVS
+  time-series statistics, plus radial_velocity_scan_angle and
+  scan_angle_signal_*.
+
+How it was used.
+- Pipeline papers: Blomme (epoch RVs), Sartoretti (RVS products), Seabroke
+  (deblending), Lobel (time-series statistics).
+- GSP-Spec, about 36 M stars.
+- Bashi LIA: K1 for 500 k astrometric binaries.
+- Frémat: emission-line flagging only.
+- Massive-star multiplicity; RV checks of transit candidates; BH vetting.
+
+Possibly missed. Beyond the earlier three ideas:
+- Scan-angle-dependent RV as spatially resolved spectroscopy. RVS is slitless,
+  so a companion offset along the scan shifts its spectrum in wavelength.
+  DPAC treats this as a systematic and fits ScanAngle terms; 5,541
+  SB1ScanAngleK1 solutions exist. Physically, though, the RV-vs-scan-angle
+  amplitude encodes ΔV × separation of a partially resolved pair, or the
+  velocity field of an extended source.
+- DIB kinematics. interstellar_medium_params contains fitted DIB central
+  wavelengths (p0_8621, p0_8648) per 3-D voxel, not just EWs. That is a 3-D
+  radial-velocity map of the DIB carriers. DPAC appears to publish it only as
+  an extinction tracer; I'd need to check the DIB-Spec paper.
+
+8. Non-single stars
+
+Contents.
+
+┌────────────────────────┬────────────────────────────────────────────────┐
+│         Table          │                      Rows                      │
+├────────────────────────┼────────────────────────────────────────────────┤
+│                        │ 5.9 M: 3.41 M Orbital, 1.18 M EB, 0.54 M       │
+│ nss_two_body_orbit     │ OrbitalPoorlyConstrained, 0.36 M SB1, 0.25 M   │
+│                        │ AstroSpectroSB1, only 6.7 k SB2                │
+├────────────────────────┼────────────────────────────────────────────────┤
+│ nss_acceleration_astro │ 3.4 M                                          │
+├────────────────────────┼────────────────────────────────────────────────┤
+│ nss_resolved_pair      │ 22.8 M, with relative accelerations            │
+│                        │ (acceleration_ra_diff, …)                      │
+├────────────────────────┼────────────────────────────────────────────────┤
+│ rvs_two_body_orbit     │ 0.64 M (LIA)                                   │
+├────────────────────────┼────────────────────────────────────────────────┤
+│ nss_masses             │ 4.3 M                                          │
+├────────────────────────┼────────────────────────────────────────────────┤
+│ BD-paper validation    │ nss_orbital_alternative_validation_criteria_*  │
+│ tables                 │                                                │
+└────────────────────────┴────────────────────────────────────────────────┘
+
+How it was used. BHs, BD desert, exoplanet candidates, MLR (resolved-pair
+orbits for about 100 pairs), massive-star multiplicity. Already in the
+community: dark companions, mutual inclinations, the companion mass function.
+
+Possibly missed.
+- Relative accelerations of 22.8 M resolved pairs. For about 100 au at 50 pc
+  the relative acceleration is around 0.1 mas/yr², which DR4 can measure.
+  - Together with relative position and velocity, that constrains each pair's
+    orbit: an eccentricity distribution and statistical masses for very many
+    wide binaries.
+  - The El-Badry/Hwang wide-binary crowd will be on this quickly. The MOND
+    regime (> 5000 au) is far below the acceleration sensitivity.
+- The f_M ≈ 0.5–2 M☉ gap between the exoplanet and BH pipeline cuts (neutron
+  stars). This is crowded.
+
+9. APs, extragalactic, solar system, auxiliary (brief)
+
+- APs (14 Apsis modules, 23 tables). APs come from mean spectra, so binaries
+  and variables have biased APs. That has been flagged but not quantified.
+- Extragalactic (5.4 M QSO and 8.1 M galaxy candidates, lens tables,
+  Gaia-CRF4).
+  - Possibly missed: varstrometry with epoch astrometry, correlating AGN
+    photocentre shift with flux per epoch to find dual or offset AGN at mas
+    scales.
+  - The Shen/Hwang group did it with DR2/DR3 excess noise, so they will be
+    quick.
+- Solar system: 436 k objects, spin/shape for 55 k, taxonomy, binary-asteroid
+  wobble detections. Two collaboration papers were released the same day.
+- Auxiliary:
+  - bam_observation: 2.3 TB of raw basic-angle-monitor fringe images, i.e. a
+    laser-metrology time series. Two processing papers exist (Mora, Riva). An
+    outsider could use it for micrometeoroid impacts or thermal events at L2.
+    It's instrument-flavoured, a bit like an FP-etalon stability record, but
+    the science audience is small.
+  - Also commanded_scan_law, gaia_gap, the ground-based Gaia position log
+    (gbot_observation), the event log, and HATT time transformations.
+
+---
+
+Where I'd look harder
+
+Ranked by "new, and suited to you":
+1. Epoch-image super-resolution of 20–120 mas binaries (§3). It's hard (no
+   released LSF), so it's unlikely to be scooped quickly, and it plays to your
+   PSF/extraction background.
+2. Spectroscopic minus astrometric RV for moving clusters: convective
+   blueshift and gravitational redshift vs T_eff (§1). This is RV-zero-point
+   physics.
+3. Variability-induced motion as a companion finder for Cepheids and LPVs
+   (§2). Cheap to test, and both inputs share transit_id.
+4. Orphan on-board detections (§4): flares of objects below the detection
+   limit, fast transients.
+
+Each of these needs the same 15-minute arXiv check the triples got, plus a toy
+test on a few sources. The triples check found 6,478 overlap sources but a
+DR3 precedent, so that one is out; I saved the overlap list as
+data/ecl_astro_overlap.ecsv.
+
+Which of these grab you? I can run the arXiv check and a quick feasibility
+test on any of them.
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> nice. lots to think about. check novelty of the epoch-image super-resolution
+> idea pls. and show me a few of those images, to get a feel for the data
+
+[In between, condensed]
+  - Novelty: arXiv API rate-limited, so web searches. No outside work on
+    super-resolution from epoch images found. DPAC lists "Identification of
+    close source pairs" as expected 2027; the MLR paper and the resolved-pair
+    processing (Dsilva+ 2612.05719) do not work at image level below 0.12".
+  - Picked test objects: a clean single star, a 0.18" near-equal pair, a 0.76"
+    pair with dG = 2.3. TAP sync timed out -> async jobs. DataLink succeeded
+    about 1 request in 8.
+  - Single star 142367965317026048 arrived: AF windows 18x12 samples (AF1
+    18x6), 58.9 mas AL x 177 mas AC, gated at G ~ 11; AL FWHM ~110 mas, stable
+    to +-10 mas; ~6e8 e- per source over the mission, so the LSF and not
+    photon noise will be the limit. Wrote scripts/epoch_image_look.py.
+
+--- Claude (done Saturday 7:43 AM) ---
+The single-star views are rendered. The two pairs are still downloading in the
+background, since the server is succeeding only about 1 time in 8. I'll
+continue as soon as they arrive.
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> show me the single star plots meanwhile
+
+--- Claude (done Saturday 7:47 AM) ---
+I've opened both plots in Preview. The files are:
+- /Users/tom/gaia/data/epoch_image/142367965317026048_windows.png
+- /Users/tom/gaia/data/epoch_image/142367965317026048_profiles.png
+
+_windows.png: one transit at scan angle 115°, AF1–AF8.
+- This star is on CCD row 4, so there is no AF9.
+- Each panel shows the raw debiased window drawn to sky scale, with an asinh
+  stretch.
+- Along scan (vertical) there are 18 samples of 58.9 mas; across scan
+  (horizontal) there are 12 samples of 177 mas.
+- AF1 is binned 2× across scan, which is why it looks taller and coarser.
+- The image is narrow along scan and broad across scan, as expected from
+  Gaia's rectangular pixels and aperture.
+
+_profiles.png: all 89 transits, each summed across scan, re-centred on its
+flux centroid and normalised.
+- Left panel: profiles overplotted and coloured by scan angle. Right panel:
+  the same profiles as rows sorted by scan angle.
+- The along-scan FWHM is about 110 mas (80–120 mas) at every scan angle, and
+  the overlay is tight. This is the baseline a binary's broadening has to show
+  up against.
+- The ragged white edges in the right panel are just window edges after
+  re-centring.
+
+Two numbers matter for the super-resolution idea:
+- Photons: about 10⁶ e⁻ per AF window at G ≈ 11, even though the exposure is
+  gated (shortened for bright stars). That makes about 6×10⁸ e⁻ per source
+  over the mission, so the limit will come from how well the line-spread
+  function is known, not from photon noise.
+- Scan-angle coverage (mod 180°, 15° bins): 12, 16, 7, 0, 0, 0, 0, 12, 13, 6,
+  6, 12. There is nothing between about 45° and 105°, so for this field a
+  binary's position angle would be poorly constrained in one direction. The
+  coverage pattern depends on ecliptic latitude, so it will differ from field
+  to field.
+
+The two pairs (0.18″ near-equal and 0.76″ with ΔG = 2.3) are still
+downloading. The comparison to look for is whether the 0.18″ pair's profiles
+visibly change width or shape with scan angle.
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> ok, the peak line in right of _profiles looks more jagged that I would have
+> expected after alignment
+
+[In between, condensed]
+  - Compared flux-weighted centroid and peak-fit centres: 14 mas rms apart,
+    caused by window truncation of the wings. Switched to a log-parabola peak
+    fit (CCD-to-CCD scatter 0.4 mas).
+
+--- Claude (done Saturday 7:59 AM) ---
+The ridge is straight now, so the jaggedness was my alignment. Updated plot:
+/Users/tom/gaia/data/epoch_image/142367965317026048_profiles.png
+
+What was wrong:
+- I aligned each profile on its flux-weighted centroid. The 18-sample window
+  cuts the wings off asymmetrically depending on where the star lands, so that
+  centroid is biased by up to about 20 mas.
+- That bias correlates with the star's offset from the window centre (r =
+  −0.69), and the offset is the same for all CCDs in a transit. So each
+  transit carried its own shift (rms 10.6 mas, range −21 to +15 mas), which
+  made the ridge jagged.
+- I now align on a log-parabola fit to the 3 brightest samples. With that, the
+  7 AF CCDs of one transit agree to 0.4 mas (the old centroid gave 2.9 mas).
+  The projection of the samples onto the sky is very good.
+
+The left panel now shows the raw samples rather than interpolated curves.
+Because every transit lands at a different sub-pixel phase, the ~600 windows
+together trace an oversampled empirical LSF. Three things are visible:
+- The core is clean and identical at all scan angles.
+- The peak values scatter between 0.38 and 0.48 of the window flux. That is
+  the expected sub-pixel phase effect with ~1.9 samples per FWHM, not noise.
+- There is a shoulder at about −170 mas, on one side only, and it scatters
+  more than the rest of the profile. An optical sidelobe should be symmetric,
+  so my guess is CTI trailing (charge-transfer losses that grow with radiation
+  damage over the mission) or a CCD-dependent aberration. I haven't checked
+  that.
+
+That shoulder matters for the super-resolution idea. A faint companion at
+about 170 mas would look exactly like it, so the empirical LSF has to be built
+per CCD and per epoch (time-dependent CTI) from single neighbour stars, not
+as one global template. That's doable, but it's the core difficulty.
+
+The two pairs are still downloading in the background.
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> is it straight though? might be an otpical illusion, but looks quite jagged
+> to me still, less than before ofc
+
+[In between, condensed]
+  - Measured the per-transit ridge maximum against sub-sample phase: a display
+    artefact of linear interpolation on an undersampled profile, not
+    misalignment. Switched to plotting residuals from an empirical LSF.
+
+--- Claude (done Saturday 8:15 AM) ---
+Yes, it was still jagged; the plot is fixed now:
+/Users/tom/gaia/data/epoch_image/142367965317026048_profiles.png
+
+Cause. With ~1.9 samples per FWHM, linear interpolation puts each profile's
+maximum at the nearest sample. The ridge then moved with sub-pixel phase: rms
+10.5 mas, range ±20 mas, correlation with phase r = 0.80. The alignment itself
+is good to 0.4 mas, so a ridge from interpolated profiles can't be made
+smooth at this sampling.
+
+New right panel. It shows each transit minus an empirical LSF, where the LSF
+is the median of all ~600 windows' samples in 10-mas bins (black curve on the
+left). This is also the view in which a companion would appear: a coherent
+residual feature whose AL position moves with scan angle.
+
+What the residuals show for this single star:
+- rms ≈ 1.1 % of the window flux within ±300 mas, with peaks around ±2.5 %.
+- Photon noise at the peak samples is about 0.15 %, so the residuals are ~7×
+  above photon noise: they are systematic.
+- They sit in the core and in two bands at about −200 to −100 and +100 to +200
+  mas, i.e. the LSF varies around the shoulder I mentioned.
+- They have row structure: some transits (e.g. near 24° and 124°) are
+  coherently off. That fits an LSF that depends on CCD, time (CTI growing over
+  the mission), or field of view, which a single global median can't capture.
+
+What this means for the super-resolution idea:
+- A pair with a flux ratio of about 0.1 at about 100 mas projected separation
+  would put several percent of the flux in a lobe that moves with scan angle.
+  That should already stand out against this 1 % floor.
+- Anything subtler needs the LSF modelled per CCD and per epoch, plus colour,
+  from single neighbour stars. That is the real work, and it is what DPAC's
+  calibrated LSF models (unreleased until DR5) do.
+
+Novelty. I found no published or arXiv work, DR4-era or earlier, that
+reconstructs sub-resolution pairs from Gaia epoch images; the search sources
+are listed below.
+- DR4 resolves pairs on board and on ground down to about 0.12–0.15″ through
+  its double-peak image fit, which ran in production. Dsilva+ 2612.05719 and
+  the MLR paper work from that output (epoch astrometry of pairs that are
+  already resolved), not from the images.
+- Hernández+ explicitly call image-level work on pairs below about 0.5″ "very
+  substantial efforts".
+- The main risk is DPAC itself. Its list includes a processing paper
+  "Identification and resolution of close source pairs", expected 2027. That
+  is probably the documentation of the double-peak fitting rather than a
+  sub-limit reconstruction, but I can't confirm it.
+
+The two pairs are still downloading. The 0.18″ near-equal pair is the decisive
+test. Its residuals should show a symmetric two-lobe pattern whose spacing
+tracks |cos(θ − PA)|.
+
+Sources:
+- https://arxiv.org/html/2612.03167
+- https://arxiv.org/pdf/2612.06191
+- https://www.cosmos.esa.int/web/gaia/dr4-binary-stars
+- https://arxiv.org/pdf/2403.12146
+- https://doi.org/10.1051/0004-6361/201424018
+- https://arxiv.org/html/1502.00454
+- https://www.cosmos.esa.int/web/gaia/dr4-previews
+- https://arxiv.org/pdf/2602.20906
+
+  [Meanwhile the background retries finished: the 0.18" pair failed all 40
+  attempts, the 0.76" pair arrived.]
+
+--- Claude (done Saturday 8:16 AM) ---
+I've opened the 0.76″ pair's plots in Preview. The 0.18″ pair failed all 40
+download attempts and is still missing.
+
+Files:
+- /Users/tom/gaia/data/epoch_image/142034778935338752_profiles.png
+- /Users/tom/gaia/data/epoch_image/142034778935338752_windows.png
+
+The pair is 142034778935338752 (G = 12.06) plus a neighbour at 0.757″ with G =
+14.41, so ΔG = 2.35 and a flux ratio of about 0.11. Its residual panel uses
+the same plot as the single star.
+
+The companion is clearly visible.
+- What it looks like: compact red lobes of +3–4 % of the window flux. That
+  matches what a 0.11-flux companion should give (about 0.11 × 0.42 at its
+  peak).
+- Where it sits: at an AL offset that changes with scan angle, about ±200–300
+  mas at 114–118° and 138–154°.
+- Near 0–30°: the projected separation is small, so the companion falls into
+  the core. There it only shows as extra structure in the core residuals.
+- Elsewhere: the projected offset exceeds about ±600 mas and the companion
+  leaves the window. That is why the stray samples near ±500 mas show up at a
+  few angles.
+- Mirrored lobes: at similar folded angles the lobe appears once at +280 mas
+  and once at −250 mas. That comes from my plotting, not the sky: I folded the
+  scan angle mod 180°, which merges forward and backward scans, and the AL
+  sign flips between them. The next version should sort by θ mod 360°. Then
+  the lobe position should follow a single curve ρ cos(θ − PA) with ρ ≈ 757
+  mas, which is a direct check of the geometry.
+- The empirical "LSF" is contaminated: in this plot it is the median over all
+  transits of this pair, so it has absorbed part of the companion. The bump at
+  −150 to −200 mas on the left is partly the companion. For a real analysis
+  the template must come from single stars (per CCD and epoch), not from the
+  target itself.
+
+The windows panel (transit at 29°) shows no visible companion, consistent with
+the near-zero projection at that angle.
+
+For the super-resolution idea:
+- Encouraging: a 10 % companion at a few hundred mas projected separation
+  stands out at about 3–4σ above the 1 % systematic floor in every single
+  transit. With about 75 transits, a full model fit (ρ, PA, flux ratio with a
+  proper LSF) should reach well below one sample.
+- Still unproven: the regime that matters, 20–120 mas, where the companion
+  never separates from the core and shows up only as asymmetric core
+  residuals. Two tests would settle it:
+  a. the 0.18″ near-equal pair, if the server lets it through
+  b. a known speckle binary at 50–100 mas with an orbit from the literature,
+     as ground truth
+
+Next steps I'd suggest:
+1. Sort the residual plot by θ mod 360° and overlay ρ cos(θ − PA) for this
+   pair as a geometry check.
+2. Keep retrying the 0.18″ pair in the background.
+3. Pick 2–3 known speckle binaries with G < 13 (2-D windows) at 50–120 mas.
+
+Shall I go ahead with all three?
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> yes pls
+
+[In between, condensed]
+  - Geometry check on the 0.76" pair: companion at (-505.7, -563.4) mas; all
+    26 transits with the companion outside the core land at the predicted
+    offset.
+  - Downloaded the USNO ORB6 catalogue, wrote scripts/orb6.py (rho, theta at
+    any epoch). 231 orbits with rho 50-130 mas around 2017 (grade <= 2, V1 <
+    11.5, dm < 2.5), narrowed to four near-equal pairs (A 1223AB, HU 767, MLR
+    4, A 2700), matched to DR4 (ruwe 7-54).
+  - Fixed the OBMT -> calendar-year conversion (was ~100 d off). Ran the orbit
+    overlay and the variance test on A 1223.
+
+--- Claude (done Saturday 8:23 AM) ---
+The first sub-resolution test worked. The epoch images clearly see the 84 mas
+pair A 1223AB, which is below DR4's own 0.12″ resolution limit and below the
+LSF FWHM (110 mas).
+
+1. Geometry check on the 0.76″ pair (done). The view is now sorted by the full
+scan angle (0–360°) and overlays the predicted companion offset from the
+catalogue positions.
+- In all 26 transits where the companion falls outside the core, the residual
+  lobe sits at the predicted along-scan (AL) offset: median offset 0 mas,
+  robust rms 10 mas, which is the 10 mas binning.
+- That confirms the sign conventions of scan_pos_angle and the local-plane
+  coordinate.
+
+2. A 1223AB = DR4 1766331555615860480 (ORB6 grade 2, P = 44 yr, ρ = 82–91 mas
+over 2014–2020, V 9.77 / 9.6). In DR4 it is a single source with ruwe 7.1 and
+ipd_frac_multi_peak = 0, so DPAC's double-peak fit never split it.
+- Residual image (_profiles.png), with the single star as LSF template:
+  - At scan angles where the orbit predicts the largest projected separation
+    (~5–28° and ~200–207°), there is a clear broadening pattern: blue core
+    with red flanks at about ±80–100 mas, and the predicted component
+    positions (black dots) split apart.
+  - Where the predicted projection is about 0 (~112–165°, ~289–296°), the
+    residuals are weak.
+- Variance test (_dvar.png): the profile-variance excess over the template
+  against the predicted w² f/(1+f)² for 75 transits.
+
+┌──────────────────────────────────────────┬───────────────────┐
+│                                          │       Value       │
+├──────────────────────────────────────────┼───────────────────┤
+│ Spearman ρ                               │ 0.57 (p = 1×10⁻⁷) │
+├──────────────────────────────────────────┼───────────────────┤
+│ Pearson r, one outlier removed           │ 0.61              │
+├──────────────────────────────────────────┼───────────────────┤
+│ Mean excess, 15 low-separation transits  │ 41 mas²           │
+├──────────────────────────────────────────┼───────────────────┤
+│ Mean excess, 24 high-separation transits │ 956 mas²          │
+├──────────────────────────────────────────┼───────────────────┤
+│ Slope                                    │ 0.55, not 1       │
+└──────────────────────────────────────────┴───────────────────┘
+
+The slope is low for reasons I'd expect from this crude method:
+- the template comes from a different star (G 11.1 against 8.7, different
+  gating and colour)
+- I take moments only within ±250 mas and centre on a blended peak
+- the ORB6 Δm is in V, not G
+
+A proper two-component fit with a matched LSF should take out most of that.
+
+What this does and doesn't establish:
+- Even the crude version recovers the scan-angle signature of an 84 mas pair
+  from public epoch images, independently of the ORB6 measurements it is
+  tested against.
+- With a per-CCD, per-epoch LSF and a joint fit of separation, PA and flux
+  ratio over all transits, it looks feasible to get a relative orbit in the
+  50–120 mas range from Gaia alone.
+- Not yet shown: smaller separations, larger Δm, and how well separation and
+  PA are actually measured.
+- The LSF is still the hard part. This star is 2.4 mag brighter than the
+  template, and the single-star residual floor was already 1 %.
+
+Still downloading: HU 767 (105 mas), MLR 4 (112 mas), A 2700 (125 mas) and the
+0.18″ near-equal pair. I'll run the same test on each as they arrive. One
+finding at 84 mas could be lucky, so having four helps.
+
+I also wrote scripts/orb6.py, which parses the USNO Sixth Orbit Catalog and
+computes ρ and θ at any epoch. data/orb6_close_2017.ecsv holds the 231 pairs
+with ρ = 50–130 mas around 2017 for later.
+
+  [Later the 0.18" pair and the other ORB6 pairs arrived; all pass the
+  variance test.]
+
+--- Claude (done Saturday 8:32 AM) ---
+All the remaining downloads arrived and every test pair behaves as predicted;
+I've opened the plots in Preview.
+
+The 0.18″ near-equal pair (5620442208407597824_profiles.png, 130 transits) is
+the clearest picture. DR4 resolves it as two sources: G 11.58, with its
+companion at 181 mas and G 11.07.
+- The companion appears as a strong lobe at about 15 % of the window flux,
+  with a matching dip in the core.
+- The lobe follows the predicted track ρ cos(θ − PA) through every scan angle,
+  switching sides between about 36–156° and 216–313°.
+- Near 177° and 353° the projection passes through zero and the residual
+  vanishes, as it should.
+
+The four ORB6 binaries. DR4 treats each of these as a single source (ruwe
+7–54); all four sit below DR4's 0.12″ resolution limit, or near it for A 2700.
+The test compares the predicted profile broadening (Δσ² from the orbit) with
+the measured variance excess over a single-star template:
+
+pair: A 1223AB
+G: 8.68
+ρ in 2014–20 (mas): 82–91
+transits: 75
+Spearman ρ: 0.57
+p: 1e-7
+slope (meas/pred): 0.56
+Δσ² low → high projection (mas²): 131 → 765
+────────────────────────────────────────
+pair: HU 767
+G: 6.25
+ρ in 2014–20 (mas): 97–112
+transits: 90
+Spearman ρ: 0.86
+p: 3e-27
+slope (meas/pred): 0.72
+Δσ² low → high projection (mas²): −125 → 2217
+────────────────────────────────────────
+pair: MLR 4
+G: 6.89
+ρ in 2014–20 (mas): 112–124
+transits: 114
+Spearman ρ: 0.82
+p: 2e-29
+slope (meas/pred): 0.91
+Δσ² low → high projection (mas²): −222 → 2710
+────────────────────────────────────────
+pair: A 2700
+G: 9.36
+ρ in 2014–20 (mas): 123–153
+transits: 38
+Spearman ρ: 0.88
+p: 3e-13
+slope (meas/pred): 1.16
+Δσ² low → high projection (mas²): 496 → 7038
+
+All four show the predicted scan-angle-dependent broadening at very high
+significance. The signal grows with ρ, and the slopes approach 1 at larger ρ.
+- A 1223 has the lowest slope, which fits a crude method failing at the
+  smallest separation.
+- HU 767 and MLR 4 sit at G ≈ 6–7, heavily gated (exposure shortened for
+  bright stars), with the template taken from a G = 11 star. That they still
+  work is encouraging.
+
+My assessment: the epoch images carry a clean, recoverable signal from pairs
+at 80–150 mas. That regime is not in any DR4 product, and I found no one
+working on it. Being honest about what this test does not show:
+1. The sample is easy. These are known, near-equal pairs (Δm < 1.5). Blind
+   detection at large Δm or below about 60 mas is untested.
+2. This is a moment test, not a measurement. Turning it into ρ, PA and flux
+   ratio per epoch needs a forward model: two components times an empirical
+   LSF per CCD, gate and epoch, fitted jointly over all transits.
+3. The LSF is the real work, as you'd expect. The single-star residual floor
+   is 1 % against a 0.15 % photon floor, and DPAC's calibrated LSF only comes
+   with DR5.
+4. Scooping risk is DPAC's own paper, "Identification and resolution of close
+   source pairs" (expected 2027). It probably documents their double-peak
+   fitting rather than sub-limit reconstruction, but I can't verify that.
+
+Possible next step, if you want to keep going: build the empirical LSF from
+about 20–50 isolated single stars around each target (same field, so the same
+scan-angle and epoch coverage), then fit ρ, PA and f per year for A 1223 and
+HU 767 and compare with the ORB6 orbit. If that recovers the orbits to a few
+mas, the project is real. The science payoff would be relative orbits for very
+many 50–150 mas pairs, which combined with the photocentre orbits from the
+binary-orbit (NSS) tables give mass ratios and dynamical masses.
+
+I recorded the epoch_image format details and the new scripts in CLAUDE.md
+(scripts/epoch_image_look.py, scripts/orb6.py), and the project status in
+memory.
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> nice, the resudial maps are very convincing indeed. yes, pls try build the
+> empirical LSF and fit A 1223
+
+[In between, condensed]
+  - Selected 29 clean single stars near A 1223 as templates. New scripts:
+    fetch_datalink.py (batched, retrying), lsf.py (empirical B-spline LSF per
+    FoV/CCD row/AF strip, noise model, two-component transit fit), fit_pair.py
+    (noise calibration, leave-one-out null test, per-transit fit, orbit
+    stage).
+  - One global LSF leaves 10-20 % residuals vs 0.05 % photon noise: per-CCD
+    LSFs are essential.
+  - A 1223: binary clearly preferred and PA follows the orbit, but rho ~15 mas
+    low and PA ~10 deg high. WDS has no measure since 2007 and the ORB6 orbit
+    uses data only to 1998, so it is not a clean calibrator. Switched to A
+    2700 (orbit with data to 2022), first with A 1223-field templates (first
+    reply), then with its own-field templates (second reply).
+
+--- Claude (done Saturday 11:40 AM) ---
+For A 2700, the calibrator with a modern orbit, the epoch-image fit reproduces
+the relative orbit:
+
+┌──────────────────┬──────────┬────────────┬─────────┬─────────┬────────┐
+│                  │          │  Gaia ρ    │ Gaia PA │         │ ORB6   │
+│      epoch       │ transits │   (mas)    │  (mod   │ ORB6 ρ  │   PA   │
+│                  │          │            │  180)   │         │        │
+├──────────────────┼──────────┼────────────┼─────────┼─────────┼────────┤
+│ 2015.28          │ 24       │ 147.1      │ 125.6°  │ 144.1   │ 126.4° │
+├──────────────────┼──────────┼────────────┼─────────┼─────────┼────────┤
+│ 2017.47          │ 8        │ 198        │ 96.3°   │ 124.9   │ 87.3°  │
+├──────────────────┼──────────┼────────────┼─────────┼─────────┼────────┤
+│ 2018.87          │ 6        │ 178        │ 72.7°   │ 123.0   │ 58.4°  │
+├──────────────────┼──────────┼────────────┼─────────┼─────────┼────────┤
+│ J2017.5,         │          │            │         │         │        │
+│ linear-motion    │ 38       │ 138.9      │ 88.8°   │ 124.8   │ 86.6°  │
+│ fit (all 38)     │          │            │         │         │        │
+├──────────────────┼──────────┼────────────┼─────────┼─────────┼────────┤
+│                  │          │ 8.9 ±      │         │ −5.4,   │        │
+│ motion (Δα*, Δδ) │          │ 11.6, 36.2 │         │ 40.7    │        │
+│                  │          │  ± 3.4     │         │ mas/yr  │        │
+│                  │          │ mas/yr     │         │         │        │
+└──────────────────┴──────────┴────────────┴─────────┴─────────┴────────┘
+
+- Where it works: the 2015 bin (24 transits) agrees to 3 mas in ρ and 1° in
+  PA, and the fitted orbital motion in Δδ matches ORB6 within about 1σ.
+- Where it doesn't: the 2017 and 2018 bins have only 6–8 transits, from few
+  scan directions. The |w| projections then pin down PA reasonably but not ρ,
+  which is overestimated by 40–60 %. That is a geometry limit (too few scan
+  angles), not an LSF problem.
+- Template portability: I used the A 1223 field templates for this, so the
+  per-CCD empirical LSF carries over between fields.
+- Flux ratio: the binary model beats a single star by Δχ² ≈ 53,000, and the
+  best f is 1.0, close to the expected 0.88 from V.
+
+Why A 1223 looked biased: its ORB6 orbit uses data only up to 1998, so the
+2015–2019 prediction is a 17–22-year extrapolation. The ~18 % ρ and +10° PA
+offsets are probably mostly orbit error. The rotation rate still matched
+(−58.7° against −59.5° over 3.8 yr). If the method holds up, these Gaia values
+are the first measurements of A 1223AB since 2007.
+
+Takeaways so far:
+- The method recovers ρ and PA for 80–150 mas pairs from public DR4 epoch
+  images. Where the reference orbit is good and there are enough transits, the
+  accuracy is about 3 mas and 1°.
+- Precision per epoch is limited by the number and spread of scan angles.
+  Per-year bins with fewer than about 10 transits are unreliable in ρ. The
+  right next step is a joint fit of all transits to orbital elements, rather
+  than per-year bins.
+- Per-transit |w| scatter is 10–16 mas. The null test on 364 template transits
+  gives false |w| below 20 mas at 90 %, so detection of pairs below about 50
+  mas will need many transits.
+
+Still running: A 2700's own field templates are downloading in the background.
+I'll rerun with them once they arrive, to check whether same-field templates
+(same scans, same epochs) tighten the fit.
+
+Sources:
+- https://crf.usno.navy.mil/wdstext
+- https://crf.usno.navy.mil/wds
+
+--- Claude (done Saturday 2:31 PM) ---
+A 2700 refitted with its own-field templates (25 stars, 15,951 windows) gives:
+
+┌───────────────────┬───────────────────┬──────────────────┬──────────────┐
+│                   │    own-field      │  A 1223-field    │    ORB6      │
+│                   │     templates     │    templates     │  (Tok2023b)  │
+├───────────────────┼───────────────────┼──────────────────┼──────────────┤
+│ J2017.5 ρ         │ 111.8 mas (Δα* ±  │ 138.9 mas        │ 124.8 mas    │
+│                   │ 20)               │                  │              │
+├───────────────────┼───────────────────┼──────────────────┼──────────────┤
+│ J2017.5 PA (mod   │ 83.7°             │ 88.8°            │ 86.6°        │
+│ 180)              │                   │                  │              │
+├───────────────────┼───────────────────┼──────────────────┼──────────────┤
+│ motion Δα*, Δδ    │ −4.4 ± 10.7, 37.0 │ 8.9 ± 11.6, 36.2 │ −5.4, 40.7   │
+│ (mas/yr)          │  ± 3.2            │  ± 3.4           │              │
+├───────────────────┼───────────────────┼──────────────────┼──────────────┤
+│ 2015.0 bin (18    │ 145.8 ± 11.3 mas, │ 154.5 ± 13.5,    │ 147.8,       │
+│ transits)         │  124.6 ± 3.8°     │ 124.8 ± 3.9°     │ 130.6°       │
+├───────────────────┼───────────────────┼──────────────────┼──────────────┤
+│ null test, false  │ 30 mas (217       │ 20 mas (364      │              │
+│ |w| 90th pct      │ transits)         │ transits)        │              │
+└───────────────────┴───────────────────┴──────────────────┴──────────────┘
+
+The two template sets agree within their errors. The ORB6 values sit inside
+the scatter from template choice. Same-field templates did not tighten the
+fit, which suggests the LSF itself is not what limits precision right now.
+
+The per-transit |w| scatter stays at about 16 mas either way. The limits are:
+- Scan-angle geometry. A 2700 has only 38 two-dimensional transits, 18 of them
+  in 2015. That leaves Δα* weakly constrained (±20 mas) while Δδ is good (±7
+  mas).
+- Model simplicity. The model is still crude: the LSF ignores colour and time
+  (CTI), and the transit fit runs with the flux ratio held fixed.
+
+Status of the idea: for two pairs with orbits independent of Gaia, the
+epoch-image fit gets ρ to about 10 %, PA to a few degrees, and orbital motion
+to about 1σ, for 85–150 mas pairs below DR4's resolution limit. That looks
+like a real, unexploited capability in public DR4 data.
+
+To turn it into science, I'd suggest four steps:
+1. Fit orbital elements directly to all transits instead of per-year bins,
+   adding the binary-orbit (NSS) photocentre orbit where one exists. That
+   gives the mass ratio.
+2. Make the LSF colour- and time-dependent, and fit the flux ratio per
+   transit.
+3. Calibrate on more modern-orbit pairs, especially Tokovinin's SOAR orbits
+   with data after 2019, to map bias and precision against ρ, Δm and G.
+4. Then run blindly on DR4 sources with high ruwe, no NSS solution and no
+   resolved neighbour; those are the candidate sub-resolution pairs.
+
+Tell me if you want to continue with step 1, or step 3 first to put the
+calibration on firmer ground. The scripts are scripts/lsf.py,
+scripts/fit_pair.py and scripts/fetch_datalink.py; the fit plots are in
+data/epoch_image/*_fit.png.
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> nice work. tbh I dont really understand 3, so start with 1. but first lets
+> take a moment to assess the potential and work required: if you extrapolate
+> from what we know so far to all if DR4, what do we expect?
+
+[In between, condensed]
+  - Counted window classes and high-ruwe stars on 1 % / 0.1 % random
+    subsamples (the server rejected GROUP BY, so simple counts per magnitude
+    range).
+  - Epoch images are not in the bulk download area, only via DataLink.
+
+--- Claude (done Saturday 4:02 PM) ---
+If this holds up for all of DR4, I'd expect on the order of 10⁵ new 50–150 mas
+pairs from the bright (G < 13) stars alone. The real obstacle is getting the
+epoch images, not the science or the code.
+
+What we know so far
+
+- Feasibility: 6 of 6 test pairs (85–750 mas, Δm < 2.5) show the expected
+  scan-angle signature.
+- Accuracy: two pairs have independent orbits. For A 2700 (modern orbit) the
+  fit reproduces the orbit to about 10 % in ρ, a few degrees in PA, and the
+  motion within about 1σ. The A 1223 orbit is extrapolated, so it only
+  confirms the rotation.
+- Noise floor: per-transit |w| scatter is 10–16 mas, and false |w| reaches
+  20–30 mas at 90 %. So pairs well below ~60 mas need many transits and are
+  unproven. Everything I tested had near-equal components; the Δm limit is
+  unknown.
+- DR4 itself: all four ORB6 pairs are single sources in DR4 with ruwe 7–54 and
+  no multi-peak flag. Elevated ruwe is the natural pre-selection.
+
+How many targets
+
+From a 0.1 % random sample of gaia_source, scaled ×1000:
+
+┌───────┬──────────────┬────────┬────────────────────────────────────────┐
+│   G   │ window type  │   N    │    ruwe > 1.4 and ≤ 2 % multi-peak     │
+│       │              │ stars  │                windows                 │
+├───────┼──────────────┼────────┼────────────────────────────────────────┤
+│ < 11  │ 2-D          │ 1.2 M  │ 62 k                                   │
+├───────┼──────────────┼────────┼────────────────────────────────────────┤
+│ 11–13 │ 2-D          │ 6.1 M  │ 330 k                                  │
+├───────┼──────────────┼────────┼────────────────────────────────────────┤
+│ 13–15 │ 1-D (AL      │ 29 M   │ 1.2 M                                  │
+│       │ only)        │        │                                        │
+├───────┼──────────────┼────────┼────────────────────────────────────────┤
+│ 15–16 │ 1-D          │ 41 M   │ 1.0 M                                  │
+└───────┴──────────────┴────────┴────────────────────────────────────────┘
+
+How many real pairs
+
+Rough physical estimate:
+- Projected separations: G < 13 stars sit at typically 200–1000 pc, so 50–150
+  mas corresponds to about 10–150 au.
+- Companion fraction: with the Raghavan log-normal period distribution (binary
+  fraction 0.46, peak near log P = 5), roughly 5–6 % of stars have a
+  companion in a 0.5-dex slice there.
+- Brightness cut: Δm < 2.5 for main-sequence pairs needs q ≳ 0.55, about 45 %
+  of companions. Giants (a large share at G < 13) drop out because their
+  companions are much fainter.
+
+┌─────────────────────────────────────────────────┬───────────────────────┐
+│                                                 │    expected pairs     │
+├─────────────────────────────────────────────────┼───────────────────────┤
+│ 50–150 mas, Δm < 2.5, G < 13                    │ ~1–1.5 × 10⁵ (about 2 │
+│                                                 │  % of 7.3 M stars)    │
+├─────────────────────────────────────────────────┼───────────────────────┤
+│ … of which within 100 pc (a ≈ 5–15 au, P ≈      │                       │
+│ 10–50 yr, 10–50 % of the orbit covered in 5.5   │ ~10³                  │
+│ yr)                                             │                       │
+├─────────────────────────────────────────────────┼───────────────────────┤
+│ 1-D windows, G 13–16 (untested)                 │ upside of up to ~10⁶  │
+└─────────────────────────────────────────────────┴───────────────────────┘
+
+The ~10⁵ estimate fits the 390 k high-ruwe sources at G < 13. Those also
+contain photocentre wobblers and other causes of high ruwe.
+
+For scale: ORB6 has about 4,000 visual orbits, and the WDS about 150 k pairs
+in total, observed very inhomogeneously. Below DR4's ~0.12″ limit there is no
+all-sky homogeneous census at all.
+
+What it would give scientifically
+
+1. A homogeneous catalogue of about 10⁵ pairs with ρ, PA, flux ratio and
+   short-arc motion at J2017.5, filling the gap between resolved pairs (≥
+   0.12″) and NSS orbits (≲ few au). That gives the separation and mass-ratio
+   distribution at 10–100 au with a selection function we can compute,
+   including the twin excess at these separations.
+2. Mass ratios: relative motion from the images plus photocentre motion from
+   DR4's own acceleration/NSS solutions gives q for many systems. The ~10³
+   nearby short-period pairs combined with archival speckle give dynamical
+   masses.
+3. Cleaning DR4: DR4 treats these as single stars, so their parallaxes,
+   photometry and stellar parameters are biased. Flagging and correcting them
+   is useful well beyond binaries.
+
+Work required
+
+task: Data access
+effort: the bottleneck
+status: Epoch images are not in the bulk download area (I checked: the DR4
+  CDN has EpochPhotometry, RVS and others, but no EpochImage or
+  EpochAstrometry), so DataLink only. At this week's rate (29 templates in
+  about 65 min) 10⁵ sources would take about 200 days. Options: ESA Datalabs
+  (compute next to the archive; listed among DR4 tools), asking the helpdesk
+  for bulk access, or waiting for traffic to drop. About 2 MB per G < 13
+  source, so roughly 0.3 TB for 1.3×10⁵ sources.
+────────────────────────────────────────
+task: LSF library per (FoV, row, strip, gate) × colour × time, from ~5–10 k
+  single stars
+effort: 1–2 weeks
+status: prototype works
+────────────────────────────────────────
+task: Joint fit per source (ρ, PA, motion, f) on a prebuilt library,
+  optimised
+effort: ~1 week
+status: now about 2 min per source; target ~5 s, so 10⁵ sources ≈ a week of
+  CPU time
+────────────────────────────────────────
+task: Validation: inject shifted, scaled copies of real single-star windows
+  (realistic completeness and precision against ρ, Δm, G, scan geometry),
+  plus comparison with SOAR speckle measures
+effort: ~2 weeks
+status: not started
+────────────────────────────────────────
+task: Catalogue and paper
+effort: 3–4 weeks
+status:
+
+In total about 2–3 months of focused work, provided data access is solved.
+Without bulk access, a pilot of about 10³ well-chosen targets (nearby, high
+ruwe) is doable over DataLink in a few days. That would already make a nice
+first paper and the case for a Datalabs allocation.
+
+Competition: DPAC's own "Identification and resolution of close source pairs"
+paper is expected in 2027. DR5 (not before end of 2030) will release the
+calibrated LSFs and possibly the raw data needed to do this properly. So the
+window is roughly 2–4 years. The data-access barrier also discourages fast
+community competitors.
+
+Next I'll start on step 1: replacing the per-year bins with one joint fit of
+relative position and linear motion (plus curvature, as needed) to all
+transits of A 2700 and A 1223.
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> yeah, I've heard from colleagues that data access is slow atm. it's fresh and
+> everyone is excited. I muissed it above, what is "DataLink" and what are the
+> different access options?
+
+--- Claude (done Saturday 4:12 PM) ---
+DataLink is an IVOA (Virtual Observatory) standard for fetching the products
+attached to a catalogue row: you hand it source IDs and get back that source's
+time series, spectra or images. Gaia uses it for everything too big to sit as
+rows in a queryable table. That covers all of DR4's epoch data: epoch
+astrometry, images, photometry, XP and RVS spectra and the like. DPAC calls
+the server behind it the "Massive Data service"
+(gea.esac.esa.int/data-server/...). In practice you request
+RETRIEVAL_TYPE=EPOCH_IMAGE&ID=<source_id(s)> and get one file back. That is
+what all our epoch-image downloads used, and it's the server that keeps
+resetting connections this week.
+
+The DR4 access routes
+
+Route: TAP / ADQL: archive UI or astroquery.gaia (sync/async), endpoint
+  gea.esac.esa.int/tap-server/tap
+What you get: All catalogue tables (gaia_source, NSS, vari_*, APs…), queried
+  with SQL-like ADQL. Logging in raises quotas and lets you upload your own
+  tables to crossmatch.
+Good for: selections, counts, crossmatches, up to millions of rows
+State this week: works; occasional timeouts on big sync queries (use async)
+────────────────────────────────────────
+Route: DataLink: archive UI ("download DataLink products" on a query result)
+  or Gaia.load_data(...), or the raw URL as in our scripts
+What you get: Per-source epoch products (the 21 DataLink types), any number
+  of IDs per request
+Good for: tens to thousands of sources
+State this week: slow: ~1 in 8 requests succeeds, about 0.5 sources/min for
+  epoch images
+────────────────────────────────────────
+Route: Bulk CDN: cdn.gea.esac.esa.int/Gaia/gdr4/, gzipped ECSV files split
+  by sky region (HEALPix)
+What you get: Full tables, plus some epoch products: I saw EpochPhotometry,
+  RVS epoch parameters, mean spectra, ResidualImage
+Good for: whole-sky work, downloading everything locally
+State this week: works, but no EpochImage or EpochAstrometry there yet
+  (checked today)
+────────────────────────────────────────
+Route: Partner data centres: CDS/VizieR, GAVO/ARI Heidelberg, AIP, ASDC,
+  Flatiron and others
+What you get: Mirrors of the main catalogue tables, sometimes with extras
+  (precomputed crossmatches, distances)
+Good for: catalogue queries when ESA is overloaded
+State this week: not checked for DR4; I'd expect epoch images to be absent
+  there too, given their size
+────────────────────────────────────────
+Route: ESA Datalabs (JupyterLab sessions run at ESAC, listed among the DR4
+  software tools)
+What you get: Code runs next to the archive, so no download
+Good for: large epoch-data analyses
+State this week: not checked; needs a Cosmos account and I don't know
+  whether epoch_image is mounted there or what the quotas are
+────────────────────────────────────────
+Route: Gaia helpdesk
+What you get: answers about bulk or special access
+Good for: asking whether EpochImage will reach the CDN, or Datalabs access
+State this week: —
+
+For the super-resolution project this means:
+- Selection (which stars, their ruwe, colours, neighbours): TAP, no problem.
+- The pixel data itself: for now, DataLink only. A pilot of about 10³ targets
+  is feasible in a few days even at the current rate. Beyond that we'd need
+  one of the following:
+  a. the load to drop after the release rush (DataLink was much faster in DR3
+     times)
+  b. EpochImage appearing on the CDN; the DR4 content page mentions "one final
+     update" still pending
+  c. Datalabs
+
+The cheapest first move is one email to the Gaia helpdesk asking about (2) and
+(3). I can draft it; sending is up to you.
+
+Meanwhile I'll carry on with the joint orbit fit on the data we already have.
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> yes, carry on. lets assume acces will be solved somehow, too early to bug
+> folk
+
+[In between, condensed]
+  - Wrote scripts/joint_fit.py: one pixel-level fit over all transits
+    (relative position at a reference epoch, linear motion, optional
+    curvature, flux ratio f; per-window x0 and F profiled out; both A/B mirror
+    solutions; Hessian and bootstrap errors).
+  - Debugging: the inner x0 solve carried state and made chi2 ragged; a coarse
+    x0 grid plus multi-start Powell fixed it. The mirror orientation is
+    preferred by dchi2 ~ 1150.
+  - Added --inject: synthetic companions at 60-150 mas in a real single star,
+    fitted with an independent template library. After an edge-case bug fix
+    and a wider x0 grid: 60-120 mas recovered within 1.5 % in rho and 2 deg in
+    PA; 150 mas biased toward 125 mas.
+  - A 2700 now lands on the ORB6 orbit (rho 115.9 or 125.4 vs 124.8 mas). The
+    first A 1223 result (f = 0.46, rho 59.5) was a wrong local minimum.
+
+--- Claude (done Saturday 5:47 PM) ---
+The earlier A 1223 result was a wrong local minimum. Started from seeds
+consistent with the orbit's motion, the fit goes much deeper:
+
+┌───────────────────────┬─────────────────────────────────┬────────┐
+│         start         │  result (Δα*, Δδ, μα*, μδ, f)   │   χ²   │
+├───────────────────────┼─────────────────────────────────┼────────┤
+│ ORB6 orientation      │ −26.9, −57.2, 22.4, −11.4, 0.39 │ 10,244 │
+├───────────────────────┼─────────────────────────────────┼────────┤
+│ per-transit seed      │ −37.4, −50.2, 17.2, −10.2, 0.46 │ 10,355 │
+├───────────────────────┼─────────────────────────────────┼────────┤
+│ mirror                │ 31.5, 53.6, −17.3, 7.9, 1.0     │ 11,773 │
+├───────────────────────┼─────────────────────────────────┼────────┤
+│ previous joint result │ −30.2, −51.3, −23.2, 7.8, 0.46  │ 11,906 │
+├───────────────────────┼─────────────────────────────────┼────────┤
+│ ORB6 (fixed)          │ −35.2, −75.9, 18.3, −12.2       │ 19,347 │
+└───────────────────────┴─────────────────────────────────┴────────┘
+
+The motion now matches ORB6, (22.4, −11.4) against (18.3, −12.2) mas/yr, with
+the same sense of rotation. ρ is 63 mas at PA 205–217°, against the ORB6
+extrapolation of 84 mas at 205°. f = 0.4, though, implies Δm_G ≈ 1, while the
+V magnitudes in ORB6 say about 0.2. I don't trust that yet.
+
+Pausing here to take stock.
+
+Where the joint fit stands
+
+Works:
+- Injection and recovery across two independent LSF libraries at 60, 90 and
+  120 mas: ρ within 1.5 %, PA within 2° (61.3, 88.6, 118.8 recovered).
+- A 2700 (modern orbit), seeded sensibly: ρ = 116–125 mas against 124.8, PA
+  (mod 180) 84–86° against 86.6°, motion within about 1σ–6 mas/yr. Its two
+  orientations are about equally good, which fits a near-equal pair.
+- A 1223: rotation sense and rate are consistent with ORB6. That orbit only
+  uses data up to 1998, so ρ can't be checked.
+
+Doesn't work yet:
+1. The landscape has several minima. Grid starts with zero motion end in wrong
+   minima, which are deeper than the truth by only a few hundred in χ². The
+   fix is seeding from the per-transit |w| stage (cheap, and it worked both
+   times), plus a grid in f.
+2. LSF systematics now limit accuracy:
+   - the 150 mas injection is recovered at 125 mas even when started at the
+     truth
+   - A 2700's ρ shifted by about 20 % between the two template libraries in
+     the earlier per-transit fits
+   - f values for A 1223 are implausible (0.4 against about 0.9)
+
+   The likely culprit is the wing shoulder at about ±170 mas, which varies
+   between libraries and can trade off against a companion's position and
+   flux. A proper LSF model is needed (colour, time/CTI, gate, more
+   templates), not just per-CCD medians.
+3. Formal errors are about 10× too small (0.1–0.6 mas against real deviations
+   of a few mas). The errors need to come from a bootstrap or injections.
+
+Proposed next steps
+
+1. Fold the seeding strategy into joint_fit.py: per-transit stage, then joint
+   fit from the seed and its mirror, across a few f values.
+2. Make the LSF library more physical: model the shoulder explicitly, split by
+   time (two halves of the mission) and by colour. Test with leave-one-out
+   injections within a field, which isolates LSF error from field differences.
+3. Calibration (what I called "3" before): find 10–20 pairs with recent
+   speckle orbits (Tokovinin's SOAR orbits with data through about 2022), so
+   the measured bias and precision are trustworthy.
+
+Step 2 is the crux. If the 150 mas bias and the f weirdness don't go away with
+a better LSF, the method tops out at roughly 10–20 % accuracy in ρ. That
+would still allow detection and PA, but not good separations.
+
+Shall I continue with 1 and 2?
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> yes, go ahead with all three, i'll be offline so a while, so continue until
+> you don't think your're making progress
+
+[In between, condensed]
+  - Calibration sample from ORB6 (orbits with data after 2018, grade <= 3, rho
+    50-200 mas, V1 < 11.5, dm < 2.5, P > 10 yr): 14 pairs downloaded.
+  - Pooled 54-star template library (~34k windows). Residual diagnostics: the
+    gate (shortened integration) dominates, up to 2.1 % of window flux in the
+    core; targets sit at gates 4 and 7, templates at 8-10. Added backfitted
+    per-gate-group and per-time-bin corrections, dropped flagged gates:
+    template residual rms 0.87 % -> 0.45 %.
+  - Joint fit now seeded from per-transit |w| scans. Blind validation: f
+    recovered (0.83), A 1223 matches ORB6; A 2700's offset came from the
+    linear model misfitting a curved arc, so positions are now quoted at the
+    data-weighted mean epoch and a quadratic term is available. Injections
+    within 3 % in rho and 4 deg in PA over 60-150 mas.
+  - Started the 14-pair calibration batch (6 in parallel); wrote
+    scripts/calib_summary.py.
+
+--- Claude (done Saturday 7:36 PM) ---
+The calibration batch is running: 14 pairs, 6 in parallel, about 15–30 min per
+pair. I'll collate when it finishes.
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> halt anything  until I tell to cont pls
+
+--- Claude (done Saturday 7:47 PM) ---
+I've stopped everything: the calibration batch and its fit processes are
+killed, and nothing else is running.
+
+The batch was cut off partway, so its results are partial. Rerunning
+scratchpad/calib.sh starts it again. The downloaded epoch images for the 14
+calibration pairs (data/epoch_image/calib/) and the per-gate/per-time
+corrected LSF libraries are kept.
+
+I'll wait until you tell me to continue.
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> thx, the cpu fan was too much just then. where are we and what takes sign
+> cpu-capac ?
+
+--- Claude (done Saturday 8:25 PM) ---
+Nothing is running now. Here is where we stand and what was using the CPU.
+
+Where we are
+
+- LSF model: the empirical per-CCD LSF now includes per-gate and per-time
+  corrections, and windows with flagged gates are dropped. This halved the
+  template residuals (0.87 % → 0.45 % of window flux). Gating, i.e. shortened
+  exposures for bright stars, was the main systematic: unresolved pairs are
+  bright and get observed at different gates than typical templates.
+- Injection tests (companion drawn with one field's LSF, fitted with
+  another's): ρ = 60/90/120/150 mas comes back as 58.3/89.2/119.5/150.5, PA
+  within 1–4°, and the flux ratio exactly (0.83). Before the gate fix the ~150
+  mas injection came back at 125 mas, and f was off.
+- Real pairs:
+  - A 2700 agrees with its modern ORB6 orbit to about 2 mas and 1° at the
+    epoch where most of its data lie. The apparent disagreement at J2017.5
+    came from my linear-motion model extrapolating a curved 30-yr orbit. I
+    fixed it by quoting positions at the mean data epoch, with a quadratic
+    term for P < 60 yr.
+  - A 1223's fitted motion now matches the orbit's (16.4, −11.9 against 18.3,
+    −12.2 mas/yr).
+- Calibration batch: 14 ORB6 pairs with orbits based on data after 2018 (ρ ≈
+  55–200 mas), all downloaded. It was running when you stopped it, so the
+  results are partial. scripts/calib_summary.py is ready to collate them.
+
+What uses the CPU
+
+joint_fit.py (the Powell fit)
+cost: 5–30 min at 100 % of one core per pair; I was running 6 in parallel
+why: Every χ² evaluation loops in pure Python over ~300–600 windows, with a
+  small grid plus Gauss–Newton for each window's position. Powell needs
+  hundreds to thousands of evaluations, from 6 starting points.
+────────────────────────────────────────
+LSF library build
+cost: ~6 min on one core, only when templates change (cached afterwards)
+why: spline fits plus backfitting over ~33k windows
+────────────────────────────────────────
+downloads
+cost: negligible
+why: network-bound
+
+To keep the fan quiet:
+1. Run 1–2 fits at a time with nice, rather than 6. That is the simple fix:
+   the batch then takes a few hours instead of about one.
+2. Make the fit cheaper, which is needed anyway before scaling up:
+   - Vectorise the windows: group them by LSF and evaluate all at once in
+     numpy, about 10–50× faster.
+   - Use analytic derivatives with a gradient-based optimiser instead of
+     Powell, now that the χ² surface is smooth.
+   - Reuse the per-transit seed scan to drop poor starting points early.
+
+My suggestion: when you say continue, I first do the vectorisation (single
+core, short tests), then rerun the calibration batch at 2 in parallel.
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> ok, vectorise first, then rerun calib at 1 at a time, I'll keep the laptop
+> from sleeping over night.
+
+[In between, condensed]
+  - Vectorised joint_fit.py (composite LSF tabulated once per window): 5-6 ms
+    per chi2 evaluation instead of 100-300 ms, a full blind fit in 31 s
+    instead of ~16 min. An apparent chi2 mismatch was the changed reference
+    epoch, not a bug.
+  - Calibration, 14 pairs, sequential and niced: rho scatter 1.9 % (MAD),
+    position offsets ~2.6 mas. Outliers: HU 445AB passes periastron in the
+    Gaia window (the ORB6 track fits the images better than the parametric
+    model); for HU 1320 the ORB6 track fits much worse (orbit doubtful).
+    Formal Hessian errors are ~10x too small.
+  - Blind pilot: nearby G 8-10.5 stars with high RUWE and no NSS solution,
+    cross-matched with WDS -> 12 new candidates, 8 known WDS close pairs as
+    controls, 6 single-star nulls. Wrote scripts/pilot_summary.py; downloader
+    now splits stuck batches. First 8 of 26 fitted.
+
+--- Claude (done Sunday 12:14 AM) ---
+The first 8 pilot fits, all "new" candidates not in the WDS:
+
+┌─────────────────────┬─────────┬──────┬─────────────────────┐
+│      source_id      │ ρ (mas) │  PA  │ Δχ² (single − pair) │
+├─────────────────────┼─────────┼──────┼─────────────────────┤
+│ 412879539795591552  │ 66.9    │ 166° │ 51,000              │
+├─────────────────────┼─────────┼──────┼─────────────────────┤
+│ 1246037121434919552 │ 56.5    │ 54°  │ 40,000              │
+├─────────────────────┼─────────┼──────┼─────────────────────┤
+│ 929455872320756736  │ 121.5   │ 87°  │ 6,900               │
+├─────────────────────┼─────────┼──────┼─────────────────────┤
+│ 4437544958802101376 │ 80.7    │ 2°   │ 5,100               │
+├─────────────────────┼─────────┼──────┼─────────────────────┤
+│ 1086764856332298880 │ 79.0    │ 110° │ 4,000               │
+├─────────────────────┼─────────┼──────┼─────────────────────┤
+│ 6024291489270494976 │ 28.6    │ 104° │ 780                 │
+├─────────────────────┼─────────┼──────┼─────────────────────┤
+│ 3017487101244492672 │ 22.8    │ 112° │ 720                 │
+├─────────────────────┼─────────┼──────┼─────────────────────┤
+│ 971775383383178496  │ 17.6    │ 306° │ 440                 │
+└─────────────────────┴─────────┴──────┴─────────────────────┘
+
+Five show very strong pair signals at 57–122 mas. These are plausibly new
+sub-resolution pairs: they are not in the WDS and have no DR4 binary-orbit
+(NSS) solution. The three with ρ < 30 mas and Δχ² < 800 are probably at the
+noise level. The null stars, still downloading, will set that threshold. I'll
+continue when the rest of the downloads arrive.
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> nice, plots?
+
+[In between, condensed]
+  - Made residual maps for the two strongest candidates and one weak one, with
+    the fitted companion track overlaid.
+
+--- Claude (done Sunday 6:38 AM) ---
+I've opened four pilot plots in Preview. They're in
+data/epoch_image/pilotrun/.
+
+412879539795591552_profiles.png (fitted ρ = 67 mas, f = 0.45, Δχ² ≈ 51,000)
+- The residual pattern changes with scan angle exactly as a pair should. At
+  186–208° and 1–48° the core is blue with red flanks: the profile is broader
+  than a single star's, because there the separation projects strongly along
+  the scan.
+- Near 253–278° and 71–98° the residuals are weak, because there the
+  projection passes through zero.
+- The black dots mark the fitted companion's projected offset, and they follow
+  that pattern. To my eye this is a clear new sub-resolution pair.
+
+1246037121434919552_profiles.png (ρ = 57 mas, f = 0.72, Δχ² ≈ 40,000)
+- Even cleaner: strong broadening at 0–76° and 228–257°, almost none at
+  151–178° and 332°.
+- At 57 mas this is half an LSF FWHM, and still unambiguous.
+
+6024291489270494976_profiles.png (ρ = 29 mas, f = 0.99, Δχ² ≈ 780)
+- No scan-angle structure, just stripes that are the same at every angle. That
+  is LSF mismatch, not a companion.
+- This star is red (BP−RP = 1.52) against templates mostly around 0.7–0.9, and
+  colour is the LSF dependence I haven't modelled yet.
+- I count this one as a non-detection, so a Δχ² of several hundred is within
+  the systematic noise. The six null stars still downloading will pin down
+  that threshold.
+
+412879539795591552_joint.png: the fitted relative orbit on the sky over
+2014.7–2020. The solid line is the fit; the dotted line is the mirror solution
+with A and B swapped. The motion is about 9 mas/yr, so a visible arc. (The
+plot's aspect ratio is squashed; cosmetic, I'll fix it.)
+
+So of the first 8 "new" candidates, 5 look like solid pairs at 57–122 mas and
+3 are at noise level.
+
+Next, when the remaining downloads arrive:
+1. Fit the 8 known WDS pairs. Several have speckle measures from 2017–2022,
+   which gives a cross-check.
+2. Use the 6 null stars to set a detection threshold.
+3. Probably add a colour term to the LSF, given the red star above.
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+> is it concerning that there are red redids on both sides of the peak, even
+> opposide of the side where the comp is, suppusdly ?
+
+--- Claude (done Sunday 6:44 AM) ---
+No, that is expected. It comes from how the residual map is made, not from the
+companion's position:
+
+- What the map shows: data minus a single-star LSF, centred on the fitted peak
+  of each window. That peak sits at the blend's light centre, between the two
+  stars (closer to the brighter one), not on the primary.
+- What a blend looks like: two LSFs at −w·f/(1+f) and +w/(1+f) around that
+  centre. For 57–67 mas, about half an LSF FWHM, the two are not separated.
+  Their sum is mainly a broader profile, and only weakly skewed.
+- What subtracting a single LSF of the wrong width gives: after normalising
+  and centring on the peak you get the symmetric pattern you see: the core too
+  low (blue), both flanks too high (red). That is the second moment (width).
+  The information on which side the companion lies is in the much weaker
+  asymmetry (third moment ∝ f(1−f)), which is why the A/B mirror is only
+  weakly constrained in these fits.
+- The black dots are the companion's offset from the primary, drawn relative
+  to the light centre. They mark the scan direction and size of the projected
+  separation, not where the red residual should sit. That's misleading; I
+  should fix the overlay.
+
+A better test is to compare the residuals after subtracting the best pair
+model with those after subtracting the best single model. If the pair model is
+right, the symmetric pattern should vanish. Making that plot for
+412879539795591552:
+
+  [Then made the data-minus-pair vs data-minus-single comparison plot
+  (scripts/pair_residuals.py).]
+
+--- Claude (done Sunday 6:44 AM) ---
+Not concerning. The two-sided red flanks are the signature of a broadened,
+nearly symmetric blend. The test confirms it: subtracting the best pair model
+instead of a single star makes the pattern disappear. I've opened both plots
+in Preview; they are *_pairresid.png in data/epoch_image/pilotrun/.
+
+┌────────────────────────┬─────────────────────────┬────────┬───────────┐
+│                        │  residual rms within    │ pair   │ χ² single │
+│         source         │ ±250 mas: single-star   │ model  │   → pair  │
+│                        │          model          │        │           │
+├────────────────────────┼─────────────────────────┼────────┼───────────┤
+│ 412879539795591552 (ρ  │ 1.48 %                  │ 0.54 % │ 58,521 →  │
+│ 67 mas)                │                         │        │ 7,553     │
+├────────────────────────┼─────────────────────────┼────────┼───────────┤
+│ 1246037121434919552 (ρ │ 1.97 %                  │ 0.91 % │ 49,749 →  │
+│  57 mas)               │                         │        │ 9,749     │
+└────────────────────────┴─────────────────────────┴────────┴───────────┘
+
+Why both flanks are red:
+1. The map centres on the light centre, not the primary. It is data minus a
+   single-star LSF placed at the blend's fitted peak, which sits between the
+   two stars.
+2. At these separations the blend is mainly a wider profile. 57–67 mas is
+   about half the LSF width, so the two components never separate. The excess
+   shows up equally on both sides; the side the companion is on only appears
+   in the much weaker asymmetry, which is why the A/B mirror is only weakly
+   constrained.
+3. The black dots were misleading. They marked the companion's offset from the
+   primary, drawn from the light centre. They indicate the scan direction and
+   the size of the separation, not where the excess light should be. I'll fix
+   that overlay.
+
+For 412879539795591552 the pair-model residuals are essentially flat at all
+scan angles. For 1246037121434919552 some structure remains at 216–254°, after
+the pair model has already removed most of the signal. My guesses: the
+linear-motion model doesn't fully describe the orbit (the same issue as HU
+445), or the LSF colour mismatch. It doesn't change the detection, but it
+marks the next refinement: a colour term in the LSF and a curvature or
+Keplerian model where the data call for it.
+
+I'm continuing with the downloads, the known WDS pairs and the nulls.
+
+##############################################################################
+### PROMPT 18
+##############################################################################
+
+> right, almost thought so, but wondered wht "fitted peak" exactly meant here.
+> moving on. try the color term while we wait for the data
+
+[In between, condensed]
+  - "Fitted peak" = the log-parabola fit through the three brightest samples
+    of the (blended) profile.
+  - Colour term: additive correction linear in BP-RP, backfitted together with
+    the gate and time terms; colours cached per source (TAP for unknown ids).
+  - The ESA archive went down (TAP 503, DataLink silent); stopped the
+    downloader (8 of 26 pilot files in), restarted it when TAP returned.
+  - The colour term halves the remaining colour dependence (largest feature
+    0.23 % -> 0.11 %); overall template residual stays 0.45 %.
+
+--- Claude (done Sunday 6:55 AM) ---
+The colour term is in and does what it should: it removes the false signal on
+the red star and leaves the real detections unchanged.
+
+┌─────────────┬─────────┬────────┬────────┬────────┬───────┬────────┬──────┐
+│             │ colour  │  χ²    │  χ²    │        │  ρ    │        │      │
+│   source    │  term   │ single │  pair  │  Δχ²   │ (mas) │   PA   │  f   │
+│             │         │  star  │        │        │       │        │      │
+├─────────────┼─────────┼────────┼────────┼────────┼───────┼────────┼──────┤
+│ 60242914892 │         │        │        │        │       │        │      │
+│ 70494976    │ without │ 2,621  │ 1,845  │ 776    │ 28.6  │ 104°   │ 0.99 │
+│ (BP−RP      │         │        │        │        │       │        │      │
+│ 1.52, red)  │         │        │        │        │       │        │      │
+├─────────────┼─────────┼────────┼────────┼────────┼───────┼────────┼──────┤
+│             │ with    │ 2,001  │ 1,789  │ 212    │ 18.5  │ 297°   │ 0.43 │
+├─────────────┼─────────┼────────┼────────┼────────┼───────┼────────┼──────┤
+│ 41287953979 │ without │ 58,521 │ 7,553  │ 50,968 │ 66.9  │ 166.4° │ 0.45 │
+│ 5591552     │         │        │        │        │       │        │      │
+├─────────────┼─────────┼────────┼────────┼────────┼───────┼────────┼──────┤
+│             │ with    │ 57,266 │ 7,618  │ 49,649 │ 66.7  │ 166.3° │ 0.44 │
+├─────────────┼─────────┼────────┼────────┼────────┼───────┼────────┼──────┤
+│ 12460371214 │ without │ 49,749 │ 9,749  │ 40,001 │ 56.5  │ 54.1°  │ 0.72 │
+│ 34919552    │         │        │        │        │       │        │      │
+├─────────────┼─────────┼────────┼────────┼────────┼───────┼────────┼──────┤
+│             │ with    │ 52,470 │ 10,008 │ 42,462 │ 56.7  │ 54.0°  │ 0.73 │
+└─────────────┴─────────┴────────┴────────┴────────┴───────┴────────┴──────┘
+
+- Red star: the single-star model now fits much better (χ² 2,621 → 2,001), and
+  the spurious pair signal drops from 776 to 212. Most of its earlier
+  "signal" was colour mismatch in the LSF. The template colours stop at 1.25
+  and I cap the correction at 0.2 beyond that, so very red targets still need
+  redder templates.
+- The two strong candidates: ρ, PA and f change by ≤ 0.2 mas, 0.1° and 0.01,
+  well inside the real errors (~2–3 mas). The colour term doesn't create or
+  remove real detections.
+- Template residuals: the remaining colour dependence halves (largest feature
+  0.23 % → 0.11 % of F). The overall template residual is unchanged, because
+  colour is a small effect inside the template range.
+
+The archive: both TAP and DataLink were down for a while (TAP 503). TAP is
+back now and I've restarted the pilot downloads (18 files missing), but
+DataLink may take longer to recover. Once the files are in, I'll run the 8
+known WDS pairs and the 6 null stars with the colour-corrected library to set
+the detection threshold.
+
+##############################################################################
+### PROMPT 19
+##############################################################################
+
+> in the meantime take a second look whether there are mirrors for DataLink
+> already?
+
+[In between, condensed]
+  - Web-fetch agent on ESA's data-access page and partner centres, plus web
+    search. AIP claims a full mirror incl. epoch data but returned 502; probed
+    ASI SSDC, ARI, Flatiron.
+  - DZA (gaia.dzastro.de) lists EpochImage in its bulk manifest: 1,788 HEALPix
+    tile tars (8-245 GB, 104 TB total) on an XRootD/HTTPS server. Range
+    requests work; each tile is a tar of ~290 MB Parquet files sorted by
+    source_id, and a footer loads in one 0.1 MB request.
+
+--- Claude (done Sunday 7:21 AM) ---
+Yes, there is a usable mirror, and it's better than DataLink: the DZA
+(Deutsches Zentrum für Astrophysik) bulk portal at https://gaia.dzastro.de/.
+
+Mirror status (checked just now)
+
+centre: DZA (gaia.dzastro.de)
+DR4 epoch images?: yes: EpochImage (104 TB) as 1,788 HEALPix tiles plus 10
+  full parts; also EpochAstrometry, crowded-field images and more
+status: bulk only, no ADQL, served by an XRootD server over HTTPS with byte
+  ranges
+────────────────────────────────────────
+centre: ARI Heidelberg (TAP dr4.*)
+DR4 epoch images?: no; epoch astrometry and photometry only
+status: up
+────────────────────────────────────────
+centre: AIP Potsdam
+DR4 epoch images?: claims an exact mirror including epoch data
+status: 502 Bad Gateway right now
+────────────────────────────────────────
+centre: ASI SSDC
+DR4 epoch images?: "exact mirror" per ESA
+status: portal up, interface not checked
+────────────────────────────────────────
+centre: Flatiron
+DR4 epoch images?: "epoch data will arrive a bit later"
+status: —
+────────────────────────────────────────
+centre: CDS
+DR4 epoch images?: no DataLink tables
+status: —
+────────────────────────────────────────
+centre: ESA bulk CDN
+DR4 epoch images?: still no EpochImage
+status: —
+
+Why DZA works for us without downloading terabytes
+
+Each tile, e.g. EpochImage-3010.tar with A 1223 in it at 40 GB, is a plain tar
+of Parquet files of about 290 MB each. The server supports range requests,
+so:
+1. scripts/tar_index.py walks the tar headers remotely and lists the Parquet
+   members with their byte offsets.
+2. Each member's Parquet footer comes in one 0.1 MB request in 0.3 s. Rows are
+   sorted by source_id, with about 3 row groups per file and exact source_id
+   ranges in the footer.
+3. A whole row group then downloads in about 4 s (measured: 40 MB at about 9
+   MB/s, 44,176 transits, 1,356 sources). That is a few kB per source.
+
+So one source costs roughly 5–10 s without the outages, against minutes to
+hours of retries on DataLink. As a bonus, neighbours in source_id are also
+neighbours on the sky, so every row group brings hundreds of same-field stars
+for LSF templates at no extra cost. The Parquet columns match the DataLink
+format (af19_samples, sample_pos_al, gates, …), so only the reader needs a
+small adapter.
+
+What scaling looks like now:
+- For a full-sky search at G < 13 we would fetch only the row groups that
+  contain candidates.
+- At about 50 kB per source, the ~1.3 × 10⁵ candidate pairs come to around 10
+  GB, though in practice the whole row group comes along.
+
+Data access stops being the bottleneck.
+
+Shall I build the DZA fetcher next? It would cache a per-tile index of members
+and row groups, provide a Parquet window reader, and pull the 18 missing
+pilot sources from there, then finish the pilot with nulls and WDS pairs.
+
+Sources:
+- https://gaia.dzastro.de/
+- https://www.cosmos.esa.int/web/gaia/data-access
+- https://gaia.aip.de/cms/data/gdr4/
+- https://www.mpia.de/6498503/2026_12_GaiaDR4_EN
+- https://www.cosmos.esa.int/web/gaia/dr4
+
+##############################################################################
+### PROMPT 20
+##############################################################################
+
+> yes, build the DZA fetcher and finish the pilot
+
+[In between, condensed]
+  - Wrote scripts/dza.py: tile lookup, cached per-tile index (tar members, row
+    groups with source_id ranges and byte spans), one range request per needed
+    row group. lsf.read_windows reads the Parquet directly (af19_samples is
+    nested and had to be flattened).
+  - Tile index 56 s once; A 1223's row group 125 MB in 25 s; identical to
+    DataLink across all 576 windows. Fetching the 18 missing pilot sources.
+
+--- Claude (done Sunday 7:26 AM) ---
+The DZA fetcher works and gives data identical to DataLink. The 18 missing
+pilot sources are downloading from DZA in the background. When they're in,
+I'll refit all 26 pilot sources sequentially with the colour-corrected library
+(about 20 min) and summarise new candidates against known WDS pairs and
+nulls.
