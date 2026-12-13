@@ -110,7 +110,8 @@ Paper list: https://www.cosmos.esa.int/web/gaia/dr4-papers
 Before claiming an idea is new, search arXiv for community DR4 papers since 2026-12-02.
 Bibliography (`paper/gaia_pairs.bib`): add new papers only as the ADS BibTeX export
 (`https://api.adsabs.harvard.edu/v1/export/bibtex/<bibcode>`, token in Keychain `ads-api-token`), not
-hand-written entries; keep our citation key, and also add the paper to Zotero (tag `gaia-pairs`;
+hand-written entries (exception, agreed 2026-12-13: sources ADS does not index, e.g. the IAU Double Star Information
+Circulars, get a hand-made @MISC entry with URL and the note 'not in ADS', like Docobo2024); keep our citation key, and also add the paper to Zotero (tag `gaia-pairs`;
 DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
 
 ## Epoch-image pair fitting (current main project, see memory gaia-dr4-ideas)
