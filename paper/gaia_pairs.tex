@@ -57,14 +57,15 @@ samples with measured flux ratios and a known selection function are missing \ci
 
 \gaia{} has transformed the statistics on either side of this range \citep{ElBadry2024}. On the wide side,
 the more than a million resolved pairs of the third data release \citep{ElBadry2021} become incomplete below
-1--2\arcsec{} \citep{Fabricius2021}, and Data Release 4 (DR4) resolves 22.8 million physical pairs down to 0.12\arcsec{}
-\citep{Fabricius2026,Dsilva2026}\todo{the published \texttt{nss\_resolved\_pair} table starts at 160\mas; check}. On
+1--2\arcsec{} \citep{Fabricius2021}, and Data Release 4 (DR4) resolves 22.8 million physical pairs down to 0.16\arcsec{}
+\citep{Fabricius2026,Dsilva2026}.\footnote{\citet{Dsilva2026} quote 120\mas{} as the lower limit of the published table,
+but its smallest separation is 160\mas.} On
 the close side, its non-single-star (NSS) processing of 66 months of epoch astrometry gives orbits for periods of a
 few years and accelerations for periods of decades \citep{Arenou2026}, and excess astrometric noise, measured by the
 renormalised unit weight error (RUWE), flags many more companions \citep{Belokurov2020,Stassun2021}, as does the proper-motion anomaly
 \citep{Kervella2019}. But these
 measure only the photocentre, not the separation $\rho$ or the flux ratio $f$ of the components. In between lies a
-gap: at 100--500\,pc the 0.12\arcsec{} limit corresponds to 12--60\,au, right across the peak of the distribution.
+gap: at 100--500\,pc the 0.16\arcsec{} limit corresponds to 16--80\,au, right across the peak of the distribution.
 Below it the census rests on speckle and AO observations, compiled in the Washington Double Star Catalog (WDS;
 \citealt{Mason2001}) and the Sixth Catalog of Orbits of Visual Binary Stars (ORB6; \citealt{Hartkopf2001}), which
 are heterogeneous and have selection functions that are hard to model.
@@ -492,7 +493,7 @@ instead of ORB6 ephemerides.}
 \label{sec:calib_dr4}
 
 ORB6 orbits must be carried to the \gaia{} epochs, and speckle magnitudes are uncertain. \gdr{} itself resolves pairs
-from 160\mas{} on \todo{the introduction quotes 120\mas{} from \citet{Dsilva2026}: check which applies} and gives
+from 160\mas{} on and gives
 their relative positions, motions and magnitudes at J2017.5 \citep{Dsilva2026}, with position errors of typically
 0.24\mas, ten times smaller than ours. These pairs fail the full-run selection because the IPD sees both peaks, so we
 chose them separately: 71 pairs at 160--250\mas{} from 10\,\% of the sky, spread over $G = 7$--13 and
