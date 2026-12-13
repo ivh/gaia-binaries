@@ -122,3 +122,10 @@
   selections/, template libraries (data/epoch_image/templates_*all), ORB6/WDS files, and the empirical LSF as FITS
   (scripts/export_lsf.py -> data/release/lsf/, reader scripts/lsf_release.py; verified identical to lsf.get_lsf).
   fetch_inputs.py regenerates the inputs from the archive; finalize.py and the master script should only read them.
+
+## Short-period orbits (2026-12-13)
+- kepler_fit.py seeds P from the linear/quadratic track and cannot find orbits that close within the window. BAG 7
+  (P = 2.8 yr, grade 1): the ORB6 track gives chi2 3844 against 63209 for our best fit (single 154368), so the images
+  contain it. Needs a search over short periods seeded on the images (grid in P, e, phase evaluated directly on the
+  image chi2). TOK 594Aa,Ab (P = 3.8 yr, grade 3): ORB6 track worse than our quadratic fit (11504 vs 7460), open.
+  Full-run detections with large remaining chi2/window and no good quad fit are candidates for short periods.
