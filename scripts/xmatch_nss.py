@@ -4,6 +4,7 @@ uv run scripts/xmatch_nss.py data/catalogue/fullrun.parquet data/xmatch
 Writes resolved_pair.parquet (target as primary or secondary, with G of both), resolved_pair_orbit.parquet,
 nss_orbit.parquet. Chunks of 40k ids keep results under the anonymous 50k-row cap.
 """
+import hashlib
 import sys
 import tempfile
 import time
@@ -44,7 +45,9 @@ def main(cat, out):
     for name, q in QUERIES.items():
         parts = []
         for i in range(0, len(ids), CHUNK):
-            cache = out / "chunks" / f"{name}_{i}.parquet"
+            # keyed by the ids, not the chunk index: a later run with more fitted targets has different chunks
+            key = hashlib.sha1(ids[i:i + CHUNK].tobytes()).hexdigest()[:12]
+            cache = out / "chunks" / f"{name}_{key}.parquet"
             if not cache.exists():
                 f = tmp / f"ids{i}.xml"
                 Table({"source_id": ids[i:i + CHUNK]}).write(f, format="votable", overwrite=True)
