@@ -270,7 +270,7 @@ The variance of a sample with value $p$ in a window of total flux $F$ is
   \sigma^2 = p + (A\,p)^2 + (B\,F)^2 + \sigma_0^2,
 \end{equation}
 with $\sigma_0 = 5$ for read noise and background. $A$ and $B$ describe the LSF errors; from the template residuals
-we find $A = 0.0125$, $B = 0.0055$ for the bright library and $A = 0.021$, $B = 0.0093$ for the faint one. Above a
+we find $A = 0.012$, $B = 0.0051$ for the bright library and $A = 0.023$, $B = 0.0088$ for the faint one. Above a
 few per cent of the window flux, LSF errors dominate over photon noise.
 
 \paragraph{Gate, time and colour corrections.}
@@ -283,6 +283,11 @@ photometers (for a blended pair the combined colour, clipped 0.2\,mag beyond the
 terms halve the template residuals, from 0.87\,\% to 0.45\,\% of the window flux (rms). The colour term matters for
 targets redder than the templates: for one pilot star it reduced a spurious pair signal fourfold, while two real
 detections did not change. Further corrections per CCD and time bin brought no gain (Appendix~\ref{app:perccd}).
+
+\paragraph{Release.} Both libraries are released as FITS tables: the base profiles per CCD, the corrections and the noise
+model, tabulated on the 0.5\mas{} grid that the fits use, with a short reader. Until the calibrated LSF appears with
+DR5, they allow pixel-level work on the \gdr{} epoch images of $G < 13$ stars, such as the forward modelling of
+\citet{Shahaf2026}, without building a library first.
 
 \subsection{Joint pixel-level fit}
 \label{sec:joint}

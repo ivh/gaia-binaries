@@ -207,6 +207,9 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
   images). `scripts/finalize.py [--control] [--keep-thresholds] [--dry-run]` then runs on local files only: ingest ->
   det_threshold -> ingest (-> control: ingest, control_stats) -> classes_tree, paper_figs, paper; refuses to start if an
   input is missing; writes data/catalogue/BUILD_INFO. Site afterwards (site_plots, build_site).
+- `scripts/export_lsf.py data/release/lsf [--check IMAGES...]` — the two LSF libraries (pickled caches) as FITS on the
+  joint_fit grid (0.5 mas, +-650), + README; `scripts/lsf_release.py` reads them with numpy/astropy only. Verified
+  bit-identical to lsf.get_lsf (all gate groups and time bins). Noise: bright A=0.012 B=0.0051, faint A=0.023 B=0.0088.
 - `scripts/control_stats.py prepare|analyse` — 1 % control (data/targets/control_list.ecsv, data/fullrun_control):
   selection completeness, twins vs RUWE, thresholds on an unselected sample. `ingest.py --xmatch DIR` per list.
 - `scripts/epoch_image_look.py <csv> [--lsf-from single.csv] [--companion DRA DDEC] [--orb6 NAME]` —
