@@ -113,3 +113,11 @@
 - Notes: det_threshold needs enough in-sample nulls (17k from 2.2e5 targets; a small subset should reuse the shipped
   selections/det_threshold.ecsv rather than recalibrate); TAP steps need the chunking/retries already in the scripts;
   pin the code version and record it with the outputs (data/fullrun/CODE_VERSION style).
+
+## Offline replication (2026-12-13)
+- After the run (lsf.py must not change while it fits): an offline guard in lsf.colour_of (e.g. GAIA_OFFLINE=1 ->
+  raise instead of querying TAP on a cache miss), so a replication never touches the archive.
+- Release as local inputs, next to the image mirror: data/targets/{targets,control_list}.ecsv, data/xmatch/,
+  data/xmatch_control/, data/colours.ecsv, data/astrometry.parquet, the fit results (data/fullrun{,_control}/fits),
+  selections/, template libraries (data/epoch_image/templates_*all), ORB6/WDS files. fetch_inputs.py regenerates them
+  from the archive; finalize.py and the master script should only read them.

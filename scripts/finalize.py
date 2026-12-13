@@ -1,14 +1,13 @@
-"""Catalogue products from a finished (or partial) full run, in the right order, with the code version recorded.
+"""Catalogue products from a finished (or partial) full run, from local files only (no network access): run
+scripts/fetch_inputs.py first, or use the released input files.
 
     uv run scripts/finalize.py                 # main run: data/fullrun -> data/catalogue/fullrun.parquet
     uv run scripts/finalize.py --control       # also the 1 % control sample (data/fullrun_control)
-    uv run scripts/finalize.py --no-xmatch     # reuse the NSS cross-matches (they only need redoing for new fits)
     uv run scripts/finalize.py --keep-thresholds   # do not recalibrate selections/det_threshold.ecsv
     uv run scripts/finalize.py --dry-run       # print the commands only
 
-Steps: ingest -> xmatch_nss -> ingest -> det_threshold -> ingest -> classes_tree -> paper_figs -> paper (tecto).
-Control: control_list (once) -> ingest -> xmatch_nss -> ingest -> control_stats. The site (site_plots,
-build_site) is left out: run it afterwards. Writes data/catalogue/BUILD_INFO.
+Steps: ingest -> det_threshold -> ingest -> (control: ingest -> control_stats) -> classes_tree -> paper_figs -> paper.
+The site (site_plots, build_site) is left out: run it afterwards. Writes data/catalogue/BUILD_INFO.
 """
 import argparse
 import datetime
@@ -35,7 +34,7 @@ def uv(script, *args):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--control", action="store_true"); ap.add_argument("--no-xmatch", action="store_true")
+    ap.add_argument("--control", action="store_true")
     ap.add_argument("--keep-thresholds", action="store_true"); ap.add_argument("--no-paper", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="print the commands only")
     a = ap.parse_args()
@@ -45,22 +44,19 @@ def main():
     dirty = subprocess.run(["git", "status", "--porcelain", "scripts", "selections"], capture_output=True, text=True).stdout.strip()
 
     ingest = lambda lst, root, out, xm: uv("ingest.py", lst, root, out, "--xmatch", xm)
-    if not Path("data/xmatch/lpv.parquet").exists():
-        uv("fetch_lpv.py")
+    inputs = ["data/targets/targets.ecsv", "data/xmatch/nss_orbit.parquet", "data/xmatch/lpv.parquet", "data/colours.ecsv",
+              "data/astrometry.parquet", "data/fullrun/fits"]
+    if a.control:
+        inputs += ["data/targets/control_list.ecsv", "data/xmatch_control/nss_orbit.parquet", "data/fullrun_control/fits"]
+    missing = [p for p in inputs if not Path(p).exists()]
+    if missing:
+        sys.exit("missing local inputs (run scripts/fetch_inputs.py or use the released files): " + ", ".join(missing))
     ingest("data/targets/targets.ecsv", "data/fullrun", CAT, "data/xmatch")
-    if not a.no_xmatch:
-        uv("xmatch_nss.py", CAT, "data/xmatch")
-        ingest("data/targets/targets.ecsv", "data/fullrun", CAT, "data/xmatch")
     if not a.keep_thresholds:
         uv("det_threshold.py", CAT, "selections/det_threshold.ecsv")
         ingest("data/targets/targets.ecsv", "data/fullrun", CAT, "data/xmatch")
     if a.control:
-        if not Path("data/targets/control_list.ecsv").exists():
-            uv("control_stats.py", "prepare")
         ingest("data/targets/control_list.ecsv", "data/fullrun_control", CTL, "data/xmatch_control")
-        if not a.no_xmatch:
-            uv("xmatch_nss.py", CTL, "data/xmatch_control")
-            ingest("data/targets/control_list.ecsv", "data/fullrun_control", CTL, "data/xmatch_control")
         uv("control_stats.py", "analyse", CTL, "data/catalogue/control_stats.md")
     if not a.no_paper:
         uv("classes_tree.py", CAT, "paper/figs/classes_tree")

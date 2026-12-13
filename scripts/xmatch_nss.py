@@ -1,6 +1,7 @@
-"""Cross-match fitted full-run targets with DR4 resolved pairs and NSS orbits (ESA TAP, anonymous upload).
+"""Cross-match a target list with DR4 resolved pairs and NSS orbits (ESA TAP, anonymous upload). Network step:
+run once per list (scripts/fetch_inputs.py); everything downstream reads the files.
 
-uv run scripts/xmatch_nss.py data/catalogue/fullrun.parquet data/xmatch
+uv run scripts/xmatch_nss.py data/targets/targets.ecsv data/xmatch
 Writes resolved_pair.parquet (target as primary or secondary, with G of both), resolved_pair_orbit.parquet,
 nss_orbit.parquet. Chunks of 40k ids keep results under the anonymous 50k-row cap.
 """
@@ -10,6 +11,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from astropy.table import Table
 from astroquery.gaia import Gaia
@@ -37,10 +39,10 @@ QUERIES = {
 }
 
 
-def main(cat, out):
+def main(lst, out):
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
-    d = pd.read_parquet(cat, columns=["source_id", "cls"])
-    ids = d.source_id[d.cls != "unfitted"].to_numpy()
+    t = pd.read_parquet(lst, columns=["source_id"]) if str(lst).endswith(".parquet") else Table.read(lst).to_pandas()
+    ids = np.unique(t["source_id"].to_numpy(np.int64))
     tmp = Path(tempfile.mkdtemp())
     for name, q in QUERIES.items():
         parts = []

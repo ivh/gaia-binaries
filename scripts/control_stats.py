@@ -1,10 +1,8 @@
 """The 1 % random control sample (G < 13, no other cut): what the target selection misses, twins against RUWE,
 and whether the detection thresholds carry over to an unselected sample.
 
-    uv run scripts/control_stats.py prepare            # TAP -> data/targets/control_list.ecsv (ingest LIST format)
-    # then: uv run scripts/ingest.py data/targets/control_list.ecsv data/fullrun_control CAT.parquet --xmatch data/xmatch_control
-    #       (after uv run scripts/xmatch_nss.py CAT.parquet data/xmatch_control and a second ingest)
-    uv run scripts/control_stats.py analyse CAT.parquet [OUT.md]
+    uv run scripts/control_stats.py prepare            # network (via fetch_inputs.py): data/targets/control_list.ecsv
+    uv run scripts/control_stats.py analyse CAT.parquet [OUT.md]   # local; CAT from ingest.py ... --xmatch data/xmatch_control
 
 RUWE, IPD multi-peak and harmonic amplitude come from all_source_astrometry, as for the targets (target_list.py).
 'passes' = would pass the target selection (RUWE > 1.4, multi-peak <= 2, A_h above the single-star p90).
