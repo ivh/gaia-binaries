@@ -752,34 +752,21 @@ tens to hundreds of the $3.5\times10^5$ targets, and most of them move faster th
 \subsection{Pilot blind search}
 \label{sec:pilot}
 
-To test the method blind we selected nearby ($\varpi > 10$\mas) \gdr{} sources with $8 < G < 10.5$,
-RUWE\,$>$\,3, no NSS solution (\texttt{all\_source\_flags.non\_single\_star}\,=\,0) and
-\texttt{ipd\_frac\_multi\_peak}\,$\le$\,2, in 10\,\% of the sky ($\texttt{random\_index} < 2\times10^8$).
-After a cross-match with the WDS
-\citep{Mason2001}, the pilot comprises the 12 candidates without a WDS entry that have the lowest
-\texttt{random\_index}, 8 known WDS pairs with $\rho \lesssim 0.2$\arcsec{} as controls (of ten such matches; two
-were left out), and 6 stars with RUWE\,$\approx$\,1 as nulls (Sect.~\ref{sec:disc_nulls} adds a harder null set).
-All 26 were fitted blind with the linear and the quadratic model, and the model was chosen by the rule of
-Sect.~\ref{sec:tref}. We measure the detection strength as the $\chi^2$
-difference between the single-star and pair models per window, $\Delta\chi^2/N_\mathrm{win}$.
+Before the full run we tested the method blind on a small pilot. From 10\,\% of the sky we took nearby sources
+($\varpi > 10$\mas, $8 < G < 10.5$) with RUWE\,$> 3$, no NSS solution and \texttt{ipd\_frac\_multi\_peak}\,$\le 2$. The
+pilot comprises the 12 of these that have no WDS entry \citep{Mason2001}, 8 known WDS pairs closer than about
+0.2\arcsec{} as controls, and 6 stars with RUWE\,$\approx$\,1 as nulls. All were fitted blind with both models.
 
-The RUWE\,$\approx$\,1 nulls give $\Delta\chi^2/N_\mathrm{win} \le 0.5$ and fitted $\rho \le 15$\mas.
-All eight WDS controls are detected ($\Delta\chi^2/N_\mathrm{win} = 16$--271, $\rho = 64$--150\mas, except
-PAT~8, see Sect.~\ref{sec:disc_model}). \todo{compare $\rho$ and PA of the WDS controls with their latest WDS/INT4 measures or orbits.} Of the 12 new candidates, five give strong detections
-(Table~\ref{tab:pilot}): $\rho = 71$--132\mas, i.e.\ 5.5--12\,au, with $f$ down to 0.07 ($\Delta G \approx 2.9$)
-and $\Delta\chi^2/N_\mathrm{win} = 13$--89. None of the five is in the WDS, the ninth catalogue of spectroscopic binary orbits (SB9;
-\citealt{Pourbaix2004}) or the Multiple Star Catalog \citep{Tokovinin2018}. Only 1246037121434919552 is a Hipparcos star
-(HIP~69214), with a single-star solution but a significant Hipparcos--\gaia{} proper-motion anomaly (S/N 6.4;
-\citealt{Kervella2022}). For three of them the acceleration term is selected, and their
-separations at the mean epoch differ from the linear fit by 6--36\mas{} (e.g.\ 1246037121434919552: 71 against
-57\mas); for such strongly accelerating pairs the separation depends on the motion model, and the Keplerian fits of
-Sect.~\ref{sec:disc_photo} are the better description. One more candidate gives $\rho = 33$\mas{} at
-$\Delta\chi^2/N_\mathrm{win} = 9$, close to the detection floor, so we regard it as tentative. Two have faint wide
-solutions ($f \approx 0.02$--0.03 at 86 and 157\mas) below the threshold for $f < 0.1$, and the remaining four
-give $\rho \le 38$\mas{} and $\Delta\chi^2/N_\mathrm{win} \le 1.0$, indistinguishable from the nulls of
-Sect.~\ref{sec:disc_nulls}. For the strongest candidate the pair model
-removes the symmetric core--flank residual pattern seen against a single star (rms within $\pm$250\mas{} from
-1.5\,\% to 0.5\,\% of the window flux; Fig.~\ref{fig:pilot}).
+All eight WDS controls are detected, at $\rho = 64$--150\mas{} (PAT~8 aside, Sect.~\ref{sec:disc_model}), and none of
+the nulls. Of the 12 new candidates, five give strong detections (Table~\ref{tab:pilot}): $\rho = 71$--132\mas, i.e.\
+5.5--12\,au, with flux ratios down to $f = 0.07$. None of them is in the WDS, in the ninth catalogue of spectroscopic
+binary orbits (SB9; \citealt{Pourbaix2004}) or in the Multiple Star Catalog \citep{Tokovinin2018}; one, HIP~69214
+(1246037121434919552), has a significant Hipparcos--\gaia{} proper-motion anomaly \citep{Kervella2022}. A sixth
+candidate, at 33\mas{} and just above its threshold, is tentative; the remaining six are not detected. The pair model
+removes the symmetric core--flank pattern that a single star leaves in the residuals (Fig.~\ref{fig:pilot}). For the
+three pairs with an acceleration term, $\rho$ at the mean epoch depends on the motion model by up to 36\mas; the
+Keplerian fits below describe them better. \todo{compare $\rho$ and PA of the WDS controls with their latest WDS/INT4
+measures or orbits.}
 
 \begin{table}
   \caption{The five strong new pairs of the pilot (model chosen as in Sect.~\ref{sec:tref}: q = with acceleration,
@@ -814,21 +801,17 @@ removes the symmetric core--flank residual pattern seen against a single star (r
 \subsection{Are the pilot pairs real? The photocentre test}
 \label{sec:disc_photo}
 
-The pilot pairs have projected separations of 5.5--12\,au and should therefore have orbital periods of a few
-decades or less. Such systems should also show photocentre motion in the \gdr{} epoch astrometry, even
-though none of them has an NSS solution. This provides an independent test. A similar consistency argument
-validates DR3 acceleration solutions with resolved WDS companions: for 77\,\% of the plausible systems the
-acceleration points within 45\degr{} of the companion axis \citep{AnBrandt2026}. The epoch images constrain the
-relative orbit through the width and asymmetry of the profile; the epoch astrometry measures where the
-centroid of the light lies. If the barycentre moves uniformly, the photocentre follows
+Pairs at 5.5--12\,au have periods of decades or less, so their photocentres should accelerate in the \gdr{} epoch
+astrometry, even though none of them has an NSS solution. This is an independent test. The images measure the relative
+orbit through the shape of the profile; the epoch astrometry measures where the centroid of the light lies. If the
+barycentre moves uniformly, the photocentre follows
 \begin{equation}
   \vec{a}_\mathrm{phot} = (\beta - B)\,\vec{a}_\mathrm{rel}, \qquad \beta = \frac{f}{1+f},\quad B = \frac{q}{1+q},
   \label{eq:photo}
 \end{equation}
-where $\vec{a}_\mathrm{rel}$ is the relative acceleration from the images and $q$ the mass ratio.
-For the first four strong pilot pairs we fetched the epoch astrometry from the DZA mirror, fitted the AF
-centroids (\texttt{used\_by\_agis\_al}, errors without the source excess noise) with five parameters plus a
-photocentre acceleration, and refitted the images with the acceleration term.
+where $\vec{a}_\mathrm{rel}$ is the relative acceleration from the images and $q$ the mass ratio. A similar argument has
+been used to confirm DR3 acceleration solutions with resolved WDS companions \citep{AnBrandt2026}. For four of the
+strong pairs we fitted the AF centroids from the epoch astrometry with five parameters plus a constant acceleration.
 
 \begin{table*}
   \caption{Photocentre acceleration from \gdr{} epoch astrometry against the relative acceleration from the
@@ -853,103 +836,58 @@ photocentre acceleration, and refitted the images with the acceleration term.
   main-sequence expectation in the $G$ band.}
 \end{table*}
 
-All four pass both geometric tests (Table~\ref{tab:photo}). The relative acceleration from the images
-points back along the separation vector, as gravity requires ($\cos = 0.91$--0.98), and the photocentre
-acceleration is colinear with it and opposite in sign ($\cos = -0.92$ to $-0.99$), as Eq.~(\ref{eq:photo})
-requires for $B > \beta$. The images and the astrometry measure different things, so this is strong
-evidence that the pilot detections are physical, bound pairs.
+All four pass both geometric tests (Table~\ref{tab:photo}). The relative acceleration from the images points from the
+companion back to the primary, as gravity requires, and the photocentre acceleration is parallel to it and opposite in
+sign, as Eq.~(\ref{eq:photo}) requires for $B > \beta$. Images and astrometry measure different things, so this is
+strong evidence that the pairs are physical and bound.
 
-The mass ratio needs two corrections. First, Eq.~(\ref{eq:photo}) assumes that the astrometric centroid is the
-light centre. For a partly resolved blend the fitted centroid follows the companion less: modelling every AF window
-of each pair with its own LSF, fitted $\Delta(t)$ and $f$, and fitting the single-star LSF as the \gdr{} image
-parameter determination does, gives a centroid response $\beta_\mathrm{eff} = 0.41$, 0.26, 0.04 and 0.02 instead of
-$\beta = 0.43$, 0.31, 0.08 and 0.12. Since $B = \beta - k$, using $\beta$ overestimates $q$, most for the faint,
-wide companions. Second, the image acceleration of the faint companions is poorly measured; with its bootstrap
-error the error of $k$ grows to 0.05 and 0.50 for the last two pairs. With both corrections the first three give
-main-sequence-like mass ratios ($q = 0.98$, 0.77, 0.53 against 0.94, 0.83, 0.58). For 1670777776049708416 the ratio
-gives $q \approx 1.8$, but $k = -0.61 \pm 0.50$ is also consistent with a main-sequence companion ($k \approx -0.27$),
-so a companion heavier than the primary is allowed, not required. The Keplerian fits below confirm the first two
-mass ratios and show that the constant-acceleration assumption fails for 4437544958802101376, whose image
-acceleration in Table~\ref{tab:photo} is therefore not a gravitational acceleration (see below).
+The ratio of the two accelerations gives the mass ratio, after one correction: for a partly resolved blend the fitted
+centroid follows the companion less than the light centre does. Modelling each window's centroid as the \gdr{} image
+parameter determination does gives an effective light fraction $\beta_\mathrm{eff}$ below $\beta$, most of all for
+faint wide companions. With it, the first three pairs have the mass ratios expected for main-sequence stars ($q = 0.98$,
+0.77 and 0.53, against 0.94, 0.83 and 0.58 from $f$). For 4437544958802101376 this assumes a constant acceleration,
+which the Keplerian fits below rule out, so its value in Table~\ref{tab:photo} is not a measurement. For 1670777776049708416, $k = -0.61 \pm 0.50$ allows a companion
+heavier than the primary but does not require one. The fifth pair, 929455872320756736, has the faintest companion
+($f = 0.07$). Its photocentre accelerates strongly towards the companion, as expected, but the images show no matching
+relative curvature (3$\sigma$ short of what the photocentre implies); we count it as inconclusive.
 
-The fifth pair, 929455872320756736 ($f = 0.07$ at 123\mas), has the faintest companion. Its photocentre accelerates
-strongly (3.4\masyr$^{-2}$; $\chi^2/\mathrm{dof}$ from 478 to 110) and points within 4\degr{} of the companion, as
-expected for $B > \beta$. With a total mass of $\sim$1.3\,M$_\odot$ from $M_G$ and the projected separation of
-7.5\,au as the smallest possible distance, this magnitude requires $q \ge 0.34$ (with $\beta_\mathrm{eff} = 0.025$),
-compatible with the main-sequence value of 0.56. The images, however, do not show the corresponding relative curvature: their
-acceleration, $(1.3 \pm 4.3, 2.4 \pm 2.8)$\masyr$^{-2}$ with bootstrap errors, is about 3$\sigma$ away from the
-$\sim$12\masyr$^{-2}$ that this $q$ implies. Either the curvature of so faint a companion is not measurable from
-the images, or another body drives the photocentre; we count the test as inconclusive.
+The photocentres of these stars curve strongly: a five-parameter fit to the AF centroids leaves
+$\chi^2/\mathrm{dof} = 107$--4450. They have no NSS solutions because the DPAC acceptance criteria reject partly
+resolved sources \citep[App.~B]{Arenou2026}: all five appear in the \texttt{spurious\_signal} table, two fail the
+scan-angle criterion, and with an acceleration term all still leave $\chi^2/\mathrm{dof} = 60$--200, far above the
+limit of 25. The published parallaxes of such stars can also be affected: for 4437544958802101376 the parallax changes
+from 12.1 to 14.6\mas{} when the acceleration is modelled, although neither model describes the centroid of a blend
+properly.
 
-The photocentre curvature of these stars is very large. A five-parameter fit to the AF centroids gives
-$\chi^2/\mathrm{dof} = 107$--4450, reduced by factors of 2--60 by the acceleration term. That they nevertheless
-lack NSS acceleration solutions is what the DPAC acceptance criteria imply. All five pilot pairs were processed and
-appear in the \texttt{spurious\_signal} table. Two of them (1670777776049708416 and 412879539795591552) have a
-significant third-harmonic scan-angle signal in the epoch astrometry (\texttt{astro\_scanangle\_ampl3\_over\_error}
-5.6 and 8.7) and fail the criterion SA\_ASTRO\_3PSI\,$< 5.2$ or $\mathrm{gof} < 3$; for all of them a point-source
-acceleration model leaves $\chi^2/\mathrm{dof} = 60$--200 (below), far from the required $\mathrm{gof} < 25$
-\citep[App.~B]{Arenou2026}. The filters were designed to reject partially resolved sources, and these are such
-sources. For 4437544958802101376 the parallax changes from the \gdr{} value of 12.1\mas{} to $14.60 \pm 0.09$\mas{}
-when the acceleration is modelled. Neither model describes the centroid of a partly resolved blend, so the
-difference shows that the published parallax of such stars can be affected, not which value is right; a forward model
-of the blend centroid per window would be needed for that. Three caveats apply. The errors are formal (scaled to $\chi^2/\mathrm{dof}$). The
-centroid of a partially resolved blend is not exactly the photocentre, which is why $\chi^2/\mathrm{dof}$
-stays at 60--200 after the acceleration fit. And for 4437544958802101376 a jerk term is still significant,
-so a quadratic model is not adequate and its $q$ is approximate. Adding the pseudocolour as a free parameter, as \gdr{} does, changes $q$ by at most 0.01, except for 1670777776049708416 (by 0.1). The natural next step was therefore a joint
-Keplerian fit to images and epoch astrometry (Sect.~\ref{sec:kepler}).
+\paragraph{Keplerian orbits and period profiles.} Joint Keplerian fits to images and photocentre leave the period
+undetermined for all four pairs, so we computed profiles with $P$ fixed between 5 and 300\,yr (Table~\ref{tab:profile}).
+The relative weight of images and astrometry is a choice, so we give the ranges for two cuts, $\Delta\chi^2 < 25$ and
+$< 100$, and rely only on what holds for both. Two of the arcs, of 1246037121434919552 and 4437544958802101376, curve
+more strongly than a constant acceleration allows: the Keplerian fits put periastron inside the \gaia{} window (2018.2
+for both), with $\rho$ ranging over 40--88 and 71--115\mas. For these two the quadratic acceleration is not the
+gravitational acceleration at $t_\mathrm{ref}$, and since the images alone slightly prefer the quadratic arc, their
+Keplerian solutions are less secure. \todo{resolve: Keplerian search (LM, more seeds) or a quadratic model with radial
+acceleration only; double-lined fit of the epoch RVS spectra of 1246037121434919552.}
 
-\paragraph{Keplerian orbits and period profiles.} With the Keplerian model, fitted jointly to the images and the
-photocentre, $P$ is not determined for any of the four pairs. We therefore computed profiles: fits with $P$ fixed on
-a grid from 5 to 300\,yr (Table~\ref{tab:profile}). Since $\chi^2$ differences have no absolute probabilistic meaning
-here (the images have $\chi^2/\mathrm{dof} < 1$, the astrometry is rescaled to $\chi^2/\mathrm{dof} = 1$, so their
-relative weight is a choice), we give the ranges for two heuristic cuts, $\Delta\chi^2 < 25$ and $< 100$, and rely
-only on what holds for both. The mass ratios use $\beta_\mathrm{eff}$.
-
-Two of the four arcs are curved more strongly than a constant acceleration can describe. For 1246037121434919552 and
-4437544958802101376 the image acceleration of Table~\ref{tab:photo} has a component perpendicular to the separation
-of 8 and 12\masyr$^{-2}$, which a two-body orbit cannot produce, and the Keplerian fits put periastron inside the
-\gaia{} window (2018.2 for both), with $\rho$ varying over 40--88 and 71--115\mas. For these two pairs the quadratic
-acceleration is a mean over a strongly curved arc, not the gravitational acceleration at $t_\mathrm{ref}$. The images
-alone also prefer the quadratic arc to the best Keplerian orbit found, by 0.8 and 0.4 in $\chi^2$ per window
-(0.04 for the other two pairs), so either the Keplerian search misses the best orbit or LSF errors bias the curvature
-of these arcs. Their Keplerian solutions are therefore less secure than those of the other two. \todo{resolve: Keplerian search (LM, more seeds) or a quadratic model with radial acceleration
-only; double-lined fit of the epoch RVS spectra of 1246037121434919552.}
-
-Total masses need the distance $z$ of the companion along the line of sight. The projected relative acceleration is
-$GM\rho/r^3$ with $r = (\rho^2 + z^2)^{1/2} \ge \rho$, which gives a lower limit that does not depend on the orbit,
+The projected acceleration gives a lower limit on the total mass that does not depend on the orbit,
 \begin{equation}
   M \ge \frac{a_\mathrm{rel}\,\rho^2}{4\pi^2\varpi^3}
   \label{eq:mmin}
 \end{equation}
-(M$_\odot$, with $a_\mathrm{rel}$ in mas\,yr$^{-2}$, $\rho$ and $\varpi$ in mas). Where the quadratic model is adequate
-this gives $M \ge 0.49$\,M$_\odot$ for 412879539795591552 and $M \ge 1.25$\,M$_\odot$ for 1670777776049708416. The
-upper side depends on $z$, which a 5.5-yr arc constrains only through the higher derivatives of the motion. The
-total masses of the period profiles therefore depend on the Keplerian model and on the relative weight of images and
-photocentre, and the epoch radial velocities (Sect.~\ref{sec:rv}) show that at least one of them is wrong.
+(M$_\odot$, with $a_\mathrm{rel}$ in mas\,yr$^{-2}$, $\rho$ and $\varpi$ in mas), here $M \ge 0.49$\,M$_\odot$ for
+412879539795591552 and $M \ge 1.25$\,M$_\odot$ for 1670777776049708416. The actual mass depends on the depth of the
+companion along the line of sight, which a 5.5-yr arc hardly constrains. The mass ratios are more robust:
 \begin{itemize}
-\item 1246037121434919552: periods of 7--98\,yr are allowed, but over this range $k$ stays at $-0.063$ to $-0.079$,
-so $q = 0.89$--0.95: a near-equal-mass pair, as expected from $f = 0.75$. The profile masses (1.8--2.25\,M$_\odot$,
-consistent with two $\approx$\,1.1\,M$_\odot$ dwarfs with $M_G \approx 4.2$) put the pair close to the sky plane
-($r/\rho \approx 1.0$--1.1); we do not regard them as measured.
-\item 412879539795591552: at $\Delta\chi^2 < 25$ all periods from 10 to 207\,yr are allowed, with $q = 0.77$--0.82.
-The profile masses, 0.64--1.0\,M$_\odot$, are too low for two stars with $M_G \approx 5.2$, which should total
-$\approx$\,1.8\,M$_\odot$. They come from solutions with the pair near the sky plane ($r/\rho \approx 1.06$), which the
-radial velocities exclude; with them the mass is 1.3--1.8\,M$_\odot$ (Sect.~\ref{sec:rv}).
-\item 4437544958802101376: periods of 15--207\,yr, $q = 1.3$--1.5 ($\Delta\chi^2 < 25$) or 1.2--2.3 ($< 100$), and
-$M = 1.9$--2.6\,M$_\odot$ (with the parallax of the joint fit, 14.6\mas). The companion is 2.6\,mag fainter than the
-primary ($M_G \approx 4.0$, $\approx$\,1.1\,M$_\odot$) and, if this $q$ holds, more massive. No single main-sequence
-star can be both, and neither can an inner main-sequence pair: two K6 dwarfs ($\approx$\,0.65\,M$_\odot$ each) give
-$f \approx 0.09$ but only $q \approx 1.2$. A $q$ of 1.4 would need dark mass in the companion, e.g.\ a white dwarf with
-a K dwarf. Alternatively an unseen inner companion of the primary adds its own photocentre motion and biases $k$. The
-radial velocities show an additional short-period variation (Sect.~\ref{sec:rv}), so a third body is present in either
-case. Given the caveats above we do not claim $q > 1$ for this pair. The estimate from the acceleration ratio
-($q = 0.53$) assumed constant accelerations, which the jerk in the photocentre rules out.
-\item 1670777776049708416: periods $\ge 15$\,yr; $q \ge 1.4$ for both cuts but with no upper bound, and the total
-mass is unconstrained. Since the acceleration ratio alone is consistent with a main-sequence companion, this case
-remains open.
+\item 1246037121434919552: $q = 0.89$--0.95 for all allowed periods (7--98\,yr), a near-equal pair, as $f = 0.75$
+suggests.
+\item 412879539795591552: $q = 0.77$--0.82. The profile masses, 0.64--1.0\,M$_\odot$, are too low for two stars of
+$M_G \approx 5.2$, because they put the pair near the sky plane; the radial velocities exclude that (Sect.~\ref{sec:rv}).
+\item 4437544958802101376: $q = 1.3$--1.5 (1.2--2.3), i.e.\ a companion 2.6\,mag fainter but more massive than the
+primary. That would need dark mass in the companion, e.g.\ a white dwarf with a K dwarf, or an unseen inner companion of
+the primary that biases $k$. The radial velocities show a third body in either case; we do not claim $q > 1$.
+\item 1670777776049708416: $q \ge 1.4$ without an upper bound; the case remains open.
 \end{itemize}
-The mass ratios of 1246037121434919552 and 412879539795591552 are robust against the period degeneracy. No total mass
-is determined by the \gaia{} astrometry alone beyond the lower limit of Eq.~(\ref{eq:mmin}).
+No total mass is determined by the \gaia{} astrometry alone beyond the lower limit of Eq.~(\ref{eq:mmin}).
 
 \begin{table*}
   \caption{Period profiles (joint images + photocentre Keplerian fits with $P$ fixed). Ranges over the periods
@@ -976,16 +914,12 @@ is determined by the \gaia{} astrometry alone beyond the lower limit of Eq.~(\re
 \subsection{Epoch radial velocities}
 \label{sec:rv}
 
-All five pilot pairs are bright enough ($G_\mathrm{RVS} < 14$) for \gdr{} epoch radial velocities from the Radial
-Velocity Spectrometer (RVS). We retrieved them through DataLink (\texttt{EPOCH\_PARAMETERS\_RVS\_SINGLE}; 20--42 valid
-epochs over 2014.7--2020.0, errors 0.2--0.6\,km\,s$^{-1}$) and fitted polynomials in time (Table~\ref{tab:rv}). Both
-components fall into the same RVS window. As long as their velocity difference is small compared with the line width,
-the measured velocity follows the light centre in the RVS band, $v = v_\mathrm{cm} + k_\mathrm{RVS}\,v_{\mathrm{rel},z}$
-with $k_\mathrm{RVS} = \beta_\mathrm{RVS} - B$, the spectroscopic counterpart of Eq.~(\ref{eq:photo}). Because the
-companions are redder than their primaries, $\beta_\mathrm{RVS} \ge \beta$ and $|k_\mathrm{RVS}| \le |k|$. The slope
-of the velocities thus gives the relative acceleration along the line of sight, $a_z = \dot v / k_\mathrm{RVS}$, and
-together with the projected acceleration the depth of the companion, $|z|/\rho = |a_z|/a_\mathrm{rel}$. With
-Eq.~(\ref{eq:mmin}) the total mass follows as $M = M_\mathrm{min}(1 + z^2/\rho^2)^{3/2}$, without the period.
+All five pilot pairs have \gdr{} epoch radial velocities from the Radial Velocity Spectrometer (RVS; 20--42 epochs,
+errors 0.2--0.6\,km\,s$^{-1}$; Table~\ref{tab:rv}). Both components fall into the same RVS window, so as long as their
+lines overlap, the measured velocity follows the light centre: $v = v_\mathrm{cm} + k_\mathrm{RVS}\,v_{\mathrm{rel},z}$,
+the spectroscopic counterpart of Eq.~(\ref{eq:photo}). The velocity slope then gives the relative acceleration along the
+line of sight, which with the projected acceleration fixes the depth of the companion, and with Eq.~(\ref{eq:mmin}) the
+total mass, without the period.
 
 \begin{table}
   \caption{\gdr{} epoch radial velocities of the pilot pairs: number of valid epochs, median error, linear slope
@@ -1009,29 +943,23 @@ Eq.~(\ref{eq:mmin}) the total mass follows as $M = M_\mathrm{min}(1 + z^2/\rho^2
 
 In all five stars the velocities vary beyond their errors, as expected for pairs with periods of decades or less.
 \begin{itemize}
-\item 412879539795591552: a linear trend describes the data ($\chi^2/\mathrm{dof} = 0.8$). With the projected
-acceleration of 2.54\,km\,s$^{-1}$\,yr$^{-1}$ and $k_\mathrm{RVS} = k = -0.18$, the slope gives $|z|/\rho = 0.94 \pm 0.14$
-and $M = 1.3 \pm 0.3$\,M$_\odot$ (slope error only); for $k_\mathrm{RVS} = -0.145$, i.e.\ a companion somewhat brighter
-in the RVS band than in $G$, it gives the expected 1.8\,M$_\odot$. The Keplerian solutions of the period profile, with
-the pair near the sky plane, predict a slope of 0.16\,km\,s$^{-1}$\,yr$^{-1}$, four standard errors below the measured
-one. The low dynamical mass came from the unconstrained depth, and with the velocities the pair is consistent with two
-main-sequence stars.
-\item 1670777776049708416: the slope gives $M = 1.5$--1.7\,M$_\odot$ for the Keplerian $k$ ($-0.61$ to $-0.81$) and
-3.8\,M$_\odot$ for a main-sequence companion ($k \approx -0.27$). Since $k$ is poorly determined, the case stays open, but
-the velocities tie $k$ and $M$ together, so that a better $k$ will fix both.
-\item 4437544958802101376: the velocity falls by 7\,km\,s$^{-1}$ to a minimum around 2018 and rises again, consistent
-with the periastron passage that the Keplerian fit places at 2018.2. On top of this it varies by 1--2\,km\,s$^{-1}$ within
-weeks (by 2.3\,km\,s$^{-1}$ within 34\,d in 2019; $\chi^2/\mathrm{dof} = 31$ even for a cubic). A short-period third body
-is therefore present; the data do not tell whether it orbits the primary or the companion.
-\item 1246037121434919552: the velocity stays near $-1.3$\,km\,s$^{-1}$ (with excess scatter) until 2018.2 and drops to
-$-9.8$\,km\,s$^{-1}$ in the last three epochs (2018.94--2019.08), while the line broadening \texttt{vbroad} rises to
-19--30\,km\,s$^{-1}$ against $\lesssim$\,3\,km\,s$^{-1}$ at most earlier epochs. The lines of the near-equal components
-separate, as expected after a periastron passage in 2018 (Keplerian fit: 2018.2). Here the light-centre approximation
-fails; a double-lined fit of the epoch RVS spectra would give the component velocities and, with the images, the mass.
-\item 929455872320756736: the velocities curve ($-0.49 \pm 0.10$\,km\,s$^{-1}$\,yr$^{-2}$), as does the photocentre;
-the weak curvature in the images (Sect.~\ref{sec:disc_photo}) remains unexplained.
+\item 412879539795591552: a linear trend fits. It gives $|z|/\rho = 0.94 \pm 0.14$ and $M = 1.3 \pm 0.3$\,M$_\odot$, or the
+expected 1.8\,M$_\odot$ if the companion is somewhat brighter in the RVS band than in $G$. The Keplerian solutions near the
+sky plane predict a slope four standard errors below the measured one. With the velocities, the pair is consistent with
+two main-sequence stars.
+\item 1670777776049708416: the slope gives $M = 1.5$--1.7\,M$_\odot$ for the Keplerian $k$ and 3.8\,M$_\odot$ for a
+main-sequence companion. The case stays open, but a better $k$ will now fix the mass as well.
+\item 4437544958802101376: the velocity falls by 7\,km\,s$^{-1}$ to a minimum around 2018 and rises again, as expected for
+a periastron passage in 2018.2. On top of this it varies by 1--2\,km\,s$^{-1}$ within weeks, so a short-period third body
+is present.
+\item 1246037121434919552: the velocity stays near $-1.3$\,km\,s$^{-1}$ until 2018 and drops to $-9.8$\,km\,s$^{-1}$ in the
+last three epochs, while the line broadening rises from $\lesssim 3$ to 19--30\,km\,s$^{-1}$: the lines of the near-equal
+components separate after the periastron passage in 2018. A double-lined fit of the epoch spectra would give the
+component velocities and, with the images, the mass.
+\item 929455872320756736: the velocities curve, as does the photocentre; the weak curvature in the images remains
+unexplained.
 \end{itemize}
-The epoch velocities thus supply the missing coordinate of the relative acceleration. For the full run, every target
+The epoch velocities thus supply the missing coordinate of the relative acceleration. In the full run every target
 with $G_\mathrm{RVS} < 14$ has them, and for pairs with a measured photocentre acceleration they turn the lower limit of
 Eq.~(\ref{eq:mmin}) into a total mass.
 
