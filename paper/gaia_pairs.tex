@@ -981,7 +981,16 @@ $G_\mathrm{BP}-G_\mathrm{RP} > 3$ and all long-period variables as \emph{suspect
 \paragraph{Warnings.} Two warnings in the catalogue do not change the class: \emph{faint\_close} (detected with
 $f < 0.1$ at $\rho < 60$\mas) and \emph{faint\_wide} ($f < 0.06$ at $\rho > 150$\mas) mark the regions of
 Table~\ref{tab:faintinj} where the positions of real faint companions are unreliable. 6\,\% of the detections carry
-one. \todo{final-run fraction.}
+one. \todo{final-run fraction.} Figure~\ref{fig:classes_tree} summarises how a target ends up in a
+class.
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\columnwidth]{figs/classes_tree.pdf}
+  \caption{Classes, flags and warnings of the catalogue, in the order in which they are assigned, with the counts of
+  the partial full run. \todo{final-run counts (scripts/classes\_tree.py).}}
+  \label{fig:classes_tree}
+\end{figure}
 
 \paragraph{What remains open.} The in-sample nulls measure false alarms but not what the target selection misses.
 That needs the stars of the random control sample with RUWE\,$<$\,1.2, which are not part of the full run
