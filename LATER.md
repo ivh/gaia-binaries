@@ -103,3 +103,13 @@
   328 GB for ~2e5 sources on 2026-12-12, so ~0.6 TB for all 3.5e5 targets) into reasonably sized chunks (e.g. per HEALPix tile, a few GB each,
   with a source_id -> chunk index), so the release doubles as a mirror for these sources. Check DZA/ESA terms
   (DR4 data are public; credit both) and hosting limits (Zenodo 50 GB per record -> several records, or the university).
+
+## Replication: one master script for the whole chain (Tom, 2026-12-13)
+- A single entry point (e.g. `scripts/run_all.py --n 1000 --seed 1` or `--all`) that reproduces the catalogue on a
+  random subset of the targets of a chosen size, or on everything: target_list (query/build) -> random subset ->
+  full_run fetch + fit (lin/quad) -> xmatch_nss + fetch_lpv -> ingest -> det_threshold -> ingest again ->
+  site_plots/build_site (optional) -> paper_figs. Template libraries and the validation sets (selections/,
+  injection grids, ORB6 and DR4 resolved-pair calibrations) as optional stages.
+- Notes: det_threshold needs enough in-sample nulls (17k from 2.2e5 targets; a small subset should reuse the shipped
+  selections/det_threshold.ecsv rather than recalibrate); TAP steps need the chunking/retries already in the scripts;
+  pin the code version and record it with the outputs (data/fullrun/CODE_VERSION style).
