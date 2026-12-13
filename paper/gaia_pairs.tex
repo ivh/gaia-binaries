@@ -28,15 +28,12 @@
 \date{Draft, December 2026}
 
 \abstract{
-\todo{abstract once results are in. Working claim: the public \textit{Gaia} Data Release 4 (DR4) astrometric-field (AF) epoch-image windows of
-G\,$<$\,13 stars contain a recoverable, scan-angle-dependent signature of pairs with
-separations of 50--200\mas, i.e.\ below the on-ground double-image resolution
-limit of $\sim$0.12\arcsec\ and below the width of the along-scan line spread function (LSF; full width at half maximum, FWHM, $\approx$\,110\mas). A joint
-pixel-level fit with an empirical, gate-, time- and colour-corrected LSF reproduces 13 of 14
-orbits from the Sixth Catalog of Orbits of Visual Binary Stars (ORB6) to a median 2.4\mas{} in relative position
-($\Delta\rho/\rho = -0.8 \pm 2.9$\,\%); the fourteenth (HU~1320) deviates by 26\mas{} from its catalogue orbit. Framing: per-transit
-relative astrometry of sub-resolution pairs from public DR4 data, years before DR5 releases the LSF; first
-real-data counterpart of the simulations of Shahaf et al.\ (2026).}
+\todo{abstract once the full run is in. Working claim: the public \textit{Gaia} DR4 epoch-image windows of $G < 13$
+stars contain the scan-angle-dependent signature of pairs at 40--200\mas, below the DR4 resolved-pair limit and the
+width of the along-scan LSF. A joint pixel-level fit with an empirical LSF built from the windows themselves gives
+separation, position angle, flux ratio and relative motion; it reproduces ORB6 orbits and DR4 resolved pairs to
+1--3\,\% in separation, with thresholds set on unresolvable DR4 orbits (false alarms $\lesssim 3$\,\%). Applied to
+$3.5\times10^5$ stars with elevated RUWE it finds about $1.5\times10^5$ pairs, years before DR5 publishes the LSF.}
 }
 
 \keywords{binaries: visual -- astrometry -- methods: data analysis -- techniques: high angular resolution}
@@ -47,96 +44,67 @@ real-data counterpart of the simulations of Shahaf et al.\ (2026).}
 \section{Introduction}
 \label{sec:intro}
 
-The orbital separations of solar-type binaries follow a broad, roughly log-normal distribution that peaks
-at a few tens of au \citep{DuquennoyMayor1991,Raghavan2010,MoeDiStefano2017}. Several properties of
-binaries change across this peak. The excess of near-equal-mass (``twin'') pairs is strongest at short
-periods and fades with separation \citep{MoeDiStefano2017}, although a twin population persists out to
-$\gtrsim$\,1000\,au \citep{ElBadry2019}. The close-binary fraction ($a < 10$\,au) is strongly
-anticorrelated with metallicity \citep{Moe2019}, whereas wide binaries show no such dependence beyond
-$\sim$250\,au \citep{ElBadryRix2019}; the transition lies between these limits. These trends are read as
-signatures of two formation channels, disc fragmentation followed by migration at small separations and
-core fragmentation at large ones \citep{TokovininMoe2020,Offner2023}. The separations around the peak, roughly
-10--200\,au, are therefore the most informative. Speckle and AO surveys cover them for volume-limited samples of a
-few hundred nearby stars \citep{Raghavan2010,Tokovinin2014b}, but large samples with a modelled selection function and
-measured flux ratios are missing \citep{DucheneKraus2013}.
+Solar-type binaries have orbital separations that follow a broad, roughly log-normal distribution peaking at a few
+tens of au \citep{DuquennoyMayor1991,Raghavan2010,MoeDiStefano2017}, and several of their properties change across
+this peak. Near-equal-mass (``twin'') pairs are most common at short periods and become rarer with separation
+\citep{MoeDiStefano2017}, though some persist beyond 1000\,au \citep{ElBadry2019}. Close binaries are much more
+frequent at low metallicity \citep{Moe2019}, wide ones are not \citep{ElBadryRix2019}, and the change happens
+somewhere in between. These trends are read as the signatures of two formation channels, disc fragmentation with
+migration at small separations and core fragmentation at large ones \citep{TokovininMoe2020,Offner2023}. The
+separations around the peak, roughly 10--200\,au, are therefore the most informative, yet they are known only from
+speckle and adaptive-optics (AO) surveys of a few hundred nearby stars \citep{Raghavan2010,Tokovinin2014a,Tokovinin2014b}. Large
+samples with measured flux ratios and a known selection function are missing \citep{DucheneKraus2013}.
 
-\gaia{} has transformed the statistics on either side of this range \citep{ElBadry2024}. Resolved pairs from
-\gaia{} Early Data Release 3 (EDR3) number more than a million \citep{ElBadry2021}, but the catalogue is increasingly incomplete
-below 1--2\arcsec{} \citep{Fabricius2021}. \gaia{} Data Release 4 (DR4) improves the resolution substantially
-\citep{Fabricius2026}: the joint astrometric processing of resolved pairs covers 22.8 million physical pairs
-with separations from 120\mas{} to 4\arcsec{} \citep{Dsilva2026}, and \citet{Hernandez2026} find many more
-neighbours at 0.15--0.6\arcsec{} than in Data Release 3 (DR3). At the other end, the non-single-star (NSS) processing of the
-66-month epoch astrometry yields 3.6 million orbital solutions and 3.3 million acceleration or jerk solutions
-\citep{Arenou2026}. Orbits are limited to periods of a few years, i.e.\ a few au, while accelerations
-extend the reach to periods of decades but measure only the photocentre, not the separation $\rho$ or the flux ratio $f$ of the
-components. Excess astrometric noise, measured by the renormalised unit weight error (RUWE), flags further unresolved companions
-\citep{Belokurov2020,Stassun2021}, as does the long-term proper-motion anomaly \citep{Kervella2019}, again
-without $\rho$ or $f$. Between the photocentre solutions and the resolved pairs there remains a gap. At
-100--500\,pc the 120\mas{} limit of \gdr{} corresponds to 12--60\,au, and the resolved-pair processing only
-becomes efficient further out, because pairs closer than $\sim$0.5\arcsec{} are mostly flagged as multi-peaked
-or blended \citep{Dsilva2026}. Below 0.12\arcsec{} the census rests on speckle interferometry and adaptive
-optics (AO). These reach 20--40\mas{} on 4-m telescopes and have produced volume-limited samples of a few hundred
-solar-type stars \citep{Raghavan2010,Tokovinin2014a,Tokovinin2014b}, but the compilations used for most
-statistics, the Washington Double Star Catalog (WDS; \citealt{Mason2001}) and the Sixth Catalog of Orbits of
-Visual Binary Stars (ORB6; \citealt{Hartkopf2001}), are heterogeneous, with selection
-functions that are hard to model.
+\gaia{} has transformed the statistics on either side of this range \citep{ElBadry2024}. On the wide side,
+the more than a million resolved pairs of the third data release \citep{ElBadry2021} become incomplete below
+1--2\arcsec{} \citep{Fabricius2021}, and Data Release 4 (DR4) resolves 22.8 million physical pairs down to 0.12\arcsec{}
+\citep{Fabricius2026,Dsilva2026}\todo{the published \texttt{nss\_resolved\_pair} table starts at 160\mas; check}. On
+the close side, its non-single-star (NSS) processing of 66 months of epoch astrometry gives orbits for periods of a
+few years and accelerations for periods of decades \citep{Arenou2026}, and excess astrometric noise, measured by the
+renormalised unit weight error (RUWE), flags many more companions \citep{Belokurov2020,Stassun2021}, as does the proper-motion anomaly
+\citep{Kervella2019}. But these
+measure only the photocentre, not the separation $\rho$ or the flux ratio $f$ of the components. In between lies a
+gap: at 100--500\,pc the 0.12\arcsec{} limit corresponds to 12--60\,au, right across the peak of the distribution.
+Below it the census rests on speckle and AO observations, compiled in the Washington Double Star Catalog (WDS;
+\citealt{Mason2001}) and the Sixth Catalog of Orbits of Visual Binary Stars (ORB6; \citealt{Hartkopf2001}), which
+are heterogeneous and have selection functions that are hard to model.
 
-The \gaia{} instrument has more angular resolution than the catalogue uses. The along-scan (AL) line spread function (LSF) has
-a full width at half maximum (FWHM) of about 110\mas, sampled at 59\mas, and over 66 months a source is observed in several tens to more than a hundred transits
-at different scan angles.
-A pair whose AL projection is a fraction of the LSF width broadens the profile by an amount that varies with
-scan angle (Sect.~\ref{sec:signal}). Hipparcos exploited a similar modulation to detect and solve pairs down
-to $\sim$0.1\arcsec{} \citep{Lindegren1997}. In \gaia{} data, this signal has so far been accessible only through
-summary statistics. The amplitude and phase of the scan-angle dependence of the image-parameter-determination
-goodness of fit (\texttt{ipd\_gof\_harmonic\_amplitude}, \texttt{ipd\_gof\_harmonic\_phase};
-\citealt{Lindegren2021}) flag a mismatch between profile and LSF that depends on scan angle, but do not
-give $\rho$, the position angle (PA) or $f$. Partially resolved sources also bias the epoch positions and
-photometry as a function of scan angle, which the scanning law turns into spurious periodic signals
-\citep{Holl2023}. The NSS processing therefore rejects sources with large harmonic amplitudes, multi-peaked
-transits or scan-angle signals \citep{Arenou2026}, i.e.\ exactly the sources studied here.
+The \gaia{} instrument resolves more than its catalogue uses. The along-scan (AL) line spread function (LSF) has a
+full width at half maximum of about 110\mas, and each source is observed in tens to over a hundred transits at
+different scan angles. A pair much closer than the LSF width broadens the profile by an amount that changes with scan
+angle (Sect.~\ref{sec:signal}); Hipparcos used a similar modulation to solve pairs down to 0.1\arcsec{}
+\citep{Lindegren1997}. In \gaia{} so far this signal is visible only in summary statistics, such as the scan-angle
+dependence of the image-parameter goodness of fit (\texttt{ipd\_gof\_harmonic\_amplitude}; \citealt{Lindegren2021}),
+which flags such sources but gives neither $\rho$ nor $f$. The NSS processing rejects exactly these sources
+\citep{Arenou2026}.
 
-\gdr{} is the first release to publish the epoch images themselves, i.e.\ the window samples of every
-astrometric-field (AF) charge-coupled device (CCD) transit \citep{GaiaBrown2026}. \citet{Hernandez2026} name double stars with separations
-below $\sim$0.5\arcsec{} as a main application and describe the image-level analysis as a substantial
-effort. The difficulty is the LSF. The calibrated LSF and point spread function (PSF) models used in the processing
-\citep{Rowell2026} are not part of DR4 and will only be published with DR5 \citep{GaiaBrown2026}, and the per-source profile must be known to a fraction of a percent to measure a broadening
-of that size. \citet{Harrison2026} combine the AF windows of $\sim$7 million $G \lesssim 13$ sources, after
-subtraction of the PSF model of the \gaia{} Data Processing and Analysis Consortium (DPAC), into residual images with $\sim$0.1\arcsec{} resolution within 0.5\arcsec{} of the
-source. They show that WDS binaries with orbits predicting 0.03--0.3\arcsec{} appear in these images, and they
-identify a population of near-resolution binaries with a classifier. They do not fit separations, flux ratios
-or orbits, and they point out that the per-transit data could recover orbital parameters directly. The DPAC
-source-environment analysis \citep{Harrison2026sea} also stacks the windows into images and fits two-source
-models, but it searches for fainter and wider companions; its injection tests recover none close to the
-primary, and it does not model relative motion. Both groups list the next steps among the plans for DR5: an
-analysis of the per-transit data and a catalogue of nearly resolved binaries \citep{Harrison2026}, and an
-image-subtraction version of the source-environment analysis that is more sensitive to companions at small
-separations \citep{Harrison2026sea}. DPAC has also announced a dedicated paper on the identification and
-resolution of close source pairs in the image processing. DR5 itself is expected not before the end of 2030
-\citep{GaiaBrown2026}.
+\gdr{} is the first release to publish the epoch images, the window samples of every astrometric-field (AF) CCD
+transit \citep{GaiaBrown2026}, and close double stars are named as one of their main applications
+\citep{Hernandez2026}. The obstacle is the LSF: a broadening of this size can only be measured if the profile is known
+to a fraction of a per cent, and the calibrated LSF of the processing \citep{Rowell2026} will only be published with
+DR5, not before the end of 2030 \citep{GaiaBrown2026}. \citet{Harrison2026} stack the windows, after subtracting the
+PSF model of the \gaia{} Data Processing and Analysis Consortium (DPAC), into residual images in which WDS binaries at
+0.03--0.3\arcsec{} appear, and identify near-resolution binaries with a classifier, but do not fit separations, flux
+ratios or orbits. The DPAC source-environment analysis \citep{Harrison2026sea} looks for fainter and wider companions.
+Both list a per-transit analysis of close pairs among their plans for DR5. \citet{Shahaf2026} developed a joint
+forward model of all windows of a source before the release and showed on simulated windows that it reaches
+sub-milliarcsecond precision at 50--150\mas, but also that small LSF errors bias the positions by tens of mas; they have
+not applied it to real data, which in their view needs the calibrated LSF. \citet{Penoyre2026} give the position and
+resolvability of blended sources analytically.
 
-\citet{Shahaf2026} developed a method with the same aim before the release. They model the windows of a
-source as a scene of moving point sources. Each window is first fitted with a few point sources, the resulting AL
-positions are triangulated across scan angles to find candidate companions, and a joint forward model of all
-windows then gives positions, flux ratios, relative proper motions and parallax differences. Their tests use simulated
-one-dimensional windows with an LSF that is known exactly (a Gaussian or a digitised \gaia{} LSF) and white noise.
-In these tests they reach a precision of $\sim$0.1\mas{} in separation for a companion at 75\mas{} with $f = 0.2$, and
-a contrast of $\sim$5\,mag at 50--150\mas. They show that small errors in the colour of the LSF bias positions
-by tens of milliarcseconds at $G = 14$. They have not yet applied the method to real windows, noting that
-this requires the calibrated LSF. \citet{Penoyre2026} give the analytic position and resolvability of
-blended sources with an elongated Gaussian PSF.
+We show that the public DR4 data suffice. We build an empirical LSF from single stars in the windows themselves and
+fit all windows of a source jointly with a pair whose relative position moves with time. This gives $\rho$, position
+angle, $f$ and the relative motion of pairs at 40--200\mas, below both the resolved-pair limit and the LSF width. We
+validate the method on injected companions, on 14 ORB6 orbits and on 71 pairs that \gdr{} resolves, which it
+reproduces to 1--3\,\% in separation, and set the detection threshold on stars whose \gdr{} orbits are too small to
+resolve. We then apply it to all $3.5\times10^5$ stars with $G < 13$ and elevated RUWE that pass a selection on the
+harmonic amplitude, and find a pair in about half of them \todo{final-run numbers}. A pilot sample, tested against its
+photocentre motion and epoch radial velocities, shows that the pairs are real and gives first mass ratios.
 
-Here we fit the epoch images transit by transit and pixel by pixel. We build an empirical LSF library from
-single stars in the public windows, with corrections for gate, epoch and colour, and fit all windows of a
-source jointly with a pair model in which the relative position of the components evolves with time. This gives
-$\rho$, PA, $f$ and the relative motion for pairs of 40--200\mas, below both the \gdr{} resolved-pair limit
-and the LSF width. The method needs nothing beyond the public DR4 data, so it gives now the kind of result that
-DPAC envisages for DR5. Unlike the simulations of \citet{Shahaf2026}, it is tested on real windows, with all their
-LSF systematics. We describe the data (Sect.~\ref{sec:data}) and the final method (Sect.~\ref{sec:method}); how the
-method was developed, including the approaches that failed, is told in Appendix~\ref{app:history}. We validate it on ORB6 orbits, on
-injected companions and on high-RUWE null samples, apply it blind to a pilot sample, and test the pilot pairs
-against their photocentre motion in the \gdr{} epoch astrometry (Sects.~\ref{sec:results} and
-\ref{sec:discussion}). Figure~\ref{fig:flow} gives an overview of the method, of the test samples and what each of
-them sets, and of the selection for a full run. The work made extensive use of an AI coding agent
+We describe the data in Sect.~\ref{sec:data} and the method in Sect.~\ref{sec:method}, validate it in
+Sect.~\ref{sec:validation}, and present the results in Sect.~\ref{sec:results} and their interpretation in
+Sect.~\ref{sec:discussion}. Figure~\ref{fig:flow} gives an overview. How the method was developed, including the
+approaches that failed, is told in Appendix~\ref{app:history}. The work made extensive use of an AI coding agent
 (Sect.~\ref{sec:ai}).
 
 \begin{figure*}
@@ -147,7 +115,8 @@ them sets, and of the selection for a full run. The work made extensive use of a
   (Sects.~\ref{sec:inject} and \ref{sec:faint}), accuracy and error floor (Sects.~\ref{sec:calib} and
   \ref{sec:errors}), the physical nature and mass ratios of the pairs (Sect.~\ref{sec:disc_photo}), and the origin of
   the floor (Sect.~\ref{sec:disc_scanlaw}). Right: the pilot (Sect.~\ref{sec:pilot}) and the selection for a full run,
-  with the expected number of pairs (Sect.~\ref{sec:disc_outlook}).}
+  with the expected number of pairs (Sect.~\ref{sec:disc_outlook}). \todo{update the figure: in-sample nulls set the
+  threshold, DR4 resolved pairs as a second calibration, the full run instead of the expected yield.}}
   \label{fig:flow}
 \end{figure*}
 
