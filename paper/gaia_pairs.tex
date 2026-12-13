@@ -920,11 +920,11 @@ Sects.~\ref{sec:lsf} and \ref{sec:disc_scanlaw}) is a fixed fraction of the wind
 $\chi^2$ grows with the flux, while that of the photon noise grows only with its square root. A fixed threshold per
 window therefore admits more of it the brighter the star, and the false detections it produces are fitted as close
 companions just above the 40\mas{} floor. The same signal-to-noise ratio makes bright stars more sensitive: despite thresholds up to four times higher,
-51\,\% of the targets are detected at $G < 11$, as at $G > 11$. They need a stricter threshold, not less trust.
+half of the targets are detected at $G < 11$, as at $G > 11$. They need a stricter threshold, not less trust.
 For fitted $f < 0.1$ the thresholds at $G > 11$ (0.35--0.9) are far below the earlier fixed value of 5;
 injections into these nulls show that the faint companions they admit are placed correctly from 60 to 130\mas{}
 (Sect.~\ref{sec:faint}, Table~\ref{tab:faintinj}). Detections with $\rho < 40$\mas{} keep the class \emph{near floor}.
-\todo{check the 51\,\% at both ends on the final run.}
+\todo{check on the final run (50 and 49\,\% on 2026-12-13).}
 
 \begin{table}
   \caption{Detection thresholds on $\Delta\chi^2/N_\mathrm{win}$: 99.5th percentiles of the in-sample nulls.}
@@ -960,8 +960,7 @@ separations are cleaner still. The quadratic model is chosen for 0.6\,\% of the 
 the fainter ones, which supports the model-choice threshold of Sect.~\ref{sec:tref}.
 
 \paragraph{Spectroscopic hosts.} Targets with a spectroscopic or eclipsing-binary solution and an equally small
-predicted separation (10\,167) behave very differently: 49\,\% of them are detected, as many as among all targets
-(51\,\%), with the same distributions of $\rho$ and $f$. Their inner orbits cannot produce an elevated RUWE or
+predicted separation (10\,167) behave very differently: 49\,\% of them are detected, as many as among all targets, with the same distributions of $\rho$ and $f$. Their inner orbits cannot produce an elevated RUWE or
 $A_\mathrm{h}$, so something else must, most plausibly a third star, which close binaries often have
 \todo{cite Tokovinin et al. 2006 (tertiaries of close spectroscopic binaries); add via ADS from the laptop}. An
 astrometric orbit, in contrast, explains the RUWE of its host by itself.
@@ -972,11 +971,12 @@ templates. We cross-matched the targets with the $4.8\times10^5$ \gdr{} long-per
 $G < 14$ (944 fitted targets). Red giants as such are not a problem: giants ($M_G < 1$) with
 $G_\mathrm{BP}-G_\mathrm{RP} = 1.3$--3 are detected in 35--40\,\% of cases, less often than the targets overall,
 with similar $\rho$ and $f$. The reddest targets are: of those with $G_\mathrm{BP}-G_\mathrm{RP} > 3$, 89\,\% of the
-long-period variables and 83\,\% of the other stars, mostly cool giants, are detected, and 74 and 48\,\% of them as
+long-period variables and 83\,\% of the other stars, mostly cool giants, pass the detection threshold, and 74 and 48\,\% of them as
 close, near-equal pairs ($\rho < 50$\mas, $f > 0.6$), against 4\,\% of all other targets. Long-period variables
 bluer than this behave like other targets in this respect (14\,\%). These detections are not credible, and it is
 unclear whether the variability or the colour beyond the templates causes them; we therefore class all targets with
-$G_\mathrm{BP}-G_\mathrm{RP} > 3$ and all long-period variables as \emph{suspect}, like the runaway fits.
+$G_\mathrm{BP}-G_\mathrm{RP} > 3$ and all long-period variables as \emph{suspect}, like the runaway fits. Suspect fits
+do not count as detections.
 
 \paragraph{Warnings.} Two warnings in the catalogue do not change the class: \emph{faint\_close} (detected with
 $f < 0.1$ at $\rho < 60$\mas) and \emph{faint\_wide} ($f < 0.06$ at $\rho > 150$\mas) mark the regions of

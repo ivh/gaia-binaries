@@ -10,7 +10,7 @@ data/xmatch/lpv.parquet (scripts/fetch_lpv.py), data/xmatch/nss_orbit.parquet (s
 
 Rules (paper Sects. tref, disc_nulls, errors):
 - model: quadratic if it lowers chi2 by more than 0.5 per window, else linear;
-- detected: dchi2/window > thr_det, from selections/det_threshold.ecsv (per G bin and f >= / < 0.1: 0.5 % false
+- detected: dchi2/window > thr_det and not suspect; thr_det from selections/det_threshold.ecsv (per G bin and f >= / < 0.1: 0.5 % false
   alarms among in-sample NSS nulls, scripts/det_threshold.py); without the table > 3 (f >= 0.1) or > 5 (f < 0.1);
 - suspect (flag column, overrides the class): single-star chi2 missing, rho > 600 mas or |mu_rel| > 100 mas/yr
   (heuristic cuts for runaway fits, not validated); 'red' (BP-RP > 3) or 'lpv' (DR4 long-period variable): 83-89 %
@@ -161,7 +161,6 @@ def build(list_path, root):
     ok = cat["status"] == "ok"
     cat["thr_det"] = det_threshold(cat["g"].to_numpy(float), cat["f"].to_numpy(float))
     det = ok & (cat["dchi2_win"] > cat["thr_det"])
-    cat["detected"] = det
     flags = {"no_single_chi2": cat["chi2_single"].isna(), f"rho>{RHO_MAX:.0f}": cat["rho"] > RHO_MAX,
              f"mu_rel>{MU_MAX:.0f}": cat["mu_rel"] > MU_MAX}
     cat["flag"] = [",".join(k for k, v in zip(flags, row) if v) for row in zip(*[(ok & m).to_numpy() for m in flags.values()])]
@@ -169,6 +168,7 @@ def build(list_path, root):
     cat["cls"] = np.select(
         [suspect, det & (cat["rho"] >= NEAR_FLOOR_RHO), det, ok, cat["status"] == "failed"],
         ["suspect", "pair", "near_floor", "null", "failed"], "unfitted")
+    cat["detected"] = det & ~suspect
     return cat
 
 
@@ -197,6 +197,7 @@ def add_caches(cat):
         m = (ok & m).fillna(False).to_numpy(bool)
         cat.loc[m, "flag"] = (cat.loc[m, "flag"] + "," + name).str.lstrip(",")
         cat.loc[m, "cls"] = "suspect"
+        cat.loc[m, "detected"] = False
     warn = pd.Series("", index=cat.index)
     # injections (data/epoch_image/inject_nss_faint): fits of f < 0.1 companions are misplaced in >= 30 % of cases
     # below 60 mas, and land near 115 mas for f < 0.06 at 180 mas

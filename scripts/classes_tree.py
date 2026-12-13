@@ -73,7 +73,7 @@ diamond(X, 48.5, 38, 8, "$\\Delta\\chi^2/N_{win}$ above the threshold\nfor its $
 ax.plot([X - 19, 9], [48.5, 48.5], color=INK, lw=0.8)
 ax.text(X - 21, 49.8, "no", fontsize=6.8, ha="right", style="italic")
 arrow(9, 48.5, 9, 45.4)
-box(9, 42, 14, 6, f"null\n{fmt('null')}", size=7.5, bold=True)
+box(9, 42, 14, 6, f"no pair\n{fmt('null')}", size=7.5, bold=True)
 arrow(X, 44.5, X, 39.6, f"yes ({fmt('det')})")
 diamond(X, 35.5, 26, 7, f"$\\rho < {NEAR_FLOOR_RHO:.0f}$ mas?")
 ax.plot([X - 13, 9], [35.5, 35.5], color=INK, lw=0.8)
@@ -89,7 +89,7 @@ box(77, 22.5, 30, 15, f"warnings (class unchanged),\nfitted $f < {F_FAINT}$ only
     f"faint_close: $\\rho < {FAINT_CLOSE:.0f}$ mas\n{fmt('fc')}\n\n"
     f"faint_wide: $f < {FAINT_WIDE_F}$, $\\rho > {FAINT_WIDE:.0f}$ mas\n{fmt('fw')}", fc=WARN, size=6.8)
 ax.text(2, 8.5, "Classes: blue boxes. Counts from the catalogue of " + str(pd.Timestamp.now().date()) +
-        "; suspect fits keep their detection flag.", fontsize=6.3, color="#555")
+        "; suspect fits do not count as detections.", fontsize=6.3, color="#555")
 fig.tight_layout()
 for ext in ("pdf", "png"):
     fig.savefig(f"{sys.argv[2]}.{ext}", dpi=170)
