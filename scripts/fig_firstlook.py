@@ -95,7 +95,7 @@ def median_model(w):
 
 rows_med, rows_lib = residual_rows(wins, median_model), residual_rows(wins, library_model)
 rms = lambda rows: np.sqrt(np.nanmean(np.concatenate([r[np.abs(0.5 * (XB[1:] + XB[:-1])) < 300] for _, r in rows]) ** 2))
-fig, ax = plt.subplots(1, 3, figsize=(10.5, 3.6), gridspec_kw=dict(width_ratios=[1.1, 1, 1]))
+fig, ax = plt.subplots(1, 3, figsize=(10.8, 3.6), gridspec_kw=dict(width_ratios=[1.1, 1, 1], wspace=0.38))
 ax[0].plot(U, V, ".", ms=1, color="0.55", alpha=0.4, rasterized=True)
 ax[0].plot(grid, med, "k-", lw=1.2, label="median of this star")
 ax[0].annotate("shoulder", (-170, 0.045), (-470, 0.15), fontsize=8, arrowprops=dict(arrowstyle="->", lw=0.8))
