@@ -6,7 +6,7 @@ scripts/fetch_inputs.py first, or use the released input files.
     uv run scripts/finalize.py --keep-thresholds   # do not rebuild data/catalogue/qmap.npz
     uv run scripts/finalize.py --dry-run       # print the commands only
 
-Steps: ingest -> qvalue -> ingest -> (control: ingest -> control_stats) -> classes_tree -> nss_orbit_summary -> paper_figs -> paper.
+Steps: ingest -> qvalue -> ingest -> (control: ingest -> control_stats) -> classes_tree -> nss_orbit_summary -> paper_figs -> results_figs -> paper.
 The site (site_plots, build_site) is left out: run it afterwards. Writes data/catalogue/BUILD_INFO.
 """
 import argparse
@@ -63,6 +63,8 @@ def main():
         uv("classes_tree.py", CAT, "paper/figs/classes_tree")
         uv("nss_orbit_summary.py", CAT)
         uv("paper_figs.py")
+        if a.control or Path(CTL).exists():
+            uv("results_figs.py", "--cat", CAT, "--ctl", CTL)
         run("uvx", "tecto", "-X", "compile", "gaia_pairs.tex", cwd="paper")
     info = [f"built {datetime.datetime.now().isoformat(timespec='minutes')}", f"code {commit}" + (" (uncommitted changes in scripts/ or selections/)" if dirty else ""),
             f"thresholds {'kept' if a.keep_thresholds else 'recalibrated'}", f"control {'yes' if a.control else 'no'}"]
