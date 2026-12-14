@@ -5,6 +5,7 @@ scripts/fetch_inputs.py first, or use the released input files.
     uv run scripts/finalize.py --control       # also the 1 % control sample (data/fullrun_control)
     uv run scripts/finalize.py --keep-thresholds   # do not rebuild data/catalogue/qmap.npz
     uv run scripts/finalize.py --dry-run       # print the commands only
+    uv run scripts/finalize.py --no-wide       # default fits only (else wide refits are adopted for the wide_list.py rule)
 
 Steps: ingest -> qvalue -> ingest -> (control: ingest -> control_stats) -> classes_tree -> nss_orbit_summary -> paper_figs -> results_figs -> paper.
 The site (site_plots, build_site) is left out: run it afterwards. Writes data/catalogue/BUILD_INFO.
@@ -37,13 +38,19 @@ def main():
     ap.add_argument("--control", action="store_true")
     ap.add_argument("--keep-thresholds", action="store_true"); ap.add_argument("--no-paper", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="print the commands only")
+    ap.add_argument("--no-wide", action="store_true", help="ignore the wide-seed refits (default fits only)")
     a = ap.parse_args()
     global DRY
     DRY = a.dry_run
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     dirty = subprocess.run(["git", "status", "--porcelain", "scripts", "selections"], capture_output=True, text=True).stdout.strip()
 
-    ingest = lambda lst, root, out, xm: uv("ingest.py", lst, root, out, "--xmatch", xm)
+    # wide-seed refits (scripts/wide_list.py; rule lists frozen from the default fits) replace the default fits
+    WIDE = {"data/fullrun": "data/targets/refit_wide_q.ecsv", "data/fullrun_control": "data/targets/control_wide_q.ecsv"}
+
+    def ingest(lst, root, out, xm):
+        w = [] if a.no_wide or not Path(WIDE[root]).exists() else ["--wide", "fits_wide", WIDE[root]]
+        uv("ingest.py", lst, root, out, "--xmatch", xm, *w)
     inputs = ["data/targets/targets.ecsv", "data/xmatch/nss_orbit.parquet", "data/xmatch/lpv.parquet", "data/colours.ecsv",
               "data/astrometry.parquet", "data/fullrun/fits"]
     if a.control:
@@ -67,7 +74,8 @@ def main():
             uv("results_figs.py", "--cat", CAT, "--ctl", CTL)
         run("uvx", "tecto", "-X", "compile", "gaia_pairs.tex", cwd="paper")
     info = [f"built {datetime.datetime.now().isoformat(timespec='minutes')}", f"code {commit}" + (" (uncommitted changes in scripts/ or selections/)" if dirty else ""),
-            f"thresholds {'kept' if a.keep_thresholds else 'recalibrated'}", f"control {'yes' if a.control else 'no'}"]
+            f"thresholds {'kept' if a.keep_thresholds else 'recalibrated'}", f"control {'yes' if a.control else 'no'}",
+            f"wide refits {'ignored' if a.no_wide else 'adopted where rule lists exist'}"]
     if not DRY:
         Path("data/catalogue/BUILD_INFO").write_text("\n".join(info) + "\n")
     print("\n".join(info))

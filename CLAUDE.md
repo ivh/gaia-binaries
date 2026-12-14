@@ -150,6 +150,12 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
   Floor: half a null x G-wide null tail fraction (a flat floor missed bright 180-mas pairs at dchi2/win 950). 5-fold
   out-of-fold FDR: 0.9 % (G>=11), 1.5 % (G<11); A_h-weighted 2.6 % (old G-bin rule: 2.6 % with 9 % fewer detections).
   Injection check at 35-60 mas: data/epoch_image/inject_q_{faint,bright}. inject_eval.py --qmap scores injections.
+- Wide-seed refits (joint_fit --wide, 2026-12-14): rule in scripts/wide_list.py on the DEFAULT fit, for all targets
+  alike (nulls included, never select by null membership): lin if f < 0.1 and q < 0.3 (97,736 targets, 2,850 control;
+  frozen lists data/targets/{refit_wide_q,control_wide_q}.ecsv - never regenerate from a post-adoption catalogue), quad
+  where the wide lin gains > 0.1/win or quad is chosen. First round (old-rule list, 58k): 11.6 % moved to a better
+  minimum, median rho 126 -> 175 mas. ingest.py --wide / finalize adopt them (column wide); --no-wide to switch off.
+  Chain: data/fullrun/wide2.sh in tmux window wide2, log data/fullrun/fit_wide2.log.
 - Superseded G-bin thresholds (2026-12-12 to 12-14, frozen, still filled as thr_det): per G bin and fitted f ≥/< 0.1 from selections/det_threshold.ecsv
   (scripts/det_threshold.py: 99.5 % of in-sample nulls = full-run targets with an astrometric NSS orbit and
   a(1+e) < 10 mas, 17k). f ≥ 0.1: 9.2 (G<9), 8.0 (9-11), 3.7 (11-11.5), 1.7-2.5 (fainter); f < 0.1: 4.9 (G<11),

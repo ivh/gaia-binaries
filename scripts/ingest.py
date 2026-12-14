@@ -19,7 +19,8 @@ Rules (paper Sects. tref, disc_nulls, errors):
 - errors: formal x 5 (median bootstrap/formal ratio of the calibration, 5.2) and, for positions, a floor of
   1.9 mas per axis in quadrature. The full run has no bootstraps, so these are recipe errors, not measured ones.
 
-Unprefixed parameters are those of the chosen model; lin_* and quad_* hold both fits (with recipe errors), so that
+With --wide, the wide-seed refits (joint_fit --wide) replace the default fits for the sources of the rule list
+(column wide: which models came from them). Unprefixed parameters are those of the chosen model; lin_* and quad_* hold both fits (with recipe errors), so that
 users can apply their own model choice. Kepler checks of the quadratic fit (a projected relative acceleration
 points from the companion to the primary and is at most G M / rho^2): quad_acc_angle (deg between a and -r),
 quad_acc_tan_sig (tangential component / its error), quad_mdyn_min (M_sun needed for |a| at r = rho, from the
@@ -109,7 +110,7 @@ def det_threshold(g, f):
     return thr
 
 
-def build(list_path, root):
+def build(list_path, root, wide=None):
     t = Table.read(list_path)
     cat = pd.DataFrame({c: np.asarray(t[c]) for c in ["source_id", "g", "ecl_lat", "ruwe", "mp", "hamp", "hamp_p90", "tile"]})
     cat["source_id"] = cat["source_id"].astype(np.int64)
@@ -123,6 +124,17 @@ def build(list_path, root):
     sids = cat["source_id"].to_numpy()[fetched]
     L, failL = fits_table(root / "fits" / "lin", sids)
     Q, failQ = fits_table(root / "fits" / "quad", sids)
+    wide_lin = wide_quad = pd.Index([], dtype=np.int64)
+    if wide:
+        # members of the wide-refit rule (scripts/wide_list.py, frozen list from the default fits): their wide fits
+        # replace the default ones; the wide seeds are a superset, so chi2 can only drop
+        members = np.intersect1d(sids, np.asarray(Table.read(wide[1])["source_id"], np.int64))
+        WL, _ = fits_table(root / wide[0] / "lin", members)
+        WQ, _ = fits_table(root / wide[0] / "quad", members)
+        wide_lin, wide_quad = WL.index.intersection(L.index), WQ.index.intersection(Q.index)
+        L.loc[wide_lin, WL.columns.intersection(L.columns)] = WL.loc[wide_lin, WL.columns.intersection(L.columns)]
+        Q.loc[wide_quad, WQ.columns.intersection(Q.columns)] = WQ.loc[wide_quad, WQ.columns.intersection(Q.columns)]
+        print(f"wide fits adopted: lin {len(wide_lin)}, quad {len(wide_quad)} of {len(members)} rule members")
     both = L.index.intersection(Q.index)
     L, Q = L.loc[both], Q.loc[both]
 
@@ -137,6 +149,7 @@ def build(list_path, root):
 
     out = pd.DataFrame(index=both)
     out["model"] = np.where(use_q, "quad", "lin")
+    out["wide"] = np.where(both.isin(wide_quad), "lin,quad", np.where(both.isin(wide_lin), "lin", ""))
     for pre, M in (("lin_", L), ("quad_", Q)):
         par = params(M)
         par = par.drop(columns=[c for c in par.columns if c.endswith("_formal") or (pre == "lin_" and "acc" in c)])
@@ -249,8 +262,10 @@ def main():
     ap.add_argument("list"); ap.add_argument("root"); ap.add_argument("out")
     ap.add_argument("--sqlite"); ap.add_argument("--ecsv")
     ap.add_argument("--xmatch", default="data/xmatch", help="directory of nss_orbit.parquet (xmatch_nss.py) for this list")
+    ap.add_argument("--wide", nargs=2, metavar=("FITS", "RULE_LIST"),
+                    help="adopt ROOT/FITS/{lin,quad} wide-seed refits for the sources of RULE_LIST (scripts/wide_list.py lin)")
     a = ap.parse_args()
-    cat = add_caches(build(a.list, a.root), a.xmatch)
+    cat = add_caches(build(a.list, a.root, a.wide), a.xmatch)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     cat.to_parquet(a.out, index=False)
     if a.sqlite:
