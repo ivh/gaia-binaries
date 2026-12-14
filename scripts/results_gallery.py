@@ -6,8 +6,8 @@
 Needs the epoch images and fit files of the full run (ROOT/images/<tile>/<sid>.parquet, ROOT/fits/<model>/<sid>_joint.ecsv),
 i.e. runs where the full run lives. Without --ids it picks one source per cell (rho near 55, 95, 160 mas; faint f 0.05-0.12
 and bright f 0.5-0.95): clean detections (no flag or warning) with typical data (N_tr 50-110, G 10-12.8), the one whose
-detection strength relative to the threshold is closest to the median of its cell, so the panels show typical, not best,
-cases. --ids takes six source_ids in the order faint/bright for rho = 55, 95, 160. The chosen ids go to OUT with .txt.
+q-value is closest to the median of its cell (log q; ties, e.g. at the q floor, broken by dchi2/window), so the panels
+show typical, not best, cases. --ids takes six source_ids in the order faint/bright for rho = 55, 95, 160. The chosen ids go to OUT with .txt.
 """
 import argparse
 import shutil
@@ -35,12 +35,13 @@ FS = ((0.05, 0.12), (0.5, 0.95))
 def pick(cat, root):
     c = cat[(cat["cls"] == "pair") & (cat["flag"].fillna("") == "") & (cat["warn"].fillna("") == "")
             & cat["n_tr"].between(50, 110) & cat["g"].between(10, 12.8)].copy()
-    c["s"] = c["dchi2_win"] / c["thr_det"]
+    c["lq"] = np.log10(c["q"].clip(lower=1e-6))
     ids = []
     for r in RHOS:
         for flo, fhi in FS:
             cell = c[c["rho"].between(0.9 * r, 1.1 * r) & c["f"].between(flo, fhi)]
-            cell = cell.iloc[np.argsort(np.abs(cell["s"] - cell["s"].median()).to_numpy())]
+            key = (np.abs(cell["lq"] - cell["lq"].median()).round(3), np.abs(cell["dchi2_win"] - cell["dchi2_win"].median()))
+            cell = cell.iloc[np.lexsort((key[1].to_numpy(), key[0].to_numpy()))]
             have = [row.source_id for row in cell.itertuples() if (root / "images" / row.tile / f"{row.source_id}.parquet").exists()]
             if not have:
                 raise SystemExit(f"no source with images for rho~{r}, f {flo}-{fhi}")
