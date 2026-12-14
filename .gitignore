@@ -6,9 +6,6 @@ __pycache__/
 .DS_Store
 .claude/
 
-# exported session transcripts
-2026-*.txt
-
 # LaTeX build products
 paper/*.aux
 paper/*.bbl
