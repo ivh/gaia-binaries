@@ -2,9 +2,11 @@
 
     uv run scripts/inject_eval.py OUTDIR [--det 3.0] [--det-faint 5.0] [--thr 0.5]
         [--thr-table selections/det_threshold.ecsv --hosts HOSTS.ecsv [--unfloored]]
+        [--qmap data/catalogue/qmap.npz --hosts HOSTS.ecsv [--qdet 0.03]]
 
 Detection: dchi2/window > --det, or > --det-faint if the fitted f < 0.1 (as in the paper). With --thr-table, the
 per-G thresholds of scripts/det_threshold.py (host G from --hosts); --unfloored uses the raw null quantile q_null.
+With --qmap, detection is q < --qdet (catalogue rule, scripts/qvalue.py), q from the host G and the fitted rho, f.
 """
 import argparse
 from pathlib import Path
@@ -16,6 +18,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("out"); ap.add_argument("--det", type=float, default=3.0); ap.add_argument("--thr", type=float, default=0.5)
 ap.add_argument("--det-faint", type=float, default=5.0)
 ap.add_argument("--thr-table"); ap.add_argument("--hosts"); ap.add_argument("--unfloored", action="store_true")
+ap.add_argument("--qmap"); ap.add_argument("--qdet", type=float)
 a = ap.parse_args()
 host_g = {int(r["source_id"]): float(r["g"]) for r in Table.read(a.hosts)} if a.hosts else {}
 out = Path(a.out)
@@ -37,6 +40,13 @@ for t in truth:
                      dpa=((np.degrees(np.arctan2(*fit)) - np.degrees(np.arctan2(*(tru if d_true <= d_mirr else -tru))) + 180) % 360 - 180) if t["rho"] > 0 else np.nan,
                      dmu=np.hypot(r["mu_ra*"] - t["mura"], r["mu_dec"] - t["mudec"]) if d_true <= d_mirr else np.hypot(r["mu_ra*"] + t["mura"], r["mu_dec"] + t["mudec"])))
 s = Table(rows=rows)
+if a.qmap:
+    import sys
+    sys.path.insert(0, str(Path(__file__).parent))
+    import ingest
+    import qvalue
+    a.qdet = a.qdet or ingest.Q_DET
+    s["q"] = qvalue.qvalues(qvalue.load(a.qmap), [host_g[int(h)] for h in s["host"]], s["rho"], s["f"], s["det"])
 s.write(out / "eval.ecsv", overwrite=True)
 nul = s[s["rho_t"] == 0]
 print(f"{len(s)} fits ({len(nul)} nulls).  Nulls: det median {np.median(nul['det']):.2f} max {np.max(nul['det']):.2f}, "
@@ -56,12 +66,14 @@ def threshold(t):
 
 
 def detected(t):
+    if a.qmap:
+        return np.asarray(t["q"]) < a.qdet
     return t["det"] > threshold(t)
 
 
 print(f"nulls above threshold: {np.sum(detected(nul))}/{len(nul)}")
 
-print(f"\ndetection fraction ({'table ' + a.thr_table + (' unfloored' if a.unfloored else '') if a.thr_table else f'det > {a.det}, > {a.det_faint} if f < 0.1'}) and accuracy of detected ones, by injected rho and f:")
+print(f"\ndetection fraction ({f'q < {a.qdet}' if a.qmap else 'table ' + a.thr_table + (' unfloored' if a.unfloored else '') if a.thr_table else f'det > {a.det}, > {a.det_faint} if f < 0.1'}) and accuracy of detected ones, by injected rho and f:")
 print(" rho   f    N  det_frac  med|drho|  med|dPA|  mirror  med df   med dmu")
 for rho in sorted(set(np.round(inj["rho_t"]))):
     for f in sorted(set(inj["f_t"])):

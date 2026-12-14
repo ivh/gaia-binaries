@@ -1,0 +1,128 @@
+"""Local false-discovery q-values for pair detections, from the in-sample NSS nulls.
+
+    uv run scripts/qvalue.py CATALOGUE.parquet data/catalogue/qmap.npz [--smooth 1.0]
+
+Null fits do not land anywhere in (rho, f): they pile up at rho < 30 mas (LSF width changes absorbed as a close pair)
+and at f < 0.06 (wing mismatch). Where the fit puts the companion is therefore evidence by itself, which a threshold
+on dchi2/window alone (marginalised over the fitted location) ignores. For a target at (G, rho, f) with dchi2/window
+d, the false-discovery rate of the rule "accept targets near (G, rho, f) with dchi2/window >= t" is
+
+    FDR(t) = N_tgt(G) * S_null(G, rho, f, t) / N_null(G) / S_tgt(G, rho, f, t),
+
+S = kernel-smoothed counts with dchi2/window >= t. This assumes that all targets are nulls (pi0 = 1), so FDR is an
+upper bound, and that the in-sample nulls represent the target nulls (they have cleaner images, which biases FDR
+the other way). q = min over t <= d of FDR(t) (Storey's q-value: the smallest FDR of an acceptance region that
+includes the target). Bright (G < 11) and faint libraries have different noise models and are mapped separately.
+Nulls as in det_threshold.py.
+"""
+import argparse
+
+import numpy as np
+import pandas as pd
+from scipy.ndimage import gaussian_filter
+
+RMAX = 10.0
+G_SPLIT = 11.0
+# grid: G in 0.25 mag, log rho and log f in 0.05 dex, dchi2/window thresholds log-spaced
+G_EDGES = {"bright": np.arange(5.0, 11.0 + 1e-9, 0.25), "faint": np.arange(11.0, 13.5 + 1e-9, 0.25)}
+LR_EDGES = np.arange(np.log10(3.0), np.log10(1000.0) + 1e-9, 0.05)
+LF_EDGES = np.arange(-2.3, 0.0 + 1e-9, 0.05)
+T_GRID = np.geomspace(0.05, 500.0, 81)
+# kernel sigmas in bins (G, log rho, log f), scaled by --smooth. The bright library has ~30x fewer nulls per G bin
+# and a null distribution that hardly changes with G (old thresholds 8.3 at G 5-9, 8.2 at 9-11): smooth G over 1 mag.
+SIGMA = {"bright": (4.0, 2.25, 3.0), "faint": (1.8, 2.25, 3.0)}
+PSEUDO = 0.5  # nulls added at the kernel peak everywhere: q never claims less than half a null's worth of evidence
+G_FLOOR = 5.0  # brighter targets use the first G bin
+
+
+def null_mask(cat):
+    return ((cat["status"] == "ok") & cat["nss_type"].isin(["Orbital", "AstroSpectroSB1"])
+            & (cat["nss_rmax"].astype(float) < RMAX) & ~cat["flag"].astype(bool)
+            & ~cat["warn"].fillna("").str.contains("red|lpv") & cat["dchi2_win"].notna()).to_numpy(bool)
+
+
+def coords(g, rho, f):
+    lr = np.log10(np.clip(np.asarray(rho, float), 10 ** LR_EDGES[0], 10 ** LR_EDGES[-1] * 0.999))
+    lf = np.log10(np.clip(np.asarray(f, float), 10 ** LF_EDGES[0], 0.999))
+    return np.asarray(g, float), lr, lf
+
+
+def tail_hist(g, lr, lf, d, ge):
+    """counts per (G, lr, lf) cell with d >= T_GRID[k], shape (nG, nR, nF, nT)."""
+    H, _ = np.histogramdd(np.c_[g, lr, lf, np.clip(d, -1, T_GRID[-1] * 2)],
+                          bins=[ge, LR_EDGES, LF_EDGES, np.r_[-np.inf, T_GRID, np.inf]])
+    return np.cumsum(H[..., ::-1], axis=-1)[..., ::-1][..., 1:]  # [k] = count with d >= T_GRID[k]
+
+
+def build_map(g, lr, lf, d, null, ge, sigma, smooth=1.0):
+    sig = tuple(s * smooth for s in sigma) + (0,)
+    S1 = gaussian_filter(tail_hist(g, lr, lf, d, ge), sig, mode="nearest")
+    S0 = gaussian_filter(tail_hist(g[null], lr[null], lf[null], d[null], ge), sig, mode="nearest")
+    N1 = gaussian_filter(np.histogram(g, ge)[0].astype(float), sig[0], mode="nearest")
+    N0 = gaussian_filter(np.histogram(g[null], ge)[0].astype(float), sig[0], mode="nearest")
+    peak = 1 / ((2 * np.pi) ** 1.5 * np.prod(sig[:3]))
+    fdr = (N1 / N0)[:, None, None, None] * (S0 + PSEUDO * peak) / np.maximum(S1, peak)
+    return np.minimum(np.minimum.accumulate(np.minimum(fdr, 1.0), axis=-1), 1.0)
+
+
+def lookup(qmap, ge, g, lr, lf, d):
+    gi = np.clip(np.digitize(np.maximum(g, G_FLOOR), ge) - 1, 0, len(ge) - 2)
+    ri = np.clip(np.digitize(lr, LR_EDGES) - 1, 0, len(LR_EDGES) - 2)
+    fi = np.clip(np.digitize(lf, LF_EDGES) - 1, 0, len(LF_EDGES) - 2)
+    ti = np.searchsorted(T_GRID, d, side="right") - 1   # largest grid threshold <= d
+    q = np.ones(len(g))
+    ok = np.isfinite(d) & (ti >= 0)
+    q[ok] = qmap[gi[ok], ri[ok], fi[ok], ti[ok]]
+    return q
+
+
+def make(cat, smooth=1.0, null=None):
+    ok = ((cat["status"] == "ok") & cat["dchi2_win"].notna()).to_numpy(bool)
+    null = null_mask(cat) if null is None else null
+    g, lr, lf = coords(cat["g"], cat["rho"], cat["f"])
+    d = cat["dchi2_win"].to_numpy(float)
+    maps = {}
+    for lib, ge in G_EDGES.items():
+        m = ok & ((g < G_SPLIT) if lib == "bright" else (g >= G_SPLIT))
+        maps[lib] = build_map(g[m], lr[m], lf[m], d[m], null[m], ge, SIGMA[lib], smooth)
+    return maps
+
+
+def save(maps, path, smooth):
+    np.savez_compressed(path, **{f"q_{k}": v.astype(np.float32) for k, v in maps.items()},
+                        **{f"g_{k}": v for k, v in G_EDGES.items()}, lr=LR_EDGES, lf=LF_EDGES, t=T_GRID,
+                        smooth=smooth, **{f"sigma_{k}": np.array(v) for k, v in SIGMA.items()}, pseudo=PSEUDO)
+
+
+def load(path):
+    z = np.load(path)
+    return {k: (z[f"q_{k}"], z[f"g_{k}"]) for k in G_EDGES}
+
+
+def qvalues(maps, g, rho, f, d):
+    """q for arbitrary (G, rho, f, dchi2/window), e.g. injections; maps from load()."""
+    g, lr, lf = coords(g, rho, f)
+    d = np.asarray(d, float)
+    q = np.ones(len(g))
+    for lib, (qm, ge) in maps.items():
+        m = (g < G_SPLIT) if lib == "bright" else (g >= G_SPLIT)
+        q[m] = lookup(qm, ge, g[m], lr[m], lf[m], d[m])
+    return q
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cat"); ap.add_argument("out"); ap.add_argument("--smooth", type=float, default=1.0)
+    a = ap.parse_args()
+    cat = pd.read_parquet(a.cat)
+    maps = make(cat, a.smooth)
+    save(maps, a.out, a.smooth)
+    ld = load(a.out)
+    q = qvalues(ld, cat["g"], cat["rho"], cat["f"], cat["dchi2_win"])
+    ok = (cat["status"] == "ok").to_numpy()
+    print(f"{null_mask(cat).sum()} nulls; q < 0.01: {np.sum(ok & (q < 0.01))}, q < 0.05: {np.sum(ok & (q < 0.05))} "
+          f"of {ok.sum()} fitted")
+
+
+if __name__ == "__main__":
+    main()

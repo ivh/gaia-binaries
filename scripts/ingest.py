@@ -10,8 +10,9 @@ data/xmatch/lpv.parquet (scripts/fetch_lpv.py), data/xmatch/nss_orbit.parquet (s
 
 Rules (paper Sects. tref, disc_nulls, errors):
 - model: quadratic if it lowers chi2 by more than 0.5 per window, else linear;
-- detected: dchi2/window > thr_det and not suspect; thr_det from selections/det_threshold.ecsv (per G bin and f >= / < 0.1: 0.5 % false
-  alarms among in-sample NSS nulls, scripts/det_threshold.py); without the table > 3 (f >= 0.1) or > 5 (f < 0.1);
+- detected: q < Q_DET and not suspect. q: local false-discovery q-value at the fitted (G, rho, f) and dchi2/window, from the
+  in-sample NSS nulls (scripts/qvalue.py, map in data/catalogue/qmap.npz). Without the map: dchi2/window > thr_det (per G
+  bin and f >= / < 0.1 from selections/det_threshold.ecsv, or > 3 / > 5 without it); thr_det is kept as a column;
 - suspect (flag column, overrides the class): single-star chi2 missing (detection cannot be judged); for detections,
   rho > 600 mas or |mu_rel| > 100 mas/yr (runaway fits); 'red' (BP-RP > 3) or 'lpv' (DR4 long-period variable) with rho < 60 mas and
   f > 0.4, where such stars give false close near-equal pairs many times more often than other targets;
@@ -37,8 +38,12 @@ import numpy as np
 import pandas as pd
 from astropy.table import Table
 
+import qvalue
+
 THR_QUAD, THR_DET, THR_DET_FAINT, F_FAINT = 0.5, 3.0, 5.0, 0.1  # fixed rule, used without THR_TABLE
 THR_TABLE = Path("selections/det_threshold.ecsv")  # per G and f regime, scripts/det_threshold.py
+Q_MAP = Path("data/catalogue/qmap.npz")  # scripts/qvalue.py
+Q_DET = 0.03  # global FDR of the detections ~0.9 % (2-fold null cross-validation), as the old threshold rule's 1.0 %
 BOOT_FACTOR, FLOOR = 5.0, 1.9
 RHO_MAX, MU_MAX = 600.0, 100.0  # runaway fits: beyond the seed range / window half-width, or > 0.5" of motion in DR4
 NEAR_FLOOR_RHO = 40.0   # below ~40 mas field-coherent LSF width changes can fake pairs (Sect. disc_scanlaw)
@@ -161,7 +166,13 @@ def build(list_path, root):
         [sid.isin(both), sid.isin(failL | failQ), fetched], ["ok", "failed", "unfitted"], "unfetched")
     ok = cat["status"] == "ok"
     cat["thr_det"] = det_threshold(cat["g"].to_numpy(float), cat["f"].to_numpy(float))
-    det = ok & (cat["dchi2_win"] > cat["thr_det"])
+    if Q_MAP.exists():
+        cat["q"] = qvalue.qvalues(qvalue.load(Q_MAP), cat["g"], cat["rho"], cat["f"], cat["dchi2_win"])
+        cat.loc[~ok, "q"] = np.nan
+        det = ok & (cat["q"] < Q_DET)
+    else:
+        cat["q"] = np.nan
+        det = ok & (cat["dchi2_win"] > cat["thr_det"])
     flags = {"no_single_chi2": cat["chi2_single"].isna(), f"rho>{RHO_MAX:.0f}": cat["rho"] > RHO_MAX,
              f"mu_rel>{MU_MAX:.0f}": cat["mu_rel"] > MU_MAX}
     # pair parameters of a non-detection are unconstrained (f -> 0), so runaway values matter only for detections;
