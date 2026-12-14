@@ -423,9 +423,6 @@ function setTab(t) {
 }
 
 readHash();
-document.getElementById("progress").textContent =
-  `${M.n_ok.toLocaleString()} of ${M.n_targets.toLocaleString()} targets fitted so far (${(100 * M.n_ok / M.n_targets).toFixed(0)} %); ` +
-  `residual maps for ${M.n_plots} sources; built ${M.built}, fit code ${M.code_version}.`;
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => setTab(b.dataset.tab));
 initTheme(() => { buildChecks(); render(); drawMinis(); renderTable(); });
 buildChecks();

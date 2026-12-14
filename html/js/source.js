@@ -51,7 +51,7 @@ function pm(name, ename, nd, unit) {
 function render(r) {
   const cls = M.classes.findIndex(c => c.id === r.cls);
   const statusText = { ok: "", failed: "The fit failed for this source.", unfitted: "Epoch images fetched, fit not run yet.",
-    unfetched: "Not processed yet in this (partial) run." }[r.status];
+    unfetched: "Not processed." }[r.status];
   const head = `<h1><span class="mono">Gaia DR4 ${sid}</span></h1>
     <p>${cls >= 0 && r.status === "ok" ? `<span class="badge"><span class="dot" style="background:${classColour(cls)}"></span>${esc(M.classes[cls].label)}</span>` : ""}
     ${statusText ? `<span class="badge">${statusText}</span>` : ""}
@@ -71,7 +71,7 @@ function render(r) {
     <p class="note">Each row is one AF window (sorted by scan angle), binned along scan in 10-mas steps; colour = residual / window flux.
     Left: data minus best single star. Right: data minus best pair model (chosen model). A pair shows up as an antisymmetric pattern
     on the left that moves with scan angle and vanishes on the right.</p>`
-    : r.status === "ok" ? `<h3>Residual map</h3><p class="muted">Not rendered for this source in the prototype.</p>` : "";
+    : r.status === "ok" ? `<h3>Residual map</h3><p class="muted">No residual map for this source.</p>` : "";
 
   let fit = "";
   if (r.status === "ok") {
