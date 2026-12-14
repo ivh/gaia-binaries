@@ -2,6 +2,14 @@
 
 Continue on boom: everything that remains needs the full run (refits, images, finalize).
 
+## Standing rules (from the 2026-12-09 full-run handoff, still valid; its run instructions are in git history)
+- Always run Python via `uv`; commit finished work with short messages, never push or tag; give honest negative results.
+- Freeze the method while fits run (the wide refit is running now): every fit subprocess re-reads scripts/joint_fit.py,
+  scripts/lsf.py and the *_lsf.pkl caches, so editing them mid-run mixes two methods. Merge `laptop` only if it leaves
+  those files untouched (it does) or after the refit.
+- Odd fits: diagnose and report, no corrections or model terms on the fly; quantify the gain on validation sets first.
+- Never commit data/.
+
 ## State
 - Laptop main = boom main 48f633a (q-value rule) + 4 commits, pushed to boom `laptop`:
   citation check (24041e0, 8432d8a), results_figs/results_gallery (40aef65), paper restructure (e1694f3),
