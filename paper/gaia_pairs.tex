@@ -498,7 +498,11 @@ rare pairs, such as bright near-equal pairs at 180\mas, from ever reaching a sma
 noise models and are mapped separately.
 
 We detect at $q < 0.03$; Sect.~\ref{sec:disc_nulls} tests the rule and estimates its false-discovery rate. Detections
-below 40\mas{} keep the class \emph{near floor} (Sect.~\ref{sec:disc_scanlaw}).
+below 40\mas{} keep the class \emph{near floor} (Sect.~\ref{sec:disc_scanlaw}). The cut is our choice, not a property of
+the data. The catalogue gives $q$, $\Delta\chi^2/N_\mathrm{win}$ and the fitted parameters of every target, detected or
+not, so users can apply a stricter or looser cut on $q$ (Table~\ref{tab:thr} gives the false-discovery rate of other
+cuts) or a criterion of their own, such as a threshold on $\Delta\chi^2/N_\mathrm{win}$ alone (Appendix~\ref{app:thrG})
+or a region of the $\rho$--$f$ plane.
 
 \paragraph{Suspect fits and warnings.} Detections of stars with $G_\mathrm{BP}-G_\mathrm{RP} > 3$ and of \gdr{}
 long-period variables at $\rho < 60$\mas{} and $f > 0.4$ are \emph{suspect}, the region where such stars give
@@ -1459,7 +1463,9 @@ Everything needed to use, check or repeat this work is public \todo{hosting and 
 
 \paragraph{Catalogue.} One row per target, $3.5\times10^5$ in all, with the class, flags and warnings
 (Fig.~\ref{fig:classes_tree}), the detection strength and its $q$-value, the parameters and errors of the chosen model,
-and those of both models, so that users can apply their own model choice. A second table holds the control sample.
+and those of both models, so that users can apply their own model choice and their own detection criterion
+(Sect.~\ref{sec:detect}). The $q$-value map is included, so that $q$ can be computed for other fits, such as
+injections. A second table holds the control sample.
 Both come as Parquet, FITS, CSV and SQLite files.
 
 \paragraph{Epoch images.} The \gdr{} epoch-image windows of all targets and of the control sample, about 0.6\,TB as

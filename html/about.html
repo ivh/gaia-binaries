@@ -40,7 +40,10 @@ least its Δχ²/N<sub>win</sub>, estimated from in-sample nulls: targets with a
 whose predicted relative separation a(1+e) is below 10 mas, so that no resolvable pair is possible. A target is detected if
 q &lt; <span class="r" data-k="q_det"></span>; tested on nulls left out of the estimate, this keeps about 1 % of the detections false.
 Bright stars need larger gains: their remaining LSF mismatch grows faster than the photon noise. The column <span class="mono">thr_det</span>
-holds the threshold of an earlier rule (99.5th percentile of the nulls per G bin, ignoring ρ and f), for comparison.</p>
+holds the threshold of an earlier rule (99.5th percentile of the nulls per G bin, ignoring ρ and f), for comparison.
+The cut is a choice, not a property of the data: q, Δχ²/N<sub>win</sub> and the fitted parameters are given for every target, detected or
+not, so you can apply a stricter or looser cut on q, or a criterion of your own (e.g. on Δχ²/N<sub>win</sub> alone, or a region of the
+ρ–f plane), in the explorer or on the downloaded table.</p>
 <div class="card" style="padding:0;margin:0.5rem 0"><table class="data" id="thr"></table></div>
 <p>Detections with ρ &lt; <span class="r" data-k="near_floor"></span> mas
 are classed <i>near floor</i>: field-coherent visit-to-visit changes of the image width produce false pairs of 20–30 mas.
