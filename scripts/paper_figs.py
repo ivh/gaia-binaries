@@ -23,54 +23,62 @@ FCOL = {f: matplotlib.colormaps["viridis"](x) for f, x in zip((0.03, 0.05, 0.1, 
 FMRK = {0.03: "v", 0.05: "s", 0.1: "D", 0.3: "o", 0.6: "^", 0.9: "P"}
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
-from ingest import det_threshold  # noqa: E402  (selections/det_threshold.ecsv, per G and fitted f)
+import qvalue  # noqa: E402
+from ingest import Q_DET, Q_MAP  # noqa: E402
+
+QM = qvalue.load(Q_MAP)
+QMIN = 1e-4  # plotting floor
 
 
 def host_g(path):
     return {int(r["source_id"]): float(r["g"]) for r in Table.read(path)}
 
 
-def rel_det(e, hosts):
-    """dchi2/win over the detection threshold for the G of the host and the fitted f (> 1: detected)."""
+def q_inj(e, hosts):
+    """q-value of injection fits (host G, fitted rho and f, dchi2/win); detected if < Q_DET."""
     g = np.array([hosts[int(h)] for h in e["host"]])
-    return np.asarray(e["det"], float) / det_threshold(g, np.asarray(e["f"], float))
+    return qvalue.qvalues(QM, g, e["rho"], e["f"], e["det"])
 
 
-def det_of(path, g_of):
-    """dchi2/win over threshold for a directory of fits; g_of: source_id -> G."""
+def q_dir(path, g_of):
+    """q-value for a directory of fits; g_of: source_id -> G."""
     rows = [(int(f.name.split("_")[0]), Table.read(f)[0]) for f in sorted(Path(path).glob("*_joint.ecsv"))]
     det = np.array([(r["chi2_single"] - r["chi2"]) / r["n_win"] for _, r in rows])
-    thr = det_threshold(np.array([g_of[s] for s, _ in rows]), np.array([float(r["f"]) for _, r in rows]))
-    return det / thr
+    return qvalue.qvalues(QM, [g_of[s] for s, _ in rows], [r["rho"] for _, r in rows], [r["f"] for _, r in rows], det)
+
+
+def q_axis(a, label=True):
+    a.set_yscale("log"); a.invert_yaxis()
+    a.axhline(Q_DET, color="k", lw=1, ls="--", label=f"q = {Q_DET}" if label else None)
 
 
 # ---------------------------------------------------------------- 1. injection grid
 e = Table.read(D / "inject_grid_v4" / "eval.ecsv")
-e["rel"] = rel_det(e, host_g("selections/inject_hosts.ecsv"))
+e["q"] = q_inj(e, host_g("selections/inject_hosts.ecsv"))
 inj, nul = e[e["rho_t"] > 0], e[e["rho_t"] == 0]
 fig, ax = plt.subplots(1, 3, figsize=(TW, 2.35))
 rhos = np.array(sorted(set(np.round(inj["rho_t"]))))
 for f, c in FCOL.items():
     m = np.isclose(inj["f_t"], f)
-    ok = inj["rel"] > 1
+    ok = inj["q"] < Q_DET
     frac = [np.mean(ok[m & (np.round(inj["rho_t"]) == r)]) for r in rhos]
     ax[0].plot(rhos, frac, "-", marker=FMRK[f], ms=4.5, color=c, mec="0.15", mew=0.5, label=f"f = {f}")
     jit = 1 + 0.03 * (list(FCOL).index(f) - 2.5)
-    ax[1].plot(inj["rho_t"][m] * jit, np.clip(inj["rel"][m], 0.003, None), FMRK[f], ms=3.5, color=c, mec="0.15", mew=0.4, label=f"f = {f}")
+    ax[1].plot(inj["rho_t"][m] * jit, np.clip(inj["q"][m], QMIN, None), FMRK[f], ms=3.5, color=c, mec="0.15", mew=0.4, label=f"f = {f}")
     d = m & ok
     ax[2].plot(inj["rho_t"][d] * jit, inj["rho"][d], FMRK[f], ms=3.5, color=c, mec="0.15", mew=0.4)
 ax[0].set_xlabel("injected $\\rho$ [mas]"); ax[0].set_ylabel("detected fraction")
 ax[0].set_ylim(-0.05, 1.05); ax[0].legend(loc="lower right")
-ax[1].set_yscale("log")
-ax[1].axhline(1, color="k", lw=1, ls="--", label="threshold")
+q_axis(ax[1])
 nss_g = host_g("selections/nss_nulls.ecsv")
-nss_lin = det_of(D / "nssnull_v4_lin", nss_g)
-ax[1].axhspan(0.003, max(nss_lin.max(), nul["rel"].max()), color="0.85", zorder=0, label="null range")
-ax[1].plot(np.full(len(nul), 15), np.clip(nul["rel"], 0.003, None), "kx", ms=4, label="hosts, no injection")
-ax[1].set_xlabel("injected $\\rho$ [mas]"); ax[1].set_ylabel("$\\Delta\\chi^2/N_{win}$ / threshold")
+nss_lin = q_dir(D / "nssnull_v4_lin", nss_g)
+ax[1].axhspan(1, max(min(nss_lin.min(), nul["q"].min()), QMIN), color="0.85", zorder=0, label="null range")
+ax[1].plot(np.full(len(nul), 15), np.clip(nul["q"], QMIN, None), "kx", ms=4, label="hosts, no injection")
+ax[1].set_xlabel("injected $\\rho$ [mas]"); ax[1].set_ylabel("q-value")
 h, l = ax[1].get_legend_handles_labels()  # flux-ratio colours are in the left panel
 keep = [i for i, t in enumerate(l) if not t.startswith("f = ")]
-ax[1].legend([h[i] for i in keep], [l[i] for i in keep], loc="lower right", fontsize=6.5)
+ax[1].legend([h[i] for i in keep], [l[i] for i in keep], loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3, fontsize=5.5,
+             frameon=False, handlelength=1.2, columnspacing=0.8)
 lim = [0, 200]
 ax[2].plot(lim, lim, "k:", lw=0.8)
 ax[2].set_xlabel("injected $\\rho$ [mas]"); ax[2].set_ylabel("recovered $\\rho$ [mas] (detections)")
@@ -81,35 +89,35 @@ fig.tight_layout(); fig.savefig(OUT / "inject_grid.pdf", dpi=300)
 # ---------------------------------------------------------------- 2. detection statistics by class
 pil = Table.read(D / "pilot_v4_chosen" / "pilot_summary.ecsv")
 import pandas as pd  # noqa: E402
-pil_rel = np.asarray(pil["dchi2_per_win"], float) / det_threshold(np.asarray(pil["g"], float), np.asarray(pil["f"], float))
+pil_q = qvalue.qvalues(QM, pil["g"], pil["rho"], pil["f"], pil["dchi2_per_win"])
 cat = pd.read_parquet("data/catalogue/fullrun.parquet")
 ins = cat[(cat["status"] == "ok") & cat["nss_type"].isin(["Orbital", "AstroSpectroSB1"]) & (cat["nss_rmax"] < 10)
           & ~cat["flag"].astype(bool)]
-ins_rel = (ins["dchi2_win"] / ins["thr_det"]).to_numpy(float)
+ins_q = ins["q"].to_numpy(float)
 ins_bright = ins["g"].to_numpy(float) < 11
-groups = [("RUWE $\\approx$ 1\nnulls", pil_rel[pil["kind"] == "null"]),
-          ("injection hosts\n(no injection)", nul["rel"]),
+groups = [("RUWE $\\approx$ 1\nnulls", pil_q[pil["kind"] == "null"]),
+          ("injection hosts\n(no injection)", nul["q"]),
           ("NSS nulls\nlinear", nss_lin),
-          ("NSS nulls\nquadratic", det_of(D / "nssnull_v4_quad", nss_g)),
-          (f"in-sample\nnulls, G<11\n({ins_bright.sum()})", ins_rel[ins_bright]),
-          (f"in-sample\nnulls, G$\\geq$11\n({(~ins_bright).sum()})", ins_rel[~ins_bright]),
-          ("pilot\ncandidates", pil_rel[pil["kind"] == "new"]),
-          ("WDS controls\n($\\rho\\lesssim$0.2\")", pil_rel[pil["kind"] == "wds_close"])]
+          ("NSS nulls\nquadratic", q_dir(D / "nssnull_v4_quad", nss_g)),
+          (f"in-sample\nnulls, G<11\n({ins_bright.sum()})", ins_q[ins_bright]),
+          (f"in-sample\nnulls, G$\\geq$11\n({(~ins_bright).sum()})", ins_q[~ins_bright]),
+          ("pilot\ncandidates", pil_q[pil["kind"] == "new"]),
+          ("WDS controls\n($\\rho\\lesssim$0.2\")", pil_q[pil["kind"] == "wds_close"])]
 fig, ax = plt.subplots(figsize=(TW, 2.7))
 rng = np.random.default_rng(1)
 for k, (lab, v) in enumerate(groups):
-    v = np.clip(np.asarray(v, float), 0.003, None)
-    if len(v) > 100:  # in-sample nulls: median, 99.5th percentile, maximum
-        q = np.percentile(v, [50, 99.5, 100])
+    v = np.clip(np.asarray(v, float), QMIN, None)
+    if len(v) > 100:  # in-sample nulls: median, 0.5th percentile, minimum
+        q = np.percentile(v, [50, 0.5, 0])
         ax.plot([k] * 3, q, "_", ms=18, mew=2, color="0.4")
         ax.vlines(k, q[0], q[2], color="0.4", lw=1)
         continue
     ax.plot(k + rng.uniform(-0.18, 0.18, len(v)), v, "o", ms=4, alpha=0.8,
             color="0.4" if k < 6 else ("C3" if k == 6 else "C0"))
-ax.set_yscale("log"); ax.axhline(1, color="k", ls="--", lw=1)
-ax.text(len(groups) - 0.55, 1.15, "threshold", ha="right", fontsize=7.5)
+q_axis(ax, label=False)
+ax.text(len(groups) - 0.55, Q_DET * 0.8, f"q = {Q_DET}", ha="right", fontsize=7.5)
 ax.set_xticks(range(len(groups)), [g[0] for g in groups], fontsize=6.5)
-ax.set_ylabel("$\\Delta\\chi^2/N_{win}$ / threshold")
+ax.set_ylabel("q-value (detections up)")
 fig.tight_layout(); fig.savefig(OUT / "detection_classes.pdf", dpi=300)
 
 # ---------------------------------------------------------------- 3. calibration with errors
@@ -153,13 +161,13 @@ def orb6_offsets(lin_dir, quad_dir, periods):
 
 
 ef = Table.read(D / "faint_inject_v4" / "eval.ecsv")
-ef["rel"] = rel_det(ef, host_g("selections/faint_hosts.ecsv"))
+ef["q"] = q_inj(ef, host_g("selections/faint_hosts.ecsv"))
 fig, ax = plt.subplots(1, 2, figsize=(TW, 2.5))
 for f in (0.1, 0.3, 0.6):
     c = FCOL[f]
     for tab, ls, lab in ((e, "--", "G 7.5–11"), (ef, "-", "G 11–13")):   # as Fig. inject: colour and marker by f
         t_ = tab[tab["rho_t"] > 0]
-        ok = t_["rel"] > 1
+        ok = t_["q"] < Q_DET
         m = np.isclose(t_["f_t"], f)
         frac = [np.mean(ok[m & (np.round(t_["rho_t"]) == r)]) for r in rhos]
         ax[0].plot(rhos, frac, ls, marker=FMRK[f], ms=4.5, color=c, mec="0.15", mew=0.5,
@@ -245,28 +253,42 @@ ax[0].plot([], [], "o", color="C0", label="$G < 11$"); ax[0].plot([], [], "o", c
 ax[0].legend(fontsize=7, loc="lower left")
 fig.tight_layout(); fig.savefig(OUT / "resolved_calib.pdf", dpi=300)
 
-# ---------------------------------------------------------------- 8. detection threshold against G, false alarms against A_h
+# ---------------------------------------------------------------- 8. where nulls land, the dchi2 needed for detection, false alarms against A_h
+from matplotlib.colors import LogNorm  # noqa: E402
 cn = pd.read_parquet("data/catalogue/fullrun.parquet")
-nl = cn[(cn["status"] == "ok") & cn["nss_type"].isin(["Orbital", "AstroSpectroSB1"]) & (cn["nss_rmax"] < 10)
-        & ~cn["flag"].astype(bool) & ~cn["warn"].fillna("").str.contains("red|lpv") & cn["dchi2_win"].notna()]
-fig, ax = plt.subplots(1, 2, figsize=(0.8 * TW, 2.4))
-gb = np.arange(6.0, 13.01, 0.5)
-for regime, sel, c, lab in (("bright_companion", nl["f"] >= 0.1, "C0", "fitted $f \\geq 0.1$"),
-                            ("faint_companion", nl["f"] < 0.1, "C1", "fitted $f < 0.1$")):
-    x = nl[sel]
-    gc, qs = [], []
-    for lo, hi in zip(gb[:-1], gb[1:]):
-        v = x["dchi2_win"][(x["g"] >= lo) & (x["g"] < hi)].to_numpy(float)
-        if len(v) >= 30:
-            gc.append((lo + hi) / 2); qs.append(np.percentile(v, [50, 90, 99.5]))
-    qs = np.array(qs)
-    ax[0].plot(gc, qs[:, 2], "-", color=c, lw=1.5, label=f"99.5 %, {lab}")
-    ax[0].plot(gc, qs[:, 1], "--", color=c, lw=1, label="90 %" if regime == "bright_companion" else None)
-    for r_ in Table.read("selections/det_threshold.ecsv"):
-        if r_["regime"] == regime:
-            ax[0].plot([max(r_["g0"], 6.0), min(r_["g1"], 13.0)], [r_["thr"]] * 2, color=c, lw=3, alpha=0.4)
-ax[0].set_yscale("log"); ax[0].set_xlabel("$G$"); ax[0].set_ylabel("$\\Delta\\chi^2/N_{win}$ of the in-sample nulls")
-ax[0].legend(fontsize=5.5, loc="lower left", framealpha=0.85)
+okc = (cn["status"] == "ok") & cn["dchi2_win"].notna()
+nl = cn[okc & qvalue.null_mask(cn)]
+fig, ax = plt.subplots(2, 2, figsize=(TW, 4.9))
+lr_e, lf_e = np.log10([10, 20, 30, 40, 60, 90, 130, 200, 600]), np.log10([0.01, 0.03, 0.06, 0.1, 0.15, 0.2, 0.3, 0.5, 1.0])
+a = ax[0, 0]
+tg = cn[okc & (cn["g"] >= 11)]; nf_ = nl[nl["g"] >= 11]
+_, lrt, lft = qvalue.coords(tg["g"], tg["rho"], tg["f"]); _, lrn, lfn = qvalue.coords(nf_["g"], nf_["rho"], nf_["f"])
+Ht = np.histogram2d(lrt, lft, [lr_e, lf_e])[0] / len(tg); Hn = np.histogram2d(lrn, lfn, [lr_e, lf_e])[0] / len(nf_)
+ratio = np.where(Ht > 0, Hn / np.where(Ht > 0, Ht, 1), np.nan)
+im = a.pcolormesh(np.arange(len(lr_e)), np.arange(len(lf_e)), np.clip(ratio, 3e-3, 10).T, cmap="viridis", norm=LogNorm(3e-3, 10))
+for i_ in range(len(lr_e) - 1):
+    for j_ in range(len(lf_e) - 1):
+        if np.isfinite(ratio[i_, j_]):
+            a.text(i_ + 0.5, j_ + 0.5, f"{ratio[i_, j_]:.2f}" if ratio[i_, j_] < 9.995 else f"{ratio[i_, j_]:.0f}", ha="center", va="center",
+                   fontsize=5, color="w" if ratio[i_, j_] < 0.1 else "k")
+a.set_xticks(np.arange(len(lr_e)), [f"{10 ** v:.0f}" for v in lr_e]); a.set_yticks(np.arange(len(lf_e)), [f"{10 ** v:g}" for v in lf_e])
+a.set_xlabel("fitted $\\rho$ [mas]"); a.set_ylabel("fitted $f$"); a.set_title("null / target density, $G \\geq 11$", fontsize=7.5)
+fig.colorbar(im, ax=a, pad=0.02)
+# smallest dchi2/win with q < Q_DET, per (rho, f) cell of the map, in one G bin per library
+for a, lib, g0 in ((ax[0, 1], "faint", 12.0), (ax[1, 0], "bright", 10.0)):
+    qm, ge = QM[lib]
+    gi = int(np.digitize(g0, ge) - 1)
+    ok_ = qm[gi] < Q_DET
+    tmin = np.where(ok_.any(-1), qvalue.T_GRID[np.argmax(ok_, axis=-1)], np.nan)
+    rc, fc = 10 ** (0.5 * (qvalue.LR_EDGES[1:] + qvalue.LR_EDGES[:-1])), 10 ** (0.5 * (qvalue.LF_EDGES[1:] + qvalue.LF_EDGES[:-1]))
+    im = a.pcolormesh(qvalue.LR_EDGES, qvalue.LF_EDGES, tmin.T, cmap="viridis", norm=LogNorm(0.1, 30), shading="flat")
+    a.set_xlim(np.log10(10), np.log10(600)); a.set_ylim(-2, 0)
+    a.set_xticks(np.log10([10, 20, 40, 60, 100, 200, 400]), ["10", "20", "40", "60", "100", "200", "400"])
+    a.set_yticks(np.log10([0.01, 0.03, 0.1, 0.3, 1]), ["0.01", "0.03", "0.1", "0.3", "1"])
+    a.set_xlabel("fitted $\\rho$ [mas]"); a.set_ylabel("fitted $f$")
+    a.set_title(f"$\\Delta\\chi^2/N_{{win}}$ needed for q < {Q_DET}, $G$ = {ge[gi]:.2f}–{ge[gi + 1]:.2f}", fontsize=7.5)
+    fig.colorbar(im, ax=a, pad=0.02)
+a = ax[1, 1]
 hb = [1, 1.2, 1.5, 2, 3, 5, 100]
 hr = nl["hamp_rel"].to_numpy(float); det = nl["detected"].to_numpy(bool)
 cen, frac, err = [], [], []
@@ -274,11 +296,11 @@ for lo, hi in zip(hb[:-1], hb[1:]):
     m = (hr >= lo) & (hr < hi)
     if m.sum():
         cen.append(np.sqrt(lo * min(hi, 10))); frac.append(100 * det[m].mean()); err.append(100 * np.sqrt(det[m].mean() * (1 - det[m].mean()) / m.sum()))
-ax[1].errorbar(cen, frac, yerr=err, fmt="o-", color="C0", capsize=2, label="in-sample nulls")
-tg = cn[cn["status"] == "ok"]["hamp_rel"].to_numpy(float)
-ax2 = ax[1].twinx(); ax2.hist(tg[np.isfinite(tg)], bins=np.geomspace(1, 30, 30), color="0.8", zorder=0)
-ax2.set_yticks([]); ax[1].set_zorder(ax2.get_zorder() + 1); ax[1].patch.set_visible(False)
-ax[1].set_xscale("log"); ax[1].set_xlabel("$A_\\mathrm{h}$ / selection cut"); ax[1].set_ylabel("detected [%]")
-ax[1].legend(fontsize=7, loc="upper left"); ax[1].text(0.98, 0.95, "grey: targets", transform=ax[1].transAxes, ha="right", va="top", fontsize=7)
+a.errorbar(cen, frac, yerr=err, fmt="o-", color="C0", capsize=2, label="in-sample nulls")
+th = cn[cn["status"] == "ok"]["hamp_rel"].to_numpy(float)
+a2 = a.twinx(); a2.hist(th[np.isfinite(th)], bins=np.geomspace(1, 30, 30), color="0.8", zorder=0)
+a2.set_yticks([]); a.set_zorder(a2.get_zorder() + 1); a.patch.set_visible(False)
+a.set_xscale("log"); a.set_xlabel("$A_\\mathrm{h}$ / selection cut"); a.set_ylabel("detected [%]")
+a.legend(fontsize=7, loc="upper left"); a.text(0.98, 0.95, "grey: targets", transform=a.transAxes, ha="right", va="top", fontsize=7)
 fig.tight_layout(); fig.savefig(OUT / "thresholds.pdf", dpi=300)
 print("wrote", sorted(p.name for p in OUT.glob("*.pdf")))

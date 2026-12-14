@@ -32,12 +32,15 @@ profiled out; the global parameters are fitted with Levenberg–Marquardt from m
 (swapped-component) solution. The flux ratio f is reported ≤ 1, so the position is that of the fainter component.</p>
 <p><b>Model choice.</b> The model with acceleration is kept if it lowers χ² by more than <span class="r" data-k="quad"></span> per window
 (exceeded by 0.6 % of the bright and 0.2 % of the faint in-sample nulls, see below).</p>
-<p><b>Detection.</b> Δχ²/N<sub>win</sub> = (χ²<sub>single</sub> − χ²<sub>pair</sub>) / N<sub>win</sub> must exceed a threshold that depends on G and
-on whether the fitted f is above or below <span class="r" data-k="f_faint"></span>. The thresholds are the 99.5th percentiles (0.5 % false alarms) of
-Δχ²/N<sub>win</sub> among in-sample nulls: targets with a DR4 astrometric orbit (<i>Orbital</i>, <i>AstroSpectroSB1</i>) whose predicted
-relative separation a(1+e) is below 10 mas, so that no resolvable pair is possible. Bright stars need higher thresholds: their remaining
-LSF mismatch grows faster than the photon noise. Injected faint companions (f = 0.03–0.1) into 120 of these nulls at G 11–13 are recovered with
-median |Δρ|/ρ ≈ 5 % at 60–130 mas.</p>
+<p><b>Detection.</b> Δχ²/N<sub>win</sub> = (χ²<sub>single</sub> − χ²<sub>pair</sub>) / N<sub>win</sub> measures the gain of the pair model.
+Whether a gain is significant depends on where the fitted companion lies: fits of stars that cannot hold a resolvable pair pile up at
+ρ &lt; 30 mas (a changed image width absorbed as a close pair) and at f &lt; 0.06, and hardly ever land at intermediate ρ and f. The
+detection rule uses both. The q-value of a target is the false-discovery rate of accepting all targets near its G, fitted ρ and f with at
+least its Δχ²/N<sub>win</sub>, estimated from in-sample nulls: targets with a DR4 astrometric orbit (<i>Orbital</i>, <i>AstroSpectroSB1</i>)
+whose predicted relative separation a(1+e) is below 10 mas, so that no resolvable pair is possible. A target is detected if
+q &lt; <span class="r" data-k="q_det"></span>; tested on nulls left out of the estimate, this keeps about 1 % of the detections false.
+Bright stars need larger gains: their remaining LSF mismatch grows faster than the photon noise. The column <span class="mono">thr_det</span>
+holds the threshold of an earlier rule (99.5th percentile of the nulls per G bin, ignoring ρ and f), for comparison.</p>
 <div class="card" style="padding:0;margin:0.5rem 0"><table class="data" id="thr"></table></div>
 <p>Detections with ρ &lt; <span class="r" data-k="near_floor"></span> mas
 are classed <i>near floor</i>: field-coherent visit-to-visit changes of the image width produce false pairs of 20–30 mas.
@@ -50,7 +53,7 @@ very red stars and long-period variables; <i>faint_close</i> (detected, f &lt; 0
 ρ &lt; <span class="r" data-k="faint_close"></span> mas) marks positions that injections show to be unreliable; <i>faint_wide</i>
 (f &lt; <span class="r" data-k="faint_wide_f"></span>, ρ &gt; <span class="r" data-k="faint_wide"></span> mas) marks separations that are probably too small.</p>
 <figure style="margin:0.8rem 0">
-  <img src="data/classes_tree.svg" alt="Decision tree from target to class: fit, single-star χ², detection threshold, runaway and red/LPV tests, 40-mas floor, warnings"
+  <img src="data/classes_tree.svg" alt="Decision tree from target to class: fit, single-star χ², q-value, runaway and red/LPV tests, 40-mas floor, warnings"
        style="width:100%;max-width:760px;height:auto;border:1px solid var(--border);border-radius:6px;background:#fff">
   <figcaption class="small muted">How a target ends up in a class, in the order the rules are applied, with the counts of the catalogue build.</figcaption>
 </figure>
@@ -70,15 +73,15 @@ import { meta, initTheme, esc } from "./js/common.js";
 initTheme();
 const M = await meta();
 document.querySelectorAll(".r").forEach(s => s.textContent = M.rules[s.dataset.k]);
-document.getElementById("thr").innerHTML = `<thead><tr><th class="l">fitted f</th><th>G from</th><th>G to</th><th>threshold</th><th>nulls</th></tr></thead><tbody>` +
-  M.rules.thresholds.map(r => `<tr><td class="l">${r.regime === "faint_companion" ? "&lt; " : "≥ "}${M.rules.f_faint}</td><td>${r.g0}</td><td>${r.g1}</td><td>${r.thr}</td><td>${r.n_null}</td></tr>`).join("") + "</tbody>";
+document.getElementById("thr").innerHTML = `<thead><tr><th class="l">library</th><th>targets</th><th>detected</th><th>in-sample nulls</th><th>of which detected</th></tr></thead><tbody>` +
+  M.det_summary.map(r => `<tr><td class="l">${r.lib}</td><td>${r.n}</td><td>${r.det} (${(100 * r.det / r.n).toFixed(1)} %)</td><td>${r.n_null}</td><td>${r.null_det} (${(100 * r.null_det / r.n_null).toFixed(2)} %)</td></tr>`).join("") + "</tbody>";
 const site = new Set(M.columns.map(c => c.name));
 const extra = [
   ["source_id", "", "Gaia DR4 source_id"], ["tile", "", "DZA HEALPix tile of the epoch images"],
   ["library", "", "template library: bright (G < 11) or faint"], ["status", "", "ok / failed / unfitted / unfetched"],
   ["cls", "", "pair, near_floor, null, suspect, failed, unfitted"],
   ["flag", "", "why a fit is suspect: no_single_chi2 (single-star χ² missing), rho>600 (beyond the seed range), mu_rel>100 (mas/yr; runaway motion), red (BP−RP > 3) or lpv (DR4 long-period variable) with ρ < 60 mas and f > 0.4"],
-  ["detected", "", "detection rule passed (Δχ²/N_win > thr_det)"],
+  ["detected", "", "detection rule passed (q < q_det) and not suspect"],
   ["warn", "", "comma-separated warnings, class unchanged: red, lpv, faint_close, faint_wide (see Method)"],
   ["nss_type, nss_period", "d", "most significant DR4 nss_two_body_orbit solution of the target and its period"],
   ["nss_rmax", "mas", "predicted maximum relative separation a(1+e) of that orbit for 1.5 M☉ (from the period and parallax)"], ["model", "", "lin or quad (chosen model)"], ["tref", "yr", "reference epoch (mean epoch of the data)"],

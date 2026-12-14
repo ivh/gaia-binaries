@@ -14,12 +14,17 @@ import datetime
 import json
 import shutil
 import sqlite3
+import sys
 import urllib.request
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from astropy.table import Table
+
+sys.path.insert(0, str(Path(__file__).parent))
+import qvalue  # noqa: E402
+from ingest import Q_DET, Q_MAP  # noqa: E402
 
 # name, label, unit, description, decimals; order = order in the explorer menus
 COLUMNS = [
@@ -39,7 +44,7 @@ COLUMNS = [
     ("dG", "ΔG", "mag", "−2.5 log10 f", 2),
     ("sep_au", "ρ/ϖ", "au", "projected separation ρ / parallax", 1),
     ("dchi2_win", "Δχ²/N_win", "", "(χ² single − χ² pair) / number of windows: detection strength", 2),
-    ("q", "q", "", "local false-discovery q-value at this G, ρ, f and Δχ²/N_win (from in-sample nulls); detected if q < 0.03", 4),
+    ("q", "q", "", f"local false-discovery q-value at this G, ρ, f and Δχ²/N_win (from in-sample nulls); detected if q < {Q_DET}", 4),
     ("thr_det", "old threshold", "", "previous rule: threshold on Δχ²/N_win for this G and fitted f (0.5 % false alarms among in-sample nulls)", 2),
     ("quad_gain_win", "quad gain", "", "(χ² lin − χ² quad) / N_win; quad chosen if > 0.5", 2),
     ("mirror_dchi2_win", "mirror Δχ²/N_win", "", "χ² penalty of the opposite orientation per window", 2),
@@ -58,32 +63,32 @@ CLASSES = [("pair", "pair (ρ ≥ 40 mas)"), ("near_floor", "pair near floor (ρ
            ("suspect", "suspect (see flag)")]
 MODELS = ["lin", "quad"]
 PLOTLY = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@3.7.0/plotly.min.js"
-THR_TABLE = Path("selections/det_threshold.ecsv")
 DET = dict(f_faint=0.1, quad=0.5, near_floor=40.0, boot=5.0, floor=1.9, faint_close=60.0, faint_wide=150.0,
-           faint_wide_f=0.06,
-           thresholds=[dict(regime=str(r["regime"]), g0=float(r["g0"]), g1=float(r["g1"]), thr=round(float(r["thr"]), 2),
-                            n_null=int(r["n_null"])) for r in Table.read(THR_TABLE)])
-
-
-def threshold(g, f):
-    thr = np.full(len(g), np.nan)
-    for r in DET["thresholds"]:
-        m = (g >= r["g0"]) & (g < r["g1"]) & ((f < DET["f_faint"]) == (r["regime"] == "faint_companion"))
-        thr[m] = r["thr"]
-    return thr
+           faint_wide_f=0.06, q_det=Q_DET)
+QM = qvalue.load(Q_MAP)
 
 
 def completeness(path, hosts):
     e = Table.read(path)
     e = e[e["f_t"] > 0]
     hg = {int(r["source_id"]): float(r["g"]) for r in Table.read(hosts)}
-    f = np.asarray(e["f"], float)
-    det = np.asarray(e["det"], float) > threshold(np.array([hg[int(h)] for h in e["host"]]), f)
+    det = qvalue.qvalues(QM, [hg[int(h)] for h in e["host"]], e["rho"], e["f"], e["det"]) < Q_DET
     rho, f = np.round(np.asarray(e["rho_t"]), 3), np.asarray(e["f_t"])
     R, F = np.unique(rho), np.unique(f)
     frac = [[float(np.mean(det[(rho == r) & (f == ff)])) if np.any((rho == r) & (f == ff)) else None for r in R] for ff in F]
     n = int(np.sum((rho == R[0]) & (f == F[0])))
     return dict(rho=R.tolist(), f=F.tolist(), frac=frac, n_per_cell=n, source=str(path))
+
+
+def det_summary(ok):
+    """per library: targets, detected, in-sample nulls and how many of them are detected."""
+    null = qvalue.null_mask(ok)
+    out = []
+    for lib, m in (("G < 11", ok["g"] < 11), ("G ≥ 11", ok["g"] >= 11)):
+        m = m.to_numpy(bool)
+        out.append(dict(lib=lib, n=int(m.sum()), det=int(ok["detected"][m].sum()), n_null=int(null[m].sum()),
+                        null_det=int((null & m & ok["detected"].to_numpy(bool)).sum())))
+    return out
 
 
 def clean(v, nd):
@@ -146,12 +151,14 @@ def main():
         built=datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC"), code_version=a.code_version,
         n_targets=len(cat), n_ok=len(ok), status=cat["status"].value_counts().to_dict(),
         classes=[dict(id=c, label=l, n=int((ok["cls"] == c).sum())) for c, l in CLASSES],
-        models=MODELS, n_plots=int(ok["has_plot"].sum()), rules=DET,
+        models=MODELS, n_plots=int(ok["has_plot"].sum()), rules=DET, det_summary=det_summary(ok),
         columns=[dict(name=n, label=l, unit=u, desc=d, nd=k) for n, l, u, d, k in COLUMNS],
         shards=first,
         completeness=dict(bright=completeness(D / "inject_grid_v4" / "eval.ecsv", "selections/inject_hosts.ecsv"),
                           faint=completeness(D / "faint_inject_v4" / "eval.ecsv", "selections/faint_hosts.ecsv"),
-                          faint_nss=completeness(D / "inject_nss_faint" / "eval.ecsv", "selections/inject_nss_hosts.ecsv")),
+                          faint_nss=completeness(D / "inject_nss_faint" / "eval.ecsv", "selections/inject_nss_hosts.ecsv"),
+                          faint_q=completeness(D / "inject_q_faint" / "eval.ecsv", "selections/inject_nss_hosts.ecsv"),
+                          bright_q=completeness(D / "inject_q_bright" / "eval.ecsv", "selections/inject_q_bright_hosts.ecsv")),
     )
     (data / "meta.json").write_text(json.dumps(meta, indent=1))
 

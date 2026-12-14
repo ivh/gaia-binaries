@@ -169,7 +169,7 @@ function buildControls() {
   const tick = (id, on, label) => `<label><input type="checkbox" id="${id}" ${on ? "checked" : ""}> ${label}</label>`;
   if (state.tab === "plane") {
     box.innerHTML = `<label>completeness contours from injections:
-      <select id="comp"><option value="bright">G &lt; 11 grid</option><option value="faint">G 11–13 grid</option><option value="faint_nss">G 11–13, faint companions (120 hosts)</option><option value="none">none</option></select></label>`;
+      <select id="comp"><option value="bright">G &lt; 11 grid</option><option value="faint">G 11–13 grid</option><option value="faint_nss">G 11–13, faint companions (120 hosts)</option><option value="faint_q">G 11–13, ρ 35–60 mas (120 hosts)</option><option value="bright_q">G 9–11, ρ 35–60 mas (50 hosts)</option><option value="none">none</option></select></label>`;
     box.querySelector("#comp").value = state.comp;
   } else if (state.tab === "scatter") {
     box.innerHTML = `<label>x <select id="sx">${colOpts(state.x)}</select></label>${tick("lx", state.lx, "log")}

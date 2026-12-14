@@ -86,7 +86,8 @@ function render(r) {
       <tr><td>reference epoch</td><td>${fmt(r.tref, 3)}</td></tr>
       <tr><td>model</td><td>${quad ? "with acceleration" : "linear motion"} <span class="muted">(acceleration lowers χ² by ${fmt(r.quad_gain_win, 2)} per window;
         preferred if &gt; ${M.rules.quad})</span></td></tr>
-      <tr><td>Δχ²/N_win</td><td><b>${fmt(r.dchi2_win, 2)}</b> &nbsp;<span class="muted">(threshold ${fmt(r.thr_det, 2)} for G = ${fmt(r.g, 1)} and ${r.f !== null && r.f < M.rules.f_faint ? "f < 0.1" : "f ≥ 0.1"})</span></td></tr>
+      <tr><td>Δχ²/N_win</td><td><b>${fmt(r.dchi2_win, 2)}</b></td></tr>
+      <tr><td>q-value</td><td><b>${r.q === null ? "–" : r.q < 1e-4 ? "&lt; 0.0001" : fmt(r.q, 4)}</b> &nbsp;<span class="muted">(detected if &lt; ${M.rules.q_det}; false-discovery rate at this G, ρ, f and Δχ²/N_win)</span></td></tr>
       <tr><td>mirror Δχ²/N_win</td><td>${fmt(r.mirror_dchi2_win, 2)} <span class="muted">(opposite orientation, components swapped)</span></td></tr>
       <tr><td>χ² single / lin / quad</td><td>${fmt(r.chi2_single, 0)} / ${fmt(r.chi2_lin, 0)} / ${fmt(r.chi2_quad, 0)} &nbsp;<span class="muted">dof ${r.dof}</span></td></tr>
       <tr><td>data</td><td>${r.n_win} AF windows in ${r.n_tr} transits</td></tr></table>

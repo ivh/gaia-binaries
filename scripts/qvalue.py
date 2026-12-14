@@ -11,7 +11,8 @@ d, the false-discovery rate of the rule "accept targets near (G, rho, f) with dc
 
 S = kernel-smoothed counts with dchi2/window >= t. This assumes that all targets are nulls (pi0 = 1), so FDR is an
 upper bound, and that the in-sample nulls represent the target nulls (they have cleaner images, which biases FDR
-the other way). q = min over t <= d of FDR(t) (Storey's q-value: the smallest FDR of an acceptance region that
+the other way). Where no null lands nearby, S_null is floored at half a null times the fraction of all nulls at this G
+with dchi2/window >= t. q = min over t <= d of FDR(t) (Storey's q-value: the smallest FDR of an acceptance region that
 includes the target). Bright (G < 11) and faint libraries have different noise models and are mapped separately.
 Nulls as in det_threshold.py.
 """
@@ -31,7 +32,7 @@ T_GRID = np.geomspace(0.05, 500.0, 81)
 # kernel sigmas in bins (G, log rho, log f), scaled by --smooth. The bright library has ~30x fewer nulls per G bin
 # and a null distribution that hardly changes with G (old thresholds 8.3 at G 5-9, 8.2 at 9-11): smooth G over 1 mag.
 SIGMA = {"bright": (4.0, 2.25, 3.0), "faint": (1.8, 2.25, 3.0)}
-PSEUDO = 0.5  # nulls added at the kernel peak everywhere: q never claims less than half a null's worth of evidence
+PSEUDO = 0.5  # nulls added at the kernel peak (times the G-wide null tail fraction, see build_map)
 G_FLOOR = 5.0  # brighter targets use the first G bin
 
 
@@ -61,7 +62,11 @@ def build_map(g, lr, lf, d, null, ge, sigma, smooth=1.0):
     N1 = gaussian_filter(np.histogram(g, ge)[0].astype(float), sig[0], mode="nearest")
     N0 = gaussian_filter(np.histogram(g[null], ge)[0].astype(float), sig[0], mode="nearest")
     peak = 1 / ((2 * np.pi) ** 1.5 * np.prod(sig[:3]))
-    fdr = (N1 / N0)[:, None, None, None] * (S0 + PSEUDO * peak) / np.maximum(S1, peak)
+    # floor: half a null at the kernel peak, scaled by the fraction of nulls at this G with dchi2/window >= t, so that
+    # where no null lands nearby a gain beyond anything the nulls reach at this G still counts
+    S0G = gaussian_filter(tail_hist(g[null], lr[null], lf[null], d[null], ge).sum(axis=(1, 2)), (sig[0], 0), mode="nearest")
+    prior = PSEUDO * peak * (S0G + 0.5) / (N0[:, None] + 0.5)
+    fdr = (N1 / N0)[:, None, None, None] * (S0 + prior[:, None, None, :]) / np.maximum(S1, peak)
     return np.minimum(np.minimum.accumulate(np.minimum(fdr, 1.0), axis=-1), 1.0)
 
 

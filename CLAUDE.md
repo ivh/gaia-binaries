@@ -140,12 +140,17 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
 - Paper draft (A&A class, methods written): `paper/gaia_pairs.tex`, build with `latexmk -pdf` (boom: `uvx tecto -X compile gaia_pairs.tex`).
   Fast periastron passages (e.g. HU 445AB) need a Keplerian model; `chi2_orb6track` tests the
   published orbit directly. HU 1320 disagrees strongly with its ORB6 orbit (unexplained).
-- FINAL RUN (2026-12-14, finalize.py --control, BUILD_INFO): 353,823 targets fitted (14 failed), 177,374 detected
-  (50.1 %); thresholds recalibrated on 33,326 in-sample nulls (f>=0.1: 8.3/8.2/3.5/1.85/1.66/2.4; f<0.1: 4.4/0.93/0.34/0.39);
-  false alarms <= 2.7 % (A_h-weighted). Control (72,854 fitted): 6.1 % detected; only 40 % of its detections pass the target
-  selection (53 % at 60-200 mas), mostly lost to the multi-peak cut; twins (f>0.6) 53 % of detections at RUWE<1.1 vs 11-27 %
-  above. NSS-orbit test on 449 (284 detected): same agreement as below. Paper numbers updated; abstract written.
-- Detection threshold (since 2026-12-12): per G bin and fitted f ≥/< 0.1 from selections/det_threshold.ecsv
+- FINAL RUN (2026-12-14, finalize.py --control, BUILD_INFO): 353,823 targets fitted (14 failed), 191,245 detected
+  (54.1 %) with the q-value rule (below). Control (72,854 fitted): 6.3 % detected; only 42 % of its detections pass the
+  target selection (52 % at 60-200 mas), mostly lost to the multi-peak cut; twins (f>0.6) 50 % of detections at RUWE<1.1
+  vs 9-24 % at RUWE>1.4. NSS-orbit test on 449 (282 detected): same agreement as below. Paper numbers updated.
+- Detection rule (since 2026-12-14): local false-discovery q-value (scripts/qvalue.py, map data/catalogue/qmap.npz built by
+  finalize; ingest Q_DET = 0.03). FDR(t) = N_t/N_n * S_n(t)/S_t(t), kernel-weighted tail counts of in-sample nulls and targets
+  near (G, log rho, log f); q = cummin over t <= d. Null fits pile up at rho < 30 and f < 0.06, so location is evidence.
+  Floor: half a null x G-wide null tail fraction (a flat floor missed bright 180-mas pairs at dchi2/win 950). 5-fold
+  out-of-fold FDR: 0.9 % (G>=11), 1.5 % (G<11); A_h-weighted 2.6 % (old G-bin rule: 2.6 % with 9 % fewer detections).
+  Injection check at 35-60 mas: data/epoch_image/inject_q_{faint,bright}. inject_eval.py --qmap scores injections.
+- Superseded G-bin thresholds (2026-12-12 to 12-14, frozen, still filled as thr_det): per G bin and fitted f ≥/< 0.1 from selections/det_threshold.ecsv
   (scripts/det_threshold.py: 99.5 % of in-sample nulls = full-run targets with an astrometric NSS orbit and
   a(1+e) < 10 mas, 17k). f ≥ 0.1: 9.2 (G<9), 8.0 (9-11), 3.7 (11-11.5), 1.7-2.5 (fainter); f < 0.1: 4.9 (G<11),
   0.35-0.9 (fainter). Bright stars are systematics-limited, not worse. Faint-companion injections into 120 of

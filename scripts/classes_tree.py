@@ -13,7 +13,7 @@ import pandas as pd
 from matplotlib.patches import FancyBboxPatch, Polygon
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
-from ingest import FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F, F_FAINT, MU_MAX, NEAR_FLOOR_RHO, RED_BPRP, RED_FAKE_F, RED_FAKE_RHO, RHO_MAX, THR_QUAD  # noqa: E402
+from ingest import FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F, F_FAINT, MU_MAX, NEAR_FLOOR_RHO, Q_DET, RED_BPRP, RED_FAKE_F, RED_FAKE_RHO, RHO_MAX, THR_QUAD  # noqa: E402
 
 d = pd.read_parquet(sys.argv[1])
 ok = d[d["status"] == "ok"]
@@ -67,7 +67,7 @@ arrow(X, 85.3, X, 81.1)
 diamond(X, 77.5, 30, 7, "single-star $\\chi^2$\nmissing?", size=6.8)
 arrow(X + 15, 77.5, 80, 77.5, "yes", dy=1.3)
 arrow(X, 74, X, 69.6, "no")
-diamond(X, 65.5, 38, 8, "$\\Delta\\chi^2/N_{win}$ above the threshold\nfor its $G$ and fitted $f$?", size=6.8)
+diamond(X, 65.5, 38, 8, f"q-value $< {Q_DET}$ for its $G$, fitted\n$\\rho$, $f$ and $\\Delta\\chi^2/N_{{win}}$?", size=6.8)
 ax.plot([X - 19, 9], [65.5, 65.5], color=INK, lw=0.8)
 ax.text(X - 21, 66.8, "no", fontsize=6.8, ha="right", style="italic")
 arrow(9, 65.5, 9, 61.9)

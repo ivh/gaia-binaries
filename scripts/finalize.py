@@ -3,10 +3,10 @@ scripts/fetch_inputs.py first, or use the released input files.
 
     uv run scripts/finalize.py                 # main run: data/fullrun -> data/catalogue/fullrun.parquet
     uv run scripts/finalize.py --control       # also the 1 % control sample (data/fullrun_control)
-    uv run scripts/finalize.py --keep-thresholds   # do not rebuild data/catalogue/qmap.npz (nor det_threshold.ecsv)
+    uv run scripts/finalize.py --keep-thresholds   # do not rebuild data/catalogue/qmap.npz
     uv run scripts/finalize.py --dry-run       # print the commands only
 
-Steps: ingest -> det_threshold, qvalue -> ingest -> (control: ingest -> control_stats) -> classes_tree -> paper_figs -> paper.
+Steps: ingest -> qvalue -> ingest -> (control: ingest -> control_stats) -> classes_tree -> nss_orbit_summary -> paper_figs -> paper.
 The site (site_plots, build_site) is left out: run it afterwards. Writes data/catalogue/BUILD_INFO.
 """
 import argparse
@@ -53,7 +53,7 @@ def main():
         sys.exit("missing local inputs (run scripts/fetch_inputs.py or use the released files): " + ", ".join(missing))
     ingest("data/targets/targets.ecsv", "data/fullrun", CAT, "data/xmatch")
     if not a.keep_thresholds:
-        uv("det_threshold.py", CAT, "selections/det_threshold.ecsv")
+        # selections/det_threshold.ecsv (the G-bin rule before the q-value) is frozen; it only fills thr_det
         uv("qvalue.py", CAT, "data/catalogue/qmap.npz")
         ingest("data/targets/targets.ecsv", "data/fullrun", CAT, "data/xmatch")
     if a.control:
@@ -61,6 +61,7 @@ def main():
         uv("control_stats.py", "analyse", CTL, "data/catalogue/control_stats.md")
     if not a.no_paper:
         uv("classes_tree.py", CAT, "paper/figs/classes_tree")
+        uv("nss_orbit_summary.py", CAT)
         uv("paper_figs.py")
         run("uvx", "tecto", "-X", "compile", "gaia_pairs.tex", cwd="paper")
     info = [f"built {datetime.datetime.now().isoformat(timespec='minutes')}", f"code {commit}" + (" (uncommitted changes in scripts/ or selections/)" if dirty else ""),

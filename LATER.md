@@ -102,11 +102,8 @@
 - 2026-12-12 partly done: selections/det_threshold.ecsv (scripts/det_threshold.py), 0.995 quantile of 17k in-sample
   NSS nulls per G bin; f < 0.1 still floored at 5 pending the injection run data/epoch_image/inject_nss_faint.
   Open: candidate class, quad threshold, total-dchi2 statistic, final-run recalibration.
-- 2026-12-14: detection now by local-FDR q-value (scripts/qvalue.py, ingest Q_DET = 0.03; map data/catalogue/qmap.npz,
-  built by finalize). Still to do: paper (Sect. disc_nulls, Table thr, Fig. thresholds, injection figures normalised by
-  thr_det in paper_figs.py, App. A: old G-bin rule as history), html/about.html + build_site completeness (uses
-  thresholds), classes_tree, nss_orbit_summary (sig_fix > thr_det), then finalize + site. Injection check:
-  data/epoch_image/inject_q_{faint,bright} (rho 35/45/60 x f 0.1/0.14/0.2). q could also serve the candidate class.
+- 2026-12-14 done: detection by local-FDR q-value (paper, site, figures updated). Open: q could serve the candidate
+  class (e.g. 0.03 <= q < 0.1); cite Storey (2003) for the q-value (\todo in Sect. disc_nulls).
 
 ## Release: mirror of the downloaded epoch data (Tom, 2026-12-12)
 - When making everything public, also package the fetched per-source epoch images (data/fullrun/images, parquet;
