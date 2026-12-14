@@ -74,15 +74,15 @@ def fetch(a):
             break
 
 
-def pending(root, tiles):
+def pending(root, tiles, models=("lin", "quad"), fits="fits"):
     jobs = []
     for tile, srcs in tiles.items():
         if not (root / "fetched" / f"{tile}.done").exists():
             continue
         for sid, g in srcs:
             img = root / "images" / tile / f"{sid}.parquet"
-            for model in ("lin", "quad"):
-                out = root / "fits" / model / f"{sid}_joint.ecsv"
+            for model in models:
+                out = root / fits / model / f"{sid}_joint.ecsv"
                 if img.exists() and not out.exists() and not out.with_name(f"{sid}.failed").exists():
                     jobs.append((sid, g, img, model, out))
     return jobs
@@ -102,10 +102,11 @@ def fit(a):
         cmd = ["nice", "-n", "10", "uv", "run", str(Path(__file__).parent / "joint_fit.py"), str(link), library(g), "--noplot"]
         if model == "quad":
             cmd.append("--quad")
+        cmd += a.extra.split()
         if NODES > 1:
             # per source (jobs alternate lin/quad); no --membind: with one node's memory full of page cache, bound
             # allocations stall in reclaim (quad fits went from ~45 s to ~800 s)
-            cmd = ["numactl", f"--cpunodebind={(k // 2) % NODES}"] + cmd
+            cmd = ["numactl", f"--cpunodebind={(k // len(a.models)) % NODES}"] + cmd
         with open(out.parent / f"{sid}.log", "w") as fh:
             r = subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, env=env)
         link.unlink(missing_ok=True)
@@ -113,7 +114,7 @@ def fit(a):
             out.with_name(f"{sid}.failed").write_text(f"exit {r.returncode}\n")
 
     while True:
-        jobs = pending(root, tiles)
+        jobs = pending(root, tiles, a.models, a.fits)
         if jobs:
             print(f"{len(jobs)} fits to run", flush=True)
             with ThreadPoolExecutor(a.j) as ex:
@@ -131,8 +132,8 @@ def status(a):
     tiles = by_tile(Table.read(a.list))
     nt = sum((root / "fetched" / f"{t}.done").exists() for t in tiles)
     ns = sum(len(s) for t, s in tiles.items() if (root / "fetched" / f"{t}.done").exists())
-    nf = {m: len(list((root / "fits" / m).glob("*_joint.ecsv"))) for m in ("lin", "quad")}
-    nfail = {m: len(list((root / "fits" / m).glob("*.failed"))) for m in ("lin", "quad")}
+    nf = {m: len(list((root / a.fits / m).glob("*_joint.ecsv"))) for m in a.models}
+    nfail = {m: len(list((root / a.fits / m).glob("*.failed"))) for m in a.models}
     print(f"tiles fetched {nt}/{len(tiles)}, sources {ns}/{sum(len(s) for s in tiles.values())}, fits {nf}, failed {nfail}")
 
 
@@ -144,5 +145,8 @@ if __name__ == "__main__":
     # parallel fetchers (single-stream reads are latency-bound): run --shard 0..N-1 --shards N, each with
     # DZA_MAX_MBPS = total cap / N
     ap.add_argument("--shard", type=int, default=0); ap.add_argument("--shards", type=int, default=1)
+    # refits: e.g. --models lin --fits fits_wide --extra=--wide
+    ap.add_argument("--models", nargs="+", default=["lin", "quad"]); ap.add_argument("--fits", default="fits")
+    ap.add_argument("--extra", default="", help="extra joint_fit arguments")
     a = ap.parse_args()
     {"fetch": fetch, "fit": fit, "status": status}[a.cmd](a)
