@@ -1,0 +1,223 @@
+Gaia DR4 epoch-image pairs: literature re-check, Claude Code session log, edited
+==================================================================================
+
+Session of 2026-12-08 (Tue), Thomas Marquart with Claude Code (Opus 5.5), in
+~/gaia. A second, more thorough literature check for competing or announced
+work on sub-resolution pairs from the DR4 epoch images, then working the
+findings into the paper. Edited from the raw Claude Code session log (not
+included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited.
+- Slash commands and loop wake-ups are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> pls take another, more thorough stab at literature research for work like what
+> we have here. we want to ensure that this not already done, or announced by
+> DPAC to be done in the near future.
+
+[In between, condensed]
+  - Read the project memory on earlier novelty checks, then ran about 40
+    arXiv API queries (epoch image(s), window samples, LSF, super-resolution,
+    scene reconstruction, close/blended pairs, DR4 + binary/companion/orbit,
+    key authors) and ADS full-text searches ("epoch images", EPOCH_IMAGE).
+    The arXiv listing was covered through 2612.11xxx (7 Dec).
+  - Found a missed direct competitor: Shahaf, Hogg, El-Badry, Rix & Andrae
+    (arXiv 2611.21510, 16 Nov 2026). A reading agent extracted its data, LSF
+    assumptions, method and stated plans; their public code (scanlib on
+    GitHub) was inspected: newest commit 2026-12-03, no DR4 epoch-image reader
+    yet.
+  - A second agent checked the DPAC paper list and the DR4 papers; the
+    Content & Properties, astrometric-solution, Dsilva, and both Harrison
+    papers were grepped for DR5 / future-work / close-pair statements, plus
+    how close DPAC's own double-peak processing (DIPD) can go.
+  - Also checked Penoyre 2026, Rowell+ 2026, An & Brandt 2026, Chulkov+ and
+    McCudden+ (speckle follow-up), and citation counts in ADS.
+  - Updated the project memory (gaia-dr4-ideas) with the competitor.
+
+--- Claude (done Tuesday 12:23 PM) ---
+**Bottom line:** no one has yet fit real DR4 epoch images to measure
+sub-resolution pairs. But my earlier novelty check (2026-12-06) missed a
+direct competitor, and it isn't in the paper. Shahaf, Hogg, El-Badry, Rix &
+Andrae, arXiv 2611.21510 (16 Nov 2026, before the release), "Gaia as a 0.1
+arcsec point-source survey across the sky: dynamical scene reconstruction from
+one-dimensional scans".
+
+## The competitor: Shahaf+ 2026
+
+| | Shahaf+ 2026 | Our work |
+|---|---|---|
+| Data | **Simulations only** ("This work uses simulated observations only") | Real DR4 epoch images |
+| LSF | Gaussian (FWHM 100 mas), then the K-star LSF read off Rowell+2021 fig. 11, colour-interpolated; assumed **exactly known** | Empirical per CCD/strip, with gate, time and colour corrections |
+| Windows | 1-D, 18 samples only; 2-D windows mentioned only in the Discussion | 2-D windows (G<13), plus G 11–13 |
+| Systematics | No gates, CTI or time-dependent LSF; white Gaussian noise | Gates (the dominant systematic), CTI test, visit-to-visit floor ~25 mas |
+| Method | Per-window multi-source NNLS, then triangulation map, then joint forward model (linear motion, Δϖ, optional acceleration; no Keplerian) | Joint pixel-level fit with variable projection, quadratic or Keplerian |
+| Precision claimed | ρ ≈ 0.1 mas, μ ≈ 0.1 mas/yr at 75 mas, f = 0.2 (ideal case) | 2.2–2.4 mas median vs ORB6, Δρ/ρ rms ~3 % |
+| Contrast | ~5 mag at 50–150 mas (simulated, G 14–18) | f ≥ 0.1 from 60 mas; f = 0.05 from 90–130 mas |
+| Validation on real pairs | None (no ORB6/WDS) | 13–14 ORB6 pairs, photocentre test, Keplerian fits |
+| Stated plans | "A more detailed treatment requires the calibrated LSF and will follow with Gaia DR4" | — |
+
+Their code is public at github.com/saharsh1/scanlib and still active: the
+newest commit (a Radon-inversion branch) is from 2026-12-03, the day after
+release. It has no reader for DR4 epoch images yet. This is a strong team, so
+expect a DR4 application within weeks to months.
+
+Two of their results bear directly on our paper:
+- **Colour sensitivity.** A colour error of 0.007 µm⁻¹ in the LSF biases
+  positions by 21–26 mas at G=14. A model that is too narrow by 0.01 µm⁻¹
+  gives ~50 % false detections. This supports our colour term and gives us a
+  literature point to cite.
+- **Precision gap.** Their 0.1 mas is the idealised limit. Our ~2 mas
+  real-data floor, about 20× worse, is a finding in its own right: it measures
+  what the unpublished LSF and the systematics cost.
+
+## What DPAC has published or announced
+
+| Source | Statement | Effect on us |
+|---|---|---|
+| Content & Properties (2612.06191) | "the calibrated ELSF/PSF models are not available (they will be made available with Gaia DR5)"; DR5 "not before the end of 2030" | Nobody gets the official LSF for ~4 years; empirical LSFs are the only route until then |
+| DR4 paper list (cosmos.esa.int/web/gaia/dr4-papers) | "Gaia DR4: Identification and resolution of close source pairs", processing paper, **expected 2027** | The main DPAC risk. Content & Properties presents it as describing DIPD (on-board/IDU double-peak handling, ~12 M secondary-only sources), not per-transit pair orbits |
+| Dsilva+ (2612.05719) | `nss_resolved_pair` covers **120 mas – 4″**; DR5 refinements aim at hierarchical systems | Our 40–120 mas range stays open |
+| Harrison+ diffuse light (2612.03891) | Random-forest flag for "nearly-resolved" binaries (WDS 0.03–0.3″, d<300 pc); "we did not fit orbits"; per-transit orbit analysis and a catalogue "merit consideration for DR5" | DPAC names our idea as DR5 future work, not DR4 |
+| Harrison+ source environment (2612.03779) | Image-subtraction SEAPipe planned for cycle 5 / DR5, "this will increase the sensitivity of SEAPipe to companions with small angular separations" | Again DR5 |
+| Hernández+ astrometric solution (2612.03167) | Epoch images intended for "sources whose images are more complex than that of an unresolved point source"; no close-pair plan for DR4 | Generic invitation only |
+
+So DPAC is not doing what we do within DR4; anything that resembles it is
+planned for DR5. The 2027 close-pairs paper is the one unknown: it might push
+DIPD below 120 mas, but it describes IDU processing rather than pair orbits
+from epoch images.
+
+## Other relevant papers, mostly complementary (none in the bib yet)
+
+- **Penoyre 2026, RASTI 5, rzaf062**, "The position and resolvability of
+  blended point sources": analytic theory of blends with an elongated Gaussian
+  PSF, with Gaia as the use case. Worth citing in the Method.
+- **Rowell+2026, A&A 708, A174** (arXiv 2602.20906), DR4 drift-scan effects in
+  the PSF. Cite where we explain why an empirical LSF is needed.
+- **An & Brandt 2026** (arXiv 2611.28969): DR3 accelerations compared with WDS
+  companions. For 77 % of the 43 usable plausible systems, the acceleration
+  points within 45° of the companion axis. This is a DR3 analogue of our
+  photocentre test.
+- **Chulkov+ 2026** (2611.19048) and **McCudden+ 2026** (2604.04389): speckle
+  follow-up of high multi-peak-fraction stars. These are ground-based
+  validation, not competition.
+- Seabroke+ (RVS deblending) and Mints+ (crowded fields, SM images) are not
+  relevant to pairs.
+
+## How thorough this was
+
+- About 40 arXiv API queries: epoch image(s), window samples, LSF,
+  super-resolution, image reconstruction, close/partially resolved/blended,
+  scene, DR4 + binary/companion/orbit/triple, and the authors
+  Shahaf/Hogg/El-Badry. The arXiv listing was covered through 2612.11xxx (7
+  Dec).
+- ADS full-text searches for "epoch image" + DR4 and "EPOCH_IMAGE". Only DPAC
+  papers and one microlensing paper (Kaczmarek+) use the epoch images.
+- ADS shows no citations yet to either Shahaf+ or Harrison+ diffuse light, so
+  nothing builds on them so far.
+- The DPAC paper list and the relevant DR4 papers (C&P, Hernández, Dsilva,
+  both Harrison papers) were searched for DR5 and future-work statements.
+- Gap: ADS full-text indexing of arXiv lags by a few days, so papers from the
+  last ~3 days are only covered by abstract search.
+
+## Recommendations
+
+1. Cite Shahaf+ 2026 prominently in the Introduction, with an explicit
+   comparison in the Discussion (real data, LSF systematics, ORB6 calibration,
+   the realistic error floor against their idealised one). Also add Penoyre
+   2026, Rowell+2026 and An & Brandt 2026.
+2. The case for posting to arXiv soon is stronger now. A first real-data paper
+   with a calibrated sample beats a later, bigger one. You could consider
+   posting the method + calibration + pilot before the full run.
+3. Watch scanlib on GitHub and new arXiv listings for a Shahaf+ DR4 follow-up.
+
+I've updated the project memory with these findings. Should I add the four
+references to the bib (ADS export, plus Zotero) and draft the comparison
+paragraph for the Introduction and Discussion?
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> yes, do rec 1 pls. also framing the paper as giving everyone DR5 results
+> already now is not bad.
+
+[In between, condensed]
+  - Read the intro, abstract, discussion, outlook and signal sections of
+    paper/gaia_pairs.tex.
+  - Exported BibTeX from ADS for Shahaf2026, Penoyre2026, Rowell2026 and
+    AnBrandt2026 (first attempt failed on the JSON key; rewritten with a
+    small helper) and appended them to paper/gaia_pairs.bib.
+  - Edited the paper: introduction (DR5-only LSF, DPAC plans, Shahaf+
+    paragraph, DR5 framing at the end), new Discussion subsection "Real
+    windows versus simulations", An & Brandt next to the photocentre test,
+    a DR5 paragraph in the Outlook (moved below the list after an ugly
+    itemize workaround), abstract placeholder and paper/onepage.txt.
+  - Built the PDF: clean, all new citations resolved.
+  - Added the four papers with PDFs to Zotero (tag gaia-pairs).
+  - Committed only the paper files as ffd6507 (not pushed; untracked
+    lennart.txt left alone).
+
+--- Claude (done Tuesday 1:15 PM) ---
+I've added the four papers to the bib and Zotero, worked them into the paper
+with the DR5 framing, and committed it as `ffd6507` (not pushed). The PDF
+builds cleanly with all citations resolved.
+
+**Paper changes (`paper/gaia_pairs.tex`)**
+- **Introduction, LSF difficulty:** the DPAC LSF/PSF models (Rowell+2026) are
+  not in DR4 and come only with DR5.
+- **Introduction, DPAC plans:** replaced the one-line "later release" mention
+  with what DPAC actually announces:
+  - Harrison+ diffuse light: per-transit analysis and a catalogue of nearly
+    resolved binaries are DR5 possibilities.
+  - Source-environment paper: an image-subtraction version for DR5, more
+    sensitive to close companions.
+  - The close-pairs paper.
+  - DR5 not before end of 2030.
+- **Introduction, new paragraph on Shahaf+2026:** their method, their
+  simulated performance (0.1 mas, ~5 mag), their colour-bias result, and that
+  they have not applied it to real windows. Penoyre 2026 is cited for the
+  analytic theory of blends.
+- **Introduction, end:** the framing you wanted. The method needs only public
+  DR4 data, so it gives now the kind of result DPAC envisages for DR5. Unlike
+  Shahaf+, it is tested on real windows with all their LSF systematics.
+- **New Discussion subsection, "Real windows versus simulations":**
+  - Their 0.1 mas forecast is the limit for a perfect LSF. Our 2.4 mas against
+    ORB6 (floor 1.9 mas per coordinate) reflects an LSF known to a few 10⁻³ of
+    the flux, plus errors correlated between windows (visit-to-visit width
+    changes, gates, colour).
+  - Their colour results back our colour term: an LSF too narrow by 0.01 µm⁻¹
+    produces false companions, and a 0.007 µm⁻¹ colour error biases positions
+    by 21–26 mas at G=14.
+  - The two methods are complementary. Theirs handles several sources per
+    window and the 1-D windows of fainter stars; ours is calibrated on known
+    orbits and uses the 2-D windows at G<13.
+- **Photocentre test:** An & Brandt's DR3 version of the same consistency
+  argument (77 % of accelerations point within 45° of the WDS companion).
+- **Outlook:** a closing paragraph saying the relative astrometry and
+  per-transit orbits of pairs below 120 mas arrive about four years before
+  DR5. When DR5 comes, its 10.5-yr baseline and the DPAC LSF will extend the
+  arcs and test our empirical calibration.
+- **Abstract placeholder and `paper/onepage.txt`:** a short context note with
+  the DR5 framing and the Shahaf+ comparison.
+
+Two wording choices to check:
+- I wrote "the kind of result that DPAC envisages for DR5", not "DR5 results".
+  DPAC only says per-transit orbit fits "merit consideration for DR5"; it has
+  not promised such a catalogue.
+- I said their forecast's distance from ours is "more than an order of
+  magnitude". That compares an idealised G=16 simulation with our bright real
+  stars, so it is not like-for-like; the text says so.
+
+**Zotero:** Shahaf+2026, An & Brandt 2026 and Penoyre (Zotero gives the year
+as 2025, the arXiv date) are in Astronomy/Binary stars. Rowell+2026 is in
+Astronomy/Gaia DR4 with the extra tag gaia-dr4. All four carry the tag
+gaia-pairs.

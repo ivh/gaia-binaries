@@ -1,0 +1,399 @@
+Paper introduction, bib, Zotero, first git repo: Claude Code session, edited
+============================================================================
+
+Session of 2026-12-06 (Sunday), Thomas Marquart with Claude Code (Opus 5.5),
+in ~/gaia. The session covered the literature search for the Introduction and
+Sect. 5.8 of the pair-fitting paper, the bibliography and Zotero housekeeping,
+an acronym pass, and the first git repo. Edited from the raw Claude Code
+session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt, each is kept.
+- Slash commands and loop wake-ups are left out.
+- File paths refer to the repo at the time (the laptop, /Users/tom/gaia).
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> pls take a look around, read the paper and md files, then do a literature
+> search beowynd what we have already, with the goal being the introduction
+> chapter. assuming the expectations from the pilot hold up for the full run,
+> also think about the todo in ch 5.8, implications for binary stats. prob the
+> same papers are relevant for both parts. edit the tex as you see fit
+
+[In between, condensed]
+  - Read plan.md, the memory notes, the full paper draft (gaia_pairs.tex) and
+    the bib; listed the 10 DR4 papers already in Zotero.
+  - Web searches for community DR4 work on close binaries, epoch images and
+    unresolved pairs. Two reading agents summarised the DR4 diffuse-light
+    paper (2612.03891, Harrison+) and the resolved-pairs paper (2612.05719,
+    Dsilva+), plus the mass-luminosity paper (2612.03650).
+  - Found Harrison+ as the closest prior work (residual images from stacked AF
+    windows; they fit no separations or orbits). Dsilva+ bib entry had a wrong
+    title, fixed.
+  - Searched the binary-statistics literature (Duquennoy & Mayor, Raghavan,
+    Moe & Di Stefano, Moe+2019, El-Badry & Rix, Tokovinin, Offner+). No ADS
+    token yet, so bibliographic data came from Crossref and arXiv; four
+    classics entered from memory (Duquennoy & Mayor 1991, Lindegren+1997,
+    Offner+2023, Fabricius+2021).
+  - Rewrote the Introduction (five steps) and Sect. 5.8 "Implications for
+    binary statistics" (six paragraphs, with a TODO that it assumes the full
+    run behaves like the pilot); added 30 bib entries; two statements
+    corrected after a re-check; paper builds without undefined citations.
+  - Added a note to plan.md (fit a random subsample without RUWE preselection,
+    keep NSS/acceleration sources) and a note on Harrison+ to the project
+    memory.
+
+--- Claude (done Sunday 1:14 PM) ---
+I've written the Introduction and §5.8 into `paper/gaia_pairs.tex` and added
+30 new references to the bib. The paper builds cleanly with no undefined
+citations or BibTeX warnings. I checked the bibliographic details against
+Crossref or arXiv, except four classic papers I entered from memory (Duquennoy
+& Mayor 1991, Lindegren+1997, Offner+2023, Fabricius+2021); Fabricius's DOI I
+did check afterwards.
+
+## What the search turned up
+
+- **Harrison+2026 (2612.03891, "Diffuse light imaging") is the closest prior
+  work, and you didn't have it.** They stack the AF windows of about 7 M stars
+  with G ≲ 13, after subtracting the DPAC PSF, into residual images with ~0.1″
+  resolution. They show that WDS binaries whose orbits predict 0.03–0.3″
+  appear in these images, and they pick out near-resolution binaries with a
+  classifier. They fit no separations, flux ratios or orbits, and they write
+  that per-transit analysis "could recover orbital parameters … directly".
+  That is our method, so their paper sets up ours rather than pre-empting it.
+  The Introduction now cites them that way.
+- **Resolved pairs:** the Dsilva+2026 bib entry had the wrong title. It is now
+  "Astrometric processing of resolved pairs" by Dsilva, Jorissen, Sadowski et
+  al. Their pairs run from 120 mas to 4″, but pairs closer than 500 mas are
+  mostly flagged as multi-peaked, so the effective gap is larger than 120 mas
+  suggests. They report candidate triples in 4.1 % of pairs.
+- **Other new DR4 papers cited:**
+  - Arenou+2026, the NSS processing: 3.6 M orbits plus 3.3 M acceleration or
+    jerk solutions.
+  - Fabricius+2026, catalogue validation: better resolution than DR3.
+  - Babusiaux+2026, the mass–luminosity paper: dynamical masses for about 100
+    resolved pairs.
+  - Ségransan+2026: near-equal-flux binaries are a main source of false
+    positives among the astrometric planet and brown-dwarf candidates.
+- **No community paper on sub-resolution pairs** has appeared on arXiv since 2
+  December.
+
+## Introduction
+
+It runs in five steps:
+1. Why 10–200 au matters: the separation distribution peaks there, the twin
+   excess fades, and the metallicity dependence switches on below ~200 au,
+   which is read as the boundary between formation channels.
+2. Gaia covers both sides of that range but leaves a gap: NSS photocentre
+   solutions below, resolved pairs above.
+3. Speckle, WDS and ORB6 are heterogeneous; Hipparcos solved pairs down to
+   ~0.1″; the IPD harmonics flag pairs but give no ρ or f.
+4. DR4 epoch images, with no LSF released, plus the Harrison paper.
+5. What this paper does.
+
+## §5.8 Implications for binary statistics
+
+Written on the assumption that the full run behaves like the pilot, with a
+TODO saying so. It has six paragraphs:
+- **Where the census falls:** 60–200 mas is about 6–100 au for solar-type
+  dwarfs (G < 13 means d ≲ 500 pc). That covers the peak of the distribution
+  and links the NSS solutions to the resolved pairs.
+- **Mass ratios and twins:** f = 0.1, 0.3 and 0.6 correspond to q ≈ 0.6, 0.77
+  and 0.89. So we can measure dN/dq only for q > 0.6 at ρ ≥ 60 mas, and only
+  for q > 0.9 at 40 mas.
+- **Metallicity:** we can locate where the metallicity dependence of Moe+2019
+  and El-Badry & Rix 2019 turns on, in exactly our separation window.
+- **Triples:** two of the four pilot pairs have q > 1.
+- **Selection effects** (see below).
+- **Dynamical masses and planet-host vetting.**
+
+## Issues to decide on
+
+1. **The RUWE preselection might miss twins.** For f ≈ 1 the blend is
+   symmetric, and for β = B there is no orbital wobble, so RUWE could stay
+   low. Our ORB6 pairs, including A 2700 with f = 0.97, all have high RUWE, so
+   the image broadening probably inflates RUWE anyway. That is unproven across
+   all ρ and f. I added a line to item 2 of plan.md: fit a random subsample
+   without RUWE preselection, and keep sources with NSS or acceleration
+   solutions in the sample. The pilot excluded them, which would cut a hole at
+   5–30 au.
+2. **Two of four pairs with q > 1 is uncomfortable.** It means either a
+   high-RUWE sample rich in triples, or the same ρ underestimate at
+   intermediate f that the calibration hinted at. The section says so plainly.
+3. **The announced DPAC paper on close source pairs is unsourced.** The
+   sentence about it came from an earlier session and has no citation. Please
+   check where it came from, or delete it.
+4. **Your email address doesn't match.** The tex has `astro.uu.se`; your
+   account email is at `physics.uu.se`.
+
+I also added a note about the Harrison paper to the project memory. I did not
+add the new papers to Zotero; say if you want them in the Gaia DR4 collection.
+
+Sources:
+- https://arxiv.org/abs/2612.03891
+- https://arxiv.org/abs/2612.05719
+- https://arxiv.org/abs/2612.03650
+- https://arxiv.org/abs/2612.04623
+- https://arxiv.org/abs/2612.02792
+- https://arxiv.org/abs/2612.04293
+- https://arxiv.org/abs/2612.03167
+- https://arxiv.org/abs/1808.02116
+- https://arxiv.org/pdf/1006.1253
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> nice, pls double check all entries in the bib against the bibtex-entry from
+> ADS, and make a note in claude.md that new papers should be added via the
+> ads-bibtex. also if not already the case pls add all to my zotero
+
+[In between, condensed]
+  - No ADS token in the Keychain; the token-free legacy BibTeX URL is gone.
+    The ADS check was blocked.
+  - Zotero meanwhile: added the 5 missing DR4 papers (Dsilva, Harrison,
+    Fabricius, Arenou, Babusiaux) to "Astronomy/Gaia DR4"; created collection
+    "Astronomy/Binary stars" with 24 binary-statistics papers; Powell 1964
+    under "Astronomy"; tag gaia-pairs on all. (First attempt failed because
+    zsh does not word-split the command variable.)
+  - Added the ADS-BibTeX rule for new entries to CLAUDE.md.
+
+--- Claude (done Sunday 1:20 PM) ---
+I couldn't check the bib against ADS: the ADS export API needs a token, the
+Keychain item `ads-api-token` doesn't exist on this machine, and the old
+token-free ADS BibTeX URL no longer serves anything. The Zotero additions and
+the CLAUDE.md note are done.
+
+**To unblock the ADS check:** create a token at
+https://ui.adsabs.harvard.edu/user/settings/token, then store it with:
+
+`! security add-generic-password -s ads-api-token -a "$USER" -w`
+
+It asks for the token interactively, so it won't land in shell history. When
+you're back, I'll:
+- replace every entry in `paper/gaia_pairs.bib` with the ADS export, keeping
+  our citation keys;
+- add the two references that so far exist only in the bib, Duquennoy & Mayor
+  1991 and Lindegren+1997 (they have no DOI, and Zotero can only find them by
+  ADS bibcode);
+- fill in arXiv ids for the DOI-only Zotero items.
+
+**Zotero:**
+- **Gaia DR4 collection:** added the 5 DR4 papers it didn't have yet: Dsilva,
+  Harrison, Fabricius 2026, Arenou and Babusiaux. They have PDFs. Content &
+  Properties, Hernández and Ségransan were already there.
+- **New `Astronomy/Binary stars` collection:** 24 papers.
+  - Only Offner+ came with a PDF. Zotero gets PDFs from arXiv, and without ADS
+    it can't find the arXiv id of a paper added by DOI. Once the token is set
+    up, `fetch-pdfs` won't fix this either, because it only handles items
+    tagged `needs-pdf`.
+  - Offner+ came in as the 2022 arXiv preprint, not the PPVII proceedings
+    volume.
+- **Powell 1964:** under `Astronomy`, since it doesn't belong with the
+  binaries.
+- **Tag:** I've added `gaia-pairs` to all of the above. The three DR4 papers
+  that were already in the library didn't get it, because adding them again
+  was skipped as a duplicate. I'll tag them in the next pass.
+
+**CLAUDE.md:** new papers for `gaia_pairs.bib` must come from the ADS BibTeX
+export, keep our citation key, and also go into Zotero with the tag and
+collections above.
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> I added the token, pls try it
+
+[In between, condensed]
+  - Looked up every bib entry in ADS: 32 found, 4 not (the three DR4 papers
+    not yet indexed, and Powell 1964). Replaced the 32 entries by the verbatim
+    ADS BibTeX with our keys; paper rebuilds cleanly.
+  - Diffed old against ADS entries on year, volume, pages, DOI, arXiv id: all
+    matched (only Duquennoy & Mayor's page range differs; ADS gives the first
+    page).
+  - Zotero: ADS supplied arXiv ids for the 21 DOI-only items; wrote them into
+    Extra, tagged needs-pdf and ran fetch-pdfs, which re-created the items
+    with PDFs. Duquennoy & Mayor 1991 and Lindegren+1997 (no DOI, no arXiv id)
+    were created through the Zotero web API; tagged the three older DR4 items.
+
+--- Claude (done Sunday 1:31 PM) ---
+Done. The bib now uses the ADS export for 32 of 36 entries, and every
+reference in the paper is in Zotero.
+
+**Bib check against ADS**
+- 32 entries are now the verbatim ADS BibTeX, with our citation keys kept. The
+  paper builds with no warnings.
+- I compared each old entry with its ADS version on year, volume, pages, DOI
+  and arXiv id. Every value matched; ADS just gives Duquennoy & Mayor's first
+  page only, not the range. The old copy of the bib is at
+  `/private/tmp/claude-501/s/243503913475/scratchpad/gaia_pairs.bib.orig`.
+- Four entries are still hand-written, with a comment at the top of the bib
+  saying so:
+  - **GaiaBrown2026, Dsilva2026, Segransan2026:** ADS hasn't indexed these DR4
+    papers yet (posted 3 December). The entries were checked against arXiv;
+    swap in the ADS export once they appear.
+  - **Powell1964:** not in ADS at all (it's a computing journal). The entry
+    was checked against Crossref.
+
+**Zotero**
+- 21 papers that had come in by DOI without a PDF now have their arXiv PDF.
+  ADS supplied the arXiv ids; the items were re-created with the PDF attached
+  and the old copies went to the Zotero trash.
+- Hartkopf 2001 and Mason 2001 (the WDS and orbit catalogues) have no arXiv
+  version, so they stay without PDF. Use "Find Full Text" in Zotero for those,
+  and for Powell 1964.
+- Duquennoy & Mayor 1991 and Lindegren+1997 have neither a DOI nor an arXiv
+  id, which `zot.py add` needs. I created them through the Zotero web API
+  instead (metadata, bibcode in Extra), so they have no PDF either.
+- All 36 references in the bib are now in Zotero and tagged `gaia-pairs`,
+  including the three DR4 papers that were already there.
+
+**Two things I didn't change**
+- **CLAUDE.md note:** it already says to use the ADS export for new bib
+  entries; I left it as is. Note that `zot.py add` can't take items that have
+  only a bibcode; those need the manual route I used above.
+- **Offner+ 2023:** the Zotero item is still the 2022 arXiv preprint, while
+  the bib has the published PPVII version.
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> replace the Offner preprint with the PPVII version in zotero pls
+
+[In between, condensed]
+  - Converted the existing Zotero item in place (preprint to book section:
+    PPVII, ASP Conf. Ser. 534, p. 275, editors added, ADS bibcode in Extra),
+    so PDF, collection and tag stay attached. The local desktop copy lagged;
+    verified the change on the server copy.
+
+--- Claude (done Sunday 4:15 PM) ---
+Offner et al. is now the published PPVII chapter in Zotero (item SZE6FICX),
+and your desktop copy has synced.
+
+I changed the existing item in place rather than adding a new one, so the
+arXiv PDF, the `Binary stars` collection and the `gaia-pairs` tag are still
+attached.
+
+It now matches the ADS entry: book section in Protostars and Planets VII, ASP
+Conference Series vol. 534, p. 275, July 2023, with the five PPVII editors
+added. The arXiv id and ADS bibcode are in Extra.
+
+The DOI field still holds the arXiv DOI, because the ADS entry gives no other
+DOI for this chapter.
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> thx! in the paper, pls make sure all acronyms are spelled out at first usage
+
+[In between, condensed]
+  - Scripted a scan for the first occurrence of every acronym after
+    \begin{document}: about 35 hits; checked the context of each, separately
+    for the abstract (A&A counts it separately) and the main text.
+  - Added expansions at first use in both; removed two duplicate definitions
+    later in the text; reworded the MAD and INT4 sentences; defined rho and f
+    at their first use in the Introduction. Paper builds without errors.
+
+--- Claude (done Sunday 4:22 PM) ---
+Every acronym in the paper is now spelled out at its first use. The abstract
+counts separately, as A&A requires, so it gets its own expansions. The paper
+builds without errors.
+
+**Abstract:** Gaia Data Release 4 (DR4), astrometric field (AF), line spread
+function (LSF), full width at half maximum (FWHM), and the Sixth Catalog of
+Orbits of Visual Binary Stars (ORB6).
+
+**Introduction:** EDR3, DR4, DR3, RUWE (renormalised unit weight error), AO,
+WDS, ORB6, AL, LSF, FWHM, PA, AF, CCD, PSF and DPAC.
+
+- ρ and f are now introduced as "separation ρ" and "flux ratio f" at their
+  first use, which comes before the PA sentence.
+- `\gdr` (which prints "Gaia DR4") is first used in the main text right after
+  DR4 is defined, so the macro can stay as it is.
+
+**Later sections:** AF*n* (explained as the *n*th of the nine AF CCD strips),
+TDI, SM, TCB, ESA, HEALPix, CTI, BP/RP, MAD, INT4, DR2, GSP-Spec/GSP-Phot,
+FG-67 and APs.
+
+- Two acronyms that I now define in the Introduction had a second definition
+  later. I removed it from the ORB6 feasibility section. The AF one in the
+  Data section I reworded so it's plain "AF CCD".
+- OBMT, NSS, DZA and AC were already defined where they first appear.
+
+**Left alone:**
+- UTC, HTTP, TB/MB, J2017.5 and "au": standard terms and units that A&A
+  doesn't expect spelled out.
+- Pair names like HU, MLR, FIN, BU, RST, PAT and HDS: these are WDS discoverer
+  codes, not acronyms. If you like, I can add one clause at the first one
+  saying they are WDS designations.
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> dpac ?
+
+[In between, condensed]
+  - grep for DPAC: three occurrences (Introduction, Harrison sentence at line
+    97; acknowledgements). Reworded the first so the consortium no longer
+    appears to own a PSF ("the PSF model of the Gaia Data Processing and
+    Analysis Consortium (DPAC)").
+
+--- Claude (done Sunday 4:24 PM) ---
+DPAC is defined at its first use, line 97 of `paper/gaia_pairs.tex`, in the
+sentence on Harrison et al. It now reads "subtraction of the PSF model of the
+*Gaia* Data Processing and Analysis Consortium (DPAC)", so it no longer sounds
+as if the consortium has a PSF. The paper builds without errors.
+
+The acknowledgements expand DPAC again with its URL. That is ESA's standard
+wording, which A&A expects word for word, so I left it.
+
+If you meant a different occurrence, tell me the page or section.
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> I think its time to init a git repo in ~/gaia commit all scripts , the paper
+> and whatever makes sense, put the rest in gitignore. use gh to make a
+> non-public repo "gaia-binaries" as origin and push to it
+
+[In between, condensed]
+  - Checked directory sizes and gh auth; grepped scripts and md files for
+    tokens and passwords (only the CLAUDE.md line naming the Keychain entry).
+  - Wrote .gitignore (data/, .venv/, __pycache__, .claude/, exported session
+    transcripts, LaTeX build products), git init, one commit (8020243), `gh
+    repo create gaia-binaries --private` with origin and push of main.
+
+--- Claude (done Sunday 4:31 PM) ---
+`~/gaia` is now a git repo, and the first commit is pushed to a new private
+GitHub repo, ivh/gaia-binaries (https://github.com/ivh/gaia-binaries), set as
+`origin`. Branch `main` tracks it.
+
+**Committed** (one commit, 8020243):
+- all 22 scripts in `scripts/`;
+- the paper: `gaia_pairs.tex`, `gaia_pairs.bib`, `figs/`, and the A&A class
+  and style files needed to build it;
+- `CLAUDE.md`, `plan.md`, `pyproject.toml` and `uv.lock`.
+
+**In `.gitignore`:**
+- `data/` (271 MB), as CLAUDE.md already says data aren't versioned. This also
+  leaves out the small inputs that live there, such as `data/colours.ecsv` and
+  the ORB6 orbit file.
+- `.venv/`, `__pycache__/` and the empty `.claude/`.
+- The two exported session transcripts in the top folder (`2026-*.txt`).
+- LaTeX build output, including `gaia_pairs.pdf`.
+
+Before committing I searched the files for tokens and passwords. The only hit
+is the line in CLAUDE.md that names the Keychain entry holding the ADS token,
+not the token itself.

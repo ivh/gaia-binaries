@@ -1,0 +1,288 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (website tweaks)
+=========================================================================
+
+Session of 2026-12-11 to 2026-12-14 (Fri-Mon), Thomas Marquart with Claude
+Code (Opus 5.5), on the server boom (~/gaia). Small fixes to the static
+website (source pages, explorer, front-page banner). Edited from the raw
+Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt, each is kept.
+- Slash commands and loop wake-ups are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> in the webapp source pages, can you embed the residual map in the box above
+> it, just above the headline Linear vs. accelerated motion ?
+
+[In between, condensed]
+  - Read html/source.html and html/js/source.js; the residual map was a
+    separate section with its own h2 heading.
+  - Moved the image block into the "Pair fit" card, before the "Linear vs.
+    accelerated motion" heading, and turned its h2 into an h3
+    (html/js/source.js only).
+  - No node on boom, so no syntax check. Commit attempt failed: no git author
+    identity set on boom.
+
+--- Claude (done Fri 10:53 AM) ---
+The residual map is now inside the "Pair fit" box on the source pages,
+between the fit table and the "Linear vs. accelerated motion" heading. Its
+heading went from h2 to h3 to match the other headings in the box.
+
+The change is only in `html/js/source.js`. It's a static page, so a browser
+reload shows it with no rebuild, but I haven't looked at it in a browser.
+There's no `node` here, so I couldn't even check the JavaScript syntax.
+
+I haven't committed it. This session is running on boom, where git has no
+author identity set, and I didn't want to change git settings on the server.
+You can commit it from here once you set an identity, or make the same change
+on the laptop and push it as usual. `source.js` isn't one of the files that
+has to stay fixed during the full run.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> thx, do I need to re-build or just sync to the hosting server?
+
+[In between, condensed]
+  - Checked scripts/build_site.py: it only writes the generated parts
+    (html/data, download, vendor), not the page code.
+
+--- Claude (done Fri 10:56 AM) ---
+No rebuild needed, just sync. `build_site.py` writes only the generated parts
+(`html/data`, `download`, `vendor`) and doesn't touch the page code in
+`html/js`. So copying `html/js/source.js` to the hosting server is enough.
+
+If the browser still shows the old layout after that, it's loading a cached
+copy of the script. A hard reload fixes that.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> remind me how to set the git id ?
+
+--- Claude (done Fri 10:57 AM) ---
+To set it for this repo only, so nothing else on boom changes:
+
+    git -C ~/gaia config user.name "Thomas Marquart"
+    git -C ~/gaia config user.email "<your e-mail address>"
+
+To set it for every repo on boom, use `git config --global user.name ...` and
+`git config --global user.email ...` instead.
+
+Then commit:
+
+    git -C ~/gaia commit -am "Site: residual map inside the pair-fit card"
+
+If you also commit on the laptop, use the same name and email there. Then the
+boom commit and the laptop history have the same author.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> in explore.html beside hte button to copy link, can you add a button to open
+> the first 10 sources in the currently displayed table in new tabs ? when
+> clicked again it could open the next 10, etc. (resets when table changes)
+
+[In between, condensed]
+  - Found the selection bar in explore.html and renderTable() in
+    js/explore.js.
+  - Added an "open 1-10 in tabs" button next to "copy link to this view";
+    each click opens the next 10 rows of the sorted selection via
+    window.open, label advances, resets when the table is rebuilt.
+  - Not tried in a browser.
+
+--- Claude (done Sat 7:33 AM) ---
+I added an "open 1–10 in tabs" button next to "copy link to this view"
+(`explore.html` and `js/explore.js`). I haven't tried it in a browser yet.
+
+- **Each click** opens the next 10 rows of the table as it's currently sorted
+  in new tabs. The label moves on to "open 11–20 in tabs" and so on, and it
+  says "all opened" when the selection runs out. Since it follows the
+  selection rather than the 200 rows shown, it can go past row 200.
+- **It resets to 1–10** whenever the table is rebuilt: a filter change, a
+  sort, or a class/model toggle. Toggling light/dark also redraws the table,
+  so that resets it too.
+- **‹ previous / next ›** links still work in the opened tabs. Before
+  opening, the button saves the navigation list the same way a row click
+  does, and the new tabs get a copy of it.
+
+**You'll need to allow pop-ups for the site.** Chrome and Firefox only let
+one tab open per click by default and silently block the other nine. After
+the first click, use the blocked-pop-up icon in the address bar to allow them
+for this site. The button's tooltip says this too.
+
+As before, just sync `html/explore.html` and `html/js/explore.js` to the
+hosting server, no rebuild needed.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> it seems to just open one, not ten.
+
+[In between, condensed]
+  - Changed the click handler to count only tabs that window.open actually
+    returned, and to show a message when some were blocked.
+
+--- Claude (done Sat 7:36 AM) ---
+That's the browser's pop-up blocker: only the first tab of each click gets
+through, the other nine are dropped. No page code can get around that. The
+fix is to allow pop-ups for the site once:
+
+- **Chrome:** click the blocked-pop-up icon at the right end of the address
+  bar, choose "Always allow pop-ups and redirects from …", then click the
+  button again.
+- **Firefox:** use the yellow bar "Firefox prevented this site from opening 9
+  pop-up windows" → Options → Allow pop-ups for this site.
+
+There's also a bug on my side: the counter moved on by 10 even when 9 tabs
+were blocked, so those rows were skipped. I'll make it count only the tabs
+that actually opened and say when the rest were blocked.
+
+--- Claude (done Sat 7:36 AM) ---
+I've fixed the counter: it now moves on only by the tabs that actually
+opened. If the browser blocks some, a message says how many and asks you to
+allow pop-ups, so those rows aren't skipped. Once pop-ups are allowed for the
+site, each click should open all ten. I haven't tested it in a browser.
+
+Sync `html/js/explore.js` again to get the fix.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> site was rebuilt, now the first render of the plotly plot seems broken, ie
+> empty white. renders correctly as soon as one switches view or selection
+
+[In between, condensed]
+  - Read the recent commits and the explore.js render path; nothing in the
+    rebuild touched plotting code, vendored Plotly unchanged (v3.7.0).
+  - Headless Chromium would not start (missing libasound); fetched the
+    library with apt-get download into the scratchpad and used
+    LD_LIBRARY_PATH. Headless Firefox has no WebGL on boom, so useless.
+  - Loaded explore.html from the local copy (port 8765) with scrollbars on and
+    off: first render correct both times, 222,408 points, no JS errors. Could
+    not reproduce; nothing changed.
+
+--- Claude (done Sat 1:31 PM) ---
+I couldn't reproduce it, so I haven't changed anything yet.
+
+**What I tested.** I loaded `explore.html` in headless Chromium from the
+local copy on boom (port 8765), with scrollbars on and off. The first render
+was correct both times: all 222,408 points in the default ρ–f view, no
+JavaScript errors. Headless Firefox has no WebGL on boom, so that test was
+useless. Nothing in the rebuild touched the plotting code either, and the
+vendored Plotly is still v3.7.0 from Dec 10.
+
+**What changed with the rebuild is the size:** about 222k WebGL points now.
+One theory: a full-size first draw sometimes doesn't reach the screen on some
+GPUs or browsers, and any re-render repaints it. That would match "white
+until you switch view".
+
+**Things to check on your side:**
+1. Is it still white after a hard reload (Ctrl/Cmd+Shift+R)? If that fixes
+   it, the browser was mixing cached old files with the new data.
+2. Which browser, and does the dev-tools console show errors or WebGL
+   warnings on the first load?
+3. Does it happen with the local copy on boom (`ssh -L 8765:127.0.0.1:8765
+   boom`) as well as on the hosting server?
+
+If it's a GPU or browser draw glitch, the fix is a one-liner: redraw once
+after the first render. I'd rather confirm the cause before adding that.
+
+**Unrelated, but visible in the screenshots:** the 50 % and 90 % completeness
+contours appear in the legend, but I can't see the lines in the plot. They
+may be hidden under the WebGL points or outside the axes. Want me to look
+into that too?
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> ok, works in incog window, but not in main after hard reload, lets ignore
+> it. can you make it such that a click in the plot opens the source in a new
+> tab? annoying otherise to the "left-arrow explore" link to go back and
+> realizing the selection is reset
+
+[In between, condensed]
+  - Changed the Plotly click handler in js/explore.js to open
+    source.html?id=... in a new tab (navigation list saved first, so the
+    previous/next links work); updated the sidebar hint text.
+  - Committed together with the 10-tabs button as b0ee591.
+
+--- Claude (done Sat 2:28 PM) ---
+Clicking a point in the plot now opens that source in a new tab. The explorer
+tab stays as it is, selection included. The new tab still gets the ‹ previous
+/ next › list, and I updated the hint text in the sidebar to say "new tab". I
+haven't tried it in a browser.
+
+It's one tab per click, so the pop-up blocker shouldn't get in the way. The
+browser usually treats a Plotly click as a user click. If one browser does
+block it anyway, that's the place to look.
+
+I committed this together with the "open 1–10 in tabs" button as `b0ee591`.
+Sync `html/explore.html` and `html/js/explore.js` to the hosting server.
+
+On the white first render: since it works in an incognito window, it's most
+likely something tied to your main browser profile, such as an extension or a
+stale cache entry. Ignoring it is fine.
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> the app still says "prototype build", I think its just the 14 failed fits.
+> we're done with the data, so pls remove the banner
+
+[In between, condensed]
+  - Searched the pages for "prototype", "partial", "so far": banners in
+    index.html and explore.html, plus wording in index.html, source.js and
+    site.css. meta.json: 353,837 targets, 353,823 ok, 14 failed.
+  - Removed both banners and the CSS rule, reworded the leftover strings,
+    committed only html/ as 872742f (scripts/joint_fit.py has uncommitted
+    changes that are not part of this).
+
+--- Claude (done Mon 6:20 AM) ---
+The banner is gone. You were right that only the 14 failed fits were left:
+353,823 of 353,837 targets are fitted.
+
+What changed:
+- **Front page:** the banner is removed. The "fitted so far (… %)" tile now
+  reads "353,823 fitted (14 fits failed)". The "Built … from fit code …" line
+  is still there.
+- **Explore:** the banner is removed, along with the build date and code
+  version it carried. They now appear only on the front page.
+- **Source pages:** "Not processed yet in this (partial) run." is now "Not
+  processed.", and "Not rendered for this source in the prototype." is now
+  "No residual map for this source." About 193k sources have a map.
+- The CSS rule for the banner is removed.
+
+A search of the pages finds no "prototype", "so far" or "partial" left, but I
+haven't looked at them in a browser.
+
+It's committed as `872742f` with only the `html/` files. Sync
+`html/index.html`, `html/explore.html`, `html/js/explore.js`,
+`html/js/source.js` and `html/css/site.css`, no rebuild needed.
+
+`scripts/joint_fit.py` has uncommitted changes that aren't mine, so I left it
+alone.

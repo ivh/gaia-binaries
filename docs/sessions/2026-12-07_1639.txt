@@ -1,0 +1,862 @@
+Publishing a Gaia DR4 AI-assisted paper: Claude Code session log, edited
+==========================================================================
+
+Session of 2026-12-07 to 2026-12-09 (Mon-Wed), Thomas Marquart with Claude
+Code (Opus 5.5), in ~/gaia. A discussion of how and where to publish the
+epoch-image pair paper (arXiv, journals, open-review venues, expert readers),
+plus restructuring the paper and drafting outreach material. Edited from the
+raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt, each is kept.
+- Slash commands and loop wake-ups are left out.
+- File paths refer to the repo at the time.
+
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> pls read the paper. let's discuss publishing, assuming that the content is
+> correct, dont check it here (other sessions do that). it's an interesting
+> question on how to get this out there: we have a paper that has interesting
+> fresh results, arrived at more diligently with AI than most other papers by
+> hand. but I have no experience in the field myself and can only check the
+> claims against the methods, not whethere there is a serious scietific flaw.
+> I have asked other astronomers, but takin on co-authers will slow things
+> down immensely, and there is value in speed here. Plsu I dont want to spend
+> much more time on this than already, it's just a fun side project. so what
+> to do? submit to journal and let peer-review handle it? just submit to
+> astro-ph? just write-up on blog? is there already a journal for AI-science
+> that is not slop?
+>
+> (Of course I intend to be maximally transparent on the AI usage and publish
+> the full set of data and code to make it fully reproducible by anybody ('s
+> code agent). Plus a nice browsable site with plots and downloads. )
+
+[In between, condensed]
+  - Read the whole paper draft (paper/gaia_pairs.tex, ~1300 lines), without
+    checking the science, as asked.
+  - Web searches on AI-science venues (Agents4Science, aiXiv) and on the AI
+    policies of A&A and the Open Journal of Astrophysics.
+
+--- Claude (done Monday 4:47 PM) ---
+I read the whole draft and didn't check the science, as you asked. I'll take
+it as given that the content holds.
+
+## Short answer
+
+Post to astro-ph and submit to a journal at the same time. It isn't a choice
+between them. arXiv is what gives you speed and priority. Peer review is a
+free expert read, and that is the one thing you say you can't supply yourself.
+A blog alone gives you neither, and the AI-science venues reach the wrong
+readers.
+
+## Why not each of the alternatives
+
+- **Blog or website only.** It isn't on ADS, so the binary-star people won't
+  find it. It also doesn't establish priority. And you do have competition:
+  Harrison+2026 say outright that the per-transit data could recover orbits,
+  Hernández+2026 call image-level work on <0.5″ pairs a main application, and
+  DPAC has announced a dedicated close-pairs paper. The website is a good
+  companion to the paper, not a substitute for it.
+- **arXiv only.** This works for priority. But a methods paper from someone
+  outside the field, with no referee, gets cited cautiously or not at all, and
+  nobody is obliged to tell you where it's wrong. An early critical read is
+  exactly what you want.
+- **AI-science venues.** The only established ones I can find are
+  Agents4Science (a Stanford CS conference from 2025 where AI is first author,
+  reviewed to NeurIPS guidelines, with no 2026 edition I could find) and aiXiv
+  (a preprint server with AI reviewers). Both are experiments in AI science,
+  run for AI researchers. A paper there would be read as a demo, not as
+  binary-star astrophysics, and no one there can referee the Gaia LSF. I don't
+  know of any credible astronomy venue of that kind.
+- **Journal.**
+  - **A&A** is the natural home: all the DR4 papers are there, and so is the
+    referee pool (the Harrison, Hernández and Dsilva circle). It has no page
+    charges. Since its June 2026 statement it requires generative-AI use
+    beyond routine polishing to be declared at submission, naming the tool and
+    its role.
+  - **The Open Journal of Astrophysics** is the lean alternative. It's a free
+    arXiv overlay journal that is usually quick. Per its managing editor, AI
+    use is allowed but must be declared in the acknowledgements, with an
+    account of how the output was checked. Unchecked LLM artefacts such as
+    hallucinated references risk a one-year ban.
+
+Either way, the extra cost is one round of referee response, and an agent can
+draft most of that.
+
+## Expert eyes without co-authors
+
+Ask for *readers*, not co-authors. "Would you spend an hour trying to break
+this? You'll be in the acknowledgements" costs people little and doesn't slow
+you down. Two moments for it:
+
+1. **Before posting, for a week at most.** One or two people. The ideal is
+   someone from the Lund Gaia group: Lindegren wrote the IPD harmonic
+   diagnostics and did the Hipparcos double-star work your method extends.
+   Also someone from speckle (e.g. Tokovinin's circle), who would know at a
+   glance whether your pilot pairs are really new.
+2. **After posting.** Send the arXiv link to Harrison et al. and to Hernández.
+   They know these windows best, and once the paper is public there's no
+   scooping risk in asking them to look.
+
+## You may be overestimating one thing
+
+Careful AI-assisted work makes a paper consistent: methods match claims, and
+failures are tracked and fixed. That doesn't protect against the flaw you're
+actually worried about, the unknown unknowns. Your own Discussion shows where
+a referee will go first. Three of the four photocentre-tested pilot pairs have
+something odd:
+
+- two have a companion more massive than the primary (q > 1);
+- 412879539795591552 has a total mass too low by about a factor of 2;
+- HU 1320 contradicts its ORB6 orbit and is unexplained.
+
+You read this as "triples". A binary-star referee will first ask whether it's
+a systematic underestimate of ρ at intermediate f, which you flag yourself.
+That's not a reason to hold the paper back, but present those results as open
+questions, not findings.
+
+## What to do before submitting (minimal effort)
+
+1. **Decide what the paper is.** It's currently a methods and validation paper
+   with a pilot, while the abstract and Results are still TODO. Publish it as
+   that. The full run is a separate later paper, or a public tool that others
+   can run.
+2. **Restructure.** Move the chronological "how we got here" history
+   (two-stage fitter, Powell, per-CCD corrections) into an appendix or the
+   website. Drop the line "an independent reading … by a second analysis pass
+   raised seven caveats". It reads like an AI lab notebook, and referees will
+   judge the framing before the science.
+3. **Trim the speculation.** The long statistics and expected-yield parts of
+   the Discussion promise a lot from 5 pairs. Cut them to a paragraph.
+4. **Check that the pilot pairs are new beyond WDS.** Look at the Hipparcos
+   double-star annex (DMSA/C) and the large speckle surveys, since your pilot
+   stars are G 8–10 at <100 pc, i.e. Hipparcos stars. This will be the
+   referee's first question.
+5. **AI disclosure.** A short factual paragraph in the paper: which tool, what
+   it did, what you verified by hand, and where the full logs and code are.
+   Keep AI out of the title and abstract. The longer story of how the
+   AI-assisted process went belongs on your site or a blog post, where it's
+   interesting in its own right and doesn't distract from the science.
+6. **Small fix.** The paper gives your email as `@astro.uu.se`. Check whether
+   you'd rather use `@physics.uu.se`.
+
+My suggested route: a reader or two for a week, then arXiv and A&A (or OJAp if
+you'd rather have speed and zero bureaucracy), then the website and blog post
+on the same day, then the email to the Harrison and Hernández groups.
+
+Sources:
+- https://agents4science.stanford.edu/
+- https://arxiv.org/abs/2508.15126
+- https://www.aanda.org/news/3200-a-a-publishes-statement-on-the-use-of-ai-assisted-technologies
+- https://www.aanda.org/for-authors/author-information/a-a-statement-on-the-use-of-ai
+- https://telescoper.blog/?p=84162
+- https://journals.aas.org/?p=4629
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> good points. i'll try to get the full run done, it seems not that hard, and
+> have another you add some actual numbers and analysis, to make it not just a
+> method-paper.
+>
+> on the messy how-we-got-here methods section: it's an explicit choice.
+> process often is messy, AI or not, and documenting it is more honest than
+> just presenting the final state as if it was thought-out like that from the
+> beginnong
+
+[In between, condensed]
+  - Saved a memory note that the chronological methods section was a
+    deliberate choice (superseded on Dec 8).
+
+--- Claude (done Monday 4:56 PM) ---
+Fair enough. That's a legitimate position, and the paper already does it
+better than most. Each change is motivated by a specific failure, which is
+what makes it read as reasoning rather than a diary. I've saved it to memory
+so other sessions don't "tidy it up".
+
+A few things will help the narrative survive refereeing without giving it up:
+
+- **Signpost what is final.** Some readers want only the recipe. A short box
+  or table at the end of Method would serve them: final LSF model, fitter,
+  seeds, model choice, detection threshold and error recipe. A referee who can
+  find the final state in one place is much less likely to ask you to cut the
+  rest.
+- **Say it's deliberate.** Sect. 3 opens by saying the method is told in the
+  order it was developed. Add one sentence saying why: you think the dead ends
+  are informative and more honest to show. Otherwise a referee may read it as
+  unedited.
+- **Cut the "second analysis pass" sentence.** The Discussion opens with "An
+  independent reading … by a second analysis pass raised seven caveats". This
+  is the one place where the process framing points at something the reader
+  can't see. Either say plainly what it was (an AI review pass, described in
+  the AI-use statement) or just open with the caveats.
+- **Keep numbers in one place.** Superseded numbers appear next to final ones,
+  e.g. the 2.2 mas median from the first calibration run is still in the
+  abstract draft. As the full run updates the numbers, make sure each one
+  appears only once as the current value.
+
+On the full run: it changes the paper from "a method plus 5 candidates" to a
+real result, and it's worth the extra weeks. One caution: plan for a referee
+to ask about the open q > 1 puzzle and the ρ bias at intermediate f, either of
+which could turn out to be a ρ underestimate. Thousands of pairs will make any
+such systematic visible in aggregate, for example as a q > 1 fraction far
+above what triples can explain. Check that population-level number before
+writing anything about triples.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> yes, will do. back to the above. If I submit this to A&A as a single-author
+> paper that is motly made by AI, is that weird or are the norms shifting
+> rapidly in this regard? thb I think they will have to, bc the execution of
+> tests and analysis that was often the slow part, can now reliably be handed
+> off to AI that does it better than most of us would have. so what remains is
+> the ideas and high-level checks, plsu putting ones name and reputation
+> behind it.
+
+--- Claude (done Monday 5:02 PM) ---
+It's unusual today, but not against any rule, and not weird in the ways that
+matter.
+
+**What the rules say.** A&A, AAS and OJAp all take the same line: AI can't be
+an author, the human authors are fully accountable, and substantive use must
+be disclosed. None of them limits how much of the work the AI did. A
+single-author paper that discloses heavy AI use is within policy.
+Single-author papers by people outside a subfield are also nothing new in
+astronomy.
+
+**What will feel unusual to a referee.** The combination: a newcomer to the
+field, a long methods section, and an AI-use statement that says "most of it".
+Some referees will read more sceptically because of that. Being fully
+transparent (code, logs, reproducible site) is the best answer. It turns "can
+I trust this?" into "I can check this". Few human-made papers offer that much,
+and a fair referee will notice.
+
+**Where I agree with you.** Execution was the slow part: writing the fitter,
+running injection grids, chasing a bias through five diagnostics. That has
+become cheap, and the norms will follow. They're already moving from "did you
+use AI?" to "what did you check, and can others reproduce it?". This paper is
+a reasonable early example of that.
+
+**Where I'd push back.** "What remains is ideas and high-level checks"
+undersells the hard part, and you named that part yourself in your first
+message. Putting your name on a paper means vouching for claims you can only
+partly judge.
+
+- You can vouch that the claims follow from the methods.
+- You can't yet vouch that the methods are the right ones for this field. That
+  needs knowledge such as whether these pairs are already in the Hipparcos
+  annexes, or whether q > 1 is a known artefact of blended photocentres.
+
+AI execution doesn't close that gap. It may even widen it, because the paper
+looks more expert than its author is. In the paper's own history, several
+problems were caught only by explicit checks: the MAD statistic hiding the
+calibration failures, Powell ending in different local minima, the
+period-based model choice that wasn't blind. Those catches are exactly the
+high-level checking you describe. Their quality depends on someone knowing
+which checks to ask for. Inside the Gaia data you've shown you can do that. In
+binary-star astrophysics you can't yet.
+
+So the scarce resources are three: taste in what to work on, judgement about
+which checks matter, and someone willing and able to stand behind the result.
+You have the first, part of the second, and you're supplying the third partly
+on credit. That's why the referee and one or two outside readers are worth the
+delay. They aren't there to make it look respectable. They supply what your
+name can't yet guarantee.
+
+**On the disclosure itself.** State the division of labour plainly rather than
+defensively, e.g.:
+
+> "Code, analysis runs and draft text were produced by [model] under my
+  direction. I chose the questions, reviewed every result against the methods,
+  and asked for the validation tests. Domain review was provided by the
+  referee and by [names]."
+
+That's honest. It also gives the field a clean example of how such a paper can
+be done. I suspect that, a year from now, will be worth more than the five
+pairs.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> agreed. I did an arxiv-only one recently, also mostly AI, see ~/CRIRES_LM
+> but there I knew much about the instrument and data, it was data only.
+
+[In between, condensed]
+  - Looked at ~/CRIRES_LM and its AI-use section (sec:ai) as a template.
+
+--- Claude (done Monday 5:06 PM) ---
+I looked at the AI section of the CRIRES_LM paper. It's a good template: a
+dedicated section, the model named and cited, a list of what the agent did,
+and a note that drafts came from session summaries. The Gaia paper needs the
+same structure, but it isn't the same case. Two things differ.
+
+1. **"With close supervision" means less here.** For CRIRES you knew the
+   instrument, so supervising meant judging whether each step was right. For
+   the Gaia paper you can judge whether a step was carried out correctly, but
+   not always whether it was the right step for binary-star work. The
+   statement should say which kind of checking you did. "I checked every
+   result against the methods and asked for the validation tests" is accurate.
+   "Closely supervised" alone would suggest domain review you didn't do.
+2. **The AI's share is larger.** In CRIRES_LM the AI mainly ran your plan:
+   archive query, SOF building, tilt measurement. Here it also shaped the
+   method. It proposed the diagnostics, found the gate effect, designed the
+   null tests, and much of the reasoning in Method came out of those sessions.
+   The statement should say that, for example: "the analysis strategy was
+   developed iteratively in sessions with Claude; I set the goals, chose
+   between options and decided what counted as validated." It's more honest,
+   and it fits the process-narrative choice you made for Method.
+
+Also, CRIRES_LM says "checked by the authors" although it has a single author,
+so use "the author" here.
+
+So the CRIRES paper shows you've done arXiv-only with heavy AI use before. The
+difference this time is outside review: arXiv-only worked for CRIRES because
+you were in effect your own referee, and here you aren't.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> I took on a co-author who did the quick science-examples.
+
+--- Claude (done Monday 5:08 PM) ---
+Then "the authors" in the CRIRES_LM statement was correct, and my remark was
+wrong. I only looked at the AI section, not the author list.
+
+It's also a useful precedent for the Gaia paper. Your co-author there added
+the science examples, which is domain input, without slowing the project down.
+The same could work here if the full run turns into a statistics paper: one
+binary-star person who writes the interpretation section and in return takes
+responsibility for the domain-level claims. That's a more limited commitment
+than a full co-authorship, and it fills exactly the gap we discussed. If you'd
+rather stay single-author, a referee plus one or two named readers does the
+same job, just less formally.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> is there an open market to find readers and co-authors ? :)
+
+--- Claude (done Monday 5:34 PM) ---
+Not a formal one, no. Astronomy has no matchmaking service for readers or
+domain co-authors. What works in practice, roughly from most to least
+effective:
+
+1. **Cold email to specific people.** This is still the standard route, and a
+   short, concrete request works well, e.g. "1 hour, try to break the claims
+   in Sects. 4–5, you'll be acknowledged". The binary-star field is small, so
+   a handful of names covers it: the Gaia close-pair people (Harrison,
+   Hernández, Dsilva), the ORB6/WDS people, Tokovinin for speckle, and Lund
+   (Lindegren) for the Gaia instrument side.
+2. **Post the arXiv paper publicly with an explicit invitation.** Bluesky has
+   an active astronomy community and Mastodon a smaller one. "Here's a method
+   and 10^4 pairs; here's the catalogue; please break it" draws exactly the
+   critics you want. Because the catalogue is downloadable, people can test it
+   themselves, which is better than having them read it.
+3. **Professional bodies.** IAU Commission G1 (Binary and Multiple Star
+   Systems) has members who would be natural readers, and a Gaia catalogue of
+   10^4–10^5 close pairs is exactly their topic. I'm not sure the commission
+   runs an open mailing list you could post to, but its membership list is
+   public and gives you names to email.
+4. **Hack weeks.** The Gaia Sprints (Flatiron and others) exist to match
+   people with ideas to people with domain knowledge. If one comes up around
+   DR4, a "full-run catalogue, needs a binary-statistics person" pitch would
+   find a co-author within days. Their dates are irregular, so check when the
+   next one is.
+5. **Uppsala.** Your own department has stellar-physics people, and a quick
+   hallway read from a stellar astronomer catches the "that mass is
+   impossible" kind of problem, even if it's no help on Gaia instrument
+   issues.
+
+What I don't know of is a structured peer-review exchange for astrophysics,
+along the lines of Review Commons in biology or Peer Community In. Given your
+situation, I'd combine options 1 and 2: email two or three targeted people
+before posting, then post publicly with the catalogue and invite criticism.
+That gives you the expert read without a slow co-author negotiation.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> yes, the email to the obv colleagues in uppsala went out this morning.
+
+--- Claude (done Monday 5:37 PM) ---
+Good, that covers the cheapest and fastest check. Uppsala colleagues will spot
+an astrophysically implausible result, like the q > 1 or too-low-mass cases,
+quicker than anyone. They're less likely to catch Gaia-specific problems: LSF
+systematics, scan-law leakage, or whether these pairs are already in the
+Hipparcos annexes. If those come back clean, an email to Lund or the Harrison
+group is the natural next step, and it can wait until the full-run numbers are
+in.
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> tbh, while I quite strongly believe the results are real, I can fully
+> understand the reluctance to reading and investing one's a-game brain-power
+> into reading and trying to break the paper. it's not a small ask
+
+--- Claude (done Monday 5:38 PM) ---
+Yes, a full critical read of a 1300-line methods paper is a big ask. You can
+make it much smaller.
+
+- **Ask one question per person, with a one-page summary.** "Here are four
+  pilot pairs, two of them with a faint companion more massive than the
+  primary. Is that plausible, or does it smell like a ρ bias?" takes 15
+  minutes for a binary-star person, and it hits the weakest point. Your
+  strongest evidence, the ORB6 calibration and the photocentre test, doesn't
+  need their brain-power.
+- **Give each reader the part they're best at.** A stellar astronomer gets the
+  masses. A Gaia person gets the LSF and scan-law section. A speckle observer
+  gets the list of pilot pairs to check against their own data.
+- **Offer something in return.** Early access to the full-run catalogue is a
+  real incentive. A speckle observer gets targets with predicted positions, a
+  binary-statistics person gets a sample they couldn't build themselves, and
+  an RV-planet person gets a list of hosts with close companions. People read
+  carefully when there's something in it for them.
+- **Make critique the default.** "I'd be most grateful for the reason this is
+  wrong" gets a more useful answer than "what do you think?". Experts are
+  often happier to find a flaw than to endorse.
+
+The full run itself helps too: at 10^4 pairs the paper becomes a resource, and
+people read resources out of self-interest. If the Uppsala replies are thin,
+one targeted question to each of two experts is a much easier ask than "read
+my paper".
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> good idea, pls write the one-page summary for the experts to onepage.txt .
+> and you are right about mixing old with new numbers, so lets put the
+> chronology and dead-ends into an appendix, to make the main body more
+> readable. also add the AI disclosure pls, somewhat in tone like the other
+> paper. commit after
+
+[In between, condensed]
+  - Checked repo state and that no other session had uncommitted paper edits;
+    read the CRIRES_LM AI section and the diff of the paper since the last
+    read.
+  - Wrote and test-built (in a scratch copy) a restructuring script:
+    development history (DataLink troubles, epoch-time bug, first noise model,
+    feasibility test, per-CCD corrections, two-stage fitter, Powell history,
+    first injections and calibration run, pooled faint library) moved word for
+    word into Appendix A; old numbers in the main text replaced by current
+    ones; Discussion no longer opens with the 'second analysis pass' sentence.
+    Paper builds cleanly.
+  - Added a 'Use of AI' section in the tone of the CRIRES_LM one.
+  - Wrote paper/onepage.txt (summary for expert readers, five questions sorted
+    by expertise); fixed one distance in it.
+  - Updated the memory note (history now in Appendix A, main body final
+    numbers only) and committed as 52cd40b.
+
+--- Claude (done Tuesday 7:42 AM) ---
+The paper is restructured, `paper/onepage.txt` is written, and both are
+committed (52cd40b). The paper builds with no errors or undefined references.
+
+**Development history in an appendix.** Appendix A ("Development history") now
+holds:
+- the DataLink troubles and the row-group reads that came before the
+  page-level reader;
+- the epoch-time bug, the first noise model and the first joint fits that led
+  to the gate correction;
+- the four-binary feasibility test, with its table and figure;
+- the per-CCD time corrections, the two-stage fitter and the optimiser history
+  (Powell, and the pilot pair it placed at 26 mas);
+- the A 2700 reference-epoch story, the first injections, the first
+  calibration run with the period rule (including how the MAD statistics hid
+  its failures), the bounded Keplerian fit and the pooled faint library.
+
+The main text gives the final method and current numbers only, with a pointer
+to the appendix wherever something replaced an earlier version. All moved text
+is kept word for word. The Discussion now opens neutrally instead of with "a
+second analysis pass raised seven caveats".
+
+**Old numbers I replaced in the main text:**
+- **Abstract:** "12 of 14, median 2.2 mas" (first calibration run) is now "13
+  of 14, median 2.4 mas, Δρ/ρ = −0.8 ± 2.9 %".
+- **Faint section:** the f = 0.1 bias of 5–13 mas came from the pooled
+  library; it's now 2–5 mas, from the split library you adopted.
+- **Joint fit:** it described f as bounded to [0.02, 1], but the final fit
+  uses f = e^s without bounds.
+- **Noise model:** the Discussion still said a background term "will matter"
+  and had a TODO for it, although it was decided not to add one.
+- **Data access:** 1.6 TB of traffic is now 1.2 TB, matching the full-run
+  table.
+
+One inconsistency was already there and is now in the appendix: the faint f =
+0.1 bias before the split is quoted as 5–13 mas in one place and 6–14 mas in
+another.
+
+**AI section** (Sect. "Use of AI", before the acknowledgements). It follows
+the tone of your CRIRES_LM section: a list of what Claude Code wrote and ran,
+who proposed and who decided, that the caveats came from separate review
+sessions, how the text was drafted, and a plain statement that your field is
+instrumentation rather than binary stars. Please check two things:
+- **One sentence I couldn't verify:** "The project itself came out of a
+  discussion of possible DR4 projects with Claude." My memory notes only say
+  ideas were proposed and rejected together, not who proposed this one.
+  Correct it if you came up with it.
+- **New TODOs:** cite the Opus 5.5 system card (I don't know its URL, so I
+  didn't invent one); add the code and data URL and decide whether to publish
+  the session transcripts; thank the readers in the acknowledgements.
+
+**`paper/onepage.txt`** is a plain-text page in five parts: what the method
+does, how, validation numbers, the five pilot pairs flagging the odd masses
+(mass too low in one, companion heavier than the primary in two), and five
+questions sorted by expertise. It ends with a two-line AI note and "the reason
+this is wrong is the most useful answer". The link at the top is still a
+`[URL]` placeholder.
+
+I've updated my memory note: the development history now lives in the
+appendix, and the main body carries current numbers only.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> also pls draft an email in swdish to lennart lindegren, I've met him, but
+> it's been years. along the lines you suggested above.
+
+--- Claude (done Tuesday 7:49 AM) ---
+Here's a draft. I've used "du", which is normal in Swedish academia, including
+with emeriti.
+
+---
+
+**Ämne:** Dubbelstjärnor under 0,1″ i DR4:s epokbilder – en fråga om AF-LSF:en
+
+Hej Lennart,
+
+Vi träffades för några år sedan [var/när: t.ex. "på … i Lund"], men det är
+länge sedan, så en kort påminnelse: jag är instrumentforskare här i Uppsala
+och arbetar med echellespektrografer och datareduktion (CRIRES+, ELT).
+
+Efter DR4-releasen har jag på fritiden tittat på epokbilderna. För stjärnor
+med G < 13 är AF-fönstren tvådimensionella, och ett par som är tätare än
+LSF:en breddar AL-profilen olika mycket beroende på skanningsvinkel. Det är i
+princip samma idé som Hipparcos dubbelstjärnelösningar. Med en empirisk LSF
+från enkelstjärnor (per CCD, med korrektioner för gate, tid och färg) och en
+gemensam anpassning av alla fönster får jag fram ρ, positionsvinkel,
+flödeskvot och relativ rörelse för par på 40–200 mas. Mot 14 ORB6-banor
+stämmer 13 med medianavvikelse 2,4 mas och Δρ/ρ = −0,8 ± 2,9 %. Bifogat finns
+en sammanfattning på en sida och ett utkast till artikeln.
+
+Jag skulle vara mycket tacksam om du ville ta en titt på en specifik fråga där
+du vet mer än nästan någon annan. Detektionsgränsen ligger kring 25 mas och
+verkar sättas av att AL-bildens bredd ändras från besök till besök, med upp
+till ~0,3 % av fönsterflödet och gemensamt för alla stjärnor i ett fält. Via
+skanningslagen ser det ut som ett par på 20–30 mas. Är det en känd effekt från
+LSF-kalibreringen, t.ex. fokus eller kontaminering, och finns det något annat
+i AF-fönstren som skulle kunna efterlikna ett par på 40–60 mas som jag har
+missat?
+
+En kvart och ett "det där ser misstänkt ut" vore till stor hjälp. Det mest
+värdefulla svaret är skälet till att något är fel.
+
+För öppenhetens skull: koden, analysen och de första textutkasten har gjorts
+med en AI-kodagent (Claude), styrd och kontrollerad av mig. Allt kommer att
+publiceras så att det går att reproducera. Just därför vill jag gärna att
+någon med verklig Gaia-kunskap tittar på det innan det går ut på arXiv.
+
+Vänliga hälsningar
+Thomas Marquart
+Institutionen för fysik och astronomi, Uppsala universitet
+
+---
+
+A few notes:
+
+- **Fill in the placeholder.** The bracket in the first paragraph is where you
+  met. If you don't remember, cut it back to "Vi träffades för några år
+  sedan".
+- **Why this question.** I chose the visit-to-visit width question because
+  it's both your weakest point and squarely his field: he wrote the AGIS and
+  IPD papers and did the Hipparcos double-star solutions. Other possible
+  questions, such as the harmonic amplitude's dependence on ecliptic latitude
+  or the pseudocolour as a blend indicator, would make the ask bigger. Keep
+  them for a follow-up if he replies.
+- **Attachments.** The email refers to attachments: `paper/onepage.txt` (or a
+  PDF of it) and `gaia_pairs.pdf`. The one-pager's questions 1–3 are aimed at
+  binary-star people. Delete them or leave them in as context; he'll see that
+  his question is no. 4.
+- **Timing.** The paper still has TODOs (abstract, Results). If you'd rather
+  he see a version without visible TODOs, send only the one-pager now and the
+  draft once the full run is in.
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> save it to lennart.txt pls, dont commit it. I'll have to dig a bit deeper
+> myself first, I think.
+
+[In between, condensed]
+  - Saved the draft to lennart.txt (not committed).
+
+--- Claude (done Tuesday 7:51 AM) ---
+The draft is saved as `/Users/tom/gaia/lennart.txt` and not committed. It will
+show up as an untracked file in `git status`.
+
+Digging deeper yourself first makes sense: it lets you ask him a sharper
+question.
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> a colleague mentioned ore.eu . what do you make of it?
+
+[In between, condensed]
+  - Web searches on Open Research Europe: eligibility (extended to 11
+    countries incl. Sweden on 3 Nov 2026), diamond open access, F1000-style
+    post-publication review.
+
+--- Claude (done Wednesday 8:43 AM) ---
+ORE is Open Research Europe, the European Commission's open-access publishing
+platform. Since November 2026 it is open to you:
+
+- **Eligibility:** until recently you needed Horizon 2020 or Horizon Europe
+  funding. On 3 November 2026 the Commission extended it to researchers at
+  institutions in 11 countries, Sweden among them. The Swedish Research
+  Council, Formas and Forte co-fund it.
+- **Cost:** free for authors and readers ("diamond" open access). The platform
+  is now hosted by CERN.
+
+**How it works.** It is not a classic journal. It uses the F1000 model: the
+paper goes online with a DOI after editorial checks, typically within weeks.
+Peer review happens afterwards, in the open, with named reviewers, and their
+reports are published next to the paper. A paper counts as peer-reviewed once
+enough reviewers approve it. You revise by posting new versions, and every
+version stays visible.
+
+**How it fits your situation**
+
+For:
+- **Speed and priority.** It's comparable to arXiv, but with a DOI and a
+  review process attached.
+- **It matches your transparency approach.** Open, signed reviews next to an
+  openly AI-assisted paper with public code and logs is a consistent package.
+  The record of how the paper was checked becomes part of the publication,
+  much like your development-history appendix.
+- **Free, with nothing to organise.**
+
+Against:
+- **Reviewer pool.** This is the weak point for you. On F1000-model platforms,
+  authors are often asked to suggest reviewers. Not knowing the binary-star
+  experts is your problem in the first place. A&A or OJAp editors find the
+  referee for you, and A&A's reach into the Gaia community is far better. ORE
+  has few astrophysics papers so far, so the review may be slow or thin.
+- **Visibility.** Astronomers read arXiv, ADS and A&A. I don't know whether
+  ADS indexes ORE papers; check before choosing it. You can post on arXiv as
+  well, which mostly solves visibility but not the referee question.
+- **Criticism stays public.** A review saying "this is wrong because…" stays
+  attached to the paper permanently. You've said that's the answer you want,
+  so this may not bother you, but it's different from a confidential A&A
+  report you can respond to before anything is public.
+
+**My take.** ORE is a respectable, non-predatory option, and in spirit it's
+the venue closest to how you're doing this. For this paper I'd still choose
+arXiv plus A&A, because the editor finds the expert you can't name yourself.
+ORE becomes attractive if the readers you contact directly (Uppsala, Lund)
+give you good names: you could then suggest them as reviewers and get public,
+signed expert reviews within a few months.
+
+Two things to check on open-research-europe.ec.europa.eu before deciding:
+whether ORE has a physical sciences or astronomy section that is actually
+active, and its current rules on suggesting reviewers.
+
+Sources:
+- https://research-and-innovation.ec.europa.eu/news/all-research-and-innovation-news/eligibility-publish-open-research-europe-without-fees-expands-researchers-11-countries-2026-11-03_en
+- https://www.openaccessgovernment.org/open-research-europe-expands-free-publishing-access-to-research-in-11-countries/216152/
+- https://www.vr.se/english/just-now/news/news-archive/2026-03-30-new-collaboration-expands-access-to-open-publishing.html
+- https://www.vr.se/english/just-now/news/news-archive/2025-01-15-the-swedish-research-council-participates-in-collaboration-on-the-publishing-platform-open-research-europe-ore.html
+- https://www.snf.ch/en/wL49FDNzEjQsLaXC/news/european-open-access-platform
+- https://www.casrai.org/news/open-research-europe-2026-relaunch-cern-diamond-oa
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> can ppl the see the paper on arxiv, with a note that invites review on ORE,
+> then volunteer to do that there?
+
+[In between, condensed]
+  - Web search on ORE reviewer rules (who may review, suggesting reviewers, no
+    direct contact).
+
+--- Claude (done Wednesday 8:46 AM) ---
+
+**What works**
+- **Order:** submit to ORE first. It publishes after its pre-publication
+  checks, typically within a few weeks, with a DOI. Then post to arXiv with a
+  comment line such as: *"Published in Open Research Europe (DOI …), where
+  open peer review is under way; qualified reviewers are welcome."* You could
+  also post the same day on arXiv with a note that the paper has been
+  submitted to ORE, then replace that note with the DOI later. Either way,
+  anyone reading arXiv sees the invitation.
+- **Who can review:** anyone with a doctorate or equivalent expertise. ORE
+  publishes the reports with names, affiliations and their own DOIs, so
+  reviewers get a citable credit. That makes volunteering more attractive than
+  anonymous refereeing.
+- **Acceptance:** the paper counts as passed with two "Approved" reports, or
+  one "Approved" plus two "Approved with reservations". ORE publishes the
+  paper either way.
+
+**The catch**
+- **No direct contact with reviewers.** ORE's guidance says authors may
+  suggest up to five reviewers, but must never contact them directly, and the
+  editorial office checks for conflicts of interest. A note on arXiv saying
+  "email me if you'd like to review" would undermine that, because volunteers
+  who first talk to you look like hand-picked reviewers.
+- **Point volunteers to ORE instead.** Word the invitation so volunteers go to
+  the editorial office, e.g. *"To review, please contact the ORE editorial
+  office quoting the DOI."* I couldn't find ORE's exact procedure for
+  self-nominated reviewers, so ask the editorial office before you rely on
+  this.
+- **Your pre-readers are not reviewers.** Anyone who has already read the
+  draft for you, like the Uppsala colleagues or Lennart if you send it, should
+  be acknowledged as a reader and not suggested as a reviewer. They're no
+  longer independent, and that becomes visible once the reports are public.
+
+**What I'd expect in practice:** few people volunteer from an arXiv note. The
+invitation does help with the people you'd want anyway, such as the Harrison
+and Hernández groups. A specific open invitation with a named, citable report
+is an easier yes for them than an anonymous refereeing request. Combined with
+your up to five suggested names, which the editors then contact, that is a
+realistic route to two expert reports in public. Choose those names from
+people you haven't asked to pre-read the draft.
+
+Sources:
+- https://www.rug.nl/library/open-access/diamond-open-access-at-the-ug/ore/how-reviewing-works
+- https://think.f1000research.com/wp-content/uploads/2021/07/ORE-Guide-How-to-find-reviewers.pdf
+- https://think.f1000research.com/wp-content/uploads/2021/07/ORE-–-Peer-Review-Infographic-–-Detailed_v4.pdf
+- https://www.fccn.pt/en/blog/revisao-aberta-pares-publicacao-cientifica/
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+
+[In between, condensed]
+  - Web search on SciPost Astronomy / contributed reports.
+
+--- Claude (done Wednesday 8:51 AM) ---
+Yes. The best fit for you is **SciPost**, and there's a second option for the
+code.
+
+**SciPost Astronomy (or SciPost Astronomy Core)** is the closest thing to what
+you describe that is already running.
+- **Open review:** every referee report is published with its own DOI.
+  Referees choose whether to sign, and are encouraged to.
+- **Volunteers can review:** any registered SciPost contributor can file a
+  "Contributed Report" on a submission under review. That's exactly the
+  "readers volunteer to review" model you asked about, and it's official, not
+  a workaround.
+- **arXiv-based and free:** you submit an arXiv paper, and there are no author
+  charges.
+- **Caveat on "established":** SciPost Physics has been running since 2016 and
+  is well regarded in physics. SciPost Astronomy is much younger and publishes
+  few papers, so the binary-star community may not know it. That is the same
+  weakness as ORE, but SciPost's review model is more mature and has volunteer
+  reviewing built in.
+
+**JOSS (Journal of Open Source Software)**, for the code rather than the
+paper.
+- **Review on GitHub:** the whole review happens in a public GitHub issue, and
+  anyone can volunteer as a reviewer.
+- **Recognised by the AAS:** AAS journals have a partnership with it.
+- **Fit:** an epoch-image LSF library plus pair fitter, packaged properly,
+  would be a good JOSS paper. Reviewers would check that the software is
+  installable and documented and does what it claims. That's not a review of
+  the science, but it's public, quick, and adds credibility to your "anyone's
+  agent can reproduce this" claim.
+
+**Others that don't fit:**
+- **Nature journals** now publish referee reports (transparent peer review),
+  but reviewers are invited, not volunteers, and it's the wrong venue for this
+  paper.
+- **Copernicus/EGU** journals have run public discussion of every submission
+  for 20 years, but only in geosciences.
+- **F1000Research, eLife and Review Commons** are biology-oriented.
+- **OJAp and A&A** keep referee reports confidential.
+- **alphaXiv** and **PubPeer** allow public comments on arXiv papers. That is
+  commentary, not review, but it costs nothing to point readers there.
+
+**My suggestion if you want open review:** submit to SciPost Astronomy instead
+of ORE. You get the same openness, plus a working way for volunteers to
+review, and the editor still recruits referees, which covers your gap in the
+field. If you also want the software side reviewed in public, a JOSS paper for
+the code can come later. In the arXiv note, invite reviews on the SciPost
+submission page.
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> huh, there are just 4+1 papers in total is scipost astronomy and "core".
+
+--- Claude (done Wednesday 8:55 AM) ---
+Then SciPost Astronomy isn't established in any useful sense, and I overstated
+it. The model is mature from SciPost Physics, but with about 5 papers there's
+practically no astronomy readership and probably no pool of referees. Your
+paper would be one of the first, and the editors might struggle to find
+referees, which is exactly the problem you wanted to avoid.
+
+So the honest answer to your earlier question is: **astronomy has no
+established journal with open review.** The established venues (A&A, MNRAS,
+AAS journals, OJAp) all keep reports confidential. The open-review platforms
+(ORE, SciPost Astronomy) all have a small astronomy footprint.
+
+That leaves two routes:
+
+1. **Pioneer:** ORE or SciPost Astronomy. You get open review in principle,
+   but risk slow or thin refereeing and low visibility. Your paper would also
+   double as a test of the open-review model in astronomy. That's interesting
+   in itself, but it's a second experiment on top of the AI one.
+2. **Established journal, with transparency added yourself.** I'd recommend
+   this. Submit to A&A, and on your project website publish:
+   - every version of the manuscript (arXiv versioning does this anyway);
+   - your response letters to the referee, which are your own text;
+   - the referee report itself, only with the referee's consent, or with the
+     editor's agreement if the referee stays anonymous. Ask before posting;
+     many referees will agree.
+
+   The website then holds the full chain: code, data, session logs, versions,
+   review and responses. That is more transparency than any open-review
+   journal provides, and you still get an A&A editor finding a competent
+   referee.
+
+Route 2 also keeps the experiments separate. The paper tests whether careful
+AI-assisted science passes normal expert review, and the website shows
+everything about how it did. If you send it to a five-paper journal, a sceptic
+can say it only passed because the venue is marginal.

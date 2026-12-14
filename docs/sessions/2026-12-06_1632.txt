@@ -1,0 +1,2064 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited
+============================================================
+
+Session of 2026-12-06 to 2026-12-09 (Sun-Wed), Thomas Marquart with Claude
+Code (Opus 5.5), in ~/gaia. Continues the DR4 epoch-image pair-fitting project
+while waiting for the DZA mirror's answer: full-run size estimates, RUWE and
+pseudocolour as blend indicators, a faster fitter, a server run plan.
+Edited from the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands (/btw, /export, /rename) and loop wake-ups are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> what's next, while we wait for answer from DZA ?
+
+[In between, condensed]
+  - Read plan.md, LATER notes and the project memory.
+
+--- Claude (done Sunday 4:32 PM) ---
+Going by plan.md, most of the remaining items don't need the bulk fetch.
+Ranked by how much each one is worth now:
+
+1. **Candidate selection and counts (item 2).** This is the most useful thing
+to do while we wait, because the count sets the data volume. At about 3-4 MB
+per source with page-level reads, 50 k targets is about 200 GB and 500 k is
+about 2 TB. That changes what we ask DZA for, so ideally we'd have the number
+before they reply. It only needs light TAP queries on a 0.1 % `random_index`
+sample: G < 13, RUWE/GOF cuts, `ipd_frac_multi_peak`, a neighbour cut, and
+the NSS fraction. It would also set the size of the random subsample without
+RUWE preselection, which the twin-completeness question needs.
+
+2. **Follow-up on the three odd pilot pairs (item 5).** This needs only TAP
+and the literature, no DZA. The targets are 412879539795591552 (mass too
+low), and 4437544958802101376 and 1670777776049708416 (faint but heavier
+companions). For each I'd check:
+   - `rvs_two_body_orbit` and the epoch-RV scatter (with
+     `external_apparent_grvs < 14`)
+   - GSP-Spec
+   - `vari_*` flags
+   - SIMBAD and the literature
+
+   If the triple or compact-companion idea holds up, the paper gets a better
+   story. If it doesn't, we learn that early.
+
+3. **Selecting the second calibration set (item 4), offline part.**
+Cross-match ORB6/INT4 for pairs with speckle measures after 2018, ρ < 70
+mas and larger Δ-m. Pull the individual INT4 measures for HU 1320 as
+well. Only the selection happens now; the fetch is small and comes later.
+
+4. **The throttling skeleton in `dza.py` (item 1).** The rate cap, back-off,
+circuit breaker and resumable job list are generic. Only the numbers depend
+on DZA's reply, so it's quick to write now and tune later.
+
+5. **A fresh arXiv novelty check.** Several days of community DR4 papers have
+appeared since the last one (2026-12-06 was the Harrison+ check). It's cheap
+and worth doing before we sink more time in.
+
+I'd leave the larger template library (item 3) until DZA answers. A few
+hundred sources is only about 1 GB, but we said we'd hold off on any sizeable
+fetch.
+
+My suggestion is to start with the count estimate, with the pilot follow-up
+queries and the arXiv check running alongside. Should I start on the count
+estimate?
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> yes, start with the counts pls
+
+[In between, condensed]
+  - Looked at the existing selection code and the pilot selection text in the
+    paper (RUWE > 3, 8 < G < 10.5, no NSS, mp ≤ 2).
+  - Wrote scripts/sample_counts.py (0.1 % random_index sample of G < 13
+    sources, selection columns only). random_index runs contiguously 0 to
+    2,000,033,275, so the scale factor is 1000. G < 13 is about 7.3 M sources.
+  - ESA async TAP rejected every attempt ("Job is not active"); a one-shot
+    ARI job stalled for over an hour.
+  - Wrote scripts/full_run_counts.py (counts, data volume, CPU time, yield).
+
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> eta?
+
+[In between, condensed]
+  - Killed the stalled job and reran sample_counts.py as resumable sync chunks
+    on ARI (40 chunks of 50k random_index, ~40 s each, ~27 min in total).
+  - Tested the count script on the first chunks (693 rows).
+
+--- Claude (done Sunday 5:58 PM) ---
+The script works on the partial sample (693 rows). It already shows one thing
+worth saying now: **CPU time is the bottleneck, not DZA traffic.** RUWE > 1.4
+with mp ≤ 2 comes to about 4×10⁵ sources. That's 1.4 TB from DZA, which is
+manageable, but about 200 core-days of fitting at 45 s per source. Also, 18 %
+of G < 13 sources have no RUWE at all (NSS-type solutions); I'll look at their
+`astrometric_params` once the full sample is in. I'm waiting for the remaining
+chunks.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> i'm sure we can be more clever to spped up the fit, eg bad idea to have a
+> cheap screening stage before the full fit?
+
+--- Claude (done Sunday 6:02 PM) ---
+Not a bad idea at all. For a full run it's the standard design, and the
+selection function stays clean as long as the injections pass through the
+screen too. There are two levels of screening.
+
+**1. Screening with no data fetch: `ipd_gof_harmonic_amplitude` / `phase`.**
+This is DPAC's own measurement of the same effect: how the IPD goodness of fit
+varies with scan angle. A pair at ρ, PA gives a cos 2(θ - PA) modulation
+of the profile misfit, so the amplitude scales with ρ and f and the phase
+gives the PA. If it separates our detections from the nulls, it cuts the DZA
+traffic as well as the CPU time, and it can seed the PA. The pilot table
+already carries `hamp`, so I can check this now.
+
+**2. A cheap per-source screen on the fetched windows.** Fit only the
+single-star LSF (x0 and F per window, both linear given the tabulated LSF),
+then regress the per-transit χ² excess or width excess on [1, cos 2θ,
+sin 2θ]. That's linear least squares, ~0.1 s per source instead of 45 s.
+It is basically the day-1 feasibility test (Spearman 0.57-0.88 on the ORB6
+pairs) made quantitative. The modulation amplitude and phase then seed ρ and
+PA for the full fit, which should also shorten the full fit itself. My guess
+is that most of the 45 s goes into the Powell multi-starts, but I haven't
+profiled it yet.
+
+**What it would buy, from the partial-sample numbers:** about 4×10⁵ sources x
+0.1 s = half a day for the screen. If ~10-20 % pass, the full fits take 20-40
+core-days, a few days on 8 cores.
+
+**Caveats:**
+- The screen's completeness has to be measured on the injection grid and the
+  ORB6 calibration pairs, especially at small ρ with f ~ 0.1. A weak
+  companion at 40-60 mas is exactly where a moment-type statistic loses to the
+  full fit.
+- Near-equal pairs (f ~ 1) still give the full scan-angle modulation, since
+  the blend is broadened even though the photocentre doesn't move. So that
+  RUWE worry doesn't carry over to this screen, but it needs checking.
+
+Quick look at `hamp` in the pilot now:
+
+  [...]
+  - Compared ipd_gof_harmonic_amplitude (hamp) for the 14 pilot detections and
+    the 24 NSS photocentre nulls: detections 0.34-2.21 (median 1.4), nulls
+    0.01-0.38 (median 0.11). The NSS rows have NULL ruwe/ipd columns in
+    gaia_source, so the single-star values were taken from
+    all_source_astrometry (count script updated).
+  - Sample finished: 7287 rows (7.3 M sources at G < 13). Ran the counts;
+    RUWE percentiles 50/90/99 % = 1.02/2.4/13.
+  - Edited paper/gaia_pairs.tex: data-access volumes, hamp result in the
+    false-positives section, NSS fraction under selection effects, the Outlook
+    rewritten as "size of a full run" with a table, a yield model and a
+    caveats paragraph. Fixed an overfull table, rebuilt cleanly. Updated
+    plan.md and CLAUDE.md.
+
+--- Claude (done Sunday 6:30 PM) ---
+The counts are done and the paper is updated. The full run is about 4-5x
+larger than the draft assumed (10⁵ sources, 0.3-0.4 TB). With page-level DZA
+reads the data volume is still fine; CPU time for the fits is now the limit.
+
+**All-sky counts at G < 13**, scaled from a 0.1 % random sample (7287 stars;
+3.5 MB and 45 s of fitting per source):
+
+| selection | N | DZA | joint fit |
+|---|---|---|---|
+| all G < 13 | 7.3×10⁶ | 25.5 TB | 3800 core-d |
+| RUWE > 1.4, mp ≤ 2 | 1.1×10⁶ (73 % NSS) | 3.8 TB | 565 core-d |
+| ... without NSS | 2.9×10⁵ | 1.0 TB | 152 core-d |
+| RUWE > 3 | 3.7×10⁵ | 1.3 TB | 191 core-d |
+| RUWE > 1.4 + hamp > 0.3 | 4.6×10⁵ | 1.6 TB | 238 core-d |
+
+(All rows below the first require mp ≤ 2.)
+
+**Expected yield.** I used a population model: Raghavan log-normal periods,
+0.46 companions per primary, flat q, f = q^4.5, and the completeness from our
+injection grid. It predicts about 1.1×10⁵ detectable pairs at 40-200 mas,
+about 1.7 % of G < 13 stars. Of those, about 7×10⁴ are below 120 mas, where
+the DR4 resolved pairs start. How many have elevated RUWE is unknown; since
+20 % of all stars have RUWE > 1.4, a RUWE-selected run fits roughly 10 stars
+per pair.
+
+**Findings along the way:**
+- **`gaia_source` leaves RUWE and the IPD columns NULL for NSS rows** (18 % of
+  G < 13). The single-star values are in `all_source_astrometry`.
+- **`ipd_gof_harmonic_amplitude` distinguishes the two causes of high RUWE.**
+  Our 14 image detections have 0.34-2.21 (median 1.4); the 24 NSS photocentre
+  nulls have 0.01-0.38 (median 0.11). This is the result I'd show your
+  colleagues. The limits: it's only checked at G < 10.5; at G < 13, 26 % of
+  low-RUWE stars also exceed 0.3; and a catalogue value can't be tested with
+  injections. So it's good for ranking, not for the statistics.
+- **Your screening idea is now in the paper.** A single-star LSF fit, with the
+  excess χ² regressed on cos 2θ and sin 2θ, run before the joint
+  fit; injections pass through it, so its completeness is measured too. Also
+  added: a 1 % random control without any RUWE cut (7×10⁴ sources, 0.26 TB).
+- **The weak spot, stated plainly in a Caveats paragraph:** 79 % of the
+  selected sample is at G > 11.5, but the method is validated only at G
+  7.5-11.
+
+**What changed in `paper/gaia_pairs.tex`** (builds cleanly, no undefined
+references):
+- data-access volumes updated
+- the `hamp` result added to the false-positives section (6.1)
+- the NSS fraction added under selection effects
+- the Outlook rewritten as "size of a full run", with the new table, the
+  yield model, cost/screening and caveats
+
+**Elsewhere:**
+- `plan.md` item 2 is updated with the results and next steps.
+- `CLAUDE.md` has two new access notes: the NULL columns, and that ESA async
+  failed while ARI sync chunks work.
+- The new scripts are `scripts/sample_counts.py` and
+  `scripts/full_run_counts.py`. Nothing is committed.
+
+If the DZA email quoted the old 10⁵ sources / 0.4 TB, the real request is
+about 1.6 TB plus 0.26 TB for the control. It may be worth correcting that
+when they reply.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> I'm on the phone via remote control, can you give me the paper pdf somehow?
+
+[In between, condensed]
+  - Sent paper/gaia_pairs.pdf (13 pages) to the phone as a file. A "/btw ruwe?"
+    typed just before did not get through over Remote Control.
+
+--- Claude (done Sunday 8:51 PM) ---
+I've sent you the paper PDF (13 pages, it should show up as a download card).
+The new full-run table and the `hamp` result are in the last two Discussion
+subsections.
+
+Your "/btw ruwe?" didn't get through over Remote Control. In case you meant
+which RUWE the counts use: it's the single-star RUWE from
+`all_source_astrometry` throughout. In `gaia_source` it is NULL for the NSS
+rows, 18 % of the G < 13 stars. If you meant something else, ask again here.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> pls explain ruwe some more to me, how is it normalized, what do the values
+> mean in practice?
+
+[In between, condensed]
+  - A web-fetch agent read the DR4 data-model definitions of ruwe,
+    astrometric_chi2_al, gof_al, excess_noise, hamp. The renormalisation is
+    only described in Hernandez+2026 (not read in detail).
+  - Measured per-CCD AL centroid errors in the pilot epoch astrometry:
+    0.10-0.15 mas median.
+
+--- Claude (done Monday 5:48 AM) ---
+RUWE (renormalised unit weight error) measures how badly a single-star
+6-parameter model fits the source's AL observations. The DR4 definition is on
+the data-model page; the renormalisation itself is only described in
+Hernandez+2026, which we haven't read in detail yet.
+
+## Definition
+
+- **UWE** = √(χ²_AL / nu), with nu = `astrometric_n_good_obs_al` - 6.
+  - DR4 solves 6 parameters by default, the 6th being the pseudocolour.
+  - The relayed page text had UWE = χ²/nu without the root. The standard
+    definition has the square root, so that's probably a dropped root, but
+    worth checking in Hernandez+2026.
+- **The observations are single CCD transits**, not field-of-view transits.
+  Our pilot stars have 75-157 transits and 500-1250 good AF observations.
+- **The χ² weights already include the calibration noise floor per
+  observation**, but not the source's own excess noise.
+- **RUWE = UWE / u0.** u0 is chosen so that the bulk of well-behaved stars
+  sits at 1.
+  - In DR2/DR3 (Lindegren's tech note), u0 was tabulated empirically as a
+    function of G and colour. It absorbs the fact that formal errors are
+    underestimated in a magnitude- and colour-dependent way.
+  - DR4 says the meaning is unchanged but the computation is "more accurate",
+    and refers to Hernandez+2026 for details. I haven't read that section yet;
+    it's in your Zotero collection if you want me to dig in.
+- **RUWE is NULL** for 2-parameter solutions and when the published astrometry
+  comes from an NSS solution (orbital, VIM, multiple orbits) or from the
+  crowded-field and environment solutions. That's our 18 %. The single-star
+  value is in `all_source_astrometry`.
+
+## Converting RUWE to a physical wobble
+
+Because RUWE is a χ² ratio, extra scatter adds in quadrature. If a source
+has an AL position jitter σ_x (rms per CCD observation) on top of the
+noise σ_AL:
+
+  RUWE^2 ~ 1 + σ_x^2 / σ_AL^2  →  σ_x ~ σ_AL * √(RUWE^2 - 1)
+
+From our pilot epoch astrometry (G 8-10), the per-CCD σ_AL including
+calibration noise is **0.10-0.15 mas** (median of the used AF observations).
+With σ_AL = 0.1 mas:
+
+| RUWE | extra AL scatter per CCD | circular-orbit photocentre semi-axis α ~ √2*σ_x |
+|---|---|---|
+| 1.1 | 0.05 mas | 0.06 mas |
+| 1.4 | 0.10 mas | 0.14 mas |
+| 2 | 0.17 mas | 0.25 mas |
+| 3 | 0.28 mas | 0.4 mas |
+| 8 | 0.8 mas | 1.1 mas |
+| 30 | 3 mas | 4 mas |
+
+So **RUWE measures amplitude in units of the per-CCD error**; it is not a
+significance.
+- With nu ~ 500-1200, a perfect single star has UWE scatter of only
+  1/√(2nu) ~ 2-3 %. Formally, RUWE = 1.1 is already a 3-5 σ excess.
+- The conventional cuts (1.4 from Lindegren for DR2, 1.25 from Belokurov+2020)
+  are therefore set by systematics (LSF/PSF calibration, colour, crowding),
+  not by noise.
+- The significance is `astrometric_gof_al`, which grows like √(nu) at fixed
+  amplitude. That's why the DR4 docs recommend it as the general
+  goodness-of-fit measure.
+- Because σ_AL grows towards fainter G, a fixed RUWE cut is a G-dependent
+  physical threshold. I haven't measured the G = 12-13 per-CCD errors yet.
+
+## The empirical distribution (our G < 13 sample)
+
+| percentile | 50 % | 90 % | 99 % |
+|---|---|---|---|
+| RUWE | 1.02 | 2.4 | 13 |
+
+20 % of stars have RUWE > 1.4. A large part of that will be real astrometric
+binaries: 73 % of the RUWE > 1.4 stars carry an NSS flag, and 66 months make
+orbits with P ~ 1-10 yr visible. I can't separate this from a bright-star
+calibration contribution without checking.
+
+## What causes high RUWE for our pairs
+
+There are two different mechanisms, and only one of them depends on orbital
+motion:
+
+1. **Photocentre wobble.** α = a*|B - β| (fractional mass minus
+   fractional light).
+   - It needs orbital motion within 5.5 yr that the 6-parameter model can't
+     absorb. Linear motion goes into the proper motion; only curvature shows
+     up.
+   - It vanishes for twins (B = β), and that is the origin of the twin
+     worry.
+   - This is what the NSS nulls have: RUWE 3-6.6 and low `hamp`.
+2. **Blend centroid bias.** A single-LSF fit to a blend with projected AL
+   separation s = ρ cos(θ - PA) doesn't return the photocentre exactly.
+   When s is a sizeable fraction of the LSF width, the fit leans towards the
+   brighter peak, nonlinearly in s.
+   - The resulting offset depends on scan angle and can't be absorbed by any
+     fixed position, so it inflates χ² even for a static pair.
+   - The same effect drives `ipd_gof_harmonic_amplitude`, which is why it
+     separates the two populations.
+   - For an exact twin the profile is symmetric, the centroid equals the
+     photocentre, and this mechanism also vanishes. A 2700 (f = 0.97) still
+     has high RUWE, but f = 1 is the limiting case.
+
+So the RUWE completeness question really comes down to near-twins at
+intermediate ρ, which is what the 1 % random control in the plan is for.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> ok, same q for the 6-parameter model
+
+[In between, condensed]
+  - Asked the doc-reading agent for the astrometric_params encoding. In
+    all_source_astrometry 2000 of 2000 random G < 13 stars have
+    astrometric_params = 95 (6-parameter); in gaia_source 82 % are 95.
+  - Fetched pseudocolour C, its error and ν_eff_used for a 2000-star sample
+    and the pilot sources; looked at colour_factor_al in the pilot epoch
+    astrometry (scatter 3-4 per CCD). Our photocentre.py had no colour term.
+
+--- Claude (done Monday 6:27 AM) ---
+DR4's "6-parameter model" is the standard 5-parameter astrometry plus one
+colour parameter. Unlike DR3, every single-star AGIS solution at G < 13 is now
+6-parameter.
+
+## The model
+
+Per CCD observation, AGIS fits the AL position as
+
+  w = Δα* sin(θ) + Δδ cos(θ) + ϖ f_AL
+      + (mu_α* sin(θ) + mu_delta cos(θ))(t - 2017.5)
+      + (C - ν_eff,used) * c_AL
+
+- **C** is the pseudocolour, an effective wavenumber in µm⁻¹, as in ν_eff.
+- **c_AL** is `colour_factor_al` in the epoch astrometry, given per CCD. It is
+  the sensitivity of the calibrated centroid to the source's colour: the
+  chromaticity of the optical PSF, varying with CCD, field of view and time.
+- **ν_eff,used** is the colour the image-parameter fit and calibration
+  assumed. It is a weighted mean of the BP/RP value and the default 1.43
+  µm⁻¹ (σ = 0.085).
+- **The 6th parameter** is therefore a correction to the colour that the
+  centroids imply, estimated from how the residuals correlate with c_AL.
+- Perspective acceleration from the RV (`rv_used_in_astrometry`) is applied as
+  a fixed correction, not fitted.
+
+In DR3 the 6p solution was the fallback: it was used only for sources without
+a usable BP/RP colour (882 M of them), and 585 M got 5p solutions with ν_eff
+fixed. **In DR4 6p is the default.**
+- In `all_source_astrometry`, 2000 of 2000 random G < 13 stars have
+  `astrometric_params` = 95 (the 6-parameter solution).
+- In `gaia_source`, 82 % are 95. The rest are mostly NSS codes and 2 % are
+  plain 5p (31).
+- From the bit patterns, 2015 is 6p plus four extra bits (presumably 10p
+  acceleration + jerk) and 2079 is 5p plus an orbital bit. That reading is my
+  own; the doc text we fetched only defines bits 1-7.
+
+So nu = N_good - 6 applies to essentially everything we touch, and "6p" no
+longer means "colour unknown".
+
+## How well C is determined (2000 random G < 13 stars)
+
+| | σ(C) median [µm⁻¹] | C - ν_eff,used: median, MAD | share with \|C - nu\|/σ > 3 |
+|---|---|---|---|
+| RUWE < 1.4 | 0.0012 | +0.0001, 0.002 | 13 % |
+| RUWE > 1.4 | 0.0039 | +0.005, 0.012 | 38 % |
+| RUWE > 4 | 0.016 | +0.030, 0.059 | 45 % |
+
+The precision depends on G: 0.0024 at G < 9, 0.0019 at G 9-11, 0.0012 at G
+11-13. The brightest stars are worse (gating).
+
+To translate this into familiar units, use the DR3 relation ν_eff ~ 1.76 -
+(1.61/pi) atan(0.531 (BP-RP)):
+- Near solar colour, d(nu)/d(BP-RP) ~ -0.21 µm⁻¹/mag, so σ(C) = 0.0012
+  corresponds to about 0.006 mag in BP-RP. Positive C - nu means "bluer than
+  the photometry".
+- `colour_factor_al` scatters by about 3-4 per CCD in our pilot files (I
+  assume mas per µm⁻¹). A colour error of 0.1 µm⁻¹ therefore moves
+  individual CCD centroids by about 0.3-0.4 mas. For a normal star (0.002)
+  the effect is negligible.
+
+## What this means for our pairs
+
+C - ν_eff for our three groups:
+
+| class | C - ν_eff [µm⁻¹] | z |
+|---|---|---|
+| 14 image detections | -0.01 ... +0.22, median ~ +0.05, 12 of 14 positive | up to 7.5 |
+| 24 NSS photocentre nulls | mostly within ±0.03, symmetric; two at -0.08 and +0.07 | 2 with \|z\| > 4 |
+| 6 RUWE ~ 1 nulls | \|Δ\| ≤ 0.006 | |
+
+Three consequences:
+
+1. **The colour parameter absorbs part of the blend signal.** The
+   scan-angle-dependent centroid bias of a blend projects partly onto c_AL,
+   because c_AL varies by CCD and field of view. That lowers the RUWE of
+   blends compared with a 5p fit. It slightly strengthens the twin worry from
+   the RUWE answer: some blend signal is hidden in C instead of the residuals.
+2. **C - ν_eff could be a second catalogue-level blend indicator,**
+   independent of `hamp`, and like `hamp` it is free (no data fetch).
+   - Caveats: N = 14, and only checked at G < 10.5.
+   - I can't yet explain why blends look *bluer*. It probably follows from the
+     sign structure of c_AL per field of view, which I haven't looked at.
+   - It would be easy to check on the 0.1 % sample whether high `hamp` and
+     high C - nu coincide.
+3. **Our own photocentre fits (`scripts/photocentre.py`) leave out the colour
+   term.**
+   - For normal stars that's harmless.
+   - For our pairs AGIS moved C by up to 0.2 µm⁻¹, so our photocentre
+     parameters aren't directly comparable with AGIS's.
+   - Arguably the pair model is the physical one and the colour term only a
+     symptom. Still, a refit with C as a free nuisance parameter would show
+     whether the photocentre accelerations, and hence q, change.
+
+That refit is cheap: 4 sources, already on disk. Should I run it and add the
+C - nu check on the sample?
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> yes, run the refit and the C−ν check
+
+[In between, condensed]
+  - Added an optional free colour term (--colour) to scripts/photocentre.py
+    and refitted the four photocentre pilot pairs with and without it.
+  - Fetched pseudocolour for all 7287 sample stars (cached in
+    data/sample_g13_1e-3.pc.ecsv) and analysed C - nu vs hamp, RUWE, NSS.
+  - Noted the result in plan.md.
+
+--- Claude (done Monday 6:41 AM) ---
+Both checks give clear results. The mass ratios hold up with the colour term
+included, and C - nu turns out to be a strong second blend indicator alongside
+`hamp`.
+
+## 1. Photocentre refit with a free colour term
+
+I added a `--colour` option to `scripts/photocentre.py`: (C - ν_eff) *
+`colour_factor_al` as a free parameter, AF observations only, as before.
+
+| source | dC fitted, 7p+C [µm⁻¹] | χ²/dof 7p → 7p+C | q without → with C |
+|---|---|---|---|
+| 1246037121434919552 | -0.080 ± 0.017 | 94.1 → 90.8 | 1.05 → 1.04 |
+| 412879539795591552 | -0.026 ± 0.009 | 59.6 → 59.2 | 0.92 → 0.91 |
+| 4437544958802101376 | -0.034 ± 0.021 | 75.5 → 75.3 | 0.64 → 0.64 |
+| 1670777776049708416 | -0.166 ± 0.024 | 200.5 → 188.1 | 2.65 → 2.53 |
+
+- **The mass ratios are robust.** The acceleration direction changes by < 1
+  degree and q by ≤ 0.01. The exception is the suspected triple, which moves
+  from 2.65 to 2.53 and is still far from a main-sequence q of ~0.64.
+- **χ² barely improves.** The colour term absorbs only a few % of the
+  residuals, so the large χ²/dof is not a colour effect.
+- **Our fit reproduces AGIS's pseudocolour.** Without acceleration we get dC =
+  -0.13, -0.03, -0.05, -0.20; the catalogue C - nu is +0.11, +0.03, -0.00,
+  +0.19. Same size, opposite sign, so presumably a sign convention of
+  `colour_factor_al` relative to AGIS's residuals. It confirms our
+  epoch-astrometry handling.
+
+## 2. C - nu across the full sample
+
+This uses all 7287 stars, with pseudocolour from `all_source_astrometry`
+(cached in `data/sample_g13_1e-3.pc.ecsv`).
+
+First, the baseline: for RUWE < 1.2 the median C - nu is within ±0.001 µm⁻¹
+across BP-RP 0-2.5 (-0.004 for the reddest bin). No colour-dependent
+systematic to worry about.
+
+For RUWE > 1.4 and mp ≤ 2 (N = 1085), binned by `hamp`:
+
+| hamp | N | median C - nu | z > +3 | z < -3 | NSS fraction |
+|---|---|---|---|---|---|
+| < 0.1 | 312 | +0.0006 | 9 % | 4 % | 96 % |
+| 0.1-0.2 | 195 | +0.0003 | 6 % | 6 % | 89 % |
+| 0.2-0.3 | 121 | +0.0003 | 12 % | 7 % | 88 % |
+| 0.3-0.6 | 179 | +0.0020 | 17 % | 8 % | 77 % |
+| 0.6-1.0 | 111 | +0.0054 | 35 % | 3 % | 46 % |
+| > 1.0 | 167 | +0.029 | **77 %** | **1 %** | **16 %** |
+| (all RUWE < 1.4) | 5853 | 0.0000 | 6 % | 7 % | 15 % |
+
+(z = (C - nu)/σ_C.)
+
+**Takeaways:**
+- **The picture from the pilot holds on a random sample.** High-RUWE stars
+  split into two populations:
+  - low `hamp`: symmetric C - nu, almost all with an NSS solution
+    (photocentre orbits);
+  - high `hamp`: a one-sided positive C - nu shift (an apparently bluer
+    colour) and mostly no NSS solution.
+  - Two catalogue quantities from different pipeline stages (IPD fit vs AGIS)
+    agree, and the NSS fraction confirms it independently.
+- **High-`hamp` high-RUWE stars mostly have no NSS solution** (16 %). This
+  fits the idea that their excess comes from the image, not from orbital
+  motion, and it's a third independent line of evidence.
+- **As an extra screening criterion C - nu adds little.** Only 15 stars (1.4 %
+  of the RUWE selection) have `hamp` ≤ 0.3 but C - nu > 0.02 at z > 3. The
+  faintest-companion detection (f = 0.08, `hamp` 0.34) has C - nu ~ 0, so it
+  wouldn't be rescued. For ranking candidates, `hamp` is the main quantity and
+  C - nu confirms it.
+- **I can't explain the sign.** Blends have broader images, which I would
+  naively expect to look redder. It probably comes from how the blend's
+  centroid bias projects onto the per-CCD/field-of-view chromaticity pattern.
+  I haven't worked that out.
+
+**Changes:** `scripts/photocentre.py` has the `--colour` option, and plan.md
+item 2 has a short note on both results. The paper is not touched yet. The
+`hamp`/C - nu/NSS-fraction table would fit next to the `hamp` paragraph in the
+false-positives section (6.1), and one sentence on the colour-term refit into
+the photocentre section. Nothing is committed.
+
+Should I add the `hamp`/C - nu table and the colour-refit sentence to the
+paper before you show it?
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> yes, add it pls. and try to simplify the description of the subbroups, strip
+> some unneccessay numbers for added readability
+
+[In between, condensed]
+  - Merged the hamp bins into three, rewrote the hamp paragraph in Sect. 6.1
+    as two short paragraphs, added Table tab:hamp and one sentence on the
+    colour-term refit; narrowed the claim that the pseudocolour is solved
+    "for all sources". Paper builds cleanly.
+
+--- Claude (done Monday 7:17 AM) ---
+Both additions are in the paper, and it builds cleanly with no undefined
+references.
+
+**False-positives section (6.1).** I rewrote the `hamp` paragraph as two short
+paragraphs:
+- The first introduces the two catalogue indicators. The first is `hamp`
+  (A_h), with one number per group: NSS nulls ≤ 0.38, detections ≥ 0.34,
+  medians 0.11 against 1.4. The second is the pseudocolour C - ν_eff:
+  positive for 12 of the 14 detections, symmetric for the NSS nulls.
+- The second carries the conclusion from the random sample. High RUWE with low
+  A_h means an NSS solution and an unbiased colour, so orbital motion. High
+  A_h means no NSS solution and a positive colour shift, so the image. It ends
+  with the limits: no injection test is possible, it's checked only at G <
+  10.5, and the f = 0.08 companion would be missed by a catalogue cut.
+- I dropped the separate RUWE ~ 1 null ranges and the full six-bin breakdown.
+
+**New Table `tab:hamp`.** The `hamp` bins are merged into three, with four
+columns (N, NSS fraction, C - nu beyond +3 σ, beyond -3 σ):
+
+| A_h | N | NSS | > +3σ | < -3σ |
+|---|---|---|---|---|
+| < 0.3 | 628 | 92 % | 9 % | 6 % |
+| 0.3-1 | 290 | 65 % | 24 % | 6 % |
+| > 1 | 167 | 16 % | 77 % | 1 % |
+| RUWE < 1.4 | 5853 | 15 % | 6 % | 7 % |
+
+**Photocentre section.** One sentence after the caveats: with the pseudocolour
+as a free parameter, q changes by at most 0.01, except 1670777776049708416
+(2.65 → 2.5).
+
+I also narrowed one claim: we only verified that the pseudocolour is solved in
+every single-star solution of our G < 13 sample, not "for all sources".
+
+Nothing is committed yet.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> commit pls. what's next?
+
+[In between, condensed]
+  - Committed 9b195fe (paper, plan.md, CLAUDE.md, the two count scripts,
+    photocentre.py).
+
+--- Claude (done Monday 7:23 AM) ---
+Committed as `9b195fe`. It includes the paper, plan.md, CLAUDE.md, the two new
+count scripts and the `photocentre.py` change; the working tree is clean.
+
+**What's next.** Today's result moves the bottleneck from DZA traffic to CPU
+time, so I'd do these next:
+
+1. **Prototype the window screen and profile the joint fit.** This decides
+whether the full run is feasible. It needs no new data, because all the test
+sets are already on disk: the injection grid, 14 calibration pairs, 24 NSS
+nulls, 6 RUWE ~ 1 nulls and the pilot. Three questions:
+   - Does a single-star LSF fit plus excess χ² against (1, cos 2θ, sin
+     2θ) separate detections from nulls?
+   - How complete is it on the injection grid, especially at 40-60 mas and f =
+     0.1?
+   - Where do the 45 s per joint fit actually go, and how much do seeds from
+     the screen save?
+
+2. **arXiv novelty check.** It's been several days of DR4 community papers
+since the last one. It's quick and should happen before you show the paper.
+
+3. **Follow-up on the two heavy-companion systems (plan item 5).**
+4437544958802101376 and 1670777776049708416. Needs only TAP and literature:
+epoch-RV scatter, `rvs_two_body_orbit`, GSP-Spec, SIMBAD. If one turns out to
+be a known SB or triple, that's a strong point for the method.
+
+The other item, validation at G 11-13 (79 % of the selected sample), needs new
+templates and targets, which means a fetch. That waits for DZA's reply, or
+uses DataLink if ESA has recovered.
+
+I'd start with 1 and run 2 alongside it. Should I go ahead?
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> yes, start with the screen, do the arxiv check alongside. before we commit
+> to the pre-screen, lets see if we cant make the real fit faster - are we
+> donign unnexeccary things? I could borrow a colleagues server (Xeon 6787P
+> 170 cores, 1TB ram) for some nights.
+
+[In between, condensed]
+  - Started the arXiv novelty check as a background agent.
+  - Read scripts/joint_fit.py and profiled one pilot source: the 45 s are
+    Powell (derivative-free, ~800 χ² evaluations per start, six starts)
+    plus re-locating every window's x0 from a 31-point grid on every call.
+  - Implemented in joint_fit.py: Levenberg-Marquardt with an analytic
+    variable-projection Jacobian (x0 and F per window profiled out),
+    warm-started x0 (grid search only for windows whose projected separation
+    moved > 10 mas), unbounded f = exp(s) (f > 1 = swapped components), a
+    separate bounded fit for the mirror solution, faster lut, --noplot,
+    --powell for the old optimiser. Plot code wrapped in a function.
+  - Refit the 14 ORB6 calibration pairs (linear + quadratic), the 26 pilot
+    sources and the 24 NSS nulls with LM, and Powell reference runs of the
+    calibration sets under the same noise model, then compared.
+  - A first LM version failed on a quadratic fit (HU 445); fixed with the
+    analytic Jacobian and the bounded mirror fit.
+  - Two "wait until finished" shell loops matched their own command line in
+    pgrep and never exited; killed them and ran the comparison directly.
+
+--- Claude (done Monday 7:51 AM) ---
+The LM refits are done; the Powell reference runs for the calibration set take
+about another 15 minutes. I'll post the full comparison when they finish.
+
+**The arXiv check found no competitor.** In 542 astro-ph.SR/GA/IM/EP papers
+from 1-7 Dec, plus arXiv and ADS full-text searches, nobody fits the AF
+windows for ρ, PA and f below 120 mas. Nobody uses `hamp` or C - nu to tell
+image blends from photocentre orbits either. Three hits matter for the paper:
+- **2612.03779, Harrison (DPAC): "Source environment analysis" (SEAPipe).** It
+  stacks the windows into images and fits two-source templates. That's the
+  closest relative, but it targets fainter and wider companions, with no
+  recoveries close to the primary and no relative motion. We must cite it.
+  It's a different paper from the Harrison 2612.03891 we already cite.
+- **2612.04724 and 2612.06390, Wen: LB-1 and 14 black-hole host candidates.**
+  They fit photocentre models and explicitly say an independent G-band flux
+  ratio is missing. Our f supplies exactly that, which is worth a sentence in
+  the Discussion.
+- **2612.03650, Gaia Collaboration: mass-luminosity relation.** Dynamical
+  masses, but only for pairs DPAC already resolves.
+
+Not covered: Google Scholar, and anything announced after today's listing.
+
+  [...]
+
+--- Claude (done Monday 8:02 AM) ---
+Fixing the fit worked better than a screen would have. **The fit is about 20x
+faster (median 2 s per source, max 6 s, process start included), and on the
+calibration pairs and strong detections it gives the same results.** It also
+exposes a weakness in the old optimizer that affects the detection threshold.
+
+## What was unnecessary
+
+1. **Powell, a derivative-free optimizer, on a smooth least-squares problem.**
+   That took 800 χ² evaluations per start. Replaced by Levenberg-Marquardt
+   with an analytic Jacobian: each window's position x0 and flux F are
+   profiled out, and the Jacobian is projected orthogonal to them (variable
+   projection). Now 7-30 evaluations per start.
+2. **Re-locating every window's x0 from scratch (31-point grid) in every χ²
+   call.** Now warm-started from the previous step; only windows whose
+   projected separation moved > 10 mas get a new grid search.
+3. **The bounded f.** Now unbounded (f = e^s). f > 1 is the same model with
+   the components swapped, so no bound is needed. The mirror solution gets its
+   own short bounded fit.
+4. Smaller items: a faster table lookup, and an optional `--noplot`.
+
+## Validation: 78 sources, LM against Powell on the same code and noise model
+
+| set | result |
+|---|---|
+| 14 calibration pairs, linear model | 12 identical; 2 with LM 0.3-0.5 χ²/window worse, Δρ ≤ 0.5 mas |
+| 14 calibration pairs, quadratic model | 10 identical; HU 445 better with LM (Δρ 1.0 mas); 3 slightly worse (<= 0.4 χ²/window, Δρ ≤ 0.1 mas) |
+| pilot: all strong detections and WDS pairs | identical (Δρ ≤ 0.1 mas except 2681577846463626752, 1.1 mas, and a better χ²) |
+| 23 of the 24 NSS nulls | unchanged |
+
+Those residual differences are negligible next to Dχ²/window of 130-1100 and
+the 2-4 % calibration scatter.
+
+**The real change: in 4 weak or null sources LM finds a deeper minimum that
+Powell missed.** All are very faint, fairly wide companions:
+
+| source | class | old (Powell) | new (LM) |
+|---|---|---|---|
+| 929455872320756736 | tentative pilot (hamp 0.88) | 26 mas, Dχ²/w 5.2 | **123 mas, f ~ 0.08, Dχ²/w 12.8** |
+| 3017487101244492672 | pilot non-detection (hamp 1.11) | 9 mas, 0.27 | 157 mas, f ~ 0.02, 2.4 |
+| 1086764856332298880 | pilot non-detection (hamp 0.98) | 18 mas, 1.4 | 86 mas, f ~ 0.04, 2.6 |
+| 669956216039990656 | NSS null (hamp 0.34, highest of the nulls) | 17 mas, 1.8 | **53 mas, f ~ 0.05, 3.3, above our threshold of 3** |
+
+**What this means:**
+- **The paper is wrong in one place.** It says the 26 → 122 mas move of a
+  tentative pilot detection was overfitting by the per-CCD time correction.
+  With the standard LSF and a better optimizer the same 123 mas solution comes
+  out, so it is a genuine deeper minimum that Powell (bounded f, starts at f =
+  0.8) never reached.
+- **The detection threshold must be re-derived with the new fitter.** One NSS
+  null now exceeds 3. All four new minima have f ≤ 0.08, below the range the
+  injection grid covers (f ≥ 0.1).
+- **These could be real faint companions or fits to faint structure** (LSF
+  wings, background). I can't tell yet. Three of the four have high `hamp`,
+  which argues for real companions, and an NSS star with an outer faint
+  companion would be a triple.
+- **Practical rule until then:** treat f < 0.1 solutions as unvalidated.
+  Rerunning the injection grid with the new fitter now takes minutes and
+  settles this.
+
+## What this means for the server
+
+At about 2 s per source the CPU problem disappears:
+
+| sample | laptop, 6 cores | server, 170 cores |
+|---|---|---|
+| 4.6×10⁵ (RUWE > 1.4 + hamp > 0.3) | about 2 days | about 1.5 h |
+| 7.3×10⁶ (all G < 13) | about a month | about 1 day |
+
+So the pre-screen is no longer needed. **The limit is now the DZA fetch** (1.6
+TB, about two weeks on one connection), and the all-G < 13 run is excluded by
+its 25 TB, not by CPU. The server is useful for the extras that are now
+affordable: bootstrap errors for every detection, Keplerian fits, and a large
+injection grid down to G = 13. You don't need it for the core run.
+
+**Still to do (not done):**
+- `joint_fit.py` changes are uncommitted; `--powell` keeps the old optimizer.
+- The paper still says 30-60 s per fit, and Table `tab:fullrun` has a CPU
+  column at 45 s.
+- The 26 → 122 mas "overfitting" sentence needs correcting.
+
+My suggestion: rerun the injection grid and both null sets with the new
+fitter, extend the grid to f = 0.03-0.1, re-derive the threshold, then update
+the paper (speed, threshold, the 123 mas pilot pair, SEAPipe citation, the
+BH-host sentence) in one go. Should I go ahead, and commit the fitter first?
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> yes, make it so
+
+[In between, condensed]
+  - Committed the fitter (99908d6).
+  - Made scripts/inject_grid.py configurable and launched an extended
+    injection grid with the LM fitter (ρ 25-180 mas x f 0.03-0.9, 444 fits),
+    then queued automatically: LM refits of the NSS nulls and pilot, and a
+    per-CCD time-LSF re-test.
+  - Added SEAPipe (Harrison+), Wen+ (LB-1) and Golub & Pereyra 2003 (variable
+    projection) to paper/gaia_pairs.bib via ADS export, and to Zotero. The
+    second Wen paper (2612.06390) is not yet in ADS, so only LB-1 is cited.
+  - Paper edits that do not depend on the grid: SEAPipe in the introduction,
+    LM step in the method, seeds/mirror, implementation timing, a Wen sentence
+    in the Discussion.
+  - Copied the LM calibration fits to data/epoch_image/lm_calib_{lin,quad}.
+
+--- Claude (done Monday 8:11 AM) ---
+The paper builds with the new references. The rest (threshold, injection
+table, the four faint-companion minima, the per-CCD paragraph, the Outlook
+timing) waits for the fit chain, which is still running.
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> is it running really?
+
+[In between, condensed]
+  - Checked job state: grid at 197 of 444 fits after 5 min.
+
+--- Claude (done Monday 8:14 AM) ---
+Yes, it's running and on pace. The grid started at 08:09, has written 197 of
+444 fits in 5 minutes (2-3 s per fit, 4 in parallel, load about 3.3), and
+should finish around 08:21. The null/pilot refits (about 3 min) and the
+per-CCD re-test (about 5 min) follow automatically, so everything should be
+done around 08:30.
+
+The progress line in the grid log is misleading: it only prints when the count
+happens to hit a multiple of 24 while it checks, so it stopped at "72/444".
+The output files are the reliable count.
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> ok, meanwhile pls tell me once more what the exepcted outcome is now, beyond
+> the compantion detections, what else do we learn?
+
+--- Claude (done Monday 8:18 AM) ---
+Beyond the pair list, there are about ten results. The yield numbers are still
+model-based and should firm up after today's threshold work.
+
+## Expected deliverable
+
+A catalogue of pairs at 40-200 mas (G < 13) with ρ, PA, f, relative motion
+and, for some, acceleration.
+- The population model gives about 1.1×10⁵ pairs within reach. About 7×10⁴
+  of them lie below the 120 mas where DR4's resolved pairs begin.
+- How many survive the RUWE/`hamp` pre-selection is the open number.
+  Realistically 10⁴-10⁵, depending on the random control.
+
+## What we learn beyond the detections
+
+**About binaries:**
+1. **The separation distribution at 5-100 au, with a computable selection
+   function.** This is the gap between the NSS photocentre orbits (below) and
+   the resolved pairs (above), and it contains the peak of the solar-type
+   distribution. All three DR4 products could be joined into one distribution,
+   instead of today's patchwork of techniques with different selection
+   functions.
+2. **Mass ratios two ways.** f gives a main-sequence q, and for accelerating
+   systems the photocentre gives a dynamical q. This covers the upper half of
+   the q distribution, so the twin fraction as a function of separation at
+   10-100 au, where the Moe & Di Stefano and El-Badry pictures should join.
+3. **Hierarchical triples.** Wherever dynamical q > 1 for a faint companion,
+   the companion is likely itself a binary. That's 2 of 4 in the pilot, which
+   is either an interesting rate or a bias we need to understand. The
+   candidate triple among the NSS nulls (an outer faint companion at about 53
+   mas around an inner orbit) is the same kind of system, if it holds up.
+4. **The metallicity transition of the close-binary fraction (10-250 au),**
+   located directly in separation with GSP-Spec/Phot metallicities. That's a
+   test of disc versus core fragmentation, once blending bias in the
+   metallicities is checked.
+5. **Dynamical masses** for the short-period part (P of years to decades) from
+   Keplerian fits to images plus photocentre. This complements the 100 DPAC
+   pairs.
+
+**About DR4 itself (useful to everyone who uses the catalogue):**
+
+6. **RUWE has two causes, and DR4 already tells them apart.** Low `hamp` with
+   an unbiased pseudocolour means orbital motion, mostly NSS. High `hamp` with
+   a positive C - nu means an image blend, mostly no NSS. Many people use RUWE
+   > 1.4 as a binarity proxy, and this is an immediate result for them. It's
+   already measured on the random sample, independent of any fitting.
+7. **Biased published parameters for blends.** Parallax is off by up to 20 %
+   in one pilot star, and the pseudocolour is shifted. Photometry and
+   astrophysical parameters (GSP-Phot) come from a blended source, and the RVs
+   are composites. We can say for which sources, and roughly by how much.
+8. **Checks of the NSS products.** Why strongly accelerating pairs (χ²/dof
+   100-4000) have no NSS solution, and which NSS sources have an additional
+   resolved companion.
+
+**For others' work:**
+
+9. **Epoch-resolved relative astrometry for known WDS/ORB6 pairs:** 70-150
+   epochs per pair in 2014-2020. That improves orbits (HU 1320 already
+   disagrees with its catalogue orbit) and gives speckle observers targets and
+   predictions.
+10. **The light fraction for photocentre models.** It's needed to turn
+    photocentre orbits into companion masses (the Wen et al. point), for any
+    companion we can resolve.
+11. **Contamination of planet and brown-dwarf candidates.** Near-equal
+    binaries mimic astrometric planet signals. For hosts within about 50 pc we
+    can test them directly.
+12. **The tools.** An empirical AF LSF library with gate, time and colour
+    terms, plus the fitter. That's the only way to do this until DR5 releases
+    the LSFs. The extension to AL-only windows (G 13-16) roughly multiplies
+    the sample.
+
+## What could still shrink this
+
+- **G 11-13 is unvalidated,** and it's 79 % of the selected sample.
+- **The f < 0.1 regime and the detection threshold** are being re-derived
+  right now.
+- **The RUWE/`hamp` selection may miss near-twins;** the random control
+  measures that.
+- **DZA access** for 1.6 TB is not yet confirmed.
+
+If the faint-limit or G 11-13 checks go badly, the core results (1, 2, 6, 9)
+survive at smaller numbers. Items 3-5 need the larger sample to be convincing.
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> put this list into the paper's outlook pls
+
+[In between, condensed]
+  - Replaced the leftover TODO at the end of the Outlook with the list (items
+    1-5 as short pointers to Sect. 6.5/6.4/5.7), updated the cost paragraph
+    (2 s per source, so no pre-screen) and the CPU column of Table tab:fullrun,
+    reworded a leftover screen sentence in Sect. 6.1. Paper builds cleanly.
+
+--- Claude (done Monday 8:21 AM) ---
+The list is in the paper's Outlook (end of the Discussion), and the PDF builds
+cleanly.
+
+- **Expected results.** One sentence on the size of the pair catalogue
+  (10⁴-10⁵), then three itemized groups:
+  - binary statistics, five items pointing back to Sect. 6.5, 6.4 and 5.7;
+  - the DR4 catalogue: RUWE's two causes, biased parameters, NSS tests;
+  - other applications: WDS/ORB6 orbit improvement, the light fraction,
+    planet-candidate tests, the LSF library and AL-only windows.
+- **A closing sentence on robustness:** the binary statistics depend on the
+  open caveats, the catalogue diagnostics and the astrometry of known pairs
+  don't.
+- **Cost paragraph** (replaces "Cost and the screening stage"): at 2 s per
+  source CPU is no longer the limit (11 core-days for the 4.6×10⁵ selection),
+  the 1-2 TB of data is. The pre-screen is dropped as unnecessary. Bootstraps
+  for every detection and a larger injection grid are now affordable.
+- **Table `tab:fullrun`:** the CPU column is recomputed for 2 s per source.
+- **Sect. 6.1:** the leftover "cannot replace a screen" sentence now says the
+  catalogue indicators' completeness as a selection cut is unknown.
+
+The fit chain is still running (the per-CCD re-test isn't finished yet). Once
+it's done I'll update the threshold, the injection table, the four
+faint-companion minima and the per-CCD paragraph.
+
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> pls look at the pdf, table 4 and 6 are too wide for single column, also some
+> formula and other layout issues
+
+[In between, condensed]
+  - Rendered the PDF pages and inspected them as images. Tables 4 (pilot
+    pairs, 50 pt too wide) and 6 (period profiles, 97 pt) and the Thiele-Innes
+    equation (20 pt) were overfull.
+  - Shortened headers, tightened column spacing, made Table 6 \small, split
+    the equation over two aligned lines, replaced hyphens by minus signs in
+    Table 3 and removed six signed zeros. No overfull boxes left.
+
+--- Claude (done Monday 8:29 AM) ---
+The layout problems are fixed. The PDF builds with no overfull boxes and no
+undefined references, and I checked the affected pages in the rendered PDF.
+
+- **Table 4 (pilot pairs):** fits the column now. The header is shortened to
+  `source_id`, Dχ²/N_win is split over two rows, and the column spacing is
+  tighter.
+- **Table 6 (period profiles):** no longer collides with Table 7. It now lists
+  -k with plain ranges (0.063-0.079 instead of "-0.063 ... -0.079") and "-"
+  for the unconstrained mass. A footnote says k is negative for all four and
+  explains the missing mass. Column spacing is tighter, and the table is
+  `\small`.
+- **Equation (5) (Thiele-Innes):** split over two aligned lines, so it fits and
+  keeps its number.
+- **Table 3 (calibration):** hyphens replaced by proper minus signs (-0.11,
+  -0.87), and six signed zeros (-0.0, +0.00) shown as plain zeros.
+
+The rest of the pages looked fine in the overview. The fit chain has finished;
+next I'll evaluate it and update the threshold, the injection table and the
+per-CCD paragraph.
+
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+> yes, evaluate the fit results
+
+[In between, condensed]
+  - Evaluated the extended injection grid, nulls, pilot and per-CCD runs. Five
+    injected faint wide companions (f ≈ 0.05, ρ 60-180 mas) ended in the
+    wrong minimum, also when compared with a fit started at the truth.
+  - Added a second seed scan at f = 0.15 and a coarse (ρ, PA) grid at f = 0.1
+    to joint_fit.py; the five failures were then recovered.
+  - Reran grid, nulls, pilot and calibration (inject_grid_lm2) and evaluated
+    with a two-tier detection rule (Δχ²/window > 3, or > 5 if fitted f < 0.1).
+  - Updated paper_figs.py and regenerated the injection-grid and
+    detection-class figures; rewrote the per-CCD paragraph, model-choice
+    numbers, injection section and a full-width Table 2 (six f columns), the
+    pilot paragraph and Table 4 (fifth pair), null text, Rayleigh test values
+    (p = 0.59 / 0.31), Table 3 and the calibration text, and the timing
+    (median 5 s per fit with the extra seeds).
+  - Updated CLAUDE.md and plan.md.
+
+--- Claude (done Monday 9:19 AM) ---
+The evaluation is done and the paper is updated; it builds cleanly. **Overall
+the method is unchanged, with one new detection, a sharper threshold, and a
+reversed conclusion about the per-CCD LSF corrections.**
+
+## Results with the final fitter
+
+**Seeding had to be improved first.** The f = 0.8 seed scan missed faint, wide
+companions, especially on the reddest host, where the LSF colour mismatch
+dominates the per-transit χ². Two additions fix that: a second scan at f =
+0.15, and a coarse (ρ, PA) grid at f = 0.1. Each fit now takes a median 5 s
+(2–10 s); Powell needed about 45 s.
+
+**Injection grid** (216 injections, now f = 0.03–0.9 and ρ = 25–180 mas):
+
+| | completeness |
+|---|---|
+| f ≥ 0.1 (ΔG ≤ 2.5) | complete from 60 mas (one miss at 60 mas / f = 0.1) |
+| f ≥ 0.3 | complete from 40 mas |
+| f = 0.05 (ΔG = 3.3) | 3/6 at 90 mas, 5/6 at 130, 6/6 at 180 |
+| f = 0.03 | only 2/6 at 180 mas |
+| accuracy for ρ ≥ 60, f ≥ 0.1 | median Δρ 0.5 mas, ΔPA 0.5°, f within 0.06 |
+
+**Nulls and threshold.** All 36 nulls with fitted f ≥ 0.1 stay at
+Δχ²/window ≤ 2.4 and ρ ≤ 23 mas. One NSS null, 669956216039990656, reaches 3.3
+with an f = 0.05 companion at 53 mas. It might be a real triple, but we can't
+tell. New rule: detection at Δχ²/window > 3, or > 5 if the fitted f < 0.1.
+That costs nothing at f ≥ 0.1. The model-choice threshold of 0.5 still holds
+(largest null gain 0.49).
+
+**Calibration (14 ORB6 pairs):** unchanged. Without HU 1320, Δρ/ρ = −0.9 % ±
+2.9 % and PA rms 1.6°. BU 367AB now picks the linear model, and HU 445AB is
+off by 6.8 mas instead of 5.2. Table 3 is regenerated from the new fits.
+
+**Pilot:** now five strong new pairs instead of four. The old "tentative 26
+mas" source 929455872320756736 sits at 123 mas with f = 0.07 and Δχ²/window =
+12.8; Powell had simply missed that minimum. It hasn't had a photocentre test
+yet. One tentative detection at 26 mas remains. The four photocentre-tested
+pairs are unchanged.
+
+**Per-CCD time corrections: I was wrong earlier.** With the new fitter they
+neither help nor hurt:
+
+| | standard LSF | per-CCD LSF |
+|---|---|---|
+| null maximum (Δχ²/window) | 3.3 | 3.4 |
+| largest acceleration gain | 0.49 | 0.50 |
+| calibration Δρ/ρ (without HU 1320) | −0.9 % ± 2.9 % | −1.0 % ± 2.9 % |
+
+The "overfitting" we had blamed on them was Powell landing in different local
+minima. The paragraph now says so; they stay off because they don't help.
+
+## Changes to the paper
+
+- **Introduction:** cites the DPAC SEAPipe paper.
+- **Method:** LM is step 4 of the method history (with the
+  variable-projection citation); the seeds section now describes all three
+  seeding stages.
+- **Injection grid:** new text, new full-width Table 2, regenerated Fig. 4.
+- **Nulls and threshold:** the two-tier rule; regenerated detection-class
+  figure with both threshold lines.
+- **Pilot:** Table 4 now has five pairs, the new one flagged as not
+  photocentre-tested. The paragraph is rewritten, and the Rayleigh values are
+  recomputed (p = 0.59 / 0.31).
+- **Per-CCD paragraph:** corrected as above.
+- **Discussion:** Wen et al. cited for the light-fraction point.
+- **Outlook:** costs at 5 s per source (27 core-days for the selected sample)
+  and Table 8's CPU column recomputed.
+
+Two new references (SEAPipe, Wen et al.) are in the bib from the ADS export
+and in Zotero. Golub & Pereyra is too, but without a PDF: use Find Full Text
+in Zotero. CLAUDE.md and plan.md are updated.
+
+**Still Powell-era:** the bootstrap errors and the calibration-error figure
+(`calib_boot`). With LM, rerunning the bootstraps takes minutes.
+
+Nothing from this round is committed yet. Should I commit, and rerun the
+bootstraps with the new fitter?
+
+
+##############################################################################
+### PROMPT 18
+##############################################################################
+
+> yes, rerun the bootstraps, update paper then commit
+
+[In between, condensed]
+  - Reran the calibration bootstraps with the LM fitter (30 resamples). Very
+    fast, and one pair had bootstrap errors of exactly zero: warm-starting x0
+    from LM's rejected trial steps trapped it on a wrong branch. Fixed: warm
+    start only from the best point so far.
+  - Second issue: the reported χ² was sometimes too high at high S/N because
+    the cold re-profiling left a window in a worse x0 minimum; now the
+    per-window minimum of warm and cold profiling is reported.
+  - Reran all validation sets (inject_grid_lm3 etc.): positions change by
+    ≤ 1 mas; nulls, threshold, injection detections (146 identical) and pilot
+    unchanged.
+  - Wrote scripts/boot_summary.py (the earlier ad hoc script was not in the
+    repo). Tested the old 1.0 mas per-axis systematic floor: median |z| is
+    1.03 against 0.67 expected, median D² 2.95 against 1.39. No criterion
+    reproduces 1.0 mas, also not with the old Powell bootstraps; both want
+    1.6-1.9 mas.
+  - Regenerated Table 3 and all figures from the final runs, corrected the
+    floor in Sect. 3.10, the Fig. 5 caption and Discussion 5.6, fixed a label
+    overlap, updated CLAUDE.md and plan.md, committed 48eb325.
+
+--- Claude (done Monday 9:53 AM) ---
+I reran the bootstraps, updated the paper and committed (`48eb325`); the paper
+builds cleanly. The bootstrap run uncovered two fitter bugs and an error in
+the paper's systematic floor, all fixed now.
+
+**Fitter bugs, both fixed:**
+1. **One calibration pair returned bootstrap errors of exactly zero.** The warm
+   start for each window's x0 also took LM's rejected trial steps, which could
+   trap x0 on a wrong branch so the fit never moved. It now starts only from
+   the best point so far.
+2. **The reported χ² was sometimes slightly too high at high S/N.** The
+   re-evaluation from scratch (grid plus Gauss–Newton) occasionally left a
+   window in a worse x0 minimum. The reported χ² now takes the better of the
+   two profilings per window.
+
+I reran every validation set with the fixed code. Positions change by ≤ 1 mas,
+and the nulls, the threshold, the injection detections and the pilot are
+unchanged.
+
+**The error floor was wrong.** The paper said a floor of 1.0 mas per axis
+makes the calibration deviations consistent with χ²₂. That doesn't reproduce
+with any criterion, not even with the old Powell bootstraps. With 1.0 mas the
+median per-axis |z| is 1.03 (0.67 expected). The floor that fits is **1.9 mas
+per axis**. With it, only A 730 remains beyond the 99 % point.
+
+**Final calibration numbers:**
+
+| | value |
+|---|---|
+| bootstrap / formal error | median factor 5.3 (bootstrap 0.4–4.8 mas, median 0.8) |
+| 13 pairs without HU 1320 | Δρ/ρ = −0.8 % ± 2.9 %, PA rms 1.6°, median offset 2.4 mas |
+| all 14 pairs | −2.0 % ± 5.1 % |
+
+The acceleration term is chosen for 12 of 14 pairs. BU 367AB sits right at the
+model-choice threshold (gain 0.63) and has switched back and forth between
+runs.
+
+**Changes to the paper:**
+- **Sect. 3.10 (uncertainties):** rewritten with the new bootstrap numbers and
+  the 1.9 mas floor.
+- **The floor elsewhere:** also corrected in the Fig. 5 caption and Discussion
+  5.6.
+- **Table 3:** regenerated from the final fits.
+- **Calibration text:** numbers updated in Sect. 3.12, 3.6 (per-CCD paragraph)
+  and 5.1.
+- **Figures:** all regenerated from the final runs (A 2700 label no longer
+  overlaps).
+- **New script:** `scripts/boot_summary.py` computes the bootstrap statistics
+  and the floor.
+
+CLAUDE.md and plan.md are updated.
+
+The superseded intermediate runs (`*_lm_*`, `*_lm2_*`) are still in
+`data/epoch_image`; only `*_lm3_*` is current. They aren't versioned and could
+be deleted.
+
+
+##############################################################################
+### PROMPT 19
+##############################################################################
+
+> nice, thx! yes, delete the old lm and lm2 runs
+
+[In between, condensed]
+  - Deleted the superseded lm/lm2 run directories and logs; kept the ccd_lm_*
+    runs (only per-CCD test with the new fitter).
+
+--- Claude (done Monday 9:57 AM) ---
+I deleted the superseded `lm` and `lm2` runs and their logs. That covers the
+calibration, injection-grid, null-set and pilot runs; what's left in
+`data/epoch_image` is the final `lm3` set.
+
+I kept the `ccd_lm_*` runs, because they are the only test of the per-CCD time
+corrections with the new optimizer. The per-CCD paragraph in Sect. 3.6 quotes
+them: calibration −1.0 % ± 2.9 %, null maximum 3.4, largest acceleration gain
+0.50.
+
+They were made before the last two fitter fixes. Since those fixes didn't
+change the null statistics, I left them as they are. If you'd rather have
+everything from one fitter version, rerunning them takes about 5 minutes.
+
+
+##############################################################################
+### PROMPT 20
+##############################################################################
+
+> ok, keep as is. what's next?
+
+--- Claude (done Monday 9:59 AM) ---
+The fitting machinery is done, so what's left is preparing the full run and
+validating at G 11–13. In order of value:
+
+1. **Validation at G 11–13.** This is the biggest open risk: 79 % of the
+selected sample is fainter than G = 11.5, where nothing has been tested. It
+needs templates and test targets at G 11–13, then the injection grid and null
+sets rerun there, plus the background term in the noise model. It needs data:
+roughly 100–150 sources × 3.5 MB ≈ 0.5 GB. That's tiny next to the full run,
+but it's a fetch. Either from DZA before their reply, or from ESA DataLink if
+it has recovered (I'd check that first).
+
+2. **Getting the full run ready, so it can start the day DZA answers.** All of
+this works without data:
+   - the target list: the 4.6×10⁵ sources with RUWE > 1.4 and `hamp` > 0.3,
+     plus the 1 % random control, sorted by HEALPix tile;
+   - throttling in `dza.py`: rate cap, back-off, resumable job list;
+   - a batch worker that keeps one process per core, since start-up is now a
+     noticeable part of 5 s;
+   - the corrected volume (about 1.9 TB with the control), in case your DZA
+     email quoted the old 0.4 TB.
+
+3. **Single-source follow-ups (a few MB each):**
+   - the photocentre test for 929455872320756736, the new 123 mas pair, so
+     Table 4 no longer needs its footnote;
+   - a look at 669956216039990656 (the NSS null with a possible faint
+     companion at 53 mas): does its NSS orbit leave room for a third body?
+
+4. **The two heavy-companion systems** (4437544958802101376,
+   1670777776049708416): epoch RVs, GSP-Spec and literature via TAP. No DZA
+   needed.
+
+My suggestion is 3 and 2 now, and 1 as soon as you're fine with a 0.5 GB
+fetch. Item 1 is the one that decides whether the full-run statistics hold up.
+
+Is a fetch of about 0.5 GB for the G 11–13 validation OK before DZA replies?
+
+
+##############################################################################
+### PROMPT 21
+##############################################################################
+
+> yes, 0.5 GB is fine, go ahead. that validation for fainter is indeed worth
+> tackling now
+
+[In between, condensed]
+  - Looked at how the existing templates were selected and fetched, and at the
+    pool of faint ORB6 pairs (84 pairs at 40-200 mas; 46 with grade <= 3).
+  - Wrote scripts/faint_sets.py (TAP selection of the faint test sets on ARI).
+    First attempts failed: units bug in SkyCoord, an ARI 502, and a three-table
+    join that ran 20 min without result; restructured into single-table
+    queries (~1.5 min per field).
+
+--- Claude (done Monday 9:59 AM) ---
+Here's the plan for the faint validation, using the same tests as at the
+bright end:
+
+| set | count | purpose |
+|---|---|---|
+| templates, G 11–13 (RUWE < 1.15, no multi-peak, no NSS), same fields as the existing library | ~60 | LSF at faint magnitudes and other gates |
+| injection hosts, left out of the library | 6–12 | completeness and accuracy |
+| NSS-orbit nulls at G 11–13 with unresolvable separation | ~24 | false alarms and threshold |
+| faint ORB6 pairs, if any | a few | real-pair check |
+
+That's about 100 sources, or 350 MB from DZA. First, how the existing
+templates were selected and fetched:
+
+
+##############################################################################
+### PROMPT 22
+##############################################################################
+
+> is ths supposed to tke this long?
+
+[In between, condensed]
+  - Stopped the selection script (running 20 min) and timed the plain cone
+    query: 94 s. Restructured the selection and reran with a log.
+  - Second field gave no templates: no star there passed the hamp < 0.1 cut,
+    because single-star hamp depends on ecliptic latitude (field at β = -5°:
+    median 0.4-0.5 at G 8-11; field at β = 24°: ~0.1). Dropped the hamp cut for
+    templates.
+  - Selected 64 faint templates (8 held out as injection hosts, G 11.0-13.0),
+    24 faint NSS-orbit nulls (a_rel 2.7-11.7 mas, RUWE 3.3-13.1) and 15 red
+    ORB6 pairs (matching one pair, HDS 940BC, to a brighter neighbour was
+    dropped; three others are too faint in DR4 for 2-D windows).
+  - Fetched all 103 sources from DZA (~350 MB). Made lsf.py accept DZA parquet
+    templates, pre-filled the colour cache, built pooled bright+faint template
+    libraries with LSF caches (22 min).
+  - Quantified hamp vs ecliptic latitude for single stars in the 0.1 % sample:
+    median 0.41 at |β| < 10°, 0.05 at |β| > 60°. Noted in plan.md.
+  - Ran the faint injection grid (576 fits), the faint nulls, the 15 ORB6
+    pairs (linear, quadratic, bootstrap) and a bright calibration control with
+    the pooled library.
+
+--- Claude (done Monday 11:35 AM) ---
+**At G 11–13 the method works, but about 1 mag worse in contrast. For P ≲ 20
+yr the Keplerian model becomes necessary.** Here's what the faint validation
+found.
+
+**Injection grid** (8 hosts at G 11–13, pooled bright + faint library):
+
+| | G 7.5–11 (before) | G 11–13 (new) |
+|---|---|---|
+| complete for f ≥ 0.3 | from 40 mas | from 60 mas (40 mas: 5/8) |
+| f = 0.1 | from 60 mas | from 90–130 mas, ρ biased low by 5–13 mas |
+| f ≤ 0.05 | from 90–180 mas | essentially not found |
+| accuracy (ρ ≥ 60 mas, f ≥ 0.3) | Δρ 0.4 mas | Δρ 0.5–2.5 mas |
+
+**Nulls:** 24 faint NSS-orbit stars and 8 uninjected hosts stay at
+Δχ²/window ≤ 0.64, against up to 3.3 at the bright end. Photon noise dominates
+there. A lower threshold would only add mislocated faint companions, so the
+uniform threshold stays, and the faint grid serves as the selection function
+at G 11–13.
+
+**15 red ORB6 pairs** (BP−RP 1.3–3.1, G 9–12.2), the hardest real test:
+- All 15 are detected (Δχ²/window 25–400).
+- **P > 30 yr (6 pairs):** Δρ/ρ = −1.2 % ± 1.3 %, median offset 2.5 mas. As
+  good as at the bright end, despite the red colours.
+- **P = 6–20 yr (9 pairs):** off by 1–14 % with the quadratic model. But the
+  published orbit fits the images better than our model in every case (for BEU
+  1, χ² 4,153 against 45,378). The data are fine; what's missing is the
+  Keplerian model.
+
+**Two consequences for the full run:**
+1. **Use G-dependent template libraries (or a G-dependent noise model).** The
+   pooled library inflates the global noise model and degrades the bright
+   calibration from −0.8 % ± 2.9 % to −1.7 % ± 3.5 %.
+2. **`hamp` must not be used as a fixed cut.** For single stars it depends on
+   ecliptic latitude: median 0.41 at |β| < 10°, 0.05 at |β| > 60°, and two
+   thirds of single stars near the ecliptic exceed 0.3. Our detections still
+   separate from the nulls at matched |β|, but the pre-selection has to be
+   relative to the local single-star distribution.
+
+**Also changed:**
+- `lsf.py` now also accepts DZA parquet files as templates.
+- New script `scripts/faint_sets.py` (selection of the faint test sets).
+- plan.md is updated.
+
+Nothing from this round is in the paper or committed yet.
+
+Should I add this to the paper (a "Validation at G = 11–13" subsection, the
+`hamp`/ecliptic caveat in Sect. 6.1 and the Outlook) and then commit?
+
+
+##############################################################################
+### PROMPT 23
+##############################################################################
+
+> yes pls. does this warrant a new plot or can fit into existing?
+
+--- Claude (done Monday 11:39 AM) ---
+Yes, I think a new figure is warranted. Fig. 4 already has six flux ratios
+across three panels, and the faint grid would overload it. The key message
+(same method, about 1 mag less contrast at G 11–13) is clearest as a direct
+comparison. My proposal:
+
+1. **New Fig. "faint validation" (full width, 2 panels):**
+   - left: detected fraction vs ρ for f = 0.1/0.3/0.6, bright hosts dashed,
+     faint hosts solid;
+   - right: Δρ/ρ vs period for the red ORB6 pairs and the bright calibration
+     pairs, marked where the published orbit fits the images better than our
+     model. That shows directly where Keplerian fits are needed.
+2. **Small single-column figure for the `hamp`/ecliptic effect** in Sect. 6.1:
+   median `hamp` of single stars vs |β| from the random sample, with the
+   detections and NSS nulls on top. That makes the caveat visible right away.
+
+First the ecliptic latitudes of the detections and nulls, saved this time:
+
+  [...]
+  - Added both figures to scripts/paper_figs.py (faint_validation.png,
+    hamp_beta.png), fixed tick labels and legend.
+  - Recomputed the yield with magnitude-dependent completeness (G ≥ 11 from the
+    faint grid): 1.0×10⁵ pairs at 40-200 mas (was 1.1×10⁵).
+  - Counted red pairs where the ORB6 track beats the chosen model: 6 of the 9
+    with P < 20 yr.
+  - Added a new Sect. 3.14 "Fainter and redder targets", the hamp/latitude
+    paragraph in Sect. 6.1 and updated the Outlook; paper builds cleanly.
+  - Updated CLAUDE.md, plan.md; committed 7259e94.
+
+--- Claude (done Monday 11:42 AM) ---
+The faint validation and the `hamp`/ecliptic-latitude result are in the paper
+and committed (`7259e94`). The paper builds cleanly.
+
+I added two new figures rather than fitting this into existing ones:
+- **Fig. 7, "Validation at the faint and red end" (full width).** Left:
+  detected fraction against ρ for f = 0.1/0.3/0.6, bright hosts dashed, G
+  11–13 hosts solid, which shows the roughly 1 mag loss in contrast directly.
+  Right: Δρ/ρ against ORB6 period for the bright and red calibration pairs,
+  filled where the published orbit fits the images better than our model. The
+  need for Keplerian fits below about 20 yr shows directly.
+- **Fig. 8, "IPD harmonic amplitude against ecliptic latitude" (one column).**
+  The single-star median and the 10–90 % band from the random sample, with the
+  image detections and NSS nulls on top.
+
+Fig. 4 already has six flux ratios; the faint grid would have overloaded it.
+
+**Text changes:**
+- **New Sect. 3.14, "Fainter and redder targets":** the faint template library
+  and noise model, the faint injection grid (including the ρ bias at f = 0.1),
+  the quiet faint nulls and why the threshold stays, the 15 red ORB6 pairs, and
+  the cost of pooling the libraries.
+- **Sect. 6.1:** a paragraph on the latitude dependence of A_h and why a
+  pre-selection on it must be relative.
+- **Outlook:**
+  - the yield is recomputed with magnitude-dependent completeness: 1.0×10⁵
+    pairs (was 1.1×10⁵), about 6×10⁴ below 120 mas (was 7×10⁴);
+  - the Caveats paragraph is rewritten from "not validated at G 11–13" to the
+    concrete to-dos (libraries per magnitude, background term, Keplerian model
+    below 20 yr, relative A_h cut);
+  - it notes that the A_h row of Table 8 will change.
+
+Code changes: `lsf.py` accepts DZA parquet templates, the yield model takes
+completeness from the faint grid at G ≥ 11, and `scripts/faint_sets.py` is
+new. CLAUDE.md and plan.md are updated too.
+
+
+##############################################################################
+### PROMPT 24
+##############################################################################
+
+> ok, I showed the paper to colleagues, who were quite impressed. no reply from
+> zda though. what's next?
+
+--- Claude (done Monday 4:27 PM) ---
+Nice to hear the colleagues liked it. Did they raise specific points? Those
+would go to the top of the list.
+
+Without DZA, the useful work splits into closing the paper's open caveats with
+data already on disk, and getting the full run ready.
+
+**1. Closing caveats (no fetch needed):**
+- **Keplerian fits for the 9 short-period red ORB6 pairs.** `kepler_fit.py`
+  exists, and the published orbit already fits these images better than our
+  model. If the Keplerian fit recovers the orbits, the right panel of Fig. 7
+  turns from "the model fails" into "the method works down to P ≈ 6 yr".
+  That's the most visible gain.
+- **Magnitude-split libraries and a background term in the noise model.** Then
+  rerun the bright and faint calibration and grids. This removes the
+  pooled-library penalty and possibly the ρ bias at f = 0.1. Everything needed
+  is on disk, and with 5 s per fit the rerun takes under an hour.
+
+**2. One small fetch (a few MB):** epoch astrometry for 929455872320756736, so
+the fifth pilot pair gets its photocentre test and Table 4 loses its footnote.
+
+**3. Full-run preparation (TAP only):**
+- the relative `hamp` cut: a single-star reference per (|β|, G), better taken
+  from a 1 % sample than our 0.1 %;
+- the final target list sorted by tile, and the updated volume (about 1.9 TB
+  including the control);
+- throttling and a resumable job list in `dza.py`;
+- a worker that keeps one process per core with magnitude-dependent libraries.
+
+**4. DZA:** after a few days without an answer, a short follow-up seems
+reasonable, ideally with the corrected volume, since the first email may have
+quoted the old 0.4 TB. I can draft it in German; sending is your call.
+
+My suggestion: start with the Keplerian fits on the red ORB6 pairs, then the
+split libraries, then the full-run preparation. Should I start with the
+Keplerian fits?
+
+
+##############################################################################
+### PROMPT 25
+##############################################################################
+
+> sure, do 1 and 2 pls
+
+[In between, condensed]
+  - Started the small DZA fetch of epoch astrometry for 929455872320756736.
+  - Ran kepler_fit.py on the 9 short-period red ORB6 pairs (3 in parallel).
+    First attempt passed truncated ORB6 names (names contain spaces); fixed
+    with a small Python driver after a zsh `rm` with a non-matching glob
+    aborted a command chain.
+  - A question about charge-transfer inefficiency (CTI) came up while this
+    ran (the message itself is not in the log); Claude checked what the
+    epoch-image columns offer.
+
+--- Claude (done Monday 4:32 PM) ---
+**CTI is partly covered, but not tested directly.** The essential physics:
+
+- **What CTI does to our profiles:** traps in the CCD retain charge during
+  transfer, so the AL profile gets a trailing tail and the centroid shifts.
+  Both sit on the same side in the CCD frame (trailing) for every transit.
+- **Why that alone can't mimic a pair:** a companion's projected separation w =
+  Δα* sin θ + Δδ cos θ changes sign and size with scan angle. A tail that is
+  always on the trailing side is the same in every transit and ends up in the
+  template LSF. **CTI can only fake a pair if its strength varies coherently
+  with scan angle.**
+- **Where CTI varies:**
+  1. **With mission time,** as radiation damage grows. For a given field, the
+     scanning law links time to scan angle, so this is the dangerous channel.
+     We model it with four global time bins. Per-CCD corrections neither
+     helped nor hurt (Sect. 3.6).
+  2. **With time since the last charge injection,** which temporarily fills
+     the traps. Not modelled. That varies from transit to transit and mostly
+     adds noise, not a coherent pair signal.
+  3. **With brightness and background,** where targets differ from templates.
+     Partly covered by the gate dependence. A difference that is constant for
+     a star ends up in its LSF; one that differs between gates can bias it.
+- **Empirical evidence so far that CTI doesn't produce false pairs:**
+  - 48 nulls (bright and faint) stay below threshold;
+  - the false pair solutions show no PA clustering (Rayleigh p = 0.59 and
+    0.31);
+  - the calibration on real pairs is accurate;
+  - the faint nulls, where CTI matters relatively more, are even quieter.
+  - Sect. 6.2 of the paper already lists CTI as a risk, but only
+    qualitatively.
+
+**A direct test would be cheap.** The epoch-image windows don't carry the
+charge-injection timing, but the epoch astrometry does
+(`source_dist_to_last_ci` per transit), and it joins via `transit_id`. For the
+118 templates that's about 0.4 GB from DZA. Then check:
+- does the asymmetric part of the template residual profiles (trailing minus
+  leading side) depend on the distance to the last charge injection, on
+  mission time per CCD row, or on G?
+- if so, add a CI term to the LSF corrections and rerun the nulls and
+  calibration.
+
+It would also give the paper a solid quantitative statement instead of an
+argument.
+
+The Keplerian fits are running meanwhile (about 30–45 min for 9 pairs), and the
+photocentre test for 929455872320756736 is waiting on its small fetch.
+
+Should I fetch the epoch astrometry for the 118 templates (about 0.4 GB) for
+the CTI test?
+
+
+##############################################################################
+### PROMPT 26
+##############################################################################
+
+> yes, fetch them and do the CTI test
+
+[In between, condensed]
+  - Fetched epoch astrometry for the 118 templates (restricted to the needed
+    columns via a new --cols option in dza.py: 2.8 MB in total instead of
+    ~0.4 GB).
+  - Wrote scripts/cti_test.py: per template window, asymmetry and width of the
+    residual profile against source_dist_to_last_ci, time, G, field.
+  - Keplerian fits finished (they ran faster than expected); photocentre test
+    and a bootstrap for 929455872320756736 run.
+  - CTI asymmetry vs distance to last charge injection: significant (13.8σ),
+    but ±0.04 % of window flux. A width harmonic in cos 2θ is phase-coherent
+    within each field (Rayleigh p ~ 1e-6 to 1e-11), and the field-wide width
+    varies from visit to visit.
+
+--- Claude (done Monday 4:52 PM) ---
+This settles it. **The width varies from visit to visit, by ±2–3×10⁻³ for the
+whole field together**, with outliers up to −8×10⁻³ (A 2700, 2014.59, early in
+the mission). The largest excursions fall in 2014–2016, and a few individual
+visits stand out (2017.5, 2018.8). That looks like PSF/focus changes, e.g.
+from contamination and decontamination, more than CTI.
+
+Our LSF time correction has only four bins and can't follow visit-to-visit
+changes. Because each visit to a field happens at a particular scan angle, the
+changes turn into a θ dependence with a common phase across the field. That is
+a fake pair of about 20–30 mas, the same for all stars in a field.
+
+**Summary of the CTI test:**
+
+1. **CTI proper is detected but harmless here.** The profile asymmetry depends
+   on the time since the last charge injection at 13.8σ, with the expected sign
+   change (traps filled vs emptied). At ±0.04 % of the window flux it is about
+   10× below the LSF residual floor. And it's an asymmetry fixed in the CCD
+   frame, not the scan-angle-dependent broadening that makes a pair.
+2. **What your colleague's question uncovered is something else:**
+   visit-to-visit changes of the profile width, coherent across each field.
+   - It is the most likely origin of our detection floor near 25 mas.
+   - It is correlated between all targets of a field, so it's a potential
+     source of false pairs at ρ ≈ 20–30 mas with a common PA. The Rayleigh test
+     across fields in the paper couldn't see that, because it pooled 24 nulls
+     from 24 fields.
+   - Above about 40 mas it's harmless: the nulls and the calibration show it.
+
+**It can probably be corrected, and that's the interesting part.** Single stars
+in the same field observed in the same visit share the change. A per-visit
+correction from co-temporal field stars (leave-one-out) could lower the floor
+below 25 mas. The injection hosts are in the template fields, so I could test
+it directly: correct, rerun the grid, and see whether the floor and the null ρ
+go down. For the full run it would mean fetching a few single stars per field
+alongside each target, which is cheap.
+
+**Other results from 1 and 2:**
+- **Keplerian:** 6 of 9 short-period red pairs recovered (P to about 5 %,
+  positions to a few mas). Two failed in the search (HDS 184, YMG 3), and JNN
+  57 deviates from its ORB6 orbit.
+- **929455872320756736:** photocentre test inconclusive (consistent in
+  direction and magnitude, but about 3σ tension with the barely measurable
+  image curvature).
+
+Nothing from this round is in the paper or committed yet: the CTI/visit-width
+results, the Keplerian results, the 929… verdict, `cti_test.py` and the
+`dza.py --cols` option.
+
+How do you want to proceed? Should I test the per-visit field correction on the
+injection hosts first, or write up and commit the current state?
+
+
+##############################################################################
+### PROMPT 27
+##############################################################################
+
+> write up and commit first, then try the per-visit correction. the whole
+> method starts getting complicated, thereby less credible, so let's weigh that
+> against the benefit
+
+[In between, condensed]
+  - Wrote the CTI test, the visit-to-visit width effect (Sect. 6.2), the
+    Keplerian results of the red pairs (Sect. 3.14) and the 929455872320756736
+    photocentre verdict (Table 4) into the paper; hedged two statements.
+  - Saved the complexity-vs-credibility principle as a memory note, updated
+    plan.md and CLAUDE.md, committed 869a674.
+  - Wrote scripts/visit_corr.py (per-visit correction: leave-one-out mean
+    residual profile of the other templates of the same field, visit and FoV)
+    and a --visitcorr switch in joint_fit.py; built the tables (55 visits in
+    the two fields); reran bright and faint grid subsets and nulls with and
+    without it.
+
+--- Claude (done Monday 5:40 PM) ---
+**Result: the per-visit correction helps a little, but not enough to justify a
+new model layer.**
+
+| | uncorrected | with correction |
+|---|---|---|
+| **Bright hosts (G 7.5–11):** | | |
+| uninjected hosts, Δχ²/window max (median) | 0.86 (0.20) | 0.39 (0.12) |
+| uninjected hosts, largest fitted ρ | 89 mas | 17 mas |
+| 25 mas: detected / median \|Δρ\| | 9/18, 2.4 mas | 10/18, 0.6 mas |
+| 40 mas | 18/18, 0.5 mas | 18/18, 0.6 mas |
+| 60 mas | 18/18, 0.5 mas | 18/18, 0.3 mas |
+| **Faint hosts (G 11–13):** | | |
+| uninjected hosts, Δχ²/window max | 0.41 | 0.38 |
+| 25 / 40 / 60 mas detected | 2/24, 21/24, 24/24 | unchanged |
+| median \|Δρ\| at 40 / 60 mas | 1.1 / 1.3 mas | 0.7 / 0.7 mas |
+
+**What it buys:**
+- The bright nulls become cleaner: Δχ² halves, and the spurious wide minima
+  disappear.
+- Accuracy near the floor improves by a few tenths of a mas to about 2 mas.
+
+**What it doesn't buy:** the floor itself doesn't move. 25 mas stays at about
+half detected for bright hosts, and almost nothing for faint ones.
+
+**What it costs:** co-temporal single stars for every field in the full run (an
+extra fetch per field), another empirical model layer that reviewers must
+trust, and a dependence on enough field stars per visit.
+
+My recommendation: **leave it out of the standard fit and use it only as a
+check.** For candidates near the floor (ρ ≲ 40 mas), a refit with the
+correction would test whether the detection holds when the field-wide width
+changes are removed. That fits the caveat already in the paper ("detections
+close to the floor need a field-level check") and keeps the main method
+unchanged.
+
+In the paper that would be a short paragraph in Sect. 6.2 (test, numbers,
+decision). The code stays as an experimental `--visitcorr` option.
+
+Should I add the paragraph and commit `visit_corr.py` with the `--visitcorr`
+option as an experimental feature?
+
+
+##############################################################################
+### PROMPT 28
+##############################################################################
+
+> yes, add the paragraph and commit
+
+[In between, condensed]
+  - Added the paragraph to Sect. 6.2 and the check to the Outlook caveat;
+    updated plan.md; committed 29fff03.
+
+--- Claude (done Monday 8:10 PM) ---
+The paragraph is in the paper and everything is committed (`29fff03`). The
+paper builds cleanly.
+
+**Sect. 6.2** now has a paragraph after the visit-to-visit finding:
+- how the correction works: the mean residual profile of the other templates
+  in the same field, visit and FoV, added to each window;
+- what it bought: cleaner bright nulls (Δχ²/window ≤ 0.39 instead of 0.86, ρ ≤
+  17 instead of 89 mas), and better accuracy near the floor (25 mas: 2.4 → 0.6
+  mas; faint, 40–60 mas: about 1.2 → 0.7 mas);
+- what it didn't buy: the floor stays where it is;
+- the decision: not part of the standard fit, only a check for candidates near
+  the floor, which should survive it.
+
+**The Outlook caveat** now names that check explicitly.
+
+The code (`scripts/visit_corr.py` and the `--visitcorr` option in
+`joint_fit.py`) is committed as experimental. plan.md records the decision.
+
+
+##############################################################################
+### PROMPT 29
+##############################################################################
+
+> ok great! what was next on the list?
+
+--- Claude (done Monday 8:13 PM) ---
+From our earlier list, one item is still open, and the full-run preparation
+follows:
+
+1. **Magnitude-split libraries (+ background term in the noise model).** Left
+   over from item 1: I did the Keplerian fits and the photocentre test, but not
+   this. It's directly relevant for the full run, since the pooled library
+   worsens the bright calibration. Data are on disk. With the credibility
+   principle in mind, I'd first test the split alone (a configuration change,
+   no new model term). I'd add the background term only if the ρ bias of faint
+   f ≈ 0.1 companions clearly shrinks with it.
+
+2. **Full-run preparation (TAP only):**
+   - a relative `hamp` cut, from a single-star reference per (|β|, G) built on
+     a 1 % sample;
+   - the final target list sorted by tile, with the volume (~1.9 TB including
+     the 1 % random control);
+   - throttling and a resumable job list in `dza.py`;
+   - a worker with one process per core and the right library per magnitude.
+
+3. **DZA follow-up:** a short German draft with the corrected volume, for you
+   to send.
+
+Smaller items still open:
+- the Keplerian search (LM instead of Powell, wider seeds) for the two
+  failures HDS 184 and YMG 3;
+- the paper TODOs: the abstract, and the Results section, which is still a
+  TODO;
+- the follow-up of the two heavy-companion systems (epoch RVs, literature).
+
+I suggest 1, then 2, with the DZA draft (3) in between, since it takes only
+minutes.
+
+
+##############################################################################
+### PROMPT 30
+##############################################################################
+
+> yes, do 1 then 2. we'll give dza more time to reply, the exact numbers likely
+> dont matter for them.
+
+[In between, condensed]
+  - Magnitude-split libraries: built faint-only libraries (64 templates, with
+    and without the 8 hosts) and their LSF caches (one build died silently and
+    was restarted); reran the faint grid, nulls and red ORB6 pairs against the
+    pooled library.
+  - Wrote scripts/hamp_ref.py (single-star hamp reference per |β| and G bin
+    from the 0.1 % sample). A_h above the p90 of single stars at the same |β|
+    and G keeps 13 of 14 detections, 2 of 24 NSS nulls, 0 of 6 RUWE ~ 1 nulls
+    (p99: 11/14, 1/24, 0/6).
+  - Wrote scripts/target_list.py and queried all_source_astrometry in 200
+    source_id chunks (ESA async; in_gaia_source is boolean there, filtered
+    locally; a dense chunk failed three times, then went through). Built the
+    target list (1.07×10⁶ with RUWE > 1.4, mp <= 2; 3.54×10⁵ above the p90 cut
+    in 1,788 tiles, 1.24 TB) and a 1 % random control list (72,922 sources).
+  - Added a rate cap (DZA_MAX_MBPS) to dza.py and wrote scripts/full_run.py
+    (fetch per tile, resume, circuit breaker, fit both models with the right
+    library, delete images); tested end to end on two sources.
+  - Updated the paper (library split in Sect. 3.14, relative cut in Sect. 6.1,
+    Table 8, Outlook), plan.md and CLAUDE.md. The auto-mode classifier blocked
+    the first commit attempt (no commit had been requested this time).
+
+--- Claude (done Monday 9:25 PM) ---
+Both items are done and the full run is ready to start as soon as DZA agrees.
+The paper is updated and builds cleanly. Nothing is committed: the commit was
+blocked because you hadn't asked for one this time.
+
+**1. Magnitude-split libraries:** adopted. Bright targets (G < 11) are fitted
+with the bright templates only, faint ones with the 64 faint templates and
+their own noise model.
+
+| | pooled library | split |
+|---|---|---|
+| bright calibration Δρ/ρ | −1.7 % ± 3.5 % | −0.8 % ± 2.9 % |
+| faint ρ bias at f = 0.1 (90–130 mas) | −6 to −14 mas | −2 to −5 mas |
+| faint completeness and nulls | | unchanged within 8 hosts |
+| red ORB6 pairs (P > 30 yr) | −1.2 % ± 1.3 % | −1.4 % ± 1.5 % |
+
+It's a configuration choice, not a new model term. With the bias at 2–5 mas, I
+left out the background term.
+
+**2. Full-run preparation:**
+- **Relative amplitude cut:** `hamp` must exceed the 90th percentile of single
+  stars at the same |β| and G. That passes 10 % of single stars at every
+  latitude, keeps 13 of 14 detections, 2 of 24 NSS nulls and none of the RUWE ≈
+  1 nulls.
+- **Target list** (full query of `all_source_astrometry` via ESA async):
+  1.07×10⁶ stars with RUWE > 1.4 and mp ≤ 2, of which **3.54×10⁵ targets**
+  pass the cut, in 1,788 DZA tiles, **1.24 TB**. That matches the sample
+  estimates.
+- **Control:** 72,922 random stars at G < 13 without any cut (0.26 TB).
+- **Driver (`scripts/full_run.py`):** fetches per tile with a rate cap
+  (`DZA_MAX_MBPS`), resumes after interruptions, and stops after three failed
+  tiles in a row. It fits each source with both models and the right library,
+  and can delete the images once both fits exist. Tested end to end on two
+  sources.
+- **Correction:** two fits per source means about 10 s per source, i.e. about
+  41 core-days: about a week on 6 laptop cores, a few hours on the server.
+
+**Paper:** the library split in Sect. 3.14, the adopted relative cut in Sect.
+6.1, and in Table 8 the real p90 row from the full query (3.5×10⁵, 1.2 TB)
+with the CPU column at 10 s per source. The Outlook cost and caveats
+paragraphs are updated.
+
+**Uncommitted changes:**
+- `paper/gaia_pairs.tex`, `plan.md`, `CLAUDE.md`
+- `scripts/dza.py` (rate cap)
+- new: `scripts/target_list.py`, `scripts/full_run.py`, `scripts/hamp_ref.py`
+
+Should I commit these?
+
+
+##############################################################################
+### PROMPT 31
+##############################################################################
+
+> yes commit pls, and do so as you see fit in the future (auto-mode, take
+> notice!)
+
+[In between, condensed]
+  - Committed 6183dd3. Saved a memory note that in this project finished
+    steps are committed without asking (never push or tag).
+
+--- Claude (done Tuesday 6:22 AM) ---
+Committed (`6183dd3`); the working tree is clean.
+
+From now on I'll commit finished, coherent steps (paper updates, validated
+scripts) without asking, in this project only. Never `data/` or half-finished
+experiments, and push or tag still only when you say so. That's recorded in
+memory, so it carries over to future sessions.
+
+One thing I can't change myself: if auto mode's classifier blocks a commit
+again in a later session, it may need a permission rule. For that, type
+`/update-config` and allow `git commit` in this project, e.g. as a rule in
+`.claude/settings.json`.
+
+
+##############################################################################
+### PROMPT 32
+##############################################################################
+
+> I had another indep check run, pls read /tmp/check.md and adress the points
+> that you agree with. it's ok to dispute where dont, let's discuss those.
+
+[In between, condensed]
+  - Read /tmp/check.md (main points: pilot table uses linear fits although
+    the stated rule picks quadratic for 3 of 5 pairs; faint section mixes
+    libraries; A 2700 field statement; ORB6-track chi2 profiled more weakly
+    than the fit; HU 445AB orientation; q biased high without β_eff; period
+    profile Δχ² cuts uncalibrated; bootstrap with MAD; fudge factors,
+    reproducibility of selections, minor items).
+  - Checked claims against stored data first: pilot model choice (quadratic
+    for 3 of 5), multiply matched red ORB6 neighbours, profiler code.
+  - Code: single-star and ORB6-track chi2 now use the same per-window profiling
+    as the fit; bootstrap std and mirror-jump count stored; f < 0.1 rule added
+    to inject_eval.py; β_eff (centroid response of the blend, simulated with
+    each pair's own LSF) and image-acceleration bootstrap errors added to
+    photocentre.py; stale comments fixed; field-coherence analysis added to
+    cti_test.py.
+  - Reran all validation sets with the consistent profiler (*_v4_*): calibration
+    (13 pairs w/o HU 1320: -0.8 % ± 2.9 %, PA rms 1.6°, floor 1.85 mas, 1.4-2.9
+    mas from a bootstrap over pairs), pilot with data-driven model choice,
+    nulls, both injection grids, faint nulls, red ORB6 pairs, and Keplerian
+    fits with the split library. Detections of the bright grid unchanged.
+  - Paper: Table 4 and pilot text from chosen models, new Table 5 with k ±
+    bootstrap error and q for β and β_eff, Table 6 with Δχ² < 25 and < 100,
+    softened claims (parallax bias, RUWE argument, amplitude cut, best-case
+    injections, multiples paragraph), title 40-200 mas, template criteria,
+    A 2700 statement, HU 445AB, faint section and Fig. 7 from split-library
+    runs; updated paper/onepage.txt. Froze the exact sample lists in
+    selections/ with a README (some picks were manual).
+  - Updated CLAUDE.md; committed bb07993 and 2ceaed0.
+
+--- Claude (done Wednesday 8:46 AM) ---
+I went through the check point by point and addressed what I agree with; the
+changes are committed (`bb07993`, `2ceaed0`). Most points were justified, and
+two of them change the paper's conclusions.
+
+**Where the reviewer is right, and what changed**
+
+| point | outcome |
+|---|---|
+| **1. Pilot table from linear fits** | Correct. Table 4 and the text now use the chosen model: ρ = 71–132 mas, 5.5–12 au. The "57 and 67 mas below the calibration range" claim is gone. |
+| **2. Faint section mixes libraries** | Correct. Faint grid, nulls, red ORB6 pairs and Keplerian fits rerun with the split library; Fig. 7 and the text now come only from those runs. Conclusions unchanged. |
+| **3. A 2700 "in another field"** | Correct, fixed: 13 targets in fields without templates, A 2700 in a template field. |
+| **4. ORB6 track with a weaker profiler** | Correct in the code, fixed. The track χ² doesn't change in practice: HU 1320 stays at +55,200. The single-star χ² drops by 1–4 % for four pairs; nulls and threshold are unchanged. |
+| **5. HU 445AB orientation** | Correct. ORB6's V magnitudes and our G flux ratio disagree; the text now says the component identity isn't confirmed for this pair. |
+| **q biased high (β_eff)** | Correct, and now quantified instead of the β_eff = 0 bound. I simulate each pair's centroid response with its own LSF and take the image-acceleration error from the bootstrap. q drops to 0.98 / 0.77 / 0.53. **For 1670777776049708416, k = −0.61 ± 0.50 is consistent with a normal main-sequence companion: the "q ≈ 2.7, triple" claim no longer holds.** |
+| **Δχ² < 100 cut uncalibrated** | Correct. Table 6 now gives ranges for both Δχ² < 25 and < 100, labelled as heuristic, and conclusions rest only on what holds for both. **For 412879539795591552 the low mass only holds at the tighter cut**, because one extreme solution (e = 0.97, 26 M☉) lies at Δχ² = 88. For 4437544958802101376 q is 1.3–1.5, so "probably heavier", not certain. |
+| **Bootstrap with MAD** | Switched to the standard deviation. 0 of 420 resamples jumped to the mirror, so the MAD hid nothing. The floor stays at 1.9 mas but is uncertain: 1.4–2.9 mas from a bootstrap over the 13 pairs. "Upper limit" is softened. |
+| **Parallax 20 %, RUWE argument, amplitude cut, best-case injections** | All four were fair. Softened, the circularity of the RUWE argument stated, the cut's role reconciled, and the missing best-case aspects of the injections added. Detail: the p90 cut loses the WDS control GKM 9004, not the f = 0.08 pair. |
+| **Reproducibility** | The f < 0.1 rule is now in `inject_eval.py`, and Table 2 comes from the stored evaluation. The field-coherence analysis is in `cti_test.py`. All samples are frozen in `selections/`, with a README describing how each was made. |
+| **Minor points** | All fixed: title 40–200 mas, 16 starts, 123 mas, template criteria, stale code comments, and DR4 itself resolves three of the red pairs. |
+
+`paper/onepage.txt` (the summary for your colleagues) is updated to match.
+
+**Where I partly disagree:**
+1. **Bright nulls "stale":** no. "< 2.4, ρ ≤ 23 mas" was correct for the
+quadratic fits (linear: 1.9 / 17 mas), just ambiguous. Now both are given.
+2. **Selections not regenerable:** agreed in substance, but some picks were
+manual (8 of 10 WDS controls, the RUWE ≈ 1 nulls, 16 of 133 ORB6 candidates).
+They can be documented and frozen, not regenerated. That's what `selections/`
+does now. Redoing them blind would mean a new pilot.
+3. **f bound [0.02, 1] for the ORB6 track:** harmless in my view, since both
+orientations are tried, which covers f > 1.
+4. **TREF = 2017.5 for injections:** just a reparametrisation of the same
+linear model (reference epoch of the position), not a different model. I left
+it, but I'm happy to align it if you prefer.
+
+**Your call:** the sentence in the AI section ("inspecting the code, finds no
+reason to doubt the results") is your statement. The reviewer suggests keeping
+it only after these fixes; whether that's now the case is up to you.
+
+
+##############################################################################
+### PROMPT 33
+##############################################################################
+
+> nice job, thx! keep the sentence, I'll go over that later anyway. a thought I
+> had: does a flow-diagram for the selection and/or validation process make
+> sense, to give readers an overview? pls try and show me before putting it in
+> the paper
+
+[In between, condensed]
+  - Drafted paper/figs/flow.reladraw with the reladraw diagram tool (via npx;
+    the installed version's syntax differed from the skill description, so a
+    few syntax fixes and column layouts were needed). Switched to the light
+    "print" theme, a sans-serif font, shortened an arrow label, relabelled
+    "Δχ²/N_win" as "Δχ² per window". Rendered flow.svg, flow.pdf and a PNG
+    preview in the scratchpad.
+
+--- Claude (done Wednesday 9:20 AM) ---
+I've drafted the diagram. It's not in the paper yet: the files are
+`paper/figs/flow.svg` and `flow.pdf`, with the source in
+`paper/figs/flow.reladraw`. You can view the draft as a PNG at
+`/private/tmp/claude-501/s/791922483017/scratchpad/flow.png`.
+
+It has three columns, left to right:
+
+- **Method:** DR4 epoch-image windows → template single stars (54 bright, 64
+  faint) → empirical LSF and noise model → joint pair fit → detection
+  criterion.
+- **Validation:** one box per test set, each with what it fixes:
+  - nulls → detection threshold
+  - injections → completeness and the ~25 mas floor
+  - ORB6 orbits → accuracy and the 1.9 mas error floor
+  - photocentre test → bound pairs and q
+  - template residuals → origin of the floor
+- **Application:** the pilot (26 stars → 5 new pairs, 71–132 mas), and a "Full
+  run (pending)" box with the selection funnel: 7.3×10⁶ → 1.07×10⁶ → 3.5×10⁵
+  (1.2 TB), plus the 1 % control → catalogue.
+
+What I'd still change, or want your view on:
+
+- **The "sets cuts" arrow is slightly slanted,** because the application
+  column is taller than the validation column. It's cosmetic and I can fix it.
+- **The validation column has no internal order,** because the tests don't
+  depend on each other. Arrows from each test to the parameter it fixes would
+  be more informative, but much busier. I'd keep it as it is.
+- **Placement:** I'd make it Fig. 1, at the end of the introduction or the
+  start of Sect. 3, full width. It would replace part of the "how it works"
+  description a reader currently has to collect from five sections.
+- **Font:** it's a sans-serif (Helvetica). A&A figures are usually fine with
+  that, but I can match the Times of the text instead.
+
+Should I put it into the paper like this, or change something first?
+
+
+##############################################################################
+### PROMPT 34
+##############################################################################
+
+> pls remove the two arrow texts altogether, not needed. and make the arrow
+> short and high, if the tool allows. add the estimated number of pairs to the
+> very last item, then add it as fig 1 full width
+
+[In between, condensed]
+  - Removed the arrow labels, connected the top boxes directly, added
+    "10⁴–10⁵ pairs expected" (the Outlook range) to the catalogue box, and
+    inserted the figure as Fig. 1 (full width, page 3) with a sentence in the
+    introduction. Rendered page 3 and checked: fits, but the grey second lines
+    are about 6 pt at full width.
+  - A further step (larger box text) was interrupted by the user before it
+    ran.
+
+
+##############################################################################
+### PROMPT 35
+##############################################################################
+
+> the arrows no point from/to within the large boxes, instead of btw
+
+[In between, condensed]
+  - Reattached the arrows to invisible anchor points in the top corners of the
+    three column frames, so they run short and high between the frames, after
+    two syntax fixes for the overlay placement. Regenerated flow.pdf and
+    rebuilt the paper.
+  - Committed 8d37f4e. The build log first showed 203 undefined references,
+    from a corrupted .aux left by the interrupted build; a clean rebuild fixed
+    it.
+
+--- Claude (done Wednesday 9:30 AM) ---
+The overview is in the paper as Fig. 1 (full width, page 3), with a sentence in
+the introduction pointing to it. It's committed (`8d37f4e`).
+
+- **Arrows:** now short, between the three column frames and high up near the
+  top edges, without labels. They're attached to invisible anchor points in the
+  frames' top corners.
+- **Last box:** "Fit → catalogue / 10⁴–10⁵ pairs expected", the range from the
+  Outlook.
+- **Caption:** names the section for each box.
+- **Source:** `paper/figs/flow.reladraw`, from which the SVG and PDF are
+  generated.
+
+The paper builds cleanly. The "203 undefined" was a corrupted `.aux` file left
+by the interrupted build; a clean rebuild fixed it.
+
+One open question from before: at full page width the grey second lines in the
+boxes are small, about 6 pt. You interrupted the step that would have enlarged
+them. Should they get bigger, or is it fine as it is?

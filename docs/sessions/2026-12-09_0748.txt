@@ -1,0 +1,507 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (2026-12-09)
+========================================================================
+
+Session of 2026-12-09 (Wed), Thomas Marquart with Claude Code (Opus 5.5), in
+~/gaia (on the laptop). Preparing the full run (numbers, server hand-off, driver
+changes, colour cache) and discussing what comes after it. Edited from the raw
+Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands and loop wake-ups are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> pls remind me of the numbers for the full run. data fetch volume, local
+> storage etc.
+
+[In between, condensed]
+  - Searched plan.md and scripts/full_run.py for the full-run numbers; checked
+    free disk and the size of one fit output (about 1.9 KB per file).
+
+--- Claude (done Wednesday 7:48 AM) ---
+These numbers come from plan.md (2026-12-07 entry) and `scripts/full_run.py`:
+
+**Samples**
+
+| | Sources | DZA HEALPix tiles | DZA fetch |
+|---|---|---|---|
+| Targets `data/targets/targets.ecsv` (G<13, RUWE>1.4, mp≤2, hamp > p90 of single stars per (\|β\|, G)) | 3.54e5 | 1788 | **1.24 TB** |
+| Control `data/targets/control_1pc.ecsv` (1 % random, no RUWE/hamp cut) | 72 922 | – | 0.26 TB |
+| **Total** | 4.27e5 | | **1.5 TB** |
+
+Each source costs about 3.5 MB with page-level reads. The older estimate
+before the relative-hamp cut was 4.6e5 sources and 1.6 TB. plan.md warns that
+the DZA email may have quoted an even older figure (1e5 sources, 0.4 TB). So
+check what you actually told them: we are asking for about 4× that.
+
+**Time**
+- **Fetch:** at `DZA_MAX_MBPS=5`, the targets take about 2.9 days of
+  continuous transfer and the control about 0.6 days. In practice it will be
+  longer because of back-offs and circuit-breaker pauses.
+- **Fit:** about 10 s per source (linear + quadratic models with LM), so about
+  41 core-days for the targets. With `-j 6` that is about a week of wall time,
+  plus about 1.4 more days for the control. The CPU is the bottleneck, not the
+  fetch. Your CLAUDE.md note says the fan doesn't like 6 parallel runs, so it
+  may need fewer, niced jobs and therefore take longer.
+
+**Local storage**
+- The disk has 802 GiB free, which is **not enough to keep all 1.5 TB of
+  images**. So you have to run `fit --delete-images`, which deletes a source's
+  images once both its lin and quad fits exist. Run fit alongside fetch, or in
+  chunks with `--max-tiles`. Fetching everything first will not work.
+- Fitting is about 3× slower than fetching (about 7 days against about 3), so
+  if both run at once the image backlog grows to roughly 2/3 of the fetched
+  volume. That is about 0.8 TB, which is too much. The ways around it are to
+  throttle the fetch to around 1.5–2 MB/s, or to fetch in batches with
+  `--max-tiles` and let the fit catch up between them.
+- The fit results are about 1.9 KB per file, two files per source, so about
+  1.6 GB in total. That is negligible.
+
+Commands:
+```
+DZA_MAX_MBPS=5 uv run scripts/full_run.py fetch data/targets/targets.ecsv data/fullrun
+uv run scripts/full_run.py fit data/targets/targets.ecsv data/fullrun -j 6 --delete-images
+```
+Template libraries: G<11 uses `templates_all`, G≥11 uses
+`templates_faint_all`. The run is still waiting on the DZA reply.
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> no worries, we're gonna run on a server with more disk and cpu. what -j do we
+> need to keep up with the 5MB downloads ?
+
+--- Claude (done Wednesday 7:51 AM) ---
+**You need about 15 workers; use -j 16, or more if the server's cores are
+slower than the laptop's.**
+
+| | |
+|---|---|
+| Download rate | 5 MB/s ÷ 3.5 MB per source = 1.43 sources/s |
+| Fit cost | about 10 core-seconds per source (lin + quad) |
+| Workers needed | 1.43 × 10 ≈ **14.3** |
+
+With that, fitting keeps pace with the download and everything finishes in
+about 3 days for the targets plus about 0.6 days for the control. The image
+backlog on disk stays near zero.
+
+The 10 s per source was measured on the laptop's Apple cores. Server Xeon or
+EPYC cores are often 1.3–2× slower single-threaded, which would mean -j 20–30.
+Before choosing, time about 50 sources on the server with -j 1.
+
+Set `OMP_NUM_THREADS=1` (and `OPENBLAS_NUM_THREADS=1` / `MKL_NUM_THREADS=1`)
+for the fit processes. Otherwise each worker's numpy/scipy BLAS may start its
+own threads and oversubscribe the cores, so -j 16 would run slower than the
+numbers above.
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> any downsides to orchestrating this from here over ssh, cmp to running claud
+> code cli there ?
+
+--- Claude (done Wednesday 7:53 AM) ---
+The choice mostly affects convenience, not the run itself. Whichever you pick,
+start the fetch and fit jobs in tmux or nohup on the server, so they survive
+the laptop sleeping or the ssh link dropping.
+
+**Downsides of driving it from here over ssh**
+- **No direct file access.** My Read/Edit tools don't work on remote files.
+  Remote edits would go through quoted heredocs or sed inside `ssh host '…'`,
+  which is fragile. It works if code changes are made here and synced over
+  (git pull on the server, or rsync), with ssh only starting and checking
+  jobs. Two checkouts can drift apart, so keep the server copy read-only.
+- **Quoting and round trips.** Every command passes through an extra shell
+  layer, and long monitoring (`ssh host tail -f …`) dies when the connection
+  drops or the laptop sleeps. That's fine for periodic checks, bad for long
+  live sessions.
+- **Coarser safety checks.** The permission system only sees `ssh host
+  "<string>"`, so it can't judge the remote command the way it judges a local
+  one. Your CLAUDE.md also says no ssh without explicit go-ahead, so you'd
+  have to authorise it for this server.
+- **Results live remotely.** Looking at plots or ecsv files means rsyncing
+  them back. The fit outputs are small (about 1.6 GB), so that's cheap.
+
+**Downsides of running Claude Code on the server**
+- **Missing context.** It won't have this conversation, the memory files, your
+  global CLAUDE.md (you'd have to copy it), or the Zotero skill. The project
+  CLAUDE.md and plan.md come with the repo.
+- **No Keychain on Linux.** The ADS, ESA Jira and Fastmail tokens wouldn't be
+  there. That doesn't matter for this run, but it does for paper work.
+- **Setup.** You'd need to install it and log in on the server. Check that the
+  university server allows it, and install uv there too.
+- **Edits happen on the server.** Changes then have to come back to the laptop
+  repo via git.
+
+**My suggestion: a hybrid.** Keep development, the paper and the analysis
+here. Sync code to the server by git, and only start and check jobs remotely.
+Doing that through ssh from here is fine once you OK it. Use Claude Code on
+the server only for a stretch of iterative remote debugging, such as
+environment problems or the -j timing test, where every step would otherwise
+be an ssh round trip.
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> you could still run scripts there, no?
+
+--- Claude (done Wednesday 7:53 AM) ---
+Yes. Running scripts there is easy: `ssh host 'cd gaia && OMP_NUM_THREADS=1 uv
+run scripts/full_run.py …'`, or the same wrapped in `tmux new -d` for long
+jobs. I can read the output, `cat` or `tail` remote files, run `uv run python
+-c …` there for quick summaries, and check `du` and `top`. That covers
+everything the run needs: the timing test, starting the jobs, monitoring and
+summary statistics.
+
+I overstated the downside before. Three real limits remain:
+- **Editing remote files.** My Edit tool only works on local files. Edit here,
+  then sync.
+- **Plots.** I can only look at images through local files, so figures need an
+  `scp` back first. That's cheap.
+- **Long-lived connections.** A `tail -f` or Monitor over ssh dies when the
+  laptop sleeps. Check in periodically instead.
+
+So for this run, orchestrating over ssh is fine. There's no need for Claude
+Code on the server.
+
+Should I use ssh on that server for this run: the timing test, starting the
+jobs and monitoring them? If so, give me the hostname and say whether the repo
+should get there by git clone or by rsync from here.
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> ok, we'll see. download and runner are separate, I presume? how does the
+> latter get triggered?
+
+[In between, condensed]
+  - Read scripts/full_run.py (fetch/fit/status driver) to see how the fitter
+    is triggered.
+
+--- Claude (done Wednesday 8:21 AM) ---
+Yes, they're separate. **Nothing triggers the fitter: `fit` is a one-shot
+batch.** At startup it lists every tile that has a `fetched/<tile>.done`
+marker, queues the lin and quad fits still missing for those sources, runs
+them and exits. Tiles that finish downloading after it starts are ignored
+until you run it again.
+
+Re-running is safe because `fit` skips any fit whose
+`fits/<model>/<sid>_joint.ecsv` already exists. Fetch only writes the `.done`
+marker once the whole tile is complete, so the fitter never reads a
+half-downloaded tile. The simplest way to run both side by side is two tmux
+windows:
+
+```
+# window 1
+DZA_MAX_MBPS=5 uv run scripts/full_run.py fetch data/targets/targets.ecsv data/fullrun
+# window 2
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+while true; do uv run scripts/full_run.py fit data/targets/targets.ecsv data/fullrun -j 16 --delete-images; sleep 600; done
+```
+
+Things I see in the code that matter at this scale:
+
+1. **Failed fits are retried forever and keep their images.** If
+   `joint_fit.py` crashes or writes no ecsv, the next pass queues that fit
+   again, and `--delete-images` never removes its images. With 7e5 fits, some
+   will fail. Their logs are in `fits/<model>/<sid>.log`. A `.failed` marker
+   would make the driver skip them after one or two attempts.
+2. **Startup cost per fit.** Every fit starts a fresh `uv run` → Python →
+   astropy/scipy imports and template library load, twice per source. I don't
+   know if that was included in the ~10 s/source figure. The -j timing test on
+   the server will tell you. If the overhead is a sizeable share, lin and quad
+   could run in one process.
+3. **The loop has no stop condition.** It keeps polling after the fetch has
+   finished. `status` shows when everything is done.
+4. **The thread-count limits aren't in the driver.** If you forget the
+   `export`, BLAS oversubscription will silently slow the fits down. Better to
+   set them in the subprocess environment in `run()`.
+
+I can add a `--follow` mode that keeps polling until every tile is fetched and
+fitted, plus the failure marker and the thread limits, about 15 lines in
+total. Should I do that before you move the run to the server?
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> yes, add --follow, failure marker and thread limits. also lets not delete
+> images, likelyhood we need to re-run is far from zero
+
+[In between, condensed]
+  - Edited scripts/full_run.py: fit --follow, .failed markers, one BLAS thread
+    per fit; removed --delete-images. Updated the run command in plan.md.
+  - Tested on a tiny fake run (one real source, one corrupt image, a tile
+    marked done while fit was waiting): behaved as intended. Committed as
+    c46c880.
+
+--- Claude (done Wednesday 8:26 AM) ---
+I made all three changes and committed them as c46c880, together with an
+updated run command in plan.md. A small test run behaved as intended.
+
+**Changes to `scripts/full_run.py`:**
+- **`--follow`:** `fit` keeps polling for newly fetched tiles, checking every
+  5 minutes when it has nothing to do. It exits once every tile in the list is
+  both downloaded and fitted. If the download stops early (the circuit breaker
+  trips after three failed tiles), `fit` keeps waiting until you restart
+  `fetch`.
+- **Failure marker:** if a fit produces no result file, the driver writes
+  `fits/<model>/<sid>.failed` with the exit code and never retries that fit.
+  `status` now also counts failures. To retry after a temporary problem (for
+  example a full disk), delete the markers with `rm
+  data/fullrun/fits/*/*.failed` and restart `fit`.
+- **Thread limits:** the BLAS thread-count variables (OMP, OpenBLAS, MKL and
+  macOS vecLib) are set to 1 for each fit, unless you have already set them in
+  the environment.
+- **Images are kept:** I removed `--delete-images` completely, so it can't be
+  switched on by accident. The server therefore needs about **1.5 TB** for the
+  images (targets plus control), plus about 1.6 GB for the fit results.
+
+**Test:** I used a tiny fake run with one tile already downloaded, containing
+one real source and one corrupt image, plus a second tile that I marked as
+downloaded while `fit` was already waiting. The real source was fitted with
+both models. The corrupt image got a `.failed` marker (`exit 1`) and was not
+retried. The second tile was picked up on the next poll, and the loop ended
+once everything was fitted.
+
+To run it on the server, start these two in parallel, each in its own tmux
+window:
+```
+DZA_MAX_MBPS=5 uv run scripts/full_run.py fetch data/targets/targets.ecsv data/fullrun
+uv run scripts/full_run.py fit data/targets/targets.ecsv data/fullrun -j 16 --follow
+```
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> ok, let's think some more about what comes after the run. I'm thinking
+> ingetsion of the results into an sqlite db, both for download and for a hosted
+> site that allows browsing and shows plots. 1E5 plots (i'm thinking residual
+> like in paper) is not that unfeasible, is it?
+
+[In between, condensed]
+  - Timed scripts/pair_residuals.py on a pilot source and looked at the
+    figure: 1.5 s, 0.4 GB RAM, 150 KB PNG.
+
+--- Claude (done Wednesday 8:30 AM) ---
+No, 1e5 plots is very feasible. I timed `scripts/pair_residuals.py` on a pilot
+source (412879539795591552):
+
+| | per plot | 1e5 plots | all 4.3e5 (targets + control) |
+|---|---|---|---|
+| Rendering | 1.5 s, 0.4 GB RAM | 42 core-hours, ~3 h at -j 16 | 7.5 core-days, ~half a day at -j 16 |
+| Disk (PNG, 1320×650) | 150 KB | 15 GB | 65 GB |
+
+So plots for every target are affordable, not just detections. Plots of nulls
+are useful too, for showing what "nothing there" looks like. The images are
+now kept after fitting, so the plots can be a separate pass after the fits,
+rerunnable whenever the plot design changes. The figure is mostly white space,
+so shrinking it with a reduced-colour PNG or WebP should save a factor of 2–3.
+I haven't tested that.
+
+**Database and site**
+- **SQLite as the backend is fine**: one row per source, about 100 MB in
+  total. For browsing, Datasette (https://datasette.io) serves an SQLite file
+  as a website with faceting, sorting, SQL queries and CSV/JSON export. One
+  small template can show each source's plots by URL, so the browsing site is
+  mostly configuration rather than a web app to build.
+- **For downloads, astronomers will want FITS/ECSV/parquet rather than
+  SQLite**, and the paper's catalogue should go to CDS/VizieR anyway. SQLite
+  can be an extra download, not the only one.
+- **The plots are what needs hosting thought.** 15–65 GB rules out GitHub
+  Pages (1 GB). A university web server, Zenodo (50 GB per record, gets a DOI)
+  or object storage all work. The database itself is small enough to go
+  anywhere.
+
+**What the run doesn't produce yet** (has to happen at ingestion):
+- **Model choice**: quadratic if it lowers χ² by more than 0.5 per window.
+- **Detection class**: Δχ² per window above 3, or above 5 if f < 0.1.
+- **Errors**: the bootstrap-based recipe (×5 formal plus the 1.9 mas/axis
+  floor) has to be applied as a formula. The full run computes no bootstraps.
+- **Cross-matches**: WDS, NSS, ORB6.
+- **Failure flags**.
+
+Most of this logic exists in `choose_model.py`, `null_summary.py` and
+`boot_summary.py`. The work is pulling it into a single ingestion script that
+outputs one table.
+
+**Later, optionally:** an interactive residual viewer rendered in the browser
+(switch between single-star and pair model, sort by time or scan angle, hover
+over a window). It would need about as much storage as the PNGs and is much
+more work. Static PNGs are the right first version.
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> put the ingestion script and Datasette idea into LATER.md. then write a short
+> handoff.md for the new session on the server. I'll rsync everything myself.
+
+[In between, condensed]
+  - Found that data/colours.ecsv held colours for only 32 of the 354k targets;
+    each fit would have queried TAP singly. Wrote scripts/fill_colours.py
+    (chunked uploads of source_ids to ESA async TAP; test chunk of 2000 in 18
+    s, spot checks match single queries) and started the full fill in the
+    background.
+  - Checked server portability: converted the 64 absolute symlinks in
+    templates_faint_all to relative ones; LSF caches still load without a
+    rebuild; only 75 of 1788 DZA tile indexes cached (about 1 min per new
+    tile).
+  - Wrote LATER.md (ingestion script, residual plots, Datasette site, hosting,
+    optional interactive viewer) and handoff.md (run commands, first steps,
+    expected numbers, known gaps). Committed as 76a4b40.
+
+--- Claude (done Wednesday 10:19 AM) ---
+Both files are written and committed (76a4b40), along with a new script that
+fills the colour cache in bulk. **Wait before you rsync**: that fill is still
+running, on its first chunk of 50 000, and I'll confirm when it's done.
+
+- **`LATER.md`**: the ingestion script, the residual plots (timing and size
+  numbers), the Datasette site and where to host the plots, and the optional
+  interactive viewer.
+- **`handoff.md`**: the run commands, the first steps on the server, the
+  expected numbers and the known gaps.
+
+While writing the handoff I found three problems that would have hurt the run
+on the server:
+
+1. **Colour cache almost empty.** `data/colours.ecsv` had colours for only 32
+   of the 354k targets. Each fit would have made its own TAP query and
+   rewritten a growing cache file, about 4e5 queries in total from 16 workers.
+   The new `scripts/fill_colours.py` uploads the source_ids to ESA TAP in
+   chunks instead. A test chunk of 2000 took 18 s, and two spot checks against
+   single queries matched. All 423k targets and control sources are now being
+   filled in the background. The original cache is backed up at
+   /private/tmp/claude-501/s/874949415970/scratchpad/colours.ecsv.bak.
+2. **Broken template links.** All 64 symlinks in `templates_faint_all` pointed
+   to `/Users/tom/gaia/...`, which doesn't exist on the server. They are now
+   relative, and the LSF caches still load without a rebuild. About 1000 other
+   absolute symlinks under `data/epoch_image` (validation runs) are still
+   absolute, so they will break on the server. The full run doesn't need them.
+3. **LSF cache rebuilds.** The LSF caches are keyed on the template files'
+   modification times. If the copy changes those times, the first fit rebuilds
+   the cache, which takes minutes. Use `rsync -a` to keep symlinks and times.
+   The handoff also says to run the first fit with -j 1, so that 16 workers
+   don't all rebuild the same cache at once.
+
+The fetch will take longer than I said before: indexing each new DZA tile
+takes about a minute. Only 75 of the 1788 tiles are indexed, so expect about
+1.2 more days, roughly 4 days in total.
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> eta?
+
+--- Claude (done Wednesday 10:21 AM) ---
+About 7 minutes. Two of the nine chunks are done, at about 67 s per chunk of
+50 000, and seven remain (the last one is only 21 000 sources). Fewer than 0.4
+% of the sources so far have no BP−RP in gaia_source; they are stored as NaN.
+
+  [...]
+
+[In between, condensed]
+  - The background fill finished (9 chunks, about 67 s each). Verified a rerun
+    fetches nothing; 1505 sources (0.36 %) have no BP-RP and are stored as NaN
+    (the fitter then skips the colour term). Added a flag note to LATER.md
+    (b3db7e6).
+
+--- Claude (done Wednesday 10:27 AM) ---
+The colour cache is complete, so you can rsync now. All 423 211 targets and
+control sources have an entry: a rerun of the filler finds nothing left to
+fetch, and `data/colours.ecsv` is now 16 MB. The 9 chunks took about 9 minutes
+in total.
+
+1505 sources (0.36 %) have no BP−RP in gaia_source and are stored as NaN. The
+fitter then leaves out the colour correction and uses the LSF at the
+templates' mean colour, so nothing breaks. Sources without BP/RP are often
+blends or in crowded fields, so I added a note to LATER.md to flag them when
+the results are ingested (committed as b3db7e6).
+
+`data/` isn't under git, so the rsync is the only way the colour cache gets to
+the server. Use `rsync -a` so the symlinks and file times are kept.
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> any notes in memory that other-you should have?
+
+[In between, condensed]
+  - Read the project memory files; added a "Rules during the run" section to
+    handoff.md (freeze code, no on-the-fly corrections, never commit data/).
+    Committed as a8276b7.
+
+--- Claude (done Wednesday 10:32 AM) ---
+I added a "Rules during the run" section to `handoff.md` with those three
+points (committed as a8276b7):
+- **Freeze the code:** don't touch the fit scripts during the run; save the
+  starting commit hash to `data/fullrun/CODE_VERSION`, and do any development
+  in a separate checkout.
+- **No on-the-fly fixes:** if fits fail, diagnose and report rather than
+  adding a correction; measure the gain on the validation sets first.
+- **Never commit `data/`.**
+
+The other notes are paper context, which a session on the laptop will still
+have. Copying them would also double the number of places to keep up to date.
+
+The run itself doesn't need your global `~/.claude/CLAUDE.md`. The parts it
+does need (always use `uv`, never push or tag) are already at the top of the
+handoff.
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> rsyncinc ~/.claude bad idea?
+
+[In between, condensed]
+  - Surveyed ~/.claude (contents, sizes, hooks, absolute paths).
+
+--- Claude (done Wednesday 10:33 AM) ---
+Yes, copying all of `~/.claude` is a bad idea:
+
+- **It holds every project's private material.** It is 5 GB, and 2.5 GB of
+  that is session transcripts from all projects (ANDES, the ESO Jira work, the
+  DMARC/Fastmail checker, …), including tool outputs. Putting all of that on a
+  university server is an exposure you gain nothing from, especially if admins
+  or other users can read your home directory.
+- **The memory wouldn't be found.** Claude Code keys project memory by the
+  absolute path: `projects/-Users-tom-gaia/memory`. On the server the repo
+  will live somewhere like `/home/tom/gaia` (key `-home-tom-gaia`), so the
+  copied memory would just sit there unused.
+- **The hooks would break.** `settings.json` has 11 hooks, and some call macOS
+  binaries (`~/.config/iterm2/it2`). They would fail on Linux at every tool
+  call.
+- **Machine state would be overwritten.** Daemon, session, IDE, Chrome and
+  policy files are per machine. A second rsync later would overwrite whatever
+  the server's Claude Code has written in the meantime.
+- **It doesn't carry credentials.** On macOS the login sits in the Keychain,
+  not in `~/.claude`, so you have to log in on the server anyway.
+
+If you want other-me to have the context, copy just two things. In the
+commands below, replace `<slug>` with the server's repo path with every `/`
+turned into `-`:
+```
+scp ~/.claude/CLAUDE.md server:.claude/CLAUDE.md
+rsync -a ~/.claude/projects/-Users-tom-gaia/memory/ server:.claude/projects/<slug>/memory/
+```
+The global CLAUDE.md is harmless there; the Keychain and gsed sections simply
+won't apply. After that the two memory copies will drift apart. Treat the
+server copy as read-only, or tell me afterwards what changed there.

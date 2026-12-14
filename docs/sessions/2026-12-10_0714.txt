@@ -1,0 +1,339 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (2026-12-10)
+=========================================================================
+
+Session of 2026-12-10 (Thu), 07:14 to 08:38, Thomas Marquart with Claude Code
+(Opus 5.5), in ~/gaia. Prototype of the static catalogue website (explorer,
+source pages, downloads) built on the first 93k full-run fits fetched from the
+server boom, then syncing the code to boom. Edited from the raw Claude Code
+session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt, each is kept.
+- Slash commands (/export, /rename) and loop wake-ups are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> in an earlier session we discussed the future website for the catalog, with
+> plots for all candidates. pls find the session log and let's prototype this.
+> static website with plain javascript where useful. interactive plot (plotly
+> or alternative) only at meta-level, eg some useful plot from the paper in
+> more detail with possibility to select targets by restricting some
+> parameter.
+> pls make a note for this project that it's ok to use ssh to server "boom"
+> (ssh-key is set up) where the full run is ongoing. read-only, to fetch
+> examples of the output data for the website. no remote editing or
+> interfereing with ongoing work there. fetch enough data to here to make the
+> webapp/site usable and testable. pls ask me questions for decisions to make
+> or what was unclear now at the start, then go ahead and build it into html/
+
+[In between, condensed]
+  - Searched the earlier session logs for the website discussion and the
+    LATER.md spec of the results database. Saved a memory note: ssh to boom
+    is allowed, read-only, for fetching example output.
+  - Inspected the full-run layout on boom (read-only): per-source lin/quad
+    fit ECSV files, fetched/ and images/ parquet. Streamed the fit results
+    (no logs) to data/fullrun_boom, niced: 93 029 lin / 93 017 quad fits,
+    727 MB, 4 failed.
+  - Asked Tom (AskUserQuestion) whether to write the real scripts/ingest.py
+    or a throwaway; answer: the real one.
+  - Wrote scripts/ingest.py: one row per target, blind model choice (quad if
+    chi2 drops by > 0.5/window), detection class, paper error recipe
+    (formal x5 + 1.9 mas/axis floor), flags. 93 012 fitted, 33 260 detected
+    (35.8 %), 2 861 below 40 mas, 88 without single-star chi2. Reading 186k
+    small files took 6 min; parallelised, now 27 s.
+  - Wrote scripts/fill_astrometry.py (ra/dec/parallax/pm cache via TAP). DR4
+    gaia_source has no non_single_star column, dropped. TAP was slow (~150 s
+    per 50k chunk) but finished for the 99 486 fetched sources; 3.5 % lack a
+    parallax. Ingest then adds projected separation in au and M_G.
+  - Copied ~94 stratified sample sources' image parquets from boom with rsync
+    (bandwidth-capped, niced; 96 MB, ~1 MB per source). The boom checkout had
+    commits the laptop lacked, so the fit code was fetched read-only as
+    boom/main (not merged) and used to render the residual maps.
+  - Wrote scripts/site_plots.py: the paper's residual map with the chosen
+    model, as WebP (80 kB vs 141 kB PNG); needed a data/ symlink for lsf.py.
+  - Wrote scripts/build_site.py (one binary file per column, per-source JSON
+    shards, injection-completeness grids from meta.json, downloads parquet /
+    CSV / SQLite) and the frontend: html/{index,explore,source,about,
+    download}.html, css/site.css, js/{common,explore,source}.js, Plotly
+    vendored. Loaded the dataviz skill; two-class palette validated in light
+    and dark.
+  - Tested with headless Chrome (Playwright): screenshots of all pages, box
+    select on log axes, table click, source prev/next; fixed log histograms
+    with negative values, decade ticks, an about-page column that is not in
+    the catalogue.
+  - Found runaway fits counted as detections (rho = 6e5 and 1.8e9 mas; 20
+    detections with mu_rel > 100 mas/yr). Added a `suspect` class and `flag`
+    column (rho > 600 mas, |mu_rel| > 100 mas/yr, or no single-star chi2):
+    894 sources. The cuts are unvalidated guesses.
+  - Updated .gitignore (generated html/ data), plan.md, LATER.md, CLAUDE.md
+    (site pipeline, boom note) and committed the prototype (53e0a86).
+
+--- Claude (done Thursday 8:05 AM) ---
+I've built the prototype in `html/` and committed it as 53e0a86. It runs on
+93 012 real fits from boom (26 % of the targets) and is still being served
+locally at:
+
+http://127.0.0.1:8765/explore.html
+
+That server is a `python3 -m http.server` I started from `html/`. It keeps
+running until you stop it or reboot.
+
+**Pipeline:** each script feeds the next.
+1. `scripts/ingest.py` turns the fit directories into one parquet/SQLite
+   table. It applies the blind model choice, the detection rule and the error
+   recipe (formal × 5, plus 1.9 mas per axis for positions), and assigns a
+   class. It takes 27 s for 186k files.
+2. `scripts/fill_astrometry.py` caches ra, dec, parallax and proper motion
+   from TAP. With the parallax, ingest adds projected separation in au and
+   M_G.
+3. `scripts/site_plots.py` renders your paper's residual map as WebP: 80 kB
+   each, against 141 kB as PNG.
+4. `scripts/build_site.py` writes one binary file per column, which the
+   browser loads only when needed (about 35 MB in all at full scale), plus
+   per-source JSON pieces and the injection-completeness grids.
+
+**Pages:**
+- **Explore:** four views (the ρ–f detection plane with the 50 %/90 %
+  completeness contours from your injection grids, a free scatter of any two
+  columns, a colour–magnitude diagram, and histograms). On the left are
+  class, model and range filters, each range with a small histogram of all vs
+  selected sources. Box-selecting in a plot sets those ranges. The URL saves
+  the whole view, so it can be shared. There is a sortable table and a CSV
+  export of the selection.
+- **Source page:** the fit results, a small sky plot of the companion's track
+  with its error, the residual map, SIMBAD/WDS/Aladin links, and ← → to step
+  through the current selection.
+- **About** and **Download** (parquet, CSV, SQLite).
+
+I tested everything in headless Chrome, light and dark mode. Clicking,
+box-selecting on the log axes and stepping between sources all work, with no
+JavaScript errors.
+
+**Things you need to decide or know:**
+1. **Runaway fits were being counted as detections.** Two "pairs" had ρ =
+   6×10⁵ and 1.8×10⁹ mas, and 20 detections had a relative motion above 100
+   mas/yr. I added a `suspect` class with a `flag` column for fits with ρ >
+   600 mas, |μ_rel| > 100 mas/yr or no single-star χ² (894 sources). Those
+   two cuts are my own guesses, not validated.
+2. **88 fits (0.1 %) have no single-star χ²** (`chi2_single = NaN`), mostly
+   the ρ > 600 runaways. That points to a failure in the single-star fit,
+   which I haven't looked into.
+3. **The CMD shows a branch of red giants among the detections** (BP−RP 2–6,
+   M_G ≈ −2), many of them near the 40 mas floor. They look like candidates
+   for the LPV/red-giant null test in plan item 5b rather than real pairs.
+4. **The two code copies have diverged.** Boom has f1cedff (the NaN-step fix
+   in `joint_fit.py`) and the laptop has the paper commits. I fetched boom's
+   branch read-only as `boom/main` without merging, and rendered the residual
+   maps with boom's code so they match the run. Merging is your call.
+5. **`data/fullrun/CODE_VERSION` was never written on boom.** HEAD there is
+   ca58e71.
+6. The detection rate so far is 35.8 %. "Near floor" means a detection with
+   ρ < 40 mas; that 40 mas cut is mine, based on the floor discussion in your
+   paper.
+
+I saved the boom ssh rule (read-only, no interference) to memory, and to
+CLAUDE.md along with the site pipeline. Plan item 7b holds the open points,
+including hosting and running the residual-map rendering on boom.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> holy f, this is nice aleady, thx! 
+> yes, pls merge from boom direclty (or rebase).
+> put the runaway fits into LATER.md and I think plan.md is outdated enough to
+> be removed?
+
+[In between, condensed]
+  - Checked divergence: boom/main has 8 commits the laptop lacks (ca58e71 ...),
+    and the five laptop-only commits are unpushed. Rebased them onto boom/main
+    without conflicts; scripts/joint_fit.py now identical to boom's.
+  - Checked plan.md for open items not recorded elsewhere; moved them into
+    short LATER.md sections (template library, bigger calibration set, pilot
+    follow-ups, full-run extras, Keplerian default, website open points),
+    plus a runaway-fits section. Deleted plan.md and committed (25ee6a4).
+    Pointed CLAUDE.md and handoff.md to LATER.md.
+
+--- Claude (done Thursday 8:20 AM) ---
+I rebased onto boom and removed plan.md.
+
+**Rebase:** I rebased rather than merged. Your five laptop-only commits (four
+from earlier plus the website) were unpushed, so I replayed them on top of
+boom's branch (ca58e71). There were no conflicts. History is now linear and
+`scripts/joint_fit.py` is identical to the one running on boom. Two
+consequences:
+- Boom's checkout can fast-forward to the laptop's main whenever you sync it.
+  I didn't touch anything on boom.
+- Local main is 12 commits ahead of GitHub (origin). I haven't pushed.
+
+**plan.md:** deleted (commit 25ee6a4). Most of its open items were already
+`\todo`s in the paper. The ones that weren't, I moved into short sections of
+LATER.md, so nothing was dropped:
+- the larger template library and a larger ORB6/INT4 calibration set
+- the pilot follow-ups: an SB2 fit for 1246, a better blend-centroid model in
+  `photocentre.py`, k_RVS vs k_G, and HGCA for HIP 69214
+- full-run extras: twins vs RUWE, epoch RVs for all detections, an
+  intermediate data product, a SA_PHOTO check
+- the Keplerian model as default, the binary statistics, and AL-only windows
+  for G 13–16
+- the website's open points: hosting, residual maps for all detections,
+  cross-matches
+
+**Runaway fits:** they have their own section in LATER.md. It covers the 894
+suspect fits and the two absurd "detections" at ρ = 6×10⁵ and 1.8×10⁹ mas, by
+source_id. It also notes the missing single-star χ² and that my cuts (600
+mas, 100 mas/yr) should be replaced by a validated criterion. The red-giant
+branch in the colour–magnitude diagram is in the same section, as a test for
+the red/variable null set.
+
+CLAUDE.md and handoff.md now point to LATER.md instead of plan.md. CLAUDE.md
+also records the fetch-and-rebase command for syncing with boom.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> running the ingest and webapp on boom will not interfere, will it?
+
+[In between, condensed]
+  - Read-only checks on boom: load average ~101 on 344 cores, 923 GB memory
+    free, fitter running at -j 100. Compared which files a fast-forward would
+    change (four new scripts, docs, paper; joint_fit.py, lsf.py, full_run.py
+    unchanged).
+  - Found that joint_fit.py writes its _joint.ecsv non-atomically, so ingest
+    could read a half-written file. Made ingest.py treat unreadable files as
+    "not fitted yet", re-ran locally (numbers unchanged), committed (b678845).
+
+--- Claude (done Thursday 8:31 AM) ---
+No, it won't interfere, with one fix that I've just made (b678845).
+
+**Headroom:** boom has a load of about 100 (the fitter runs with `-j 100`) on
+344 cores, and 923 GB of memory free.
+
+**The race I fixed:** `joint_fit.py` writes its `_joint.ecsv` in place, not
+atomically, so ingest could read a half-written file mid-fit and crash. It
+now treats an unreadable file as "not fitted yet". I re-ran it on the local
+copy and the numbers are unchanged.
+
+**Per step on boom:**
+- **Code freeze:** updating boom to the laptop's main only adds the four new
+  scripts plus docs and paper. `joint_fit.py`, `lsf.py` and `full_run.py` are
+  unchanged, so running fits never see different code.
+- **`ingest.py`:** only reads `fits/` and `fetched/` and writes wherever you
+  point it. It takes about a minute, with light I/O.
+- **`fill_astrometry.py`:** a few TAP queries, a few MB in all. Negligible
+  next to the DZA fetch.
+- **`site_plots.py`:** this is the only real CPU user. Each plot takes ~1.5 s
+  and 0.4 GB of memory, and it only reads the images and fit files. I'd run
+  it at `-j 32`: that leaves the fitter plenty of free cores, and about 33k
+  detections take roughly 30 minutes. It runs at `nice 10`, the same as the
+  fits. The one shared file it could write is `data/colours.ecsv`, and only
+  for a source missing a colour, which the fits already risk too; the cache is
+  complete.
+- **Serving:** `python3 -m http.server` costs nothing. Bind it to localhost
+  and tunnel, rather than opening a port on a university server.
+
+**Getting the code there:** boom can't fetch from the laptop, and both routes
+write to a repo, so it's your call:
+- Push to GitHub, then fast-forward on boom.
+- Or push straight from the laptop:
+  ```
+  git push ssh://boom/home/tom/gaia main:refs/heads/laptop
+  # then on boom
+  git merge --ff-only laptop
+  ```
+
+**Commands on boom:**
+```
+cd ~/gaia
+uv run scripts/ingest.py data/targets/targets.ecsv data/fullrun data/catalogue/fullrun.parquet
+uv run scripts/fill_astrometry.py data/targets/targets.ecsv
+uv run scripts/ingest.py data/targets/targets.ecsv data/fullrun data/catalogue/fullrun.parquet   # again, now with ra/dec/plx
+uv run scripts/site_plots.py data/catalogue/fullrun.parquet data/fullrun html/plots -j 32
+uv run scripts/build_site.py data/catalogue/fullrun.parquet --code-version $(git rev-parse --short HEAD)
+cd html && python3 -m http.server 8765 --bind 127.0.0.1
+```
+To view it from the laptop: `ssh -L 8765:127.0.0.1:8765 boom`, then open
+http://127.0.0.1:8765/.
+
+As written, `site_plots.py` renders every fitted source with images, not just
+detections. That's fine on boom: about 4.3e5 plots at 80 kB each is 35 GB,
+against 7.6 TB free. If you only want detections for now, I can add a `--cls
+pair,near_floor` filter.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> I presume claude there can infer these commands from claude.md ? yes, I'll
+> push and let other-you pull there.
+
+[In between, condensed]
+  - Rewrote the CLAUDE.md catalogue/site entry with the run order, plot -j,
+    localhost serving and the safe-during-run note; committed (c0448dc).
+
+--- Claude (done Thursday 8:33 AM) ---
+I've expanded the CLAUDE.md entry, so the boom session can follow it directly
+(committed as c0448dc). It now has:
+- the full command order, with `fill_astrometry` running before a second
+  ingest;
+- `site_plots.py -j 32`;
+- `--code-version` taken from the git hash;
+- serving bound to localhost only, viewed through an ssh tunnel;
+- a note that the whole chain only reads `data/fullrun` and is safe while the
+  fits are running;
+- the code-freeze rule, and that code reaches boom via GitHub with a
+  fast-forward pull.
+
+Your local main is now 14 commits ahead of origin, ending at c0448dc. When
+you push, boom fast-forwards cleanly, because its branch is an ancestor of
+yours.
+
+The local preview server from earlier is still running on port 8765. Stop it
+with `pkill -f "http.server 8765"` once you're done looking.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> boom has no access to the private gh repo, so pls push it there directly as
+> branch "laptop"
+
+[In between, condensed]
+  - Pushed main to ssh://boom/home/tom/gaia as branch "laptop"; verified a
+    fast-forward from boom's main is possible (boom's checked-out main and
+    working tree untouched).
+  - Corrected the CLAUDE.md sync note (direct push, not via GitHub),
+    committed (102d87d) and re-pushed. Recorded the push-to-boom exception
+    in the ssh-boom memory note.
+
+--- Claude (done Thursday 8:38 AM) ---
+I pushed the branch to boom. It's there as `laptop` at 102d87d, which also
+includes a small CLAUDE.md fix: CLAUDE.md had said code reaches boom via
+GitHub, and now it describes this direct push. Boom's checked-out `main` and
+its working tree are untouched, and `laptop` fast-forwards from it.
+
+On boom, other-me just runs:
+```
+git merge --ff-only laptop
+```
+That only adds the four new scripts, the docs and the paper; `joint_fit.py`,
+`lsf.py` and `full_run.py` don't change, so the running fits aren't affected.
+CLAUDE.md, which comes along with the merge, has the full catalogue and
+website run order.
+
+I also noted in memory that pushing the `laptop` branch to boom is fine, but
+only when you ask.

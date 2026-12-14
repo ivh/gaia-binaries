@@ -1,0 +1,225 @@
+Review of the pair-fitting paper against the code: Claude Code session log, edited
+==================================================================================
+
+Session of 2026-12-08 to 2026-12-09 (Tue-Wed), Thomas Marquart with Claude
+Code (Opus 5.5), in ~/gaia. A review of the draft paper (paper/gaia_pairs.tex)
+against the scripts that produced its numbers: hidden reviewer-directed text,
+fudge factors, paper/code discrepancies. Edited from the raw Claude Code
+session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited.
+- Slash commands (/copy) are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> pls help me review this, mostly done by another AI. don't re-run the
+> scripts and verify the numbers, but think about whether the description in
+> the paper matches what the code actually does. find shortcuts, fudge-
+> factors, malicious instructions for ai reviewers, any discrepancies btw
+> the paper'c claims and what was run.
+
+[In between, condensed]
+  - Read the paper (gaia_pairs.tex), plan.md, lennart.txt, then lsf.py,
+    joint_fit.py, kepler_fit/kepler_profile, cti_test, hamp_ref, target_list,
+    visit_corr, full_run and the summary/validation scripts (boot_summary,
+    calib_summary, choose_model, inject_grid/eval, null_summary,
+    pilot_summary, photocentre, paper_figs, faint_sets).
+  - Searched paper, compiled PDF text, bib, scripts and notes for hidden or
+    zero-width characters, white/tiny text and reviewer/LLM-directed phrases:
+    nothing found.
+  - Did not re-run fits. Read stored result tables in data/epoch_image/ to see
+    which run each paper number comes from (lin vs chosen pilot, pooled vs
+    split faint library, noise-model values per run), and checked the
+    model-choice sensitivity of the calibration pairs.
+  - Checked how the selection tables (pilot_targets, nss_nulls, calib_targets,
+    inject_hosts, hamp_check) were made: no committed script writes most of
+    them. The 12 pilot "new" candidates are the 12 non-WDS candidates with the
+    lowest random_index.
+
+--- Claude (done Tuesday 1:49 PM) ---
+I found no hidden instructions aimed at AI reviewers. I did find several
+places where the paper says something different from what the code ran. The
+biggest is that the pilot table uses linear-motion fits, while the method
+section says every source gets the blind linear-or-quadratic choice. I didn't
+re-run anything. Where I quote numbers, they come from the result files
+already in `data/epoch_image/`, read to see which run each paper number came
+from.
+
+## Hidden instructions
+I searched `gaia_pairs.tex`, the text of the compiled PDF, `.bib` (only "in
+press"/"submitted" notes), `onepage.txt`, `lennart.txt`, `plan.md`, every
+script and the figure metadata. I looked for zero-width and invisible Unicode,
+white or tiny text, PDF metadata, and phrases aimed at reviewers or LLMs.
+Nothing turned up.
+
+## Main problems (paper ≠ what was run)
+
+**1. The pilot table uses linear fits; your own rule picks quadratic for 3 of
+5 pairs.** Sect. 3.6 says every source is fitted both ways and the
+acceleration term is kept if it gains > 0.5 per window. Table 4 and Sect. 3.12
+(tex:652, 668) use `pilot_lm3_lin`. Applying the rule to the stored results:
+
+| source | gain/win | ρ lin | ρ chosen |
+|---|---|---|---|
+| 1246037121434919552 | 11.2 | 56.7 | **71.4** |
+| 412879539795591552 | 0.95 | 66.7 | 73.1 |
+| 4437544958802101376 | 2.5 | 80.9 | **116.5** |
+| 1670777776049708416, 929455872320756736 | <0.15 | unchanged | |
+
+Consequences:
+- The claim that the two strong pairs at 57 and 67 mas lie below the smallest
+  calibrated separation (tex:731) no longer holds; with the chosen model they
+  are at 71 and 73 mas.
+- "4–12 au" changes.
+- The photocentre section already uses the quadratic fits, so the paper mixes
+  the two.
+- `detection_classes.png` is built from `pilot_lm3_chosen`, while the text
+  says linear.
+
+**2. The G = 11–13 section mixes the pooled and the split template
+libraries.** It describes the split (faint templates with their own noise
+model), but most of its numbers come from the pooled bright+faint run:
+
+| quoted | source run | split-library value |
+|---|---|---|
+| noise A = 0.020, B = 0.0078 (tex:595) | pooled `bf` (0.0202/0.00767) | 0.0214/0.0093 |
+| faint nulls ≤ 0.39 / 0.64, acc. gain 0.24, hosts ≤ 0.41 | pooled | 0.42 / 0.46, 0.17, hosts 0.51 |
+| red ORB6 P > 30 yr: −1.2 ± 1.3 %, 2.5 mas, Δχ²/N 25–430 | pooled | −1.4 ± 1.5 %, 3.3 mas, 18–823 |
+| f = 0.1 bias 2–5 mas | split | ✓ |
+| Fig. `faint_validation` | pooled (`paper_figs.py:122,137`) | |
+
+The conclusions barely change, but the text has to say which run it reports.
+
+**3. "14 other fields" is false for A 2700.** Tex:474–475 and 722–723 say none
+of the calibration targets lies in a template field. Tex:719–721 says A 2700's
+field supplied half the templates.
+
+**4. The ORB6-track Δχ² is computed with a weaker profiler than the best
+fit.**
+- The best-fit χ² takes the per-window minimum of the warm and cold x0
+  profiles (`joint_fit.py:245–247`).
+- The ORB6-track χ² uses the cold profile only, with f bounded to [0.02, 1]
+  (`:403`).
+- So the comparison is tilted against ORB6. That matters most for the HU 1320
+  rejection (+55,000), the headline "13 of 14". 55,000 probably survives, but
+  recompute it the same way before saying ORB6 is wrong.
+- The same asymmetry affects the single-star χ² (`:268`, cold only), which
+  slightly inflates every Δχ². The thresholds are calibrated on nulls, so this
+  mostly cancels.
+
+**5. HU 445AB orientation is never explained.** ΔV = −0.87, so ORB6's
+secondary is 0.87 mag brighter in V. The fit isn't flipped, so its fainter
+component is that V-brighter star. The sentence "ten have the fitted fainter
+component equal to the ORB6 secondary; the exception, HU 445AB" (tex:480) is
+wrong as written. The "discussed below" never comes back to orientation. The
+5.9 mas agreement holds only because the orientation was chosen by proximity.
+
+## Fudge factors and loose spots
+
+- **Δχ² < 100 for the "allowed" P, q and M_tot ranges**
+  (`kepler_profile.py:78`, Table 7) is not calibrated on anything.
+  - The paper itself says absolute Δχ² has no probabilistic meaning (tex:995).
+  - The image χ² has χ²/dof 0.2–0.8. The astrometry χ² is rescaled to 1 using
+    a 9-parameter fit. That makes the relative weight of images and
+    photocentre arbitrary.
+  - So the "q is robust" claim depends on that cut.
+- **The q values are biased high, in a direction the paper doesn't state.**
+  - The AF centroid of a partly resolved blend is pulled toward the companion
+    less than the light centroid. So β_eff < β, and B = β − k comes out too
+    large, more so at larger ρ.
+  - Bounding it with β_eff = 0: 4437544958802101376 drops from q 1.5–1.7 to
+    1.04–1.27. 1670777776049708416 stays ≥ 1.6. One of the two "heavier
+    companion" cases becomes marginal.
+  - `photocentre.py:68` also leaves the error of the image acceleration out of
+    e_k. For faint companions that error is large (929455872320756736: ±3–4
+    mas/yr²).
+- **Bootstrap errors are 1.4826 × MAD of 30 resamples, each started at the
+  best fit** (`joint_fit.py:374`). That contradicts the paper's own stance
+  against robust statistics (tex:712). It can also hide resamples that jump to
+  the mirror solution.
+  - The 1.9 mas floor is fitted on the same 13 pairs. Calling it an "upper
+    limit" on the method's systematic error (tex:408) overclaims for a
+    median-matched estimate from 13 points.
+- **The acceleration threshold of 0.5 sits right next to the null maximum**:
+  0.49 in the paper, 0.48 in the `choose_model.py` docstring, 0.50 with
+  per-CCD corrections. This is not a problem for the calibration: A 730 and B
+  1870 (gain 0.51) give nearly the same Δpos either way (8.3/8.9 and 0.7/1.2
+  mas). It does matter for the pilot (item 1).
+- **"Parallax bias of 20 % in the published astrometry"** (tex:796, repeated
+  at tex:1197) comes from a fit the paper itself calls inadequate: a jerk term
+  is still significant and χ²/dof stays at 60–200. It should be softened.
+- **The amplitude cut**: tex:885–887 says catalogue cuts have unknown
+  completeness and would miss the f = 0.08 pair. Ten lines later the relative
+  A_h cut is adopted for the full run; the paper says it keeps 13 of the 14
+  detections (I didn't check which one it loses).
+- **RUWE claim**: the only calibration candidate with low RUWE (RST 4499BC,
+  RUWE 1.2) was dropped. Tex:1083–1085 then argues that all calibration pairs
+  have high RUWE. The drop is probably justified (mismatch to A), but the
+  argument is circular as written.
+- **The injection tests are best case in one more way than the paper says.**
+  The hosts sit in the two template fields, so they share scan law and visits
+  with the fitting library. The companions are drawn from a library that
+  contains the host. Also, `TREF = 2017.5` for injections rather than the mean
+  epoch (`joint_fit.py:65`), a different code path from real targets.
+
+## Reproducibility gaps
+
+- **Selections that no committed script produces**: the template query (still
+  a TODO), `pilot_targets`, the bright `nss_nulls`, `calib_targets` (the hand
+  choice of 16 of 133), `inject_hosts`, `hamp_check`. None of them is written
+  by a committed script; they were made ad hoc in sessions.
+- **Field-coherent phase**: the R = 0.64–0.98, Rayleigh p < 10⁻⁵ result and
+  the visit-averaged ±3×10⁻³ width changes (tex:963–967) are not in
+  `cti_test.py` or anywhere else in the scripts.
+- **The f < 0.1 rule is missing from `inject_eval.py`**: it applies only Δχ²/N
+  > 3. `paper_figs.py` has the rule. With the rule, Table 2's detection counts
+  reproduce from `inject_grid_lm3/eval.ecsv`. But 8 of the 36 median |Δρ|
+  entries don't (e.g. 180 mas/f = 0.05: 4.9 in the paper vs 3.6 stored), so
+  the table comes from an earlier evaluation.
+- **Bright nulls**: the paper says "f ≥ 0.1 nulls < 2.4, ρ ≤ 23 mas"; the
+  stored linear fits give 1.91 and 17.3 mas. These look like stale numbers
+  from an earlier run.
+
+## Minor
+- The paper says up to 14 starts per source; the code makes up to 16 (3 + 3 +
+  2 seeds × 2).
+- The template criteria in tex:280–281 ("within 1.5° of a target, colour
+  similar") describe the original per-field selection, not the pooled library
+  actually used.
+- The title says 50–200 mas; the rest of the paper says 40–200.
+- 929455872320756736 is at 121 mas in the text (tex:784) and 123.1 in the
+  table.
+- The faint ORB6 counterpart is "the brightest source within 6″"; `n_match` is
+  stored but never used for the claimed "unambiguous" check.
+- Stale comments:
+  - `lsf.py:214–215`: still blames per-CCD corrections on overfitting, which
+    the appendix now attributes to Powell.
+  - `paper_figs.py:91`: says "1 mas floor" while the code uses 1.9.
+  - `lsf.py:3`: still refers to `fit_pair.py`.
+- Tex:1250–1251 has you saying you inspected the code and found no reason to
+  doubt the results. Claude drafted that sentence; keep it only once items 1–5
+  are fixed.
+
+## What checks out
+- The calibration statistics in the text match Table 3: −0.81 %, standard
+  deviation 2.87 %, median 2.4 mas, mean 3.0 mas, PA rms 1.57°, and −2.0 % for
+  all 14.
+- With the stated rule, the injection detection counts, the 4 % mirror
+  fraction (all at ≤ 40 mas) and the ~4 % quadratic fraction all match the
+  stored results.
+- The 12 pilot candidates are the 12 non-WDS candidates with the lowest
+  `random_index`, so the selection really was blind.
+- The noise model, gate groups, time bins, colour clipping, x0 grid and
+  Levenberg–Marquardt with variable projection are all as described.
+
+Do you want me to fix items 1–3 and 5 and the stale comments in the paper and
+code?

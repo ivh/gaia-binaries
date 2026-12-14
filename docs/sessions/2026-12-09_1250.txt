@@ -1,0 +1,383 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (2026-12-09)
+======================================================================
+
+Session of 2026-12-09 to 2026-12-10 (Wed-Thu), Thomas Marquart with Claude
+Code (Opus 5.5), in ~/gaia. Claude was asked to read the paper draft and a
+mini-review written to pre-empt a future referee report, and to address the
+points while the full run was underway on a remote server. Edited from the raw
+Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt, each is kept.
+- Slash commands and system-injected messages are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> pls look around and read the paper, you made more-or-less all of it in
+> earlier sessions that ran into the context limit. the full run is underway
+> on a remote server. read /tmp/minireview.md with some feedback trying to
+> preempt a future review. think about the points and if you agree, try to
+> address them. if not, let's discuss them.
+
+[In between, condensed]
+  - Read /tmp/minireview.md (8 points of a binary-star referee: the
+    high-RUWE nulls were cleaned by DPAC's own filters; only lower mass
+    limits are model-independent; use epoch RVs; flux ratios; contaminants;
+    twins vs RUWE; structure and wording), plan.md, LATER.md, the whole
+    paper (1560 lines) and the memory notes.
+  - Checked the review against code and data: acceleration and parallax
+    conventions in joint_fit.py / kepler_*.py; quadratic vs Keplerian tracks
+    of the four pilot pairs (lower mass limits 1.6 Msun for
+    1246037121434919552, 0.49 for 412879539795591552); full text of
+    Arenou+2026 App. B (every NSS solution needs A_h < 2, P < 1 yr orbits
+    A_h < 0.5 and no multi-peak) confirms review item 1.
+  - Queried gaiadr4.spurious_signal for the five pilot pairs (two have a
+    third-harmonic scan-angle signal of 5.6 and 8.7). Downloaded epoch RVS
+    parameters for the pilot pairs via DataLink and fitted polynomial trends
+    and periodograms. VizieR votable endpoint returned 404; the CfA mirror
+    worked: none of the five is in WDS, SB9 or MSC, only 1246037121434919552
+    is a Hipparcos star (HIP 69214, PMa S/N 6.4 in Kervella+2022).
+  - Started an injection test with companions at 250, 350 and 500 mas into
+    six hosts (nice'd, inject_wide, 156 fits) and evaluated it: 250/350 mas
+    fine; at 500 mas 10 of 24 land in a wrong minimum. Refits started at the
+    true position reach chi2 lower by 2e4 to 5e5, so the seed range is the
+    problem.
+  - Rewrote the paper: new order Method -> Validation -> Results (pilot,
+    photocentre, epoch RVs) -> Discussion; abstract, intro and HU 1320
+    wording; flux-ratio comparison and multi-peak note in the calibration;
+    null-set section (DPAC filter caveat, false-alarm limit); lower mass
+    limits and caveats for the photocentre/Keplerian discussion; new
+    epoch-RV subsection with table; wide-companion paragraph; statistics,
+    selection-function and outlook text; TODOs for follow-ups.
+  - Added Holl+2023, Kervella+2022, Tokovinin (MSC) and Pourbaix+2004 (SB9)
+    to the bib via ADS export and to Zotero. Two guessed arXiv IDs pulled in
+    unrelated papers; moved those to the Zotero trash and re-added by
+    bibcode.
+  - Updated plan.md (item 5b: follow-ups needing the full-run output) and
+    paper/onepage.txt. Committed bd40dc7 (not pushed). Two background wait
+    loops were left running (see prompt 04).
+
+--- Claude (done Wednesday 1:24 PM) ---
+I agree with most of the review and have dealt with what can be done without
+the full-run output. Two checks also turned up problems the review missed; the
+first matters for the full run. Everything is committed (bd40dc7, not pushed)
+and the paper builds cleanly.
+
+## Two new problems
+
+**1. Companions near 0.5″ come back as false close pairs.** I injected
+companions at 250, 350 and 500 mas into the six hosts.
+- At 250 and 350 mas all 48 are found at the right separation (median error
+  0.8 mas).
+- At 500 mas, 10 of 24 land in a wrong minimum. Eight of those are "detected"
+  as pairs at 85–210 mas, with Δχ²/window from 7 to 350.
+- Started at the true position, the fit reaches a χ² lower by 2×10⁴ to 5×10⁵.
+  So the model handles these companions; the search misses them, because the
+  seeds only reach |w| ≤ 250 mas and ρ ≤ 190 mas.
+- The full run on the server uses the same seeds, so it will produce such
+  false pairs.
+- The code is frozen during the run, so I propose refitting all detections
+  afterwards with seeds out to 550 mas. That is in plan.md and marked as a
+  TODO in the paper. The false solutions also leave a much larger χ² per
+  window, which helps flag them.
+
+**2. For two pilot pairs the Keplerian orbit fits the images worse than the
+quadratic model.** The difference is 0.8 χ² per window for 1246037121434919552
+and 0.4 for 4437544958802101376 (0.04 for the other two).
+- Their quadratic accelerations have components of 8 and 12 mas/yr²
+  perpendicular to the separation, which a two-body orbit cannot produce.
+- The Keplerian fits put periastron inside the Gaia window (2018.2 for both),
+  with ρ swinging over 40–88 and 71–115 mas.
+- So for these two pairs the acceleration in the photocentre table is an
+  average over a strongly curved arc, not a gravitational acceleration. That
+  is also why 4437544958802101376 looked contradictory: its lower mass limit
+  from the quadratic acceleration exceeds the Keplerian mass.
+- Either the Keplerian search is failing, or LSF errors bias the curvature. I
+  don't know which yet; it's in plan.md as an open question.
+
+## The review, point by point
+
+- **1. The null set was cleaned by DPAC's filters: agreed.** Arenou+2026 App.
+  B confirms it: every NSS solution needs A_h < 2, and orbits with P < 1 yr
+  also need A_h < 0.5 and no multi-peaked or blended transits. In the paper:
+  - The low A_h of the nulls and part of the A_h table are now described as
+    following from those cuts; Holl+2023 is cited in the introduction.
+  - The 24 nulls with no false detection only limit the false-alarm rate to
+    below 12 % (95 % confidence). With about ten targets per real pair, 5 %
+    would make a third of the catalogue false; the paper now says so.
+  - All five pilot pairs are in DPAC's `spurious_signal` table. Two have a
+    third-harmonic scan-angle signal of 5.6 and 8.7 in the epoch astrometry,
+    which fails DPAC's acceptance cut. For all of them a point-source
+    acceleration model leaves χ²/dof 60–200, far from the required gof < 25.
+    That answers "why no NSS acceleration solution".
+  - The matched null sets are defined but not yet fitted. They come from the
+    full-run output with no extra download: targets with NSS orbits of P > 1
+    yr, control-sample stars with RUWE < 1.2, and long-period variables and
+    red giants.
+
+- **2. Only a lower mass limit is model-independent: agreed.** The paper now
+  states the limit (0.49 M☉ for 412879539795591552, 1.25 M☉ for
+  1670777776049708416). "Dynamical mass from Gaia data alone" for
+  1246037121434919552 is gone, and the joint-fit parallax used for the masses
+  (14.6 mas, not 12.1, for 4437544958802101376) is stated.
+
+- **3. Epoch RVs: agreed, and the most useful point in the review.** One
+  physics correction: both stars sit in the same RVS window, so the measured
+  velocity follows the light centre. Its trend scales with k = β − B, not with
+  B as the review assumed. For the near-twin 1246037121434919552 (k ≈ −0.08)
+  that makes the expected trend much weaker. The RV errors are 0.2–0.6 km/s,
+  better than the review assumed.
+
+| source | what the epoch RVs show |
+|---|---|
+| 412879539795591552 | Linear trend of −0.43 ± 0.07 km/s/yr (χ²/dof 0.8). The pair lies about as far along the line of sight as across it, giving M ≈ 1.3–1.8 M☉. The "mass too low" puzzle is resolved; the Keplerian solutions predicted a trend four standard errors too small. |
+| 4437544958802101376 | Drop of 7 km/s to a minimum around 2018, consistent with the fitted periastron, plus 1–2 km/s changes within weeks (χ²/dof 31 even for a cubic). A third body is present. I removed the claim of a companion heavier than its primary. |
+| 1246037121434919552 | Velocity constant until 2018.2, then a drop to −9.8 km/s, with line broadening rising to 19–30 km/s: the lines of the two near-equal stars are separating after periastron. |
+| 1670777776049708416 | Trend of +0.42 km/s/yr. It ties the mass ratio and the total mass together, but the case stays open. |
+| 929455872320756736 | The velocities curve, as the photocentre does. |
+
+  This is a new Results subsection with its own table.
+  - Catalogue check: none of the five is in WDS, SB9 or MSC. The review's
+    "mostly Hipparcos stars" is wrong: only 1246037121434919552 is (HIP 69214,
+    single-star solution), and it has a proper-motion anomaly at S/N 6.4
+    (Kervella+2022).
+
+- **4. Flux ratios: agreed, added.** The fitted ΔG is within 0.2 mag of the
+  catalogue ΔV for 11 of 14 calibration pairs; the review listed only two of
+  the three exceptions (HU 445AB is the third). I also noticed that 9 of the
+  14 calibration pairs have `ipd_frac_multi_peak` > 2, so they would not be in
+  the full-run selection. The paper now says the calibration tests the fit,
+  not the selection. The calibration on DR4-resolved pairs and the comparison
+  with individual speckle measures are planned from the full-run output.
+
+- **5. Contaminants: agreed.** The wide companions are covered above. Red
+  giants and variables are now a stated caveat, and optical pairs have their
+  sentence.
+
+- **6. Twins and RUWE: the physics is right, the data are mixed.** A 2244AB (f
+  = 0.83, 69 mas) has RUWE 5.8, while A 1789 (f = 0.94, 191 mas) has 1.8, so
+  it isn't as simple as "small separations stay quiet". I rewrote the
+  paragraph and left the answer to the control sample. Also added: the
+  conversion from flux ratio to mass ratio should use isochrones, and the
+  selection function depends on scan-angle coverage and needs injections
+  spread over the sky.
+
+- **7–8. Structure and wording: done.**
+  - The paper is now Method → Validation → Results (pilot, photocentre, epoch
+    RVs) → Discussion.
+  - HU 1320 and the parallax statement are softened.
+  - "10–200 au least surveyed" is rephrased, and the minor points are fixed.
+  - The outlook now lists intermediate data products, quadrant resolution and
+    speckle predictions.
+
+## What's left
+- **Not done:** the mirror Δχ² against f plot, the scan-angle check against
+  epoch photometry, the comparison of the WDS controls with their latest
+  measures, and the per-window forward model of the blend centroid. All are in
+  plan.md, with the one-page summary updated to match.
+- **Zotero:** I added Holl+2023, Kervella+2022, SB9 and MSC. Two guessed arXiv
+  IDs first pulled in unrelated papers; I moved those two to the Zotero trash.
+
+Decision for you: should I fetch about 50 red giants and long-period
+variables, and a few hundred DR4-resolved pairs, from DZA now (roughly 1–2 GB
+alongside the server's run), or wait and take them from the full-run output?
+
+    [...]
+    (A leftover monitor on the injection run expired and sent a notice;
+    Claude only repeated its open question.)
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> thx. i'll read carefully and think about it later, just quick question:
+> should the ongoing full run be aborted and restarted later in light of this,
+> or continue?
+
+--- Claude (done Wednesday 2:27 PM) ---
+Let it continue. Nothing I found changes what gets downloaded, and the
+download is the expensive part. The fits are cheap and easy to redo.
+
+- **What costs time:** the 1.2 TB fetch from DZA, about two weeks at the rate
+  cap. None of the review points or new findings change the target list or
+  which data are needed.
+- **The wide-companion aliasing** is a seed-range problem in the fit, not in
+  the data. `full_run.py` keeps the images (that went in with c46c880), so
+  afterwards we can refit the detections from the local copies with seeds out
+  to 550 mas. That's minutes to hours on the server, with no new download. To
+  be safe, we could even refit all 3.5×10⁵ targets: about 41 core-days, a few
+  hours on 170 cores.
+- **The null-set and calibration checks** (NSS orbits with P > 1 yr,
+  long-period variables and giants, DR4-resolved pairs at 120–250 mas)
+  actually depend on the run going on: those stars are among the targets and
+  in the 1 % control sample.
+- **The Keplerian puzzle and the epoch RVs** only concern the follow-up of
+  detections, which comes after the run anyway.
+
+Restarting would only make sense if the target selection itself had to change,
+and nothing points that way. One thing to check on the server: that the kept
+images fit on its disk. That's about 1.2 TB for the targets plus 0.26 TB for
+the control sample, if they're stored at roughly the size they're fetched.
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> what's still running here?
+
+[In between, condensed]
+  - Grepped the process list for joint_fit, inject_grid, tapviz,
+    fetch_datalink: nothing found.
+
+--- Claude (done Thursday 7:05 AM) ---
+Nothing is running here any more. The wide-companion injection run, the
+epoch-RV download and the VizieR lookups have all finished, and the two
+background wait loops ended with the run. The only thing still going is the
+full run on the remote server.
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> 2 shells still running, the harness says
+
+[In between, condensed]
+  - Stopped the two background tasks (the wait loops for the injection run)
+    with TaskStop.
+
+--- Claude (done Thursday 7:06 AM) ---
+Both were my wait loops for the injection run, and both are stopped now. They
+never ended because `pgrep -f "inject_grid.py"` also matched the loop's own
+command line, which contains that string, so it found itself every time. My
+`ps` check missed them because I grepped for the wrong pattern. Nothing else
+is running locally.
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> ok thx! explain some more what the red giants and long-period variables are
+> for?
+
+--- Claude (done Thursday 7:07 AM) ---
+They would be a null test for one specific failure: a star that isn't a
+resolvable pair but whose image changes shape with scan angle anyway. The fit
+would read that as a pair. Our current null sets don't cover it.
+
+**Red giants: colour outside the template range.**
+- The LSF templates span BP−RP 0.58–1.27. The colour term is linear and
+  clipped 0.2 mag beyond that range, so a star with BP−RP of 1.5–3 is fitted
+  with an LSF that is too narrow.
+- A mismatch in width is not a pair signal by itself, because a pair broadens
+  the image only along its PA (as cos²(θ−PA)). But the pair model can absorb
+  part of a wrong width, so the fit gains χ². The paper's own example shows
+  the size: 6024291489270494976 (BP−RP 1.52) gave Δχ²/window = 776 before the
+  colour term and still 212 after it.
+- The red ORB6 test only checks that real red pairs come out right. Nothing
+  measures how often a red single star crosses the threshold of 3.
+- This matters because about 47 % of the full-run sample are giants. A large
+  LSF mismatch also raises the IPD harmonic amplitude, so these stars are
+  probably over-represented after our relative A_h cut.
+
+**Long-period variables: a shape that changes with time.**
+- A Mira or semiregular variable changes its colour by a few tenths of a
+  magnitude to about a magnitude over a cycle of 100–1000 d. Our LSF uses one
+  mean colour per source, so the true LSF width drifts with pulsation phase.
+- For a given field, the scanning law ties scan angle to the time of year. A
+  width change that depends on time therefore turns into one that depends on
+  scan angle, which is the signature of a pair. It is the same mechanism as
+  the visit-to-visit width changes behind our 25 mas floor, only larger, and
+  the LSF of a red star depends more strongly on colour.
+- Brightness changes also move a star between gates. We correct per gate, so
+  that part should be harmless.
+- Surface-brightness asymmetries on AGB stars add photocentre noise (Chiavassa
+  et al.), so these stars get high RUWE without a companion and pass our RUWE
+  cut.
+
+**What the test gives.** We would fit a few dozen of each class blind and look
+at Δχ²/window and the fitted ρ and f.
+- If they stay below 3, red stars and variables need no special treatment.
+- If not, we need a colour-dependent threshold, red templates, or a flag that
+  excludes long-period variables from the statistics.
+- Long-period variables in the target list could also contain real pairs, so a
+  high detection rate there would be a warning, not a proof.
+- The comparison only needs scientifically plausible numbers; 40–200 mas at
+  1–3 kpc means hundreds of au, where pairs are not rare.
+
+**On fetch now or wait: I now lean towards waiting.** The 1 % control sample
+on the server has no RUWE or A_h cut, so it already contains tens of thousands
+of giants with RUWE < 1.4. It should also contain a few thousand long-period
+variables; I haven't counted them yet, which takes one TAP query. Long-period
+variables that are in the target list get fitted anyway. Cross-matching the
+fit results with `vari_long_period_variable` and colour after the run gives a
+much larger null set for free. Fetching now would only bring the answer
+forward by the length of the run. The DR4-resolved pairs are similar: many are
+in the target list already.
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> ok, add it as a todo in the paper then pls.
+
+[In between, condensed]
+  - Added a \todo (red and variable null sets) to the Caveats paragraph of
+    the outlook section; paper builds; committed 5bec176 (not pushed).
+
+--- Claude (done Thursday 7:12 AM) ---
+I added the TODO to the Caveats paragraph of the outlook section, right after
+the sentence that says no null set of red stars or variables has been fitted
+yet. The paper builds without errors, and it's committed as 5bec176, not
+pushed.
+
+The TODO says to take, from the full-run output:
+- **Red giants:** giants with BP−RP > 1.3 and RUWE < 1.2 from the 1 % control
+  sample.
+- **Long-period variables:** targets and control stars cross-matched with
+  `vari_long_period_variable`.
+
+It also says what to measure: how often these stars are "detected", and the
+fitted ρ and f, against colour and variability amplitude. From that we decide
+between a colour-dependent threshold, red templates, or flagging long-period
+variables.
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> you other points from above are already included, I spose
+
+[In between, condensed]
+  - Listed the existing \todo{} entries and searched for resolved-pair
+    mentions; four follow-ups were only in plan.md. Added four TODOs to the
+    paper; committed f11c8c1 (not pushed).
+
+--- Claude (done Thursday 7:13 AM) ---
+The text covered most of them, but four follow-ups were only in plan.md. They
+now have TODOs in the paper as well:
+
+- **Calibration section:** a second calibration on DR4-resolved pairs at
+  120–250 mas among the targets, and individual INT4 speckle measures instead
+  of ORB6 ephemerides.
+- **Pilot section:** compare ρ and PA of the eight WDS controls with their
+  latest WDS/INT4 measures or orbits.
+- **Binary statistics, selection function:** injections into targets across
+  the sky, binned by ecliptic latitude. Also the twins-versus-RUWE test on the
+  1 % control.
+- **Photocentre section:** resolve why the Keplerian orbit fits the images
+  worse than the quadratic for 1246037121434919552 and 4437544958802101376,
+  either with a better Keplerian search or with a quadratic whose acceleration
+  points only at the primary. Also a double-lined fit of the epoch RVS spectra
+  of 1246037121434919552.
+
+The other follow-ups already had TODOs: the wide-seed refit, the matched null
+sets, the red and variable nulls, and INT4 for HU 1320.

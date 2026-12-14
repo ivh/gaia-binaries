@@ -1,0 +1,197 @@
+Gaia DR4 epoch-image pairs: session log, edited (2026-12-06 morning)
+=====================================================================
+
+Session of 2026-12-06 (Sun), Thomas Marquart with Claude Code (Opus 5.5), in
+~/gaia. Housekeeping at the start (turning the previous session's export into
+a readable file), then the first paper draft with methods section and a
+critical review of the method. Edited from the raw Claude Code session log
+(not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited.
+- Slash commands (/export, /rename) and loop wake-ups are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> pls edit 2026-12-06-073336-lets-have-some-fun-with-the-fresh-gaia-dr4-pls.txt
+> from a session export to a human readable file. keep prompts and the
+> summaries directly before each prompt intact, remove the tool calls code.
+> only if they are needed to understand the flow replace the tool calls/code by
+> a short summary.
+
+[In between, condensed]
+  - Inspected the 5096-line export (22 prompts, Claude prose blocks, tool
+    calls, agent trees) and wrote a throwaway parser script in the scratchpad
+    that keeps prompts and Claude's prose and drops tool calls and output.
+  - Replaced needed steps by one-line placeholders (files written, web
+    searches, subagent fetches); fixed leftover agent-tree and "· summary"
+    tag handling; result 2530 lines. Original left untouched.
+
+--- Claude (done Sunday 7:37 AM) ---
+I've made a readable copy of the export and left the original untouched. It's
+2530 lines, down from 5096:
+
+/Users/tom/gaia/2026-12-06-073336-lets-have-some-fun-with-the-fresh-gaia-dr4-pls_readable.txt
+
+What's kept
+- All 22 prompts, unchanged, each between horizontal rules.
+- All of Claude's prose replies, including the full summary before each
+  prompt. The tables and numbered lists in them are intact.
+- The "done <time>" lines, so you can still follow the timeline. The /loop
+  wakeup line is also kept.
+
+What's removed
+- All shell runs and their output.
+- File-read and directory-listing notes.
+- Code dumps from Write and Update.
+- "Background command completed", "Stop Task", "Agent finished" and "N agents
+  launched" notices.
+- The trailing "· summary" tags.
+
+Where a step is needed to follow the flow, it's now a one-line placeholder:
+- [Wrote scripts/lsf.py] or [Edited CLAUDE.md]
+- [Web search: ...]: these show the novelty checks.
+- [Subagent web fetch: ...]
+- [Message from general-purpose: report omitted]
+
+Decision for you: I dropped the 8 subagent reports, mainly the long
+paper-reading and mirror-search write-ups. In every case the reply that
+follows sums up what each one found, so the thread still reads clearly. Those
+reports do hold more detail on the paper gaps than the replies do, though. If
+you want them in the file, I can put them back, either in full or cut down to
+their headings.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> great thx! now pls mkdir paper/ and start a paper draft with A&A template
+> (like ~/CRIRES_LM/paper) and write the methods section, if possible
+> chronologically with info on why certain decisions were made. take a
+> critical look while you're at it , at both the reasoning and the execution in
+> the scripts, and let me know if you find any major caveats.
+
+[In between, condensed]
+  - Looked at the CRIRES_LM paper template and the project memory, re-read
+    the readable session history (ideas, LSF development, gate correction,
+    blind fits of A 1223 / A 2700), then the core code (scripts/lsf.py,
+    scripts/joint_fit.py, calib_summary.py, pilot_summary.py, batch scripts)
+    and the run outputs (calibrun, pilotrun, injections, template overlap).
+  - Recomputed the calibration statistics without robust estimators: all 14
+    ORB6 pairs: Δρ/ρ rms 10.7 %, PA rms 2.8 deg; excluding HU 1320/HU 445
+    (12 pairs): Δρ/ρ mean -1.2 %, rms 3.8 %, PA rms 0.7 deg, median |Δpos|
+    2.2 mas.
+  - Collected arXiv IDs of the cited DR4 papers from the session history.
+  - Created paper/ with aa.cls, aa.bst, lineno styles, six draft figures in
+    paper/figs/, paper/gaia_pairs.tex (methods written, other sections TODO
+    stubs) and paper/gaia_pairs.bib (DR4 entries as placeholders). First
+    compile failed on missing linenoaa.sty; fixed, now 7 pages, no
+    undefined citations.
+  - Corrected the calibration line in CLAUDE.md and in the project memory to
+    the plain numbers.
+
+--- Claude (done Sunday 7:51 AM) ---
+I've set up paper/ with the A&A template and written the methods section, in
+the order things were developed and with the reason for each choice. It
+compiles cleanly to 7 pages: paper/gaia_pairs.pdf, built with latexmk -pdf.
+
+What's in the draft
+- Data: window geometry, which windows are used or dropped, epochs derived
+  from transit_id, and access via DataLink and the DZA mirror.
+- Methods, in order:
+  - the expected signal (a pair mostly widens the profile; which side the
+    companion is on shows only in a weak asymmetry)
+  - centring on a peak fit instead of the flux centroid, and the 1 % floor
+    of a single LSF
+  - the 0.76" and 0.18" geometry checks
+  - the variance test on 4 ORB6 pairs
+  - the per-CCD spline LSF and the noise model
+  - gate, time and colour corrections: why they were added (the 150 mas
+    injection came back at 125 mas, and the test pairs sit at gates 4 and 7)
+    and what they bought
+  - the two-stage fitter and why it was dropped
+  - the joint fit, including the three ways it failed to converge
+  - seeds and mirror solutions
+  - quoting at the mean data epoch, and the quadratic term
+  - errors, injections, the 14-pair calibration table, vectorisation, and
+    the pilot
+- Introduction, Results and Discussion are bullet-point TODO stubs.
+- Figures: six existing plots copied into paper/figs/, all marked as draft.
+- Bibliography: the DR4 entries are arXiv placeholders and need ADS exports.
+
+Major caveats
+
+1. The calibration numbers we've been quoting are too flattering. "1.9 % in
+   rho, 0.4 deg in PA" are outlier-resistant median-based figures that hide
+   the two failures. The plain numbers:
+   - 12 of 14 pairs: median position error 2.2 mas, rho off by -1.2 % on
+     average with 3.8 % rms, PA rms 0.7 deg.
+   - All 14 pairs: rho rms is 11 %.
+   - Direction: four of the five largest misses have rho too small, two of
+     them at f ~ 0.5.
+   - Fixed: CLAUDE.md and the memory now carry the plain numbers.
+
+2. The injections only test bias, not blind recovery. All four were started
+   at the true position, with one star, one PA, one f and no motion. So
+   detection completeness, false alarms and the search itself have not been
+   measured. Separately, the pilot detections at 57-67 mas lie below the
+   smallest calibrated separation (68.5 mas).
+
+3. The calibration fits used knowledge a blind search won't have. Whether to
+   add the quadratic term was decided by the ORB6 period (P < 60 yr). A 2700
+   also helped shape the method and its field supplied half the template
+   library, so it isn't an independent test.
+
+4. The pilot candidates are probably short-period pairs, but their fits were
+   linear-only. 412879539795591552 has rho = 67 mas at a parallax of 12 mas,
+   about 5.5 au, so P ~ 10 yr: half an orbit inside the DR4 window. Such a
+   system with f = 0.45 should also show a photocentre orbit of several mas.
+   That DR4 has no NSS solution for it deserves a look before calling it new.
+
+5. The null test as designed is too easy. The nulls have RUWE ~ 1. The real
+   false-positive population is high-RUWE stars that are not resolvable
+   pairs, such as photocentre wobblers with faint or dark companions. The NSS
+   orbit sources would make a better null set.
+
+6. Leftover time-dependent LSF errors could mimic a companion. There are only
+   4 time bins, and the gate and time corrections are the same for every CCD.
+   For a given field the scanning law ties scan angle to time of year, so a
+   leftover time-dependent error (e.g. CTI) turns into a scan-angle-dependent
+   pattern with a preferred PA. That matters most at small rho. CTI's
+   dependence on brightness is not modelled beyond the gate, and the
+   templates are G 7.5-11 while the targets are G 6-9.
+
+7. Errors and the noise model aren't trustworthy yet.
+   - Formal errors are about 10x too small, and the bootstrap has never been
+     run.
+   - Targets come out at chi2/dof of 0.2-0.8, so absolute delta-chi2
+     thresholds mean little.
+   - The model has no background term beyond a constant sigma_0, which will
+     matter at G 11-13.
+   - I haven't checked whether the window samples are in electrons or ADU.
+     That affects the photon-noise term and the noise added to injections.
+
+Holding up well
+- Which star is brighter is mostly right. In 10 of 11 non-flipped calibration
+  pairs, the component the fit calls fainter is the ORB6 secondary. The three
+  flipped pairs have |dV| <= 0.25, so the weak asymmetry does carry real
+  information.
+- The ORB6-track test is useful. It separates the two failures: our model
+  fails on HU 445 (periastron passage), while the epoch images strongly
+  disfavour the published HU 1320 orbit.
+
+Suggestions
+- Free cross-check: DR4's ipd_gof_harmonic_phase should predict PA modulo 180
+  deg.
+- Positioning: DPAC already flags these pairs through the harmonic amplitude.
+  Our novelty is measuring rho, PA and f, and the paper should say so
+  explicitly.

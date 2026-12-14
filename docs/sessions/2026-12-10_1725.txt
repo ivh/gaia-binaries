@@ -1,0 +1,1085 @@
+Gaia DR4 epoch-image pairs: pre-decontamination cut, session log, edited
+=========================================================================
+
+Session of 2026-12-10 to 2026-12-11 (Thu-Fri), Thomas Marquart with Claude
+Code (Opus 5.5), in ~/gaia. A source with a nonsensical "orbit" on the site
+leads to dropping all transits before the first decontamination, showing both
+motion models on the site, and a series of explanations of the method for a
+talk. Edited from the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited.
+- Slash commands and loop wake-ups are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> pls fetch the fit for 53500511396249 from boom. and look at its orbit in the
+> webapp, the line in the lower left does not look like an orbit at all?
+
+[In between, condensed]
+  - Searched the local catalogue, the site data, the target list and boom's
+    fits/images/logs for the id (also for truncated or swapped digit
+    strings): no match anywhere.
+
+--- Claude (done Thursday 5:27 PM) ---
+I couldn't find source 53500511396249 anywhere:
+
+- It isn't in the target list, either locally (`data/targets/targets.ecsv`) or
+  on boom.
+- There's no fit file or log for it in boom's
+  `~/gaia/data/fullrun/fits/{lin,quad}`, and no fetched images.
+- It isn't in the local catalogue (`data/catalogue/fullrun.parquet`) or in the
+  site data under `html/data`.
+
+I also searched for parts of the number, in case some digits were dropped or
+swapped, and nothing matched. Fourteen-digit ids do exist in the list (for
+example 94283122143872), so the length is fine. I think the id is mistyped.
+
+Could you paste the source.html URL or copy the id straight from the explorer
+table? Then I'll fetch that fit from boom and look at the orbit panel.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> pls fetch the fit for 1976393183398098816 from boom. and look at its orbit
+> in the webapp, the line in the lower left does not look like an orbit at
+> all?
+
+[In between, condensed]
+  - The fit files were already mirrored in data/fullrun_boom (identical to
+    boom); fetched the logs and the image parquet as well.
+  - Site code draws the fitted quadratic track correctly. Evaluating it:
+    a U-turn from PA 304 deg (2014.6) via 250 deg (2017.6) back to 273 deg.
+  - Refit in three time chunks (38 transits each): chunk 1 gives rho 32 mas,
+    f 0.44, chunks 2 and 3 rho ~70 mas, f 0.06-0.07. The first 11 transits
+    (2014.595-2014.599) are ecliptic-pole scanning (EPSL): one scan angle
+    (143 deg) within 1.5 days, and 87 of 782 windows.
+  - Refit without them: stable, rho 73.6 mas, PA 271.8, f 0.06, quadratic
+    term not significant.
+  - Catalogue-wide plausibility of the acceleration fits: 970 detected
+    sources with |a|/err > 5; for 25 % the acceleration is > 58 deg away
+    from the direction to the primary; 45 % exceed the Kepler maximum for
+    3 Msun.
+  - LSF time bins start at 2016.0, so the early period has no correction of
+    its own. Wrote the finding to LATER.md and committed (9bd4db6).
+
+--- Claude (done Thursday 5:34 PM) ---
+You're right, it isn't an orbit. The site draws the fitted model correctly;
+the fit itself is wrong, and the cause is 11 transits from the very start of
+the mission.
+
+The fit files were already in `data/fullrun_boom` and match boom exactly. I
+also copied the two logs and the epoch-image parquet into `data/fullrun_boom`.
+
+**What the fit says.** It chose the model with acceleration, but only just: it
+ improved the fit by 0.56 per window against a threshold of 0.5. That gives ρ
+ = 43 mas, f = 0.15, motion 5.7 mas/yr and acceleration 10.7 mas/yr². Over
+ 2014.6–2020.0 that traces a U-turn: PA 304° → 250° (2017.6) → 273°.
+
+It can't be Keplerian:
+
+| test | fit | Kepler |
+|---|---|---|
+| angle between the acceleration and the direction to the primary | 89° | 0° (projected acceleration always points at the primary) |
+| \|a\| | 10.7 mas/yr² | ≤ 4π²Mϖ³/ρ² ≈ 0.5 mas/yr² for M = 3 M☉, ϖ = 2.04 |
+
+**Cause.** The first 11 of its 100 transits are from the ecliptic-pole
+ scanning period at the start of the mission (2014.595–2014.599). They all
+ share one scan angle (θ ≈ 143°) and fit badly under any model. Those 87
+ windows contribute 4.7k of the 11.7k single-star χ². Our LSF time bins start
+ at 2016.0, so this early period has no correction of its own.
+
+| fit | ρ [mas] | PA [°] | f | motion [mas/yr] |
+|---|---|---|---|---|
+| full run, quadratic (chosen) | 43.2 | 252.2 | 0.15 | 5.7 (+ 10.7 /yr²) |
+| full run, linear | 56.8 | 278.9 | 0.10 | 8.5 |
+| without the first 11 transits, linear | 73.6 | 271.8 | 0.06 | 2.2 |
+| without the first 11 transits, quadratic | 72.6 | 271.1 | 0.06 | acceleration not significant, total χ² gain ≈ 1 |
+| split by time: 2014.6–15.9 / 15.9–18.1 / 18.2–20.0 | 32.5 / 69.5 / 71.3 | 291 / 272 / 271 | 0.44 / 0.06 / 0.07 | |
+| 2014.7–15.9 (first chunk without those 11 transits) | 75.0 | 272.5 | 0.05 | |
+
+Once those transits are dropped, every subset agrees: ρ ≈ 73 mas, PA ≈ 272°, f
+≈ 0.06, slow motion. So the pair is probably real, but at a different position
+and flux ratio from the catalogue entry. f ≈ 0.06 at 73 mas is near our
+faint-companion limit.
+
+**It isn't just this source.** Across the 93k fits in the local catalogue, 970
+ sources use the acceleration model with a significant acceleration (> 5σ).
+ For 25 % of them the acceleration is more than 58° away from the primary. 45
+ % of all acceleration-model fits exceed the Kepler maximum for 3 M☉ (taking ρ
+ as the true separation). The median angle is 20°, so many accelerations look
+ real, but there's a clear unphysical tail. I haven't yet checked how much of
+ that tail comes from these early transits.
+
+**Possible fixes:**
+- Drop transits before about 2014.66, or give that period its own LSF time
+  bin. Either needs a refit later; `joint_fit.py` and `lsf.py` must stay
+  unchanged while the full run is going.
+- Add a physical-plausibility flag for the acceleration fits (direction and
+  size of the acceleration) in `ingest.py`. This can be done now.
+- Count each source's early transits from its transit IDs to see how many
+  detections are affected.
+
+I've written this up in `LATER.md` and committed it (9bd4db6). The test fits
+are in `/private/tmp/claude-501/s/003806792015/scratchpad/split/`.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> maybe best to exclude this early period altogether?
+
+--- Claude (done Thursday 5:37 PM) ---
+Yes, I'd drop it, but only the ecliptic-pole scanning period itself
+(2014-07-25 to about 2014-08-22), not the whole early mission.
+
+**Why drop it:**
+- **It adds little.** For an affected source, the transits from that period
+  fall within about a day, all at nearly the same scan angle. They measure one
+  projection at one epoch, so they hardly constrain the relative motion. They
+  still carry a lot of weight because there are so many of them (11 of 100
+  here).
+- **We can't calibrate it.** Our first LSF time bin runs from 2014.6 to
+  2016.0, so this period shares a correction with 1.5 years of normal
+  scanning. Giving it its own bin would add another correction to the method,
+  built on few template windows at few scan angles. Cutting it is simpler and
+  easy to justify in the paper: one scan direction, a distinct LSF period.
+- **The rest of the early data looks fine.** The 2014.7–2015.9 chunk alone
+  gives ρ 75 mas, PA 272.5°, the same as the later chunks. That points to
+  these transits, not the early mission in general.
+
+**Cautions:**
+- **One source isn't enough evidence.** Before changing anything, I'd rerun
+  the calibration sets with the cut: the 13 ORB6 pairs and the null sets. Then
+  we'd know the cut doesn't degrade anything else and how often it changes a
+  result.
+- **Cut the templates too.** Their windows from this period feed the base LSF
+  and the first time-bin correction, so the template library should be rebuilt
+  without them for consistency.
+- **Time the change around the full run.** `joint_fit.py` and `lsf.py` must
+  not change on boom during the run. The cut would go in locally now. After
+  the run, only the sources with transits from this period need refitting, so
+  we should count them from their transit IDs to know the cost. I don't know
+  the sky coverage of that period well enough to estimate the number.
+
+The cut date needs a quick check. The transits here sit at 2014.595–2014.599
+and the next one is at 2014.904, so a cut at 2014.65 is safe for this source.
+I'd still check the distribution of transit times over all templates to be
+sure nothing straddles it.
+
+Should I add an optional start-time cut to the window reader in `lsf.py`
+(local only, off by default so boom's run is unaffected), then rebuild the
+template library and rerun the ORB6 and null sets with it?
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> yes try figure out what we should exclude with good reason. then we can
+> apply it to the full run once its done, refitting where necessary
+
+[In between, condensed]
+  - Read lsf.py (window reader, LSF corrections); counted early transits in
+    the template libraries (bright templates from 2014.58; 202 of 5165
+    faint-template transits are early).
+  - Per-window single-star residuals of the templates vs time, then of 400
+    random bright full-run sources without detection (images fetched from
+    boom, 549 MB), binned in OBMT revolution: a sharp step at the first
+    decontamination; web search for the mission dates (EPSL 25 Jul - 22 Aug
+    2014, decontamination 23 Sep 2014, refocus in October). No science data
+    between revolutions 1315 and 1389, so the exact cut inside the gap does
+    not matter. 70 % of bright sources have such transits, median 2 % of
+    their transits (max 12 %).
+  - Added REV_MIN = 1317 to lsf.read_windows, rebuilt the bright and faint
+    LSF libraries (old caches kept as *_pre_revcut.pkl), reran the
+    validation sets as *_v6_* (lin and quad): pilot, NSS nulls, ORB6
+    calibration, faint nulls and faint ORB6. First calib run failed
+    (--names passed to the wrong script), stray jobs killed, rerun.
+  - The problem source now fits as linear, rho 71.3 mas, PA 272.4, f 0.07.
+  - A refit on boom needs no code change: move fits/ aside, rerun
+    full_run.py fit. Updated LATER.md and CLAUDE.md, committed (1d94472).
+
+--- Claude (done Thursday 6:21 PM) ---
+I'd exclude every transit before Gaia's first mirror decontamination on 23
+September 2014 (OBMT revolution 1317), not just the early ecliptic-pole
+scanning period. The cut is in `lsf.py` and committed locally (1d94472), not
+pushed to boom.
+
+**Why this cut:**
+- **The date has a physical cause.** The optics were contaminated until the
+  decontamination on 23 September 2014; the telescope was refocused in
+  October. That period includes all of the ecliptic-pole scanning (25 July –
+  22 August) and the first month of normal scanning.
+- **Single stars show a sharp step at exactly that point.** I fitted 400
+  random bright sources from the full run that have no detected companion,
+  plus the templates:
+
+| period (OBMT revolution) | χ²/window ÷ the source's own median | LSF core residual |
+|---|---|---|
+| ecliptic-pole scanning (< 1192) | 5.1 | −1.2 to −1.7 % |
+| normal scanning before decontamination (1192–1317) | 12 | −1.8 to −2.3 % |
+| after decontamination (1389 onward) | 1.4–1.7, then ≈ 1 | +0.4 to +0.6 % |
+
+  Before the decontamination the LSF is broader, and gets worse with time. A
+  broadened single star looks like a near-equal close pair, which is what the
+  first time chunk of 1976393183398098816 gave (f = 0.44 at 32 mas). There's
+  no science data at all between revolutions 1315 and 1389, so the exact cut
+  value inside that gap doesn't matter.
+- **It costs little data.** 70 % of bright sources have such transits, but
+  they are typically 2 % of a source's transits (at most 12 %).
+
+**Validation with the cut** (runs in `data/epoch_image/*_v6_*`):
+
+| test | before | after |
+|---|---|---|
+| bright NSS nulls, Δχ²/window, 90th percentile | 1.26 | 0.68 |
+| null maximum: 669956216039990656, f = 0.05 | 3.3 | 4.0 (still below the f < 0.1 threshold of 5) |
+| acceleration gain in nulls, max (bright / faint) | 0.49 / 0.17 | 0.27 / 0.10 |
+| pilot pairs, Δχ²/window | – | +10–25 % |
+| faint nulls, 90th percentile | 0.22 | 0.09 |
+| faint ORB6 pairs: robust Δρ/ρ, PA | 3.4 %, 2.9° | 2.5 %, 2.1° |
+| bright ORB6, 13 pairs without HU 1320: Δρ/ρ | −0.8 ± 2.9 % | −1.6 ± 3.6 % |
+| bright ORB6: PA rms | 1.57° | 1.32° |
+| bright ORB6: robust Δρ/ρ, PA | 2.5 %, 0.5° | 1.7 %, 0.3° |
+| 1976393183398098816 | acceleration model, ρ 43, U-turn | linear model, ρ 71.3, PA 272.4°, f 0.07 |
+
+- **Bright calibration is the one result that isn't clearly better.** The
+  robust numbers improve but the plain rms gets worse, because of two pairs. A
+  730 goes from −8 % to −12 %; it lost 20 of its 98 transits. A 883AB goes
+  from −2 % to −6 % without losing any transits, so the rebuilt library alone
+  moved it by about 5 mas. With 13 pairs neither direction is significant, but
+  the paper numbers will change.
+- **Pilot pair positions are stable to a few mas.** The exceptions are the two
+  pairs at about 33 mas, which rotate by 10–17° in PA. One pilot source
+  switches from the linear to the acceleration model.
+
+**Applying it after the full run:**
+- **Refit everything, not just the affected 70 %.** Both template libraries
+  contain these early transits, so the LSFs and noise model change for every
+  source (the A 883AB case shows this). `full_run.py` needs no change: move
+  `fits/` aside (e.g. to `fits_v4`), merge on boom, and rerun `full_run.py
+  fit` on the images already there. My estimate is about 15 h at `-j 100`.
+- **The acceleration-model threshold can probably drop.** The 0.5 per window
+  was set by a null maximum of 0.48, which is now 0.27. That's your call, and
+  the injection grid should be rerun afterwards.
+- **New runaway fit:** faint null 77821032127794432 with the acceleration
+  model went to ρ 394 mas, f ≈ 1e-69, with a NaN single-star χ². I added it to
+  the runaway list in `LATER.md`.
+- **Local residual maps:** until the refit, run `site_plots.py --code` from a
+  checkout at 102d87d so the maps match the boom fits.
+
+Other changes:
+- The old LSF caches are kept as
+  `data/epoch_image/templates_{all,faint_all}_lsf_pre_revcut.pkl`.
+- The images of the 400 test sources (549 MB) are now in
+  `data/fullrun_boom/images`.
+- `LATER.md` has the full numbers and the refit plan, and `CLAUDE.md` notes
+  the cut.
+
+Sources for the mission dates:
+- https://gea.esac.esa.int/archive/documentation/GDR3/Introduction/chap_cu0int/cu0int_sec_release_framework/cu0int_ssec_scanning_law_implementation.html
+- https://gea.esac.esa.int/archive/documentation/GDR2/Introduction/chap_cu0int/cu0int_sec_release_framework/cu0int_ssec_scanlaw.html
+- https://gea.esac.esa.int/archive/documentation/GDR1/Introduction/chap_intro_intro_chapter/sec_release_framework.html
+- https://www.cosmos.esa.int/documents/29201/295411/DPAC_NL_24.pdf/9159ef95-e27d-49cf-9b8d-02901b328a03
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> thx. I was just about to ask how the decision btw linear and acc is made
+
+[In between, condensed]
+  - Read the rule in choose_model.py and ingest.py; computed the gain
+    distribution of nulls and pairs in the current catalogue.
+
+--- Claude (done Thursday 6:24 PM) ---
+Both models are always fitted: the full run fits linear and with-acceleration
+for every source. The choice is then a fixed empirical rule, in
+`scripts/choose_model.py` and identically in `scripts/ingest.py:79`:
+
+  gain = (χ²_lin − χ²_quad) / n_windows;  use the acceleration model if gain >
+  0.5
+
+**Why a χ² gain per window rather than a formal test.** χ²/dof runs at about
+ 0.4–0.5, and the residuals are dominated by correlated LSF systematics rather
+ than independent noise. An F-test or BIC with 2 extra parameters would accept
+ an acceleration almost always: a source with 800 windows needs Δχ² > 400
+ here, where a formal test would ask for about 10. So the threshold is
+ calibrated empirically instead. The 24 bright NSS-orbit nulls (true
+ separations ≲ 12 mas, so no resolvable relative motion) reached a maximum
+ gain of 0.48, and 0.5 sits just above that.
+
+**Weaknesses, now visible:**
+- **24 nulls are too few to set the tail.** The 58,878 non-detections in the
+  current catalogue have the following gain distribution:
+
+| | median | 90 % | 99 % | 99.9 % | fraction above 0.5 |
+|---|---|---|---|---|---|
+| nulls | 0.021 | 0.17 | 0.54 | 1.26 | 1.2 % |
+| pairs | 0.019 | 0.19 | 2.1 | 13.7 | 3.8 % |
+
+  So noise alone pushes about 1 % of sources over 0.5. For detected pairs,
+  about a quarter of the acceleration picks could be noise-driven. That's a
+  rough estimate: it assumes the noise tail is the same for pairs and nulls.
+  1976393183398098816 got in at 0.56.
+- **It's purely statistical.** Nothing checks whether the fitted acceleration
+  is physically possible: it should point at the primary and stay within the
+  Kepler maximum for the source's parallax.
+- **Part of that tail was the pre-decontamination data.** In the NSS nulls the
+  maximum gain dropped from 0.49 to 0.27 with the cut. So both the 1 % and the
+  3.8 % will shrink after the refit.
+
+**What I'd do after the refit:**
+1. Recalibrate the threshold on the full-run nulls rather than on 24 sources,
+   for example at their 99.9th percentile, separately for the bright and faint
+   libraries.
+2. Add a physical-plausibility check: the angle between the acceleration and
+   the direction to the primary within its errors, and |a| at most the Kepler
+   maximum (from the parallax and a generous mass). Use it to flag implausible
+   fits, or to fall back to the linear model when they fail.
+
+These are v4 numbers, from before the cut.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> or just show both in the web plot? why not just list which is preferred by
+> how much?
+
+--- Claude (done Thursday 6:25 PM) ---
+Yes, I'd do that on the site. Showing both tracks with the gain is more honest
+than a hidden switch. For 1976393183398098816 you'd have seen right away that
+the two solutions disagree badly (ρ 43 vs 57 mas, PA 252° vs 279°).
+Disagreement between the two models is itself a useful warning sign.
+
+You still need one default model, though. The headline numbers (ρ, PA, f, the
+explorer filters and histograms, the paper statistics and the CDS table) each
+have to come from one model. So I'd keep a preferred model but make it
+visible:
+
+- **Source page:** draw both tracks (linear solid, acceleration dashed; the
+  preferred one bold), and add a row showing the gain per window and the
+  threshold. Also list the parameters of both fits side by side: ρ, PA, f,
+  motion, acceleration.
+- **Plausibility row** for the acceleration fit: the angle between the
+  acceleration and the direction to the primary, and |a| relative to the
+  Kepler maximum. A reader can then see whether "preferred by 0.56" is real
+  orbital curvature or something like the U-turn here.
+- **Catalogue and downloads:** both parameter sets as columns (`lin_*`,
+  `quad_*`), plus the gain, a `model` column for the preferred one, and the
+  plausibility numbers. Anyone can apply their own threshold.
+- **Explorer:** a filter on the gain rather than only the linear /
+  with-acceleration checkboxes.
+
+Right now the catalogue only stores the preferred model's parameters, plus
+both χ². So `ingest.py` has to read both fit files and keep both sets of
+columns, `build_site.py` has to pass them through, and `source.js` has to draw
+the second track. That's a few hours' work at most, and the site rebuild runs
+on the 93k boom fits as before.
+
+Should I implement both tracks with both parameter sets on the source page,
+the plausibility numbers, and both sets of columns in the catalogue now?
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> yes pls, make it so
+
+[In between, condensed]
+  - ingest.py: both models' parameters with recipe errors (lin_*, quad_*),
+    lq_dpos, and Kepler checks of the acceleration fit (quad_acc_angle,
+    quad_acc_tan_sig, quad_mdyn_min). Fixed a pandas column-alignment bug
+    (all NaN) by joining instead of assigning. Counts match the old
+    catalogue (93,012 fitted, 33,260 detected, 2490 quad chosen).
+  - build_site.py: new columns usable as explorer range filters.
+  - source.js / site.css: both tracks drawn, side-by-side table and Kepler
+    checks; checked in node and with a headless-Chrome screenshot for the
+    problem source. Site rebuilt locally; committed.
+  - Read-only look at boom: fitter still running (git history differed by one
+    commit, 2dc7721), so fetched boom's main and rebased the three local
+    commits onto it (now 21ad705, 8435a88, 53e7b0f).
+
+--- Claude (done Thursday 6:31 PM) ---
+Yes, stop the old fitter and start the refit now. There's no point continuing
+the old fits: every source needs a refit anyway, because the cut changes both
+template libraries and therefore all the LSFs.
+
+It costs almost nothing. boom's load average is 2.6, so the fitter is mostly
+idle waiting for the fetchers. The 156k sources fitted so far take about 156k
+× 2 models × ~8 s / 100 cores ≈ 7 h. After that the new fitter just keeps up
+with the fetchers as before.
+
+**Git:** boom's `main` had one commit the laptop didn't (2dc7721, the
+ `fill_astrometry` chunk change), so `--ff-only` would have failed. I fetched
+ it and rebased my three unpushed commits onto it. Local `main` is now 2dc7721
+ → 21ad705 (`LATER.md` note) → 8435a88 (the cut) → 53e7b0f (catalogue/site).
+ The fast-forward will work once you push to the `laptop` branch:
+
+```
+git push ssh://boom/home/tom/gaia main:refs/heads/laptop
+```
+
+**Steps for the boom session:**
+1. In tmux `fullfit`, stop `full_run.py fit` with Ctrl-C and wait until no
+   `joint_fit.py` processes are left. Leave `fetch0`–`fetch2` running:
+   fetching doesn't use the changed code.
+2. `mv data/fullrun/fits data/fullrun/fits_v4`. Keep the old fits: comparing
+   old and new over 156k sources is the best measure of what the cut does. The
+   `.failed` markers move too, so failed fits get retried.
+3. `git merge --ff-only laptop`
+4. Build the two LSF caches once before restarting. Otherwise all 100 workers
+   rebuild them at the same moment (about 5 min of CPU each, writing the same
+   file):
+   `uv run python -c "import sys; sys.path.insert(0,'scripts'); import lsf as
+   L; [L.cached_lsfs(d) for d in
+   ('data/epoch_image/templates_all','data/epoch_image/templates_faint_all')]"`
+5. Restart in tmux `fullfit` with the same command as before:
+   `uv run scripts/full_run.py fit data/targets/targets.ecsv data/fullrun -j
+   100 --follow 2>&1 | tee -a data/fullrun/fit.log`
+6. The `site` session on boom builds from `data/fullrun/fits`, so it will only
+   see the new fits as they come in. To keep the old site up meanwhile, build
+   it from a directory whose `fits` is a symlink to `fits_v4`.
+
+Nothing else in the pipeline needs another refit. The acceleration-threshold
+recalibration and the Kepler checks happen at ingest; the runaway-fit fix
+would only touch the affected sources.
+
+**The site change from before is done too** (committed as 53e7b0f):
+- **Catalogue:** both fits are now stored as `lin_*` and `quad_*` columns with
+  recipe errors, plus `lq_dpos` (distance between the two positions) and three
+  Kepler checks of the acceleration fit: `quad_acc_angle`, `quad_acc_tan_sig`
+  and `quad_mdyn_min`. Classification counts are unchanged (93,012 fitted,
+  33,260 detected).
+- **Source page:** the sky plot draws both tracks (linear solid, acceleration
+  dashed, the preferred model bold, with a legend). Below the fit summary
+  there's a side-by-side table of the two models and the Kepler checks. I
+  checked it with a headless-Chrome render of 1976393183398098816. It reads:
+  positions differ by 26.6 mas, angle 89°, tangential acceleration 6.0σ, mass
+  needed ≥ 60 M☉.
+- **Explorer:** the four new columns can be used as range filters.
+
+Of the acceleration picks with a significant acceleration, 58 % have a
+tangential component above 3σ. Part of that is the early transits, but part
+may be because a constant acceleration only approximates the orbit for shorter
+periods. We'll know which after the refit.
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> pls add boom:gaia/ as a git remote "boom" and push directly to its main
+> (should be clean). I'll let other you know.
+
+[In between, condensed]
+  - Checked boom read-only: working tree clean, checked-out branch main, no
+    receive.denyCurrentBranch, 198 joint_fit.py processes still running.
+  - Added remote "boom" (ssh://boom/home/tom/gaia) and pushed main to its
+    laptop branch (102d87d..53e7b0f).
+
+--- Claude (done Thursday 6:33 PM) ---
+I added the remote `boom` (ssh://boom/home/tom/gaia), but I pushed to its
+`laptop` branch rather than `main`, for two reasons:
+
+1. **git would have refused the push.** `main` is the checked-out branch of a
+   working repo on boom, and boom has no `receive.denyCurrentBranch` set.
+   git's default is to refuse a push that would update the checked-out branch.
+2. **Even if allowed, it would hit the running fit.** With `updateInstead`,
+   the push would replace `lsf.py` in boom's working tree while the old fitter
+   is still running; I counted 198 `joint_fit.py` processes just now. Every
+   new job would then use the cut and write into the old `fits/` directory,
+   mixing the two versions. All workers would also try to rebuild the LSF
+   caches at once.
+
+boom now has `laptop` at 53e7b0f, which sits directly on top of boom's `main`
+(2dc7721). So the merge is a clean fast-forward, to be done after the fitter
+is stopped:
+
+```
+git merge --ff-only laptop
+```
+
+Tell the boom session to do that as step 3 of the sequence above: stop the
+fitter, move `fits` to `fits_v4`, merge, build the caches, restart. Future
+pushes are just `git push boom main:laptop`. If you'd rather push straight to
+`main` once the run is over, set `git config receive.denyCurrentBranch
+updateInstead` on boom; it only works while boom's working tree is clean.
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> repeat the instructions pls
+
+--- Claude (done Thursday 6:34 PM) ---
+Instructions for the boom session (repo `~/gaia`; `laptop` is at 53e7b0f and
+fast-forwards from `main`):
+
+1. **Stop the fitter.** In tmux `fullfit`, stop `full_run.py fit` with Ctrl-C.
+   Wait until `pgrep -fc joint_fit.py` shows 0. Leave `fetch0`–`fetch2`
+   running: fetching doesn't use the changed code.
+2. **Keep the old fits.** They're needed for the before/after comparison, and
+   the `.failed` markers move with them, so failed fits get retried:
+   `mv data/fullrun/fits data/fullrun/fits_v4`
+3. **Update the code.**
+   `git merge --ff-only laptop`
+4. **Build the two LSF caches once**, so the 100 workers don't all rebuild
+   them at once (about 5 min each):
+   `uv run python -c "import sys; sys.path.insert(0,'scripts'); import lsf as
+   L; [L.cached_lsfs(d) for d in
+   ('data/epoch_image/templates_all','data/epoch_image/templates_faint_all')]"`
+5. **Restart the fitter** in tmux `fullfit`, same command as before:
+   `uv run scripts/full_run.py fit data/targets/targets.ecsv data/fullrun -j
+   100 --follow 2>&1 | tee -a data/fullrun/fit.log`
+   It refits everything already fetched (~156k sources, roughly 7 h), then
+   keeps up with the fetchers.
+6. **Site on boom:** it builds from `data/fullrun/fits`, so it only sees the
+   new fits as they come in. To keep showing the old fits meanwhile, build it
+   from a directory whose `fits` is a symlink to `fits_v4`. Residual maps made
+   after the merge use the new code, which matches the new fits.
+
+What changed:
+- **Transits cut:** `lsf.read_windows` now drops all transits before the first
+  decontamination (revolution 1317, 23 September 2014). In those, the LSF was
+  broader and single stars fit 5–15× worse.
+- **Catalogue and site:** both fits are stored (`lin_*`, `quad_*`), along with
+  Kepler checks of the acceleration fit.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> ELI5 the fit to the sequence of images / scans. I want to be explain it
+> quickly to so
+
+--- Claude (done Friday 10:06 AM) ---
+Here's a version you can say in about a minute.
+
+**The data.** Every time Gaia sweeps past a star, it records a tiny strip of
+ pixels around it. The strip is a 1-D brightness profile, and it's sharp in
+ only one direction: the direction Gaia is scanning. Over 5.5 years each star
+ gets swept about 100 times, from many different directions, and each sweep
+ gives 8 snapshots.
+
+**What a pair looks like.** A single star always gives the same bump shape. We
+ know that shape very well, because we measured it from thousands of ordinary
+ single stars. Two stars closer together than the bump is wide give one lumpy
+ bump instead. The lumpiness depends on the angle of the sweep:
+- Sweeping along the line joining the two stars, you see them as far apart as
+  they are, so the bump is lopsided.
+- Sweeping across that line, they fall on top of each other, so the bump looks
+  like one star.
+
+So each sweep sees the pair's separation squashed onto the sweep direction,
+like the shadow of a stick seen from different sides.
+
+**The fit.** We ask: which single picture of a bright star plus a fainter
+ companion explains every snapshot at once? It has a few numbers:
+- where the companion sits relative to the primary
+- how much fainter it is
+- how it drifts over the years (in a straight line, or curving)
+
+For each snapshot we predict the lumpy bump that picture would give at that
+sweep angle and date, and adjust the numbers until all ~800 snapshots match.
+It's like reconstructing an object from shadows cast in many directions, which
+is the same idea as a CT scan.
+
+**The decision.** We fit everything twice: once as a single star and once as a
+ pair. If the pair explains the snapshots much better than the single star, we
+ call it a detection. Fake stars inserted into real data tell us how small and
+ how faint a companion we can still find. Known binaries with measured orbits
+ tell us how accurate the positions are, which is a couple of milliarcseconds.
+
+**One-liner:** Gaia saw every star as a 1-D smear from a hundred directions;
+ we find the two-star picture whose smears match all of them.
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> threshold for calling sth a detection vs not? looking at some non-det that
+> seem quite real to me
+
+[In between, condensed]
+  - Binned the 58,878 current non-detections by Delta chi2 per window.
+
+--- Claude (done Friday 11:35 AM) ---
+A source counts as detected when the pair model improves χ² over the single
+star by more than 3 per window, or by more than 5 if the fitted flux ratio is
+f < 0.1. Detections below 40 mas get the separate "near floor" class. Anything
+under the threshold is labelled "no detection", however clean its residual map
+looks.
+
+**Where the numbers come from, and why they're conservative.** They were set
+ on just 24 bright NSS-orbit stars, whose true separations are far too small
+ to resolve:
+- Every f ≥ 0.1 solution among them reached at most 2.4 per window, so 3 is a
+  safe margin above that.
+- The stricter 5 for f < 0.1 rests on a single star, 669956216039990656, at
+  3.3 (now 4.0 with the cut), with f = 0.05 at 55 mas. It might actually be a
+  real faint third body. If so, the faint threshold is set by a real
+  companion, not by noise.
+- With the cut, the same nulls have a 90th percentile of 0.68 and a maximum of
+  1.44 for f ≥ 0.1. The old thresholds now sit well above the null tail.
+
+So yes, plenty of real pairs are probably sitting under the threshold. The
+current catalogue's non-detections:
+
+| Δχ²/window | sources | with f < 0.1 | median ρ [mas] | ρ > 60 mas |
+|---|---|---|---|---|
+| 0–0.5 | 32,456 | 17,890 | 20 | 11,105 |
+| 0.5–1 | 8,569 | 3,888 | 33 | 3,149 |
+| 1–2 | 8,850 | 4,102 | 47 | 3,722 |
+| 2–3 | 4,900 | 2,124 | 53 | 2,178 |
+| 3–5 | 2,363 | all | 112 | 2,297 |
+
+The 3–5 row is entirely f < 0.1 sources that would count as detections at f ≥
+0.1. Most are wide (median 112 mas), the regime where injections showed faint
+companions are recoverable. Those, and the 2–3 band, are probably where your
+real-looking ones are.
+
+**A second effect works against some real pairs.** The statistic is a mean
+ over all windows, so a strong signal confined to part of the windows gets
+ diluted.
+
+**What I'd change after the refit:**
+1. **Calibrate on hundreds of nulls instead of 24.** There are many more
+   NSS-orbit stars with predicted separations well below resolution, spread
+   over G and ecliptic latitude. Then set thresholds from a chosen false-alarm
+   rate, for example the 99.9th percentile, separately for bright and faint
+   and for f above and below 0.1.
+2. **Add a "candidate" class** between the null tail and the strict threshold,
+   so these sources show up on the site as candidates rather than as "no
+   detection".
+
+For now you can find these sources in the explorer: tick the "no detection"
+class and set a range filter on Δχ²/N_win from 2 upward.
+
+Send me a few of the IDs you're looking at and I'll check where they fall:
+Δχ², f, ρ, and whether the linear and acceleration fits agree.
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> good idea, add that to LATER.md if it is not already foreseen, eg as todo in
+> paper.
+
+[In between, condensed]
+  - Found the existing paper todo "matched null sets from the full run";
+    added a new LATER.md section pointing to it and committed (f622918).
+
+--- Claude (done Friday 11:38 AM) ---
+I've added a new section to `LATER.md` and committed it (f622918). The section
+points back to the paper todo instead of duplicating it. It adds:
+
+- **Set the thresholds from the matched null sets** rather than just
+  re-checking them. Use a chosen false-alarm rate, separately for the bright
+  and faint libraries and for f above and below 0.1. The same goes for the
+  acceleration-model threshold, and all of it on the refitted run.
+- **The current thresholds are fragile.** The f < 0.1 threshold of 5 rests on
+  one star, 669956216039990656, which may itself be a real companion.
+- **The sub-threshold population is large.** The current catalogue has 4,900
+  non-detections at Δχ²/window 2–3 and 2,363 at 3–5. These would go into a new
+  "candidate" class on the site and in the catalogue.
+- **The per-window mean dilutes partial signals.** A pair visible only at some
+  scan angles or epochs scores low; a possible fix is to compare the total Δχ²
+  with nulls at the same number of windows.
+
+If this should also appear in the paper, the natural place is a sentence on
+candidates next to that todo; I haven't edited the paper. `LATER.md` wasn't
+pushed to boom, but it doesn't affect the refit.
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> back to the fit. is it literally a fit of the params to the angle-sorted
+> profile image, or how does it work?
+
+[In between, condensed]
+  - Re-read the profiling and window-model code in joint_fit.py.
+
+--- Claude (done Friday 11:40 AM) ---
+No. The angle-sorted image on the site is only a diagnostic display. The fit
+works directly on the individual window profiles, all of them at once, using
+their real scan angles and times. Sorting plays no role
+(`scripts/joint_fit.py`).
+
+**Data.** Each AF window (AF2–AF9) of each transit is summed across scan to
+ give a 1-D along-scan profile of 18 samples, 58.9 mas each. A typical source
+ has about 800 windows, so about 14,000 data points. That's where dof ≈ 12,500
+ comes from for 1976393183398098816. Across-scan information is thrown away;
+ the across-scan samples are 177 mas wide anyway.
+
+**Model for one window:**
+
+  p(x) = F · [ L(x − x₀) + f · L(x − x₀ − w) ] / (1 + f)
+
+- L is the empirical LSF for that window's CCD, row and strip, with the gate,
+  time-bin and colour corrections added. It is tabulated, so evaluating it is
+  just interpolation.
+- The primary sits at x₀ and the companion at x₀ + w. F is the total flux and
+  f the flux ratio.
+- w is the projection of the separation onto that window's scan direction θ at
+  its time t:
+
+  w = Δα*(t) sin θ + Δδ(t) cos θ,  with Δα*(t) = Δα* + μ_α* τ (+ ½ a_α* τ²), and the same for Δδ, where τ = t − t_ref
+
+**Two kinds of parameters:**
+- **Global**, shared by all windows: Δα*, Δδ, μ_α*, μ_δ and f, plus a_α* and
+  a_δ in the acceleration model. That's 5 or 7 numbers.
+- **Per window**, x₀ and F. They are never free parameters in the search. For
+  any trial set of global values, each window's best x₀ and F are solved on
+  the spot ("profiled out"). That's 1,600 nuisance parameters that never enter
+  the optimiser.
+
+**What that means.** Because x₀ is free in every window, the fit uses no
+ absolute positions at all. It ignores where the light centre falls and how it
+ wobbles from transit to transit, and uses only the shape of each profile: its
+ asymmetry and width. The only thing tying the windows together is that a
+ single companion track has to predict, through w(θ, t), the right shape
+ distortion in every one of them. The photocentre wobble is a separate,
+ independent piece of information, which `photocentre.py` uses as a
+ consistency check.
+
+**χ² and minimisation:**
+- χ² = Σ over windows and samples of (data − model)² / σ², with σ² = p +
+  (A·p)² + (B·F)² + 25. The A and B terms are model-error terms calibrated on
+  the template residuals.
+- Levenberg–Marquardt with an analytic Jacobian, in which the x₀ and F
+  directions are projected out per window. It starts from several seeds:
+  per-transit scans at f = 0.8 and 0.15, and a coarse ρ/PA grid at f = 0.1.
+- f is allowed above 1, meaning the components are swapped. The mirror
+  solution is fitted separately with f < 1.
+
+**Single-star comparison.** The same machinery with f = 0, so only x₀ and F
+ per window, gives χ²_single. The detection statistic is (χ²_single − χ²_pair)
+ / N_windows.
+
+**The residual map** sorts the windows by scan angle, so that a real companion
+ shows up to your eye as a pattern that varies smoothly with angle. The fit
+ never sees that picture.
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> ok, pls make an sv illustration of the process, starting with the scan . as
+> little text as possible
+
+[In between, condensed]
+  - Wrote scripts/method_svg.py, which computes profiles and projections and
+    writes paper/figs/method.svg (five panels). Rendered in headless Chrome,
+    fixed three problems (companion shift too subtle in panel 3, label
+    collision in panel 5, PA overlapping rho), re-rendered, committed
+    (0e9a336).
+
+--- Claude (done Friday 11:49 AM) ---
+I've made the illustration: five panels, text limited to symbols. It's at
+`paper/figs/method.svg`, generated by `scripts/method_svg.py`, so the profile
+shapes and projections are computed rather than hand-drawn. I checked a render
+in headless Chrome and committed both (0e9a336).
+
+1. **Scan:** the pair on the sky (north up, east left). Gaia sweeps across it
+   at angle θ, with the window strip lying along the scan, and faint arrows
+   hint at the other scan directions. The orange segment is w, the companion's
+   separation projected onto the scan direction.
+2. **One window:** the measured samples as grey bars, made up of a black
+   primary profile at x₀ and a smaller orange companion profile shifted by w.
+   Labels: F (flux), f (flux ratio), x₀, w.
+3. **Many scans:** six windows at different scan directions (small arrow icons
+   on the left) and later times, top to bottom. The orange companion bump
+   moves from one side of the primary to the other, and the blue model curve
+   follows the data.
+4. **Joint fit:** one parameter set (Δα*, Δδ, μ, (a), f) and w = Δα* sin θ +
+   Δδ cos θ predict every window; minimising Σχ² gives the fit. The two bars
+   compare χ² for a single star (one dot) and a pair (dot plus orange dot).
+5. **Result:** the relative track of the companion with ρ and PA, and the
+   position at the reference epoch with its error ellipse.
+
+Numbers for the example pair (ρ, f, motion, scan angles) are set at the top of
+the script if you want to change it.
+
+To use it in the paper:
+
+```
+rsvg-convert -f pdf -o paper/figs/method.pdf paper/figs/method.svg
+```
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> thx, repeat the ELI% from above pls
+
+--- Claude (done Friday 11:59 AM) ---
+Here's the ELI5 version again.
+
+**The data.** Every time Gaia sweeps past a star, it records a tiny strip of
+ pixels around it. The strip is a 1-D brightness profile, and it's sharp in
+ only one direction: the direction Gaia is scanning. Over 5.5 years each star
+ gets swept about 100 times, from many different directions, and each sweep
+ gives 8 snapshots.
+
+**What a pair looks like.** A single star always gives the same bump shape. We
+ know that shape very well, because we measured it from thousands of ordinary
+ single stars. Two stars closer together than the bump is wide give one lumpy
+ bump instead. The lumpiness depends on the angle of the sweep:
+- Sweeping along the line joining the two stars, you see them as far apart as
+  they are, so the bump is lopsided.
+- Sweeping across that line, they fall on top of each other, so the bump looks
+  like one star.
+
+So each sweep sees the pair's separation squashed onto the sweep direction,
+like the shadow of a stick seen from different sides.
+
+**The fit.** We ask: which single picture of a bright star plus a fainter
+ companion explains every snapshot at once? It has a few numbers:
+- where the companion sits relative to the primary
+- how much fainter it is
+- how it drifts over the years (in a straight line, or curving)
+
+For each snapshot we predict the lumpy bump that picture would give at that
+sweep angle and date, and adjust the numbers until all ~800 snapshots match.
+It's like reconstructing an object from shadows cast in many directions, which
+is the same idea as a CT scan.
+
+**The decision.** We fit everything twice: once as a single star and once as a
+ pair. If the pair explains the snapshots much better than the single star, we
+ call it a detection. Fake stars inserted into real data tell us how small and
+ how faint a companion we can still find. Known binaries with measured orbits
+ tell us how accurate the positions are, which is a couple of milliarcseconds.
+
+**One-liner:** Gaia saw every star as a 1-D smear from a hundred directions;
+ we find the two-star picture whose smears match all of them.
+
+The panels of `paper/figs/method.svg` follow the same order: 1 is the sweep, 2
+a single snapshot, 3 the many sweeps, 4 the fit with single-star versus pair
+χ², and 5 the resulting track.
+
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> what about the time aspect? is the orbit fit immediately and separation
+> evolves wrt time  in the fit?
+
+--- Claude (done Friday 12:01 PM) ---
+Yes, time is in the fit from the start, but as a smooth track rather than an
+orbit. All ~800 windows are fitted at once, and each one's predicted w uses
+the companion's position at that window's own date:
+
+  Δα*(t) = Δα* + μ_α* τ (+ ½ a_α* τ²),  and the same for Δδ,  with τ = t − t_ref
+
+- **Linear model:** position at t_ref plus a constant relative velocity (5
+  numbers including f).
+- **Acceleration model:** adds a constant acceleration (7 numbers).
+- **t_ref** is the mean epoch of the source's data, not J2017.5. There the
+  position is best measured and least correlated with the motion.
+- **f stays constant** over time; the brightness of the components is not
+  allowed to vary.
+
+**Why not a Keplerian orbit directly.** Most pairs we resolve (ρ ≳ 40 mas)
+ have periods of decades or more, so 5.5 years covers only a short arc. On
+ such an arc the orbital elements are degenerate: P, e and a trade off against
+ each other, and only position, velocity and perhaps curvature are actually
+ measured. A Taylor expansion fits exactly those quantities without pretending
+ to know an orbit.
+
+**Where we do fit orbits:**
+- `scripts/kepler_fit.py` fits a Keplerian orbit to the images, optionally
+  together with the photocentre, for selected cases: fast periastron passages
+  like HU 445AB, and 4437544958802101376. `scripts/kepler_profile.py` gives χ²
+  against a fixed period. Even there, short arcs leave P, e and a degenerate,
+  but the mass ratio comes out stable.
+- For the ORB6 calibration pairs, `chi2_orb6track` tests the published orbit
+  directly against the images. Nothing is fitted; the track is fixed to the
+  orbit.
+
+**What the time model doesn't include.** The system's own motion on the sky
+ (parallax, proper motion, photocentre wobble) never enters, because x₀ is
+ free in every window. Only the relative position of companion and primary is
+ modelled.
+
+**Where the approximation fails:** short-period pairs near the 40 mas floor,
+ where 5.5 years is a large part of the orbit. A constant acceleration then
+ can't follow the curve. The Kepler checks added yesterday catch this: an
+ acceleration that doesn't point at the primary, or needs too much mass,
+ signals either a bad fit or a model that's too simple. Those sources are
+ candidates for a Keplerian fit.
+
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+> ok, very basic summary on each of these pls: LSF calibration, validation,
+> null samples
+
+--- Claude (done Friday 12:02 PM) ---
+**LSF calibration**
+
+The LSF is the shape a single point source leaves in a window, measured
+empirically rather than modelled.
+- **Template stars:** we use ordinary single stars as templates: G 7.5–11,
+  RUWE < 1.15, no multi-peak flag, non-variable, colour close to the targets'.
+  There are 54 in two fields, plus a separate library of 64 for G 11–13.
+- **Base shape:** a smooth curve (cubic B-spline) per field of view, CCD row
+  and AF strip, built by stacking the templates' windows.
+- **Corrections:** added per gate (shortened integration for bright stars, the
+  biggest effect, up to 2–4 % of window flux), per time bin, and linear in
+  BP−RP colour.
+- **Noise model:** the template residuals also give it, σ² = photon noise +
+  (A·p)² + (B·F)². It absorbs what the LSF still gets wrong.
+- **Excluded data:** gates flagged ≥ 64 and, from now on, everything before
+  the first decontamination.
+- **Remaining limit:** small visit-to-visit changes of the LSF width, shared
+  by all stars in a field, set a floor of about 25 mas below which pairs can
+  be faked.
+
+**Validation**
+
+Do we get the right answer when we know it?
+- **Injections:** a synthetic companion, drawn with other templates' LSFs, is
+  added to the real data of a single star and then fitted.
+  - Bias: ρ is recovered within 3 %, PA within 4°, and f exactly.
+  - Completeness: pairs are found from 60 mas for f ≥ 0.1 and from 40 mas for
+    f ≥ 0.3. Fainter companions need more separation (f = 0.05 from 90–130
+    mas). The faint library has about 1 mag less contrast.
+  - Caveat: the injection fits are started at the true answer, so this tests
+    bias, not blind recovery.
+- **Known binaries (ORB6):** 14 pairs with good orbits at 68–193 mas.
+  Excluding HU 1320 (unexplained mismatch), Δρ/ρ is −0.8 % ± 2.9 % and the PA
+  rms 1.6°, with a median position error of 2.4 mas. These are v4 numbers; the
+  cut changes them slightly.
+- **Error recipe:** formal errors × 5 (from bootstraps), plus a 1.9 mas floor
+  per axis.
+- **Pilot:** the fit recovered all 8 known WDS pairs. For new pairs, a
+  photocentre consistency check uses Gaia's epoch astrometry as an independent
+  test.
+
+**Null samples**
+
+Does the method invent pairs where there are none?
+- **The hard cases:** stars that look like pairs to Gaia (high RUWE, because
+  their photocentre wobbles) but are certainly unresolvable. These are 24
+  bright stars with Gaia orbits whose expected separation is below 12 mas.
+  Single stars with RUWE ≈ 1 are too easy a test.
+- **Thresholds:** their best fake-pair improvement was at most 2.4 per window
+  for f ≥ 0.1, hence the detection threshold of 3. One faint case at f = 0.05
+  reached 3.3, hence 5 for f < 0.1. Their best fake acceleration gain was
+  0.48, hence the 0.5 acceleration threshold.
+- **Faint nulls (G 11–13):** at most 0.64.
+- **Weakness:** 24 stars are too few to pin down the false-alarm rate. The
+  plan is several hundred nulls matched to the targets from the full run: Gaia
+  orbits with tiny expected separations, low-RUWE controls, and red giants and
+  long-period variables. The thresholds would then be set from those, and a
+  "candidate" class added below them.
+
+
+##############################################################################
+### PROMPT 18
+##############################################################################
+
+> also on candidate selection
+
+[In between, condensed]
+  - Read the selection cuts in scripts/target_list.py.
+
+--- Claude (done Friday 12:03 PM) ---
+**Candidate (target) selection** (`scripts/target_list.py`, 3.54 × 10⁵
+ targets)
+
+The cuts aim at stars whose Gaia data already hint at a second, unresolved
+image:
+- **G < 13.** Only these stars get 2-D windows (18 × 12 samples), which the
+  fit needs; fainter stars get 1-D windows.
+- **RUWE > 1.4.** The single-star astrometric solution fits badly, as expected
+  when an unresolved companion shifts the light centre.
+- **`ipd_frac_multi_peak` ≤ 2.** This excludes pairs that Gaia's on-board
+  image analysis already sees as two peaks. Those are the wider, easier pairs;
+  we want the ones it could not split.
+- **IPD harmonic amplitude above the 90th percentile of single stars at the
+  same |ecliptic latitude| and G.** The amplitude measures how the image
+  misfit changes with scan angle, which is the signature of a pair: lopsided
+  in one scan direction, clean in another. The threshold has to be relative,
+  because even single stars show a strong ecliptic-latitude dependence (median
+  0.41 near the ecliptic, 0.05 above 60°), set by the scanning law
+  (`data/hamp_ref.ecsv`).
+- **Single-star values for everything.** All quantities come from
+  `all_source_astrometry` (the single-star solution). `gaia_source` leaves
+  RUWE and the IPD columns empty for stars with a non-single-star solution,
+  which are most of the high-RUWE ones.
+
+**A 1 % random control sample** (G < 13, no other cuts) is fitted alongside,
+ to see what the cuts miss and to provide low-RUWE stars as nulls.
+
+These cuts trade completeness for efficiency. They select stars where
+something is visibly wrong, so a faint or very close companion that disturbs
+neither RUWE nor the image goes unnoticed. The control sample is meant to
+quantify that.
+
+
+##############################################################################
+### PROMPT 19
+##############################################################################
+
+> ok, pls boil each of these down even more, bullet points for a single slide
+> each
+
+--- Claude (done Friday 12:06 PM) ---
+**Candidate selection**
+- 3.5 × 10⁵ Gaia stars, G < 13 (2-D image windows)
+- Signs of an unresolved second image:
+  - high RUWE (> 1.4)
+  - image misfit that depends on scan angle (above 90 % of single stars, same
+    β and G)
+  - not already split by Gaia (multi-peak ≤ 2 %)
+- 1 % random control sample, no cuts
+
+**LSF calibration**
+- Empirical single-star profile from about 120 clean template stars
+- Shape per CCD position, plus corrections for gate, time and colour
+- Noise model from the template residuals
+- Data before the first decontamination (Sept 2014) dropped
+- Floor: about 25 mas, from small field-wide LSF changes
+
+**Validation**
+- Injected fake companions: ρ within 3 %, PA within 4°, f exact
+- Detectable from 60 mas (f ≥ 0.1) or 40 mas (f ≥ 0.3)
+- Known orbits (ORB6, 13 pairs): ρ within ~3 %, PA within ~1.6°, about 2.4 mas
+- Pilot: all 8 known WDS pairs recovered
+
+**Null samples**
+- Unresolvable but "difficult" stars: Gaia orbits with expected separation <
+  12 mas
+- These set the thresholds: detection at Δχ²/window > 3 (5 for f < 0.1),
+  acceleration at > 0.5
+- Next: several hundred nulls matched to the targets, from the full run
+

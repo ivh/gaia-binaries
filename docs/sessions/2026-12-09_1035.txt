@@ -1,0 +1,2463 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (full run on boom)
+==============================================================================
+
+Session of 2026-12-09 to 2026-12-14 (Wed-Mon), Thomas Marquart with Claude Code
+(Opus 5.5), on the server boom (~/gaia). The session ran the full epoch-image
+pair fit on the compute server: fetching all target images from the DZA
+mirror, fitting 353,837 targets and a 1 % control sample, keeping the browsing
+site up to date, and handling the problems on the way. Edited from the raw
+Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. at each
+  watchdog check of the running job), each is kept, with an indented "[...]"
+  condensed note in between.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time, on the server (/home/tom/gaia).
+  Times are the server's (CET).
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> say hi
+
+--- Claude (done Wednesday 10:35 AM) ---
+Hi Thomas. I'm here in ~/gaia, where the epoch-image pair fitting is the
+current focus. What do you want to work on?
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> ok, just needed this to create the project folder to cop memories from
+> laptop. can you see them ?
+
+--- Claude (done Wednesday 10:37 AM) ---
+Yes, all four arrived in ~/.claude/projects/-home-tom-gaia/memory/, along with
+the MEMORY.md index, and they loaded at the start of this session:
+
+- gaia-dr4-ideas: the project goal, the ideas you proposed or rejected, and
+  the current lead (epoch-image super-resolution)
+- paper-process-narrative: development history goes in Appendix A, and the
+  main body gives only final numbers
+- method-complexity-credibility: every added correction has to buy a clear,
+  measured benefit
+- commit-autonomy: I can commit finished work in this project, but never push
+  or tag
+
+One small mismatch: the files label their type as metadata: node_type: memory,
+but the current format expects metadata: type: project|feedback|…. They still
+load either way. I can fix that header line in all four if you like.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> ok, please read the handoff.md and prepare to get the full run going
+
+[In between, condensed]
+  - Read handoff.md (full run on the server, 2026-12-09).
+  - Checked the machine: 344 threads (2 x Xeon 6787P), 1 TB RAM, almost idle,
+    one other user logged in, /home 7.7 TB free. Template-library symlinks
+    intact (56 / 64 files), both LSF pickles present, DZA mirror reachable, 75
+    tiles already indexed. uv was not installed (only miniforge Python 3.13).
+
+--- Claude (done Wednesday 10:38 AM) ---
+I've read handoff.md, but the run can't start yet: uv isn't installed on this
+server.
+
+Ready:
+- Machine: 344 cores and 1 TB RAM, almost idle (load about 0.3). One other
+  user, thomasn, is logged in, so it's shared. /home has 7.7 TB free, against
+  roughly 1.5 TB for the targets plus the control sample.
+- Template libraries: none of the symlinks are broken (templates_all has 56
+  files, templates_faint_all 64), and both *_lsf.pkl caches are there.
+- Inputs: targets.ecsv, control_1pc.ecsv and data/colours.ecsv (16 MB) are all
+  present. I can't yet confirm that the colours cover every target, because
+  that check needs uv.
+- DZA mirror: reachable from here (HTTP 200). 75 tiles are already indexed in
+  data/dza/index.
+
+Blocking:
+1. uv is missing. It isn't on PATH, in ~/.local/bin or in /usr/local/bin.
+   There is only miniforge Python 3.13 in /opt. The fix is the standalone
+   installer, which puts uv in ~/.local/bin and needs no root: curl -LsSf
+   https://astral.sh/uv/install.sh | sh. After that: uv sync, then the colour
+   coverage check.
+2. DZA agreement. The handoff says not to start the large fetch until DZA has
+   answered your 2026-12-06 email. Have they agreed? The 2-tile timing test is
+   small enough to run either way.
+
+Worker count: with this many idle cores, fitting won't be what limits the run;
+the 5 MB/s fetch cap is. At about 10 s per source, -j 15 keeps pace with the
+fetch, so I'd use -j 16–24 and leave the rest of the machine free. The timing
+test will give the real seconds per source here.
+
+Shall I install uv into ~/.local/bin with the official installer, then run uv
+sync, the colour check and the 2-tile fetch and fit timing test?
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> I installed uv.
+> On DZA, they havn't replied, but I talked to our local Gaia folks and they
+> say it's the server's resp to keep the clients in check. so let's go ahead
+> while trying to remain a good citizen, around 5 MB/s with a few sec sleep
+> inbetween should be perfectly fine.
+> it's ok to use j up to 50 cores, if needed.
+
+[In between, condensed]
+  - uv sync; colour check: 423,211 sources, none without BP-RP.
+  - Read the throttling in dza.py / full_run.py. The rate cap averaged over
+    the whole run, so after any idle stretch it could burst at full speed: it
+    now banks at most 2 s of credit, and full_run.py pauses DZA_PAUSE (5 s)
+    between tiles.
+  - Timing test, 2 tiles (969 sources): 25 min wall at ~2 MB/s (one fetcher is
+    latency-bound); 0.8 MB per source on disk, not the 3.5 MB of the handoff
+    (that is transfer size). Single test fits on a bright (G 4.2) and a faint
+    (G 13) source: 10 s and 5 s. Fitter started on the test tiles with -j 30:
+    ~1.7 fits/s.
+  - No git identity on the server: committed with -c user.name/email copied
+    from earlier commits, global config untouched.
+  - One of 735 quad fits crashed (index error in the LUT of joint_fit.py, from
+    a NaN trial step in the LM). Patched so such steps are rejected; finite
+    fits are unchanged; the source then converged (rho = 117 mas, same as its
+    lin fit).
+  - Added --shard/--shards to full_run.py fetch and started three fetch shards
+    in tmux (fetch0-2, 1.6 MB/s cap each, 5 s pause: ~4.8 MB/s together).
+    Restarted the fitter as tmux fullfit with -j 50 --follow. Wrote a watchdog
+    script that wakes Claude when a fetcher or the fitter dies, a tile fails,
+    >20 fits fail, or after N hours. Committed the code changes, added a
+    server-setup note to CLAUDE.md.
+
+--- Claude (done Wednesday 11:22 AM) ---
+The full run is going on the server: three fetchers and the fitter, all in
+tmux. A watchdog checks every 5 minutes and wakes me if anything breaks, and
+otherwise every 2 hours.
+
+Running
+- Fetch: three tmux sessions, fetch0–fetch2, each with a third of the tiles
+  and a 1.6 MB/s cap. That gives about 4.8 MB/s in total, with a 5 s pause
+  between tiles. Logs are in data/fullrun/fetch{0,1,2}.log.
+- Fit: tmux fullfit, -j 50 --follow, log in data/fullrun/fit.log.
+- Done so far: the first 2 tiles (969 sources) are fetched and fitted.
+
+Timing on this server
+- A fit takes 5–10 s per model, single-threaded, and the LSF caches loaded
+  without a rebuild.
+- One fetcher alone only reached about 2 MB/s, below the cap, because it is
+  held back by request latency. That is why the fetch is split three ways.
+- Images take about 0.8 MB per source on disk, not the 3.5 MB in the handoff;
+  that figure is the transfer size. The targets will need roughly 0.3 TB of
+  disk, against 7.7 TB free.
+- At 4.8 MB/s the fetch should take about 3–3.5 days including tile indexing,
+  compared with roughly 6 days for a single fetcher.
+
+Changes (committed, not pushed)
+1. dza.py rate cap: it used to average over the whole run, so after any idle
+   stretch (tile indexing, retries) it could burst at full speed to catch up.
+   It now banks at most 2 s of credit.
+2. full_run.py: a pause between tiles (DZA_PAUSE, default 5 s) and
+   --shard/--shards to split the tiles between fetchers.
+3. joint_fit.py: one quadratic fit in 735 crashed when an LM trial step
+   produced NaN parameters, which would mean roughly 500 failures over the
+   full run. Such a step is now rejected instead. Fits with finite parameters
+   are unchanged. The failed source now converges, with ρ = 117 mas, matching
+   its linear fit.
+4. CLAUDE.md: a note on the server setup.
+
+Git has no user identity on this server, so I committed with git -c
+user.name/email copied from your previous commits. I didn't touch your global
+config.
+
+The control sample isn't started yet; I'll start it once the targets are done.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> status pls? I see several new tmux sessions?
+
+[In between, condensed]
+  - Collected tmux sessions, status and fetch-log counts.
+
+--- Claude (done Wednesday 11:50 AM) ---
+The run is healthy. Yes, the new tmux sessions are mine: four of them, and the
+first one, 0, is your own.
+
+| session | what it runs |
+|---|---|
+| fetch0, fetch1, fetch2 | the three fetchers, each with a third of the tiles at 1.6 MB/s (about 4.8 MB/s in total) |
+| fullfit | the fitter, -j 50 --follow |
+
+Progress as of 11:50
+- Fetch: 9 of 1788 tiles and 3 429 of 353 837 sources. No failed tiles and no
+  retries.
+- Fit: 2 554 linear and 2 552 quadratic fits done, none failed (including the
+  NaN fix). The fitter keeps pace with the fetch.
+- Disk: 2.7 GB of images so far.
+- Load: about 50, as expected with 50 workers on 344 cores.
+
+Projection: since the shards started at 11:15, they have fetched about 1.2
+sources/s, which puts the end of the target run around 12–13 December. The
+pace will shift as tile sizes and indexing time vary.
+
+To look in yourself: tmux attach -t fullfit (detach with Ctrl-b d), or
+uv run scripts/full_run.py status data/targets/targets.ecsv data/fullrun.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> nice. so how come we have load 50 when you earlier estimated that <20 cores
+> would be enough to keep up wit the downloads?
+
+[In between, condensed]
+  - Measured per-fit wall time from the creation/modification times of the fit
+    logs (lin 13.9 s, quad 16.5 s mean) and the number of busy workers in
+    2-minute bins.
+
+--- Claude (done Wednesday 11:53 AM) ---
+Because the "about 15 workers" figure (from the handoff, which I repeated)
+assumed 10 s for both models together, as on the laptop. Under load on this
+server a source takes about 30 s, and on top of that the fitter works in
+bursts.
+
+1. Per-fit time. I measured it from the fit logs' creation and modification
+   times:
+
+| model | mean | median |
+|---|---|---|
+| lin | 13.9 s | 14.0 s |
+| quad | 16.5 s | 16.0 s |
+
+So each source costs about 30 s. My standalone test fits took 5–10 s per
+model. The difference probably comes from two sources, though I haven't
+separated them:
+- Each fit is a fresh uv run process, which imports astropy and scipy and
+  loads the LSF pickle every time.
+- With 50 processes running at once, each core runs slower (turbo drops,
+  memory bandwidth is shared).
+
+At 30 s per source and 1.2 sources/s from the fetch, it takes about 36 busy
+workers on average to keep up, not 15.
+
+2. Bursts. --follow checks for new tiles only every 5 minutes. When a tile
+   lands, all 50 workers run flat out until it's done, then sit idle. Here is
+   the number of busy workers in 2-minute bins over the last 40 minutes:
+
+
+28 30 10 0 19 25 0 0 42 48 48 26 0 0 43 48 48 48 44 46
+
+
+That averages about 29. A load of 50 is what you see during a burst, not the
+average.
+
+This is fine as long as 50 cores are available, and the fitter is keeping up.
+If you want to free cores: running the fits in persistent worker processes, so
+each process imports and loads the LSF library once, would probably cut the
+CPU per source substantially. I haven't timed the startup cost yet, so I can't
+say by how much. It would mean changing the fitter while the run is going, so
+I'd only do it if cores get tight, e.g. once the control sample runs in
+parallel.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> so my M4 mac is faster per core than this server??
+
+[In between, condensed]
+  - lscpu: 2 sockets x 86 cores, SMT. Timed a bare uv run + imports (numpy,
+    scipy, astropy, lsf): 0.8 s.
+
+--- Claude (done Wednesday 11:54 AM) ---
+Per core, yes, by about 1.5–2× for this job. That's normal; the server makes
+up for it with core count.
+
+- This server: 2 × Intel Xeon 6787P (Granite Rapids), 172 physical cores with
+  hyperthreading (344 threads). Server cores run at lower clocks than a
+  laptop's, and lower still when many of them are busy at once.
+- M4: its performance cores are among the fastest single-thread cores
+  available, with high clock and very high work per clock. On a
+  single-threaded numpy/scipy fit like ours, being 1.5–2× faster than a server
+  core is typical.
+
+What I measured here:
+
+| | time |
+|---|---|
+| uv run + imports (numpy, scipy, astropy, lsf) | 0.8 s |
+| one lin fit, server otherwise quiet | 5–10 s |
+| per-model average, ~50 fits in parallel | 14–16 s |
+
+So the per-process startup is small, and a persistent worker pool would save
+at most about 1–2 s of the ~30 s per source; that's not worth changing the
+fitter mid-run. Most of the cost is the fit itself. Running 50 fits at once
+probably adds about 40 %, through lower all-core clocks and shared caches and
+memory bandwidth.
+
+For comparison, the handoff gives about 10 s per source for both models on
+your laptop. A comparable test fit here took 10–15 s with the server quiet and
+about 30 s under load. Your M4 wins per core, but 50 of these cores do about
+25 M4 cores' worth of work, and the server has 172.
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> ok. if the j=50 limit causes an ever-incresing backlog, feel free to
+> increase to max 100
+
+[In between, condensed]
+  - Wrote a backlog counter (2 x sources in fetched tiles - finished - failed)
+    and replaced the watchdog by a 6 h one that also fires when the backlog
+    stays above 1000 fits for a full hour.
+
+--- Claude (done Wednesday 12:24 PM) ---
+Understood: if the fitter falls behind, I'll raise -j, up to 100.
+
+The watchdog now also tracks the backlog (fits still to run on tiles already
+fetched). Normally the fitter clears it between tiles; just now it stood at
+about 1 670 right after a tile landed. If it stays above 1 000 for a full
+hour, I take that as the fitter falling behind for good. I'll then restart
+fullfit with a higher -j (at most 100) while it's between tiles, so no fits
+are lost.
+
+The watchdog still also wakes me if a fetcher or the fitter stops, a tile
+fails, or more than 20 fits fail. It now runs for 6 hours before its routine
+check-in. At the moment all three fetchers and the fitter are running and the
+backlog is being cleared, so -j 50 is still enough.
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> will we be able to read-off the amout of compute from the logs, or should we
+> keep track separately ?
+
+[In between, condensed]
+  - Claude's reply was cut off by an interrupt after a few words; the user
+    re-asked with a clarification (next prompt).
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> will we be able to read-off the amout of compute from the logs, or should we
+> keep track separately ? total I mean, for the paper later
+
+--- Claude (done Wednesday 12:26 PM) ---
+Roughly, yes. For a paper-level number like "about N core-days", the existing
+logs would do. Exact CPU time isn't recorded anywhere, though, so I'd start
+tracking it now.
+
+What the logs already give:
+- Fits: each fit's <sid>.log is created when it starts and last written when
+  it ends. The difference is the wall time per fit, e.g. the 14 s and 16.5 s
+  means I quoted earlier. Each fit runs single-threaded with fewer processes
+  than physical cores, so wall time is close to core time, but somewhat
+  higher, since a process isn't always on a core.
+  - This breaks for fits that get re-run: the log keeps its original creation
+    time. It also breaks if the files are later copied, because a copy gets a
+    new creation time.
+- Fetch: the fetch logs record MB and seconds per row group and seconds per
+  tile. Total data volume and download time can be added up from those
+  directly.
+
+What I'd add: run each fit under /usr/bin/time, which appends a line like user
+13.2 sys 0.4 wall 14.1 maxrss 812000 to the fit's log. That's measured CPU
+time and memory, and summing it at the end is one grep. It only needs a
+one-line change in full_run.py and a restart of fullfit between tiles, so
+nothing is lost. For the roughly 6 000 fits that have already run, I'd
+estimate from the log timestamps, an error of a few percent on a total that's
+about 0.1 % of the run.
+
+Should I add the /usr/bin/time line to full_run.py and restart the fullfit
+session at the next quiet moment?
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> nah, rough numbers will do
+
+--- Claude (done Wednesday 12:27 PM) ---
+OK, I'll leave the fitter as it is. At the end I'll get the total from the log
+timestamps, with a note that it slightly overestimates CPU time. The watchdog
+keeps running and wakes me if anything breaks or the backlog builds up.
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> add a todo to the paper for that pls
+
+[In between, condensed]
+  - Looked up the \todo style and the cost paragraphs of the paper (Sect.
+    "Outlook: size of a full run"), added a \todo to replace the estimates by
+    the measured cost of the run, committed.
+
+--- Claude (done Wednesday 12:27 PM) ---
+I added a \todo to the paper and committed it. It sits at the end of the
+"Outlook: size of a full run" section (Sect. sec:disc_outlook) and says where
+the real numbers will come from: core time from the fit-log timestamps, fetch
+volume and time from the fetch logs, and disk use at about 0.8 MB per source
+as parquet.
+
+One thing the todo will have to fix: the Cost paragraph uses 10 s per source,
+which gives 41 core-days and "a few hours on a 170-core server". On this
+server it's about 30 s per source under load, so about 120 core-days, or
+roughly 17 h if all 172 physical cores were used. Download is still the limit,
+so the argument of that paragraph holds; only the numbers change.
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> sure, fix the cost paragraph numbers now and amend the commit
+
+[In between, condensed]
+  - Rewrote the Cost paragraph (laptop 10 s/source, 41 core-days; server 30
+    s/source, ~120 core-days; 1.2 TB download, one connection ~2 MB/s vs three
+    in parallel ~5 MB/s), amended the commit (4c14ef3). No latexmk on the
+    server, so no PDF build.
+
+--- Claude (done Wednesday 12:57 PM) ---
+I fixed the Cost paragraph and amended the commit (now 4c14ef3). The paragraph
+now says:
+- Laptop: 10 s per source on an M4 core, 41 core-days in total, about a week.
+  These are the original numbers, now attributed to the laptop.
+- Server: 30 s per source on the 172-core Xeon 6787P with 50 fits in parallel,
+  about 120 core-days, or under a day on the whole machine.
+- Download: 1.2 TB. One connection is held back by request latency at about 2
+  MB/s (a week); three in parallel reach the 5 MB/s we allowed ourselves (3–4
+  days). Previously this said "two weeks at one connection".
+
+The Table tab:fullrun above it still uses 10 s per source as an estimate; the
+todo covers replacing that with the measured totals at the end. I couldn't
+check that the PDF builds, because latexmk isn't installed on this server. The
+edit is plain text, so it should compile.
+
+  [...]
+  - Watchdog fired at 13:25 (backlog above 1000 fits for an hour, now 2268).
+    At -j 50 the fitter ran at 2.7 fits/s with 46-48 of 50 workers busy.
+    Claude restarted it with -j 80; its first attempt had a pkill that matched
+    its own shell, so the new session only started at the second attempt
+    (fitter down ~3 min, nothing marked failed).
+
+--- Claude (done Wednesday 1:26 PM) ---
+The watchdog fired at 13:25 because the fitter was falling behind, so I raised
+it to -j 80, within your limit of 100.
+
+- Why: all of the last hour, 46–48 of the 50 workers were busy and the backlog
+  grew slowly, from about 1 670 to 2 264 fits. With 50 workers it ran at 2.7
+  fits/s, roughly 1.35 sources/s, just under the fetch rate.
+- Restart: fullfit is running again with 79–80 fit processes. Stopping the old
+  one cost the roughly 50 fits that were in progress; none were marked as
+  failed, so they'll be re-run.
+- Progress: 27 of 1788 tiles and 11 463 sources fetched, 10 333 linear and 10
+  329 quadratic fits done, 0 failed fits and 0 failed tiles.
+- Watchdog: running again for 6 h. If the backlog still builds up at -j 80,
+  I'll go up to 100.
+
+My first restart attempt had a slip: the pkill I used to clear leftover fits
+matched its own shell and killed it before the new session started. The fitter
+was down for about 3 minutes; no data was lost.
+
+  [...]
+  - Watchdog fired again at 15:02 (backlog 4810). Throughput at -j 80: 31.9
+    s/fit, 2.29 fits/s (17.6 s/fit, 2.7 fits/s at -j 50). 64 of 80 fits sat on
+    socket 1; the same test fit took 9.6 s pinned to socket 0 and 16.2 s on
+    socket 1 (clocks normal, no two fits on a physical core). Added numactl
+    pinning alternating over the two sockets in full_run.py, committed,
+    restarted.
+
+--- Claude (done Wednesday 3:05 PM) ---
+The fitter was still falling behind at -j 80, and the cause was the server,
+not the core count. I'm now measuring the throughput after a fix; the numbers
+come in about 9 minutes.
+
+What happened: the watchdog fired again at 15:02 with the backlog at 4 810
+fits, double what it was 1.5 h earlier. More workers made things worse:
+
+| | -j 50 | -j 80 |
+|---|---|---|
+| time per fit | 17.6 s | 31.9 s |
+| throughput | 2.7 fits/s | 2.29 fits/s |
+
+Cause: the Linux scheduler had put 64 of the 80 fit processes on socket 1 and
+only 10 on socket 0. The same test fit takes 9.6 s pinned to socket 0 and 16.2
+s on socket 1. Clocks are normal at 3.3 GHz and no two fits shared a physical
+core, so socket 1 is held back by its shared cache and memory bandwidth.
+
+Fix: the fitter now launches each fit with numactl, alternating between the
+two sockets and keeping each fit's memory on its own socket. That's committed,
+and fullfit restarted at -j 80; no fits failed in the restart. One minute in,
+the split was 27 on socket 0 and 38 on socket 1, which isn't even yet; part of
+that is fits still starting up.
+
+State at 15:02: 47 of 1788 tiles and 20 642 sources fetched, 18 240 fits per
+model done, no failed fits, no failed tiles, no retries. Images take 19 GB of
+disk.
+
+If the fits come out near 10–15 s, -j 80 should comfortably outrun the fetch
+and clear the backlog. If not, I'll look at the balance again before going
+towards 100.
+
+  [...]
+  - After 9 min the fits still took 33 s; a re-timed test fit under balanced
+    load was 14.3 s (node 0) vs 12.7 s (node 1), so the imbalance was a minor
+    effect. Images per source by tile: 0.65-0.9 MB early, 1.1-1.7 MB for the
+    latest tiles (sky position), so fits there take about twice as long.
+    Raised to -j 100 (the user's cap) and relaxed the watchdog alarm to a
+    backlog above 30,000 fits.
+
+--- Claude (done Wednesday 3:17 PM) ---
+The fitter now runs at -j 100, your limit, with all 100 fits running. The
+backlog is about 5 400 fits.
+
+Why the fitter fell behind: the recent tiles hold roughly twice the data per
+source of the early ones (1.1–1.7 MB against 0.65–0.9 MB). That's sky
+position, not the server, so the fits there take twice as long. The socket
+imbalance was real but a smaller effect: spreading the fits over both sockets
+brought the same test fit from 16 s to 13 s, and that change stays in.
+
+What to expect: -j 100 may still lag in heavy sky regions and catch up in
+light ones. A backlog does no harm: --follow keeps fitting after the fetch has
+finished, so at worst the run ends somewhat after the fetch does. With -j at
+your cap, the watchdog now only wakes me if the backlog passes 30 000 fits
+(several hours of work), or for the usual failures.
+
+The fit cost in the Cost paragraph I just edited (30 s per source) comes from
+the lighter early tiles, so it's probably low. The todo there will replace it
+with the measured total.
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> status pls, and why is load 200 ?
+
+[In between, condensed]
+  - Status, load by user, ps: the other half of the load is user fragab with
+    100 Python processes started 7 min earlier (our fits run at nice 10).
+
+--- Claude (done Wednesday 5:52 PM) ---
+The load of 200 isn't all mine: half of it comes from another user, fragab,
+who started 100 Python processes about 7 minutes ago. My 100 fits are the
+other half. The 15-minute load average of 272 suggests they had even more
+running before that. The server has 172 physical cores, so with about 200 busy
+processes some now share a physical core with another process, which slows
+everyone down.
+
+Status at 17:52
+
+| | |
+|---|---|
+| tiles fetched | 86 / 1788 |
+| sources fetched | 34 203 / 353 837 (9.7 %) |
+| fits done | 27 029 lin, 27 064 quad, 0 failed |
+| backlog | 14 310 fits, up from 5 400 at 15:15 |
+| fetch rate | 14 tiles/h, about 1.4 sources/s; no failed tiles |
+
+The fitter is falling further behind. In the last hour it finished 4 891 fits,
+about 1.4 fits/s. Keeping up with the fetch needs about 2.9 fits/s. There are
+two reasons:
+1. The tiles being fetched now hold about twice the data per source, as I
+   found earlier.
+2. fragab's job is competing for the same cores.
+
+What that means for the run:
+- The fetch is on track to finish in about 2.6 more days, around Saturday
+  morning.
+- At the current fit rate, the roughly 640 000 fits still to do would take
+  about 5 days. When fragab's job ends and the fetch reaches lighter tiles, it
+  gets faster. A realistic end for the targets is maybe Tuesday or Wednesday
+  next week.
+- The backlog is harmless: the images are on disk and --follow keeps fitting
+  after the fetch has finished.
+
+I'd leave everything as it is. Two options if you want either:
+- Faster: a higher -j won't help while fragab is using the other half of the
+  machine.
+- Friendlier to fragab: dropping back to -j 60 or so would leave them more
+  cores. We'd lose little, since a lot of our extra throughput at 100
+  currently goes into sharing cores with them.
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> yeah leavit it. us runing with nice 10 and him 0 is fair enough. it's his
+> boss' server and we have his approval
+
+--- Claude (done Wednesday 6:07 PM) ---
+Leaving it as it is. Our fits run at nice 10 (the N in their ps state), so
+when both jobs compete for a core, the kernel gives fragab's processes most of
+the CPU time. The watchdog keeps running and wakes me if a fetcher or the
+fitter stops, a tile fails, fits start failing, or the backlog passes 30 000
+fits.
+
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> can we easily transfer some of the fits to other machines?
+
+--- Claude (done Wednesday 6:10 PM) ---
+Fairly easily, yes. Each fit only needs that source's image file (about 1 MB)
+and the template libraries, and it produces one small _joint.ecsv and a log.
+So tiles can be split between machines.
+
+What another machine needs
+- The repo at the current commit. It includes the NaN fix; the NUMA pinning
+  switches itself off on a Mac, where there's no numactl.
+- The template libraries and data/colours.ecsv. Your laptop already has both,
+  since they came from there.
+- For each handed-off tile: data/fullrun/images/<tile>/ and
+  data/fullrun/fetched/<tile>.done.
+- Run there: uv run scripts/full_run.py fit data/targets/targets.ecsv
+  data/fullrun -j N, without --follow, then copy data/fullrun/fits/ back.
+
+What's missing: a way to stop the server fitting the same tiles. I'd add two
+small options to full_run.py fit:
+- --only TILES.txt for the remote machine,
+- --exclude TILES.txt for the server.
+
+The server fitter would then need a restart with --exclude. The tiles to hand
+off are the newest fetched ones, which it won't reach for a while.
+
+Is it worth it? Your M4 is about 1.5–2× faster per core. With 8–10 workers it
+should do roughly 0.5–1 source/s on the heavy tiles. The server is managing
+about 0.7 sources/s right now while sharing with fragab, so the laptop alone
+would about double the fit rate.
+
+One caveat for the paper: macOS numpy uses Accelerate rather than OpenBLAS, so
+the same source can give slightly different numbers on the two machines.
+Rarely, the LM fit may then also land in a different nearby minimum. That's
+negligible statistically, but I'd record which machine fitted each source, for
+example in the log, so it can be checked.
+
+Transfer: I don't run anything on other machines myself, so you'd run the
+transfer. For example, from the laptop (server stands for this server's
+hostname, which I don't know):
+
+    rsync -a server:gaia/data/fullrun/{images,fetched} ~/gaia/data/fullrun/ --files-from=...
+
+and afterwards push fits/ back with rsync -a. The code goes over with a git
+pull from the server's repo.
+
+Should I add the --only and --exclude options to full_run.py and restart the
+server fitter with the newest tiles excluded?
+
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+> no, I was thinking about another server, only 32 older cores though
+
+--- Claude (done Wednesday 6:12 PM) ---
+That works the same way, and it's a bit easier than the laptop.
+
+Gain: 32 older cores probably run at half to two-thirds the speed of a core
+here. That's about 1 fit/s, or 0.5 sources/s, on the heavy tiles. The server
+is doing about 0.7 sources/s at the moment, so that's a gain of roughly 70 %.
+Worth it if the machine sits idle anyway.
+
+What needs to go over:
+1. The repo and uv sync. With the same uv.lock, numpy and scipy are the same
+   versions as here.
+2. The template libraries. Copy data/epoch_image/templates_all and
+   templates_faint_all with rsync -a, so the relative symlinks survive,
+   together with the directories they point to (templates_a1223/...,
+   faint_templates/) and the two *_lsf.pkl caches. If the copy changes the
+   file times, the first fit rebuilds the cache, so start with -j 1, as for
+   this server.
+3. data/colours.ecsv.
+4. For each handed-off tile: images/<tile>/ and fetched/<tile>.done. At about
+   1.2 MB per source, a block of 100 tiles is about 50 GB.
+
+Results: same OS and the same wheels, so the results should match this
+server's almost exactly. OpenBLAS picks its kernels by CPU (AVX-512 here,
+maybe only AVX2 there), so the last digits can differ. Rarely, the LM fit may
+land in a different nearby minimum. I'd still record which machine fitted
+which tile.
+
+Shared filesystem? If both servers mount the same /home (common within a
+department), no copying is needed at all. Then it's only the --only/--exclude
+options I suggested for the laptop, and the other server writes its fits
+straight into data/fullrun/fits/. Does it?
+
+I'd still add --only and --exclude here first. Then I'd give you the commands
+to run on the other server, as one block. I won't log in there myself.
+
+
+##############################################################################
+### PROMPT 18
+##############################################################################
+
+> no shared home, and not worth it. that old server has the occasional thing
+> to do (runs VALD line database what you might have heard of)
+
+--- Claude (done Wednesday 6:26 PM) ---
+Agreed, the server is better left to VALD. For an extra 0.5 sources/s at most,
+it isn't worth risking slowing down a line database people use. The run stays
+as it is, here only, and the backlog gets worked off after the fetch ends. The
+watchdog keeps running.
+
+  [...]
+  - Watchdog wake-ups at 21:19 and 03:24 (re-armed each time).
+
+--- Claude (done Wednesday 9:19 PM) ---
+The 6-hour check (21:20) found nothing wrong:
+
+| | |
+|---|---|
+| tiles fetched | 132 / 1788 |
+| sources fetched | 52 746 / 353 837 (15 %) |
+| fits done | 44 765 lin, 44 744 quad, 0 failed |
+| failed tiles, retries | 0, 0 |
+| backlog | 15 971 fits (14 310 at 17:52) |
+| disk free | 7.6 TB |
+
+fragab's job has finished, and the load is back to about 100, all of it our
+fits. Since 17:52 the fitter has averaged about 2.8 fits/s, close to the fetch
+rate of about 2.9 fits/s, so the backlog has nearly stopped growing.
+
+The watchdog is running for another 6 hours.
+
+--- Claude (done Thursday 3:24 AM) ---
+The 6-hour check (03:25) found nothing wrong, and the fitter is catching up.
+
+| | |
+|---|---|
+| tiles fetched | 222 / 1788 |
+| sources fetched | 80 549 / 353 837 (23 %) |
+| fits done | 75 584 lin, 75 565 quad, 0 failed |
+| failed tiles, retries | 0, 0 |
+| backlog | 9 934 fits (15 971 at 21:20) |
+| load | ~100, all of it our fits |
+| disk free | 7.6 TB |
+
+Over the last 6 hours the fetch averaged about 1.3 sources/s, which puts the
+end of the fetch around Saturday afternoon. The fitter is now faster than the
+fetch, so it should finish not long after.
+
+The watchdog is running for another 6 hours.
+
+
+##############################################################################
+### PROMPT 19
+##############################################################################
+
+> I had to restart, pls set up the watchdog again, 3h pls
+
+[In between, condensed]
+  - State check after the user's restart: all four tmux sessions up, 100 fits
+    running; re-armed the watchdog for 3 h.
+  - Looked at the first failed fits (3 sources, in both models): two have 1-D
+    windows although G < 13 (assertion in joint_fit.py), one hits a singular
+    matrix in np.linalg.inv. Noted in LATER.md, committed.
+
+--- Claude (done Thursday 6:28 AM) ---
+The watchdog is running again with a 3-hour check-in. Your restart didn't
+affect the run: all four tmux sessions are up and 100 fits are running.
+
+Status at 06:30
+
+| | |
+|---|---|
+| tiles fetched | 288 / 1788 |
+| sources fetched | 94 699 / 353 837 (27 %) |
+| fits done | 89 125 lin, 89 098 quad |
+| backlog | 11 166 fits |
+| failed tiles, retries | 0, 0 |
+
+3 sources failed, in both models; that's 3 out of about 95 000:
+- 1944073004734892160 and 1948314851865330176: they have 1-D windows even
+  though the target list has them at G < 13, and joint_fit.py only accepts 2-D
+  windows.
+- 1944073004734918400: the fit hits a singular matrix in np.linalg.inv
+  (joint_fit.py:373).
+
+That's well below the watchdog's threshold of 20 new failures. I added a note
+to LATER.md (committed) to look at the full failed list after the run.
+
+
+##############################################################################
+### PROMPT 20
+##############################################################################
+
+> we rsynced the repo to here, and this macine has no ssh-key with access to
+> my github. pls switch the remote to anon https and fetch. check before you
+> ffast-fwd that nothing will break the ongoing run (it shouldn't) and then ff
+> and ingest and build the web-app with what we have so far
+
+[In between, condensed]
+  - git remote set-url to https://github.com/ivh/gaia-binaries.git; fetch
+    failed (asks for a username). Anonymous access gives 404: the repo is
+    private. Local main was 8 commits ahead of origin.
+
+--- Claude (done Thursday 8:36 AM) ---
+Anonymous HTTPS doesn't work: ivh/gaia-binaries is private, so GitHub answers
+404 to anonymous requests and git asks for a username. I've switched the
+remote to https://github.com/ivh/gaia-binaries.git as you asked, but the fetch
+failed, so nothing new is here yet.
+
+There's a second issue: a fast-forward won't be possible. This server has 6
+commits that aren't on GitHub:
+- the burst-credit and inter-tile pause for the DZA fetch,
+- the NaN fix in joint_fit.py,
+- fetch shards,
+- NUMA pinning,
+- the paper cost paragraph,
+- the CLAUDE.md and LATER.md notes.
+
+If the laptop has new commits too (the ingestion and web app), the two
+branches have diverged, and I'll need to merge rather than fast-forward. The
+running fitter uses full_run.py and joint_fit.py from here, so I'll check that
+the merge leaves those two files exactly as they are, or changes them only
+compatibly.
+
+Ways to get the laptop's commits here:
+1. Easiest, no credentials on the server: from the laptop, which can reach
+   this server, push into a side branch here:
+   git push <server>:gaia main:laptop
+   Use your server's hostname and repo path. Then I merge laptop here, after
+   checking the two run files.
+2. Read-only GitHub access: a fine-grained token limited to this repo with
+   read-only contents permission, stored only on this server, e.g. via git
+   credential-store. Then the HTTPS remote works for fetching.
+3. Make the repo public. I assume you don't want that before the paper is out.
+
+I'd go with option 1.
+
+
+##############################################################################
+### PROMPT 21
+##############################################################################
+
+> right, private repo. yes, we already rebased on your commits from here. yes,
+> I'll push the branch. brb
+
+--- Claude (done Thursday 8:37 AM) ---
+OK, I'll wait for the laptop branch. Once it's here I'll check that it
+contains all 6 server commits and that full_run.py and joint_fit.py are
+unchanged or only compatibly changed. If so, I'll fast-forward, run the
+ingestion on what's finished so far, and build the web app.
+
+
+##############################################################################
+### PROMPT 22
+##############################################################################
+
+> try
+
+[In between, condensed]
+  - The pushed laptop branch contains all of main. Diff against the files the
+    running fitter uses (full_run.py, joint_fit.py, lsf.py, dza.py, pyproject,
+    uv.lock) is empty; fast-forwarded to 102d87d; wrote
+    data/fullrun/CODE_VERSION.
+  - ingest.py on the 101,023 fitted sources: 32,884 classed as pairs (33 %);
+    looked at pairs vs all (median dchi2/window 20, rho 50-130 mas, median f
+    0.35) and at the pair fraction vs RUWE; compared with the yield model in
+    the paper (~1 in 10).
+  - Started site_plots (tmux siteplots, -j 32; ~8 plots/s, ~83 kB each).
+  - fill_astrometry.py failed: both TAP services reject 50,000-source uploads
+    (ARI HTTP 500, ESA "Job is not active"). 5,000 rows worked (56 s); ran the
+    rest in tmux astrom with 10,000-row chunks (~60-90 s each) and made 10,000
+    the default (commit 2dc7721).
+
+--- Claude (done Thursday 8:54 AM) ---
+The repo is updated here and the ingestion has run on what's fitted so far.
+The web app isn't built yet: two steps are still running, the astrometry query
+and the residual plots.
+
+Done
+- Repo: the remote is now https://github.com/ivh/gaia-binaries.git, but the
+  fetch fails because the repo is private. I fast-forwarded to your laptop
+  branch (now at 102d87d). It contains all 6 server commits. full_run.py,
+  joint_fit.py, lsf.py, dza.py and uv.lock are identical, so the running
+  fitter is unaffected.
+- data/fullrun/CODE_VERSION written, as the new handoff asks. It records that
+  the fits ran with f1cedff from 11:10 on 9 December, and b3db7e6 before that
+  for the first ~1500 fits. The two differ only in how NaN steps are handled.
+- data/catalogue/fullrun.parquet: 101 023 sources fitted, 4 failed.
+
+Running
+- Astrometry from ESA TAP (fill_astrometry.py): still on the first chunk of 50
+  000. After it finishes I run the ingestion again so the catalogue gets
+  positions and parallaxes.
+- Residual plots: tmux siteplots at -j 32. That leaves cores free next to the
+  100 fits, and the plots look right. About 3.5 hours for all 101 000.
+- Next: I'll run build_site.py as soon as the second ingestion is done.
+  Sources whose plot isn't ready yet will show without one, and the site can
+  be rebuilt later. To view it, I'll serve on 127.0.0.1:8765 only, and you
+  open it through ssh -L 8765:127.0.0.1:8765 boom.
+
+One thing to look at: far more pairs than expected.
+
+| class | sources |
+|---|---|
+| pair | 32 884 (33 % of fitted) |
+| null | 64 086 |
+| near_floor | 3 035 |
+| suspect | 1 018 |
+
+The population model in the paper expects about 1 pair per 10 targets. Here
+it's 1 in 3, and the rate rises steeply with RUWE:
+
+| RUWE | pair fraction |
+|---|---|
+| 1.4–2 | 4 % |
+| 2–4 | 21 % |
+| > 4 | 68 % |
+
+The detections themselves look solid: median Δχ² per window 20, ρ mostly
+50–130 mas, median f 0.35.
+
+Two caveats:
+- The 101 000 fitted so far all come from the first sky region in HEALPix
+  order, so the fraction may change as other regions come in.
+- These sources are classified with thresholds set from the null sets: 24
+  stars with high RUWE and Gaia orbit solutions for the bright library, and
+  the faint nulls. At very high RUWE, two things could produce extra
+  detections: a companion that makes the image look slightly extended without
+  being resolved, or crowding.
+
+So I'd treat this as either more pairs than the model predicts or a source of
+false positives, not yet a result. A useful check would be the extra null set
+from the TODO in the paper: red and long-period-variable stars from the
+full-run output. The rules say no corrections during the run, so I'll only
+diagnose this, not change anything.
+
+  [...]
+  - 09:32: ESA TAP failing intermittently again, ARI HTTP 500; the script
+    retries and caches each chunk. Watchdog check found the run healthy.
+
+--- Claude (done Thursday 9:32 AM) ---
+The 3-hour check (09:30) found the run healthy: 335 of 1788 tiles and 110 665
+sources fetched, 106 699 fits per model done, 4 failed sources (no new ones),
+and the backlog down to 7 910 fits. The watchdog is running for another 3
+hours.
+
+Side jobs:
+- Astrometry: 175 000 of 354 000 sources cached in 17 chunks. ESA TAP has
+  started failing intermittently again ("Job is not active"), and ARI returns
+  HTTP 500 on everything. The script is retrying, with waits of 1–4 minutes.
+  If it gives up, it can be restarted from where it left off, since each chunk
+  is saved as it completes.
+- Residual plots: 18 700 of 101 000 done.
+- Load: about 127, our 100 fits plus the 32 plot workers.
+
+I'll run the ingestion again and build the site once the astrometry is
+complete. If ESA stays down, I'll build with what's cached: the source pages
+then just have no coordinates and parallax for the rest, and a later rebuild
+fills them in.
+
+  [...]
+  - Astrometry for all 353,837 targets cached at ~10:00. Re-ingested (110,260
+    fitted, 35.5 % detected), built the site (--code-version 2dc7721), served
+    it from tmux site on 127.0.0.1:8765 and smoke-tested the pages (HTTP 200).
+
+--- Claude (done Thursday 10:07 AM) ---
+The web app is built and running on this server at 127.0.0.1:8765, from what's
+fitted so far. Only about a third of the sources have their residual plot yet,
+so I'll rebuild once the plots finish. To open it from your laptop:
+
+    ssh -L 8765:127.0.0.1:8765 boom
+
+then http://localhost:8765/
+
+What's in it (as of about 10:15)
+- Coverage: 110 260 sources fitted out of 353 837. The other 243 000 or so
+  appear as not yet fitted.
+- Astrometry: position, parallax and proper motion for all 353 837 targets.
+  The ESA query finished after its interruptions.
+- Classes: 35 734 pairs, 69 970 nulls, 3 382 near the floor, 1 174 suspect and
+  4 failed. The pair fraction is still about 35 %.
+- Residual plots: 33 594 so far. siteplots is still rendering, about 2.5 more
+  hours for the rest.
+- Downloads: gaia_pairs.parquet (43 MB), .sqlite (53 MB) and .csv.gz (19 MB).
+
+Checks: every page, the data files, the Plotly library, a download and a plot
+answer HTTP 200 through the local server. I can't test the JavaScript in a
+browser here, so whether the explorer and the source pages actually work is
+something to look at first through the tunnel.
+
+Refreshing: at any point, run ingest.py and then build_site.py. That takes
+about 2.5 minutes and picks up new fits, plus any plots that have finished in
+the meantime. The site runs in tmux site, bound to localhost only.
+
+The site was built with --code-version 2dc7721, the current HEAD. The fitting
+code in that commit is identical to f1cedff, which is what
+data/fullrun/CODE_VERSION records.
+
+  [...]
+  - Watchdog check at 12:35.
+
+--- Claude (done Thursday 12:36 PM) ---
+The 3-hour check (12:35) found the fitter fully caught up: the backlog is 0.
+
+| | |
+|---|---|
+| tiles fetched | 369 / 1788 |
+| sources fetched | 126 119 / 353 837 (36 %) |
+| fits done | 126 115 per model, 4 failed sources (no new ones) |
+| failed tiles, retries | 0, 0 |
+| disk free | 7.5 TB |
+
+From here the fetch sets the pace, and the fitter keeps up with it. The load
+has dropped to about 50 because the fitter now waits for new tiles.
+
+Residual plots: 98 153 of the roughly 101 000 sources from the first ingestion
+are done. site_plots only renders sources that were in the catalogue when it
+started. For a site refresh later, the order is: ingest, then site_plots again
+(it only adds missing plots), then build_site.
+
+The watchdog is running for another 3 hours.
+
+
+##############################################################################
+### PROMPT 23
+##############################################################################
+
+> nice. thx. how large will the webapp be, if I only sync what's necessary to
+> the other server?
+
+[In between, condensed]
+  - Measured the sizes of html/ and its subdirectories (8.1 GB; plots 7.99 GB
+    = 101,023 WebPs of 83 kB).
+
+--- Claude (done Thursday 2:49 PM) ---
+The site is about 8.2 GB now. Almost all of that is residual plots, so the
+final size comes down to which plots you sync.
+
+Now (plots for the 101 000 sources of the first ingestion):
+
+| part | size |
+|---|---|
+| plots/ | 7.99 GB (101 023 WebPs, 83 kB each) |
+| data/ | 132 MB |
+| download/ | 110 MB |
+| vendor/ (Plotly) | 5 MB |
+| pages, css/, js/ | < 1 MB |
+
+Projected for the finished target run (353 837 sources):
+- data/: about 150 MB. The per-source shards already cover all targets; only
+  the explorer's column files grow with the number of fitted sources, from 12
+  MB to about 38 MB.
+- download/: about 250–300 MB. That's my extrapolation, since most of what's
+  in there grows with the number of fitted sources.
+- plots/: about 29 GB at 83 kB each. The control sample would add about 6 GB.
+
+What to sync: the pages, css/, js/, vendor/ and data/ are needed, about 155 MB
+in the end. download/ only if the other server should offer the downloads.
+Then whichever plots you want:
+
+| plots | estimated size |
+|---|---|
+| none | ~0.15 GB (site works, pages just don't show the residual map) |
+| pairs, near_floor and suspect only | ~10–11 GB at the current ~37 % (the plots worth looking at) |
+| all targets | ~29 GB |
+| all targets + control sample | ~35 GB |
+
+If the plots are too big, the images can also be made smaller, either with
+lower WebP quality or as 1-bit-per-colour PNGs. I'd only check that if storage
+on the other server is actually tight.
+
+
+##############################################################################
+### PROMPT 24
+##############################################################################
+
+> ok thx. 40g is fine.
+
+--- Claude (done Thursday 2:50 PM) ---
+Then sync everything; even with the control sample's plots it comes to about
+35 GB, which fits in your 40 GB. I'll keep the run going and the site up to
+date here, and the watchdog keeps checking every 3 hours.
+
+
+##############################################################################
+### PROMPT 25
+##############################################################################
+
+> simply rsyncing html/ is enough? does it run as static file or needs
+> backend?
+
+[In between, condensed]
+  - Checked html/ for symlinks and absolute URLs (none).
+
+--- Claude (done Thursday 2:52 PM) ---
+Yes, rsyncing html/ is enough. It's a purely static site with no backend: the
+server only hands out files, and the searching and plotting run in the
+browser.
+
+- No symlinks or absolute paths: html/ contains no symlinks, and every URL in
+  the pages and the JavaScript is relative (data/meta.json, ./js/common.js,
+  …). It works under any subpath, e.g. https://host/~tom/gaia/.
+- It needs a real web server, not file://: browsers block ES modules and
+  fetch() for local files. Any static server is fine (nginx, Apache, or
+  python3 -m http.server, as here).
+- MIME types: the .js files must be served as JavaScript, or the browser
+  refuses them as modules. Standard nginx and Apache configs do that. The
+  binary column files (.f32, .u8, .i64) can be the default
+  application/octet-stream, and .webp is known to any recent server.
+- Rsync (otherserver and the path stand for yours):
+
+      rsync -a --info=progress2 ~/gaia/html/ otherserver:/path/to/www/gaia/
+
+  The trailing slash on html/ matters. Don't add --delete unless the target
+  directory holds nothing else. Re-running after each site rebuild only
+  transfers new plots and changed data files.
+
+The only thing to watch: once the other server is reachable from outside, the
+catalogue and plots are effectively public. That's for you to decide before
+the paper is out, e.g. with HTTP basic auth on the directory.
+
+
+##############################################################################
+### PROMPT 26
+##############################################################################
+
+> for the future watchdog updates, pls include an updated ETA for the full
+> finish
+
+[In between, condensed]
+  - Wrote eta.py (finish time from the fetch rate of the last 6 h plus the fit
+    backlog) and tested it.
+
+--- Claude (done Thursday 3:12 PM) ---
+From now on every watchdog report will include an estimated finish time. It's
+computed by a small script, eta.py, from the fetch rate over the last 6 hours,
+plus whatever time the fitter needs to clear its backlog. Right now it says:
+
+> fetch 1.41 sources/s, 214 895 sources left → fetch done about Sat 12 Dec
+09:30, all fits done about Sat 12 Dec 10:00
+
+The fitter currently does 2.9 fits/s, enough to keep up with the fetch, so the
+run ends roughly half an hour after the last tile arrives. Because it uses the
+last 6 hours, the estimate will move as tiles with more or fewer windows per
+source come through.
+
+The control sample (73 000 sources) comes after that. The estimate doesn't
+include it, but at the same fetch rate it should take about another 14–15
+hours, so it would finish around Saturday night or early Sunday if started
+right away.
+
+  [...]
+  - Watchdog check at 15:40.
+
+--- Claude (done Thursday 3:41 PM) ---
+The 3-hour check (15:40) found the run healthy. Estimated finish: all fits
+done around Sat 12 Dec 09:00, with the fetch finishing around 08:40.
+
+| | |
+|---|---|
+| tiles fetched | 407 / 1788 |
+| sources fetched | 141 872 / 353 837 (40 %) |
+| fits done | 139 872 lin, 139 856 quad |
+| failed sources | 7, up from 4 (below the watchdog's threshold of 20) |
+| failed tiles, retries | 0, 0 |
+| backlog | ~3 950 fits |
+| fetch rate | 1.44 sources/s |
+| fit rate | 3.5 fits/s, faster than the fetch |
+
+Site: siteplots has finished, so all 101 023 sources from the first ingestion
+have their plot. The served site still shows the build from 10:00, which has
+only 33 600 plots. A rebuild (ingest, site_plots for the new sources,
+build_site) brings it up to date. Tell me if you want that now; otherwise I'll
+do it before your next sync.
+
+The watchdog is running for another 3 hours.
+
+
+##############################################################################
+### PROMPT 27
+##############################################################################
+
+> yes pls do it, i'll share the webapp with some folks early
+
+[In between, condensed]
+  - Ingested (140,045 fitted, 36 % pairs), started site_plots for the new
+    sources with build_site chained after it; checked the front page wording
+    (it already carries the prototype banner).
+
+--- Claude (done Thursday 3:45 PM) ---
+The rebuild is underway: the ingestion has run (140 045 sources fitted, 36 %
+classed as pairs). Next come the plots for the roughly 39 000 new sources,
+then build_site starts automatically. The whole thing takes about 80 minutes,
+and I'll tell you when the site is ready to sync.
+
+The front page already labels the site a prototype from a partial run and
+lists the main caveats, so it's suitable to show around early. Two things
+worth adding when you share it:
+- The roughly 36 % pair fraction is well above the population model's
+  expectation of about 10 %. It hasn't been checked against an independent
+  null set yet, so I'd call it provisional.
+- The errors come from a recipe (formal × 5 plus a floor), not from per-source
+  bootstraps.
+
+  [...]
+  - Rebuild finished at ~17:00 (12 GB html/, 140,045 plots).
+
+--- Claude (done Thursday 5:09 PM) ---
+The site is rebuilt and ready to sync: all 140 045 fitted sources, each with
+its residual plot.
+
+- Size: html/ is 12 GB, almost all of it plots.
+- Downloads: gaia_pairs.parquet 54 MB, .sqlite 66 MB, .csv.gz 25 MB.
+- Check: the local server serves the new build (HTTP 200 for the front page
+  and the metadata). I still can't test the JavaScript in a browser here, so
+  click through the explorer and a source page once before you send the link
+  around.
+
+To sync it to the other server, from here (otherserver and the path stand for
+yours):
+
+    rsync -a --info=progress2 ~/gaia/html/ otherserver:/path/to/www/gaia/
+
+The first sync transfers all 12 GB; later ones only the new plots and changed
+data files.
+
+The front page carries the prototype banner, which shows "140,045 of 353,837
+targets" and says numbers will change. I'd still tell people when you share it
+that the 36 % pair fraction is provisional.
+
+
+##############################################################################
+### PROMPT 28
+##############################################################################
+
+> pls stop the fitter and ff laptop branch again. here's what to do:
+>
+> <pasted_content id="bc1c">
+>
+> 1. Stop the fitter. In tmux fullfit, stop full_run.py fit with Ctrl-C. Wait
+>    until pgrep -fc joint_fit.py shows 0. Leave fetch0–fetch2 running:
+>    fetching doesn't use the changed code.
+> 2. Keep the old fits. They're needed for the before/after comparison, and
+>    the .failed markers move with them, so failed fits get retried:
+>    mv data/fullrun/fits data/fullrun/fits_v4
+> 3. Update the code.
+>    git merge --ff-only laptop
+> 4. Build the two LSF caches once, so the 100 workers don't all rebuild them
+>    at once (about 5 min each):
+>    uv run python -c "import sys; sys.path.insert(0,'scripts'); import lsf as
+>    L; [L.cached_lsfs(d) for d in
+>    ('data/epoch_image/templates_all','data/epoch_image/templates_faint_all')]"
+> 5. Restart the fitter in tmux fullfit, same command as before:
+>    uv run scripts/full_run.py fit data/targets/targets.ecsv data/fullrun -j
+>    100 --follow 2>&1 | tee -a data/fullrun/fit.log
+>    It refits everything already fetched (~156k sources, roughly 7 h), then
+>    keeps up with the fetchers.
+> 6. Site on boom: it builds from data/fullrun/fits, so it only sees the new
+>    fits as they come in. To keep showing the old fits meanwhile, build it
+>    from a directory whose fits is a symlink to fits_v4. Residual maps made
+>    after the merge use the new code, which matches the new fits.
+>
+> What changed:
+> - Transits cut: lsf.read_windows now drops all transits before the first
+>   decontamination (revolution 1317, 23 September 2014). In those, the LSF
+>   was broader and single stars fit 5–15× worse.
+> - Catalogue and site: both fits are stored (lin_*, quad_*), along with
+>   Kepler checks of the acceleration fit.
+> </pasted_content id="bc1c">
+
+[In between, condensed]
+  - Checked the laptop branch: 3 new commits (drop transits before the first
+    decontamination, rev < 1317; lin_*/quad_* columns and Kepler checks in
+    catalogue and site) and the changed lsf.py (cache stamp).
+  - Stopped the fitter with Ctrl-C (interrupted fits wrote no .failed
+    markers), moved fits to fits_v4, kept copies of the old LSF caches
+    (*_v4fits.pkl), fast-forwarded to 53e7b0f, rebuilt both LSF caches once (4
+    and 9 min), recorded CODE_VERSION and restarted the fitter at -j 100:
+    317,224 fits queued.
+  - Built an old-fits view of the site (data/fullrun_v4view with symlinks,
+    fullrun_v4.parquet, 156,055 sources, --code-version f1cedff). First 5 min
+    of the refit: 5.2 fits/s. The watchdog fired at once on the (now expected)
+    huge backlog and was changed to react only to a backlog that keeps
+    growing.
+
+--- Claude (done Thursday 7:10 PM) ---
+I've done all six steps from your list. The refit is running, and the site
+shows the old fits in the meantime.
+
+1. Fitter stopped with Ctrl-C; no fits left running. The fetchers kept going.
+   The interruption wrote no .failed markers, so the fits interrupted mid-run
+   simply have no result in the old set.
+2. Old fits moved to data/fullrun/fits_v4: 156 055 sources. I also kept:
+   - the old CODE_VERSION as fits_v4/CODE_VERSION,
+   - the old LSF caches as data/epoch_image/templates_*all_lsf_v4fits.pkl,
+     because the rebuild overwrites the files of the same name.
+3. Fast-forwarded to 53e7b0f.
+4. LSF caches rebuilt with the new stamp revmin1317 (4 and 9 minutes). The 100
+   workers loaded them without rebuilding them again.
+5. Fitter restarted in tmux fullfit at -j 100 --follow: 317 224 fits queued,
+   none failed so far. data/fullrun/CODE_VERSION records the new code version.
+6. Site from the old fits: data/fullrun_v4view/ links to fetched, images and
+   fits_v4. Ingested into data/catalogue/fullrun_v4.parquet and built with
+   --code-version f1cedff.
+   - 156 055 sources, 140 045 of them with a plot. I didn't render plots for
+     the 16 000 newer old-fit sources, since new plots would come from the new
+     code.
+   - Both models are now stored, so the downloads are about twice as large:
+     parquet 124 MB, sqlite 132 MB, csv.gz 47 MB.
+   - All pages return HTTP 200; I couldn't test them in a browser.
+
+Timing: the refit won't take about 7 hours. In the first 5 minutes it ran at
+5.2 fits/s, faster than before. Part of that is the dropped early transits,
+part that it's refitting the light tiles first. Even at that rate, the backlog
+plus the sources still to fetch come to about 700 000 fits, roughly 37 hours.
+My guess is that everything finishes around Saturday midday to evening; the
+fetch itself ends about 09:20 on Saturday. The ETA in my next report will be
+more reliable, because by then it's based on a full half hour of refitting.
+
+Watchdog: with a refit underway, a large backlog is normal. The watchdog now
+only wakes me if the backlog grows over an hour. It is running for another 3
+hours.
+
+
+##############################################################################
+### PROMPT 29
+##############################################################################
+
+> nice, thx. I think we can discard the old fits already and build the site
+> with what it already there in new fits.
+
+[In between, condensed]
+  - Checked the new-fit count (4,930) and the old-fit size (2.5 GB). A
+    combined command (move old plots, ingest new fits, render plots, build)
+    was rejected by the user (interrupt).
+
+
+##############################################################################
+### PROMPT 30
+##############################################################################
+
+> oops, cont
+
+[In between, condensed]
+  - The rejected command had partly run: old plots were already moved to
+    data/catalogue/plots_v4 (140,045), ingestion done (4,949 new fits with
+    lin_* columns), plots rendering. Waited for them, built the site from the
+    new fits only.
+
+--- Claude (done Thursday 7:41 PM) ---
+The site now shows only the new fits: 4 949 sources, each with a residual plot
+made by the new code. It is built with --code-version 53e7b0f and is 663 MB in
+total. Pages and data return HTTP 200 on the local server.
+
+Kept, not deleted:
+- the old fits in data/fullrun/fits_v4 (2.5 GB), for your before/after
+  comparison;
+- the old plots in data/catalogue/plots_v4 (140 045 WebPs, about 12 GB).
+
+The site no longer uses either. Neither takes noticeable space on 7.5 TB, so
+I'd keep them until the comparison is done.
+
+Syncing: if the other server already has the old html/, plain rsync -a won't
+remove the 140 000 old plots there, and those would then show next to the new
+fits. Either run the sync once with --delete (only if that directory holds
+nothing but the site), or delete plots/ there first.
+
+The site grows as the refit progresses; tell me when to rebuild it. That takes
+ingest, site_plots for the new sources, then build_site.
+
+  [...]
+  - Compared fit times on the same sources, new vs old code: lin 27.2 s vs
+    32.2 s, quad 40.2 s vs 39.8 s; fits per socket 36 / 58. Relaxed the
+    watchdog backlog alarm to +5000 fits per hour.
+
+--- Claude (done Thursday 9:50 PM) ---
+The watchdog is running again for 3 hours. Its backlog alarm now only fires if
+the backlog grows by more than 5 000 fits within an hour.
+
+Shall I change the socket assignment in full_run.py to (k // 2) % 2 and
+restart the fullfit session?
+
+  [...]
+  - Watchdog checks 00:50 and 03:50.
+
+--- Claude (done Friday 12:51 AM) ---
+The 3-hour check (00:50) found the run healthy. Estimated finish: all fits
+done around Sat 12 Dec 17:15, fetch done around 17:00.
+
+| | |
+|---|---|
+| tiles fetched | 780 / 1788 |
+| sources fetched | 183 960 / 353 837 (52 %) |
+| new fits done | 36 012 lin, 35 997 quad, 0 failed |
+| failed tiles, retries | 0, 0 |
+| fit rate | 4.9 fits/s, back on lighter tiles |
+| backlog | 295 900 fits, now shrinking |
+
+The fetch has slowed down: 1.17 sources/s over the last 6 hours, against about
+1.4 before. In those 3 hours it completed 259 tiles but only about 11 000
+sources, so the tiles in this part of the sky hold few targets. Each tile
+costs about a minute of indexing plus the 5 s pause, whatever its size. That
+pushed the end of the fetch from Saturday morning to Saturday around 17:00.
+The fitter now ends at about the same time as the fetch.
+
+The socket fix for full_run.py is still waiting for your yes or no. At the
+current rate it isn't needed for the run to finish on time.
+
+The watchdog is running for another 3 hours.
+
+--- Claude (done Friday 3:53 AM) ---
+The 3-hour check (03:50) found the run healthy, but the estimated finish has
+slipped: all fits done around Sun 13 Dec 07:00, with the fetch done around Sat
+12 Dec 21:00.
+
+| | |
+|---|---|
+| tiles fetched | 938 / 1788 |
+| sources fetched | 196 227 / 353 837 (55 %) |
+| new fits done | 54 792 lin, 54 771 quad, 0 failed |
+| failed tiles, retries | 0, 0 |
+| fit rate | 3.3 fits/s (last 30 min) |
+| backlog | 282 882 fits |
+
+The estimate moves a lot because both rates depend on the sky region. The
+fetch is down to 1.07 sources/s over the last 6 hours: lots of small tiles
+with few targets, each costing a fixed minute of indexing. The fitter, from
+tile to tile, runs anywhere between 2 and 5 fits/s.
+
+The socket fix ((k // 2) % 2) would probably bring the fitter's finish a few
+hours forward. It's still waiting for your yes or no.
+
+The watchdog is running for another 3 hours.
+
+
+##############################################################################
+### PROMPT 31
+##############################################################################
+
+> pls ingest and build the site with the current status
+
+[In between, condensed]
+  - Ingest (70,721 fitted, 37.6 % pairs), site build, plots rendered in tmux
+    siteplots at -j 32, automatic rebuild afterwards.
+
+--- Claude (done Friday 6:40 AM) ---
+The site is built from the current state: 70 721 sources with new fits, out of
+353 837 targets.
+
+- Classes: 24 365 pairs, 43 414 nulls, 2 188 near the floor, 754 suspect, none
+  failed. That's a 37.6 % pair rate, about the same as with the old fits (36
+  %), so dropping the transits before revolution 1317 has barely changed the
+  pair fraction.
+- Downloads: parquet 72 MB, sqlite 97 MB, csv.gz 30 MB.
+- Plots: only 4 949 of the 70 721 sources have one so far. The other roughly
+  66 000 are rendering in tmux siteplots at -j 32, which takes about 2.3
+  hours. The site is then rebuilt automatically, and I'll tell you when it's
+  done. Syncing before then works too; those source pages just show no plot
+  yet.
+
+
+##############################################################################
+### PROMPT 32
+##############################################################################
+
+> why has this dir grown so much? the old fits?
+
+[In between, condensed]
+  - du of the data and html directories (221 GB total, images 203 GB).
+
+--- Claude (done Friday 6:55 AM) ---
+Probably not the old fits; they're only 2.5 GB. It depends which directory you
+mean:
+
+~/gaia overall: 221 GB
+
+| what | size |
+|---|---|
+| data/fullrun/images (epoch images) | 203 GB |
+| data/catalogue (almost all of it the old plots in plots_v4) | 12 GB |
+| data/fullrun/fits_v4 (old fits) | 2.5 GB |
+| html/ | 1.3 GB |
+| data/fullrun/fits (new fits) | 1.2 GB |
+| everything else in data/ | 0.7 GB |
+
+The images are expected: about 1.04 MB per source for the 196 000 sources
+fetched so far. By the end of the target run they'll be about 370 GB, plus
+about 75 GB for the control sample. The old fits and plots together come to
+14.5 GB. You can delete them once the before/after comparison is done.
+
+html/: 1.3 GB and growing. The plots are being rendered right now: 12 000 of
+about 70 000 so far, 933 MB. When they're done, html/ will be about 6 GB. Most
+of it is plots, plus 208 MB of data and 190 MB of downloads. data/ and
+download/ grew because the catalogue now stores both models (lin_* and
+quad_*).
+
+  [...]
+  - Watchdog check at 06:57.
+
+--- Claude (done Friday 6:57 AM) ---
+The 3-hour check (06:57) found the run healthy. Estimated finish: all fits
+done around Mon 14 Dec 11:00 (fetch done around Sat 12 Dec 18:00). That's
+pessimistic, as explained below.
+
+| | |
+|---|---|
+| tiles fetched | 1030 / 1788 |
+| sources fetched | 208 973 / 353 837 (59 %) |
+| new fits done | 71 838 lin, 71 816 quad, 0 failed |
+| failed tiles, retries | 0, 0 |
+| fetch rate | 1.15 sources/s |
+| backlog | 274 285 fits |
+
+Why it says Monday: the fit rate over the last 30 minutes was only 2.1 fits/s,
+for two reasons:
+- the fitter is on heavy tiles again;
+- the 32 plot workers are competing for the cores (load 133).
+
+The estimate simply extrapolates that low rate. With an average of about 3.5
+fits/s, which is closer to the mix so far, the roughly 560 000 remaining fits
+would finish around Saturday night. The plots should be done in about 2 hours.
+
+The socket fix ((k // 2) % 2) is still open.
+
+The watchdog is running for another 3 hours.
+
+  [...]
+  - Plots finished 09:11, site rebuilt (6.0 GB).
+
+--- Claude (done Friday 9:11 AM) ---
+The site is complete for its current state: all 70 721 sources fitted with the
+new code now have their residual plot, and the site has been rebuilt with
+them. html/ is 6.0 GB and can be synced. If the other server still has the old
+plots, run the sync once with --delete (or delete plots/ there first), as I
+mentioned before.
+
+The plot workers have finished, so the fitter has the cores to itself again
+and should speed up.
+
+--- Claude (done Friday 10:02 AM) ---
+The 3-hour check (10:00) found the run healthy. Estimated finish: all fits
+done around Sun 13 Dec 09:00, fetch done around Sat 12 Dec 16:00.
+
+| | |
+|---|---|
+| tiles fetched | 1099 / 1788 |
+| sources fetched | 223 013 / 353 837 (63 %) |
+| new fits done | 84 007 lin, 83 987 quad, 3 failed sources |
+| failed tiles, retries | 0, 0 |
+| fit rate | 3.2 fits/s, the plot workers are done |
+| backlog | 278 023 fits |
+
+The 3 failed sources are probably the same ones that failed in the old fits
+(1-D windows, singular matrix); I'll check when I compare old and new.
+
+The watchdog is running for another 3 hours.
+
+  [...]
+  - 13:07 check: /home dropped from 7.4 TB to 878 GB free in 3 h and all three
+    fetchers were retrying. ~/gaia is only 248 GB; a cp by another user
+    (ishaan) was running; free space fell by ~30 GB/min; DZA connections time
+    out since ~11:20. Claude wrote a disk guard that Ctrl-Cs the fitter below
+    30 GB free, so that a full disk does not leave thousands of .failed
+    markers.
+
+--- Claude (done Friday 1:11 PM) ---
+/home is filling at about 30 GB per minute and will be full in roughly 25
+minutes, around 13:35. We aren't the cause: ~/gaia is 248 GB. The likely cause
+is a cp by user ishaan that has been running for 2 h 45 min. I haven't looked
+at their files; that's their business, and you or the admin should talk to
+them.
+
+What I've done: a disk guard is running in the background. It sends Ctrl-C to
+the fitter if free space drops below 30 GB. Otherwise a full disk would leave
+thousands of failed fits, because each fit that can't write its result gets a
+.failed marker. When there's space again, the fitter can be restarted with the
+same command; images and finished fits stay in place.
+
+The DZA mirror is unreachable (connection timeouts since about 11:20),
+separately from the disk problem. The fetchers are retrying; after three
+failed tiles in a row their circuit breaker stops them, so they won't hammer
+the mirror. The fetch resumes where it stopped, so a restart later loses
+nothing. The fitter keeps running meanwhile: it still has about 264 000 fits
+in the backlog, from images already on disk.
+
+State at 13:07: 1127 of 1788 tiles fetched, 230 264 sources. New fits: 98 276
+lin and 98 261 quad, 4 failed sources.
+
+What we still need on disk is about 130 GB of images for the remaining
+targets, plus about 75 GB for the control sample. If ishaan's copy fills the
+disk anyway, that will have to wait until space is freed.
+
+  [...]
+  - 13:30: the guard stopped the fitter at 28 GB free; /home then filled to 1
+    GB. A second Ctrl-C was needed; the 104 interrupted fits got .failed
+    markers, all KeyboardInterrupt, which Claude removed.
+
+--- Claude (done Friday 1:31 PM) ---
+The disk guard stopped the fitter at 13:30 when free space dropped below 30
+GB. /home is now full (1 GB free). ishaan's cp is no longer running, so it has
+either finished or stopped because the disk was full.
+
+Our run:
+- Fitter: stopped, nothing lost.
+  - The Ctrl-C interrupted 104 fits, which got .failed markers. All 104 logs
+    show KeyboardInterrupt, so I deleted those markers and those fits will be
+    redone. 8 markers remain: the 4 real failures, in both models.
+  - New fits done so far: about 101 000 per model. The fitter used up roughly
+    2/3 of the queue it had when it started (201 500 of 317 224 fits done).
+- Fetchers: still running, but they can't fetch either way: the DZA mirror has
+  been unreachable since about 11:20, and there's no disk space left.
+
+To continue, /home needs space again. That's for you, the admin or ishaan; I'm
+not touching anything outside ~/gaia. If you want room for our own run right
+away, the 14.5 GB of old fits and plots (data/fullrun/fits_v4,
+data/catalogue/plots_v4) would be our candidates. But a disk that someone else
+is filling at 30 GB per minute would use that up in half a minute, so it only
+helps once their copy is finished.
+
+When there's space and DZA is reachable again: restart the fitter with the
+same command, and the fetchers if their circuit breaker has stopped them. Both
+continue where they left off.
+
+
+##############################################################################
+### PROMPT 33
+##############################################################################
+
+> indeed ishaan's fault. he removed it, pls cont
+
+[In between, condensed]
+  - After the user's all-clear: disk 5.0 TB free, DZA reachable, the three
+    fetchers had stopped via their circuit breaker (3 failed tiles each).
+    Checked that the 665 images written 13:28-29, just before the disk filled,
+    are readable (0 bad, none empty) and that no fit result is empty or
+    truncated.
+  - Restarted fetchers and fitter (260,092 fits queued); watchdog now counts
+    only new failed tiles and reports /home below 200 GB; disk guard re-armed.
+
+--- Claude (done Friday 2:14 PM) ---
+The run is going again (since 14:12): three fetchers, and the fitter at -j 100
+with 260 092 fits queued.
+
+Checks before the restart:
+- Disk: 5.0 TB free.
+- Images written just before the disk filled: 665 of them, written at
+  13:28–29, all readable with rows in them. None are empty.
+- Fit results written around the disk-full moment: none empty, none truncated.
+- Failed fits: only the 4 real failures remain; I had deleted the 104 markers
+  from the interruption.
+- DZA: reachable again.
+
+Lost: about 3 hours of fetching (11:20–14:10, when DZA was unreachable) and
+about 40 minutes of fitting. The ETA in my next report will take that into
+account.
+
+Watchdog: running for another 3 hours. It now only reacts to *new* failed
+tiles, and also wakes me if /home drops below 200 GB free. The disk guard runs
+separately again and stops the fitter at 30 GB free.
+
+  [...]
+  - Watchdog check at 17:20.
+
+--- Claude (done Friday 5:19 PM) ---
+The 3-hour check (17:20) found the run healthy since the restart. Estimated
+finish: all fits done around Sat 12 Dec 22:00–23:00, fetch done around Sat
+15:00.
+
+| | |
+|---|---|
+| tiles fetched | 1183 / 1788 |
+| sources fetched | 245 745 / 353 837 (69 %) |
+| new fits done | 125 141 lin, 125 127 quad, 4 failed sources |
+| failed tiles, retries since restart | 0, 0 |
+| fit rate | 4.4 fits/s |
+| backlog | 241 209 fits |
+| disk free | 5.0 TB |
+
+My estimate here is my own calculation. The script still averages over 6
+hours, and that window contains the DZA outage, so it gives 0.72 sources/s and
+"Sunday 11:00" for both. Since the restart the fetch has managed 1.39
+sources/s. From the 108 000 remaining sources and about 457 000 remaining fits
+at 4.4 fits/s, I get the times above.
+
+The watchdog is running for another 3 hours.
+
+  [...]
+  - 18:28 alarm: fit rate down to 0.40 fits/s. All 100 fits running and
+    finishing; tile 5003 has ~200 transits per source (74 in the first tile)
+    and 2 MB of images. Fit time vs image size over 49,270 fits: t ~ size^1.17
+    (19 s at 0.8 MB, 55 s at 2 MB). Remaining work ~3,200 core-hours = ~32 h
+    at 100 workers. Relaxed the watchdog backlog alarm to +20,000 fits per
+    hour.
+
+--- Claude (done Friday 6:29 PM) ---
+The fitter is fine, but it has reached a heavy part of the sky, and the finish
+moves out. Revised estimate: all fits done between Sunday 13 Dec morning and
+Sunday evening, not Saturday night. The fetch should still end around Saturday
+afternoon.
+
+What's happening: the fit rate fell from 4.4 to 0.4 fits/s because of tile
+5003 (source IDs around 2917…). Its sources have about 200 transits each,
+against 74 in the first tile, and 2 MB of images instead of 0.8 MB. Right now
+fits take a median of 200 s, the slowest 23 minutes. All 100 fits are running
+and finishing; 729 finished in the last 30 minutes, so nothing is stuck.
+
+Estimate of the remaining work: I fitted fit time against image size for the
+49 000 fits of the last 4 hours. It grows slightly faster than linearly (t ∝
+size^1.17: 19 s at 0.8 MB, 55 s at 2 MB).
+
+| part | sources | core-hours |
+|---|---|---|
+| backlog (images already here, mean 1.0 MB) | 122 937 | ~1 700 |
+| still to fetch | 103 351 | ~1 500 |
+| total, at 100 workers | | ≈ 32 h |
+
+That would mean all fits done around Sunday 03:00. It's a lower bound: tile
+5003 is running about 3–4× slower than the formula predicts. How many such
+tiles are still ahead, I can't say yet. Hence the range up to Sunday evening.
+
+What would help: the socket fix ((k // 2) % 2) now matters more. With the long
+quad fits on heavy sources, socket 1 is especially crowded. Moving to more
+than 100 workers is possible too, but only with your OK, since 100 was the
+limit you set.
+
+Watchdog: in heavy regions the backlog grows legitimately, so the alarm now
+only fires above +20 000 fits per hour. It is running for another 3 hours.
+
+
+##############################################################################
+### PROMPT 34
+##############################################################################
+
+> wow, heavy fits. we'll let them finish but pls make a note if we ever have
+> to re-fit everything that we might want to optimize further first.
+
+[In between, condensed]
+  - Added an entry to LATER.md, committed (76331bf).
+
+--- Claude (done Friday 6:40 PM) ---
+I've added an entry to LATER.md and committed it (76331bf): before any future
+full refit, speed up the fitter first. It records:
+- the measured costs: fit time ∝ size^1.17, the 200-transit sources at 200 s
+  to 23 min per model, and about 3 000+ core-hours for this refit;
+- the ideas:
+  - profile joint_fit on a 200-transit source;
+  - fit lin and quad in one process, so reading the data, the LSF lookup and
+    the seeds are shared;
+  - pin per source rather than per job (the socket bug);
+  - fit the heaviest sources first.
+
+The current run continues unchanged.
+
+  [...]
+  - 21:30 check: only 0.31 fits/s. Mapped the heavy tiles (Galactic bulge:
+    29,247 targets; tile family 5*: 38,369 targets) and fit time by Galactic
+    latitude (little dependence). Quad fits in tiles 5003/5010 took a median
+    680-820 s, against ~46 s for the same sources in the old fits; slow logs
+    show a seed stage of 590 s instead of 13 s. NUMA node 1 had only 7 GB free
+    (file cache from the images plus another user's multi-TB copy), and
+    --membind=1 made every quad allocation stall in reclaim (kernel time 25
+    %).
+
+--- Claude (done Friday 9:33 PM) ---
+That's the cause, and it's my bug. Memory on NUMA node 1 is almost exhausted:
+
+| | node 0 | node 1 |
+|---|---|---|
+| free | 127 GB | 7 GB |
+| file cache | 363 GB | 455 GB |
+
+Kernel time has risen to 25 % (normally about 2 %). The --membind=1 forces
+every quad fit to allocate its memory on node 1. Since there's almost nothing
+free there, each allocation first has to evict file cache. The file cache has
+grown from our 250 GB of images plus ishaan's multi-TB copy. That's why the
+seed stage takes 500 s instead of 13 s.
+
+The tile dependence is just timing: tiles fitted before node 1 filled up (e.g.
+5002) were fast. Lin fits run on node 0, which still has room, so they're
+unaffected.
+
+What it costs: at the moment the quad fits run about 20× slower than normal.
+Without the fix, the run takes days longer than necessary.
+
+Fix, two lines in full_run.py:
+1. Drop --membind and keep only --cpunodebind. Then a fit uses memory on the
+   other node when its own is full.
+2. Alternate per source rather than per job, (k // 2) % 2, so lin and quad are
+   spread over both sockets.
+
+Neither changes any fit result, only which socket a fit runs on and where its
+memory comes from. But full_run.py is one of the files frozen during the run,
+so I'm asking. A restart now costs the roughly 100 fits in progress, many of
+which are slow quads.
+
+Should I make these two changes to full_run.py and restart the fullfit
+session?
+
+
+##############################################################################
+### PROMPT 35
+##############################################################################
+
+> yes, do it
+
+[In between, condensed]
+  - Changed the pinning in full_run.py: no --membind, alternate sockets per
+    source ((k // 2) % 2). Stopped the fitter, removed the 100 interrupt
+    markers, committed (caf77d2), restarted; 49 / 48 fits on the two sockets.
+    After 10 min: lin median 30 s, quad 36 s, quad seed stage 13 s.
+
+--- Claude (done Friday 9:38 PM) ---
+The fix is in and the fitter has restarted: it no longer binds memory to one
+node, and it alternates sockets per source. The 100 fits in progress were lost
+and will be redone. The quad fits from the last few hours are valid, just
+slow; the fix changes nothing in the results. In about 10 minutes I'll know
+whether the quad fits are back to normal speed (about 45 s, with a seed stage
+of about 15 s).
+
+--- Claude (done Friday 9:49 PM) ---
+The fix worked: the quad fits are back to normal speed.
+
+| | before the fix (tile 5003/5010) | after |
+|---|---|---|
+| quad, median | 680–820 s | 36 s |
+| quad seed stage, median | ~500 s | 13 s |
+| lin, median | 30–50 s | 30 s |
+| kernel time | 25 % | 1 % |
+
+The maxima of 594 and 1449 s in the measurement aren't real fit times. The
+interrupted fits reuse their old log file, so the creation time I measure from
+dates from before the restart.
+
+ETA: the script currently says "Sat 19 Dec", but that is based on the last 30
+minutes, which still include the slow phase and the restart. In the next
+watchdog report it'll be meaningful. My own estimate: the work model from
+earlier (about 32 h at 100 workers) applies again, so all fits done around
+Sunday 13 Dec morning. The fetch should end around Sat 16:00.
+
+The watchdog is running for another 3 hours.
+
+  [...]
+  - Watchdog checks at 00:50, 03:50, 06:55: healthy, no new failed tiles; 4.4
+    fits/s; 144k, 168k, 192k fits per model done.
+
+--- Claude (done Saturday 12:50 AM) ---
+The 3-hour check (00:50) found the run healthy. Estimated finish: all fits
+done around Sun 13 Dec 07:20, fetch done around Sat 12 Dec 16:50.
+
+| | |
+|---|---|
+| tiles fetched | 1280 / 1788 |
+| sources fetched | 279 859 / 353 837 (79 %) |
+| new fits done | 144 431 lin, 144 418 quad |
+| failed sources | 7, up from 4 (below the threshold of 20) |
+| failed tiles, retries | 0, 0 |
+| fit rate | 3.8 fits/s |
+| backlog | 270 846 fits |
+
+The quad fits have stayed fast since the fix. Node 1 has 26 GB free again;
+without the memory binding, that doesn't matter any more.
+
+I'll look at the 3 new failed sources when we compare old and new fits.
+
+The watchdog is running for another 3 hours.
+
+
+##############################################################################
+### PROMPT 36
+##############################################################################
+
+> ingest and start the plotter pls
+
+[In between, condensed]
+  - Ran ingest.py (192,837 fitted, 38.5 % detected) and started the plotter in
+    tmux siteplots (-j 32) with an automatic site rebuild at the end.
+
+--- Claude (done Saturday 7:00 AM) ---
+The ingestion is done and the plotter is running (tmux siteplots, -j 32). When
+it finishes, the site is rebuilt automatically.
+
+- Fitted with the new code: 192 837 sources.
+- Classes: 68 184 pairs, 116 599 nulls, 6 065 near the floor, 1 989 suspect, 8
+  failed.
+- Pair fraction: 38.5 %, still in the same range.
+- Plots: about 122 000 new ones needed. At roughly 8 per second that takes a
+  good 4 hours, so the site should be ready around 11:30.
+
+build_site gets the current HEAD, caf77d2, as its code version. Since 53e7b0f
+only full_run.py has changed (scheduling), so the fitting code is identical.
+
+
+##############################################################################
+### PROMPT 37
+##############################################################################
+
+> can you update data/catalogue/fullrun.parquet too pls?
+
+[In between, condensed]
+  - Looked at the timestamps in data/catalogue.
+
+--- Claude (done Saturday 7:01 AM) ---
+data/catalogue/fullrun.parquet is already up to date. The ingestion I just ran
+wrote it (06:58 today), and it contains the 192 837 sources fitted with the
+new code. The other parquet in that directory, fullrun_v4.parquet (from 10
+Dec), holds the old fits and stays as it is for the comparison.
+
+If you want to copy it to your laptop, that's the file. The site's download
+(html/download/gaia_pairs.parquet) will only be refreshed by build_site after
+the plots are done.
+
+  [...]
+  - 10:00 check: fit rate down to 1.7 fits/s while the plotter runs: lin 46 s,
+    quad 52 s median, kernel time 5 %, node 1 has 13 GB free: core
+    competition, not the memory problem.
+
+--- Claude (done Saturday 9:58 AM) ---
+The 3-hour check (10:00) found the run healthy. Estimated finish: all fits
+done around Sun 13 Dec, midday. The script currently says Monday 14 Dec,
+explained below. The fetch should end around Sat 12 Dec 18:40.
+
+| | |
+|---|---|
+| tiles fetched | 1631 / 1788 |
+| sources fetched | 318 015 / 353 837 (90 %) |
+| new fits done | 208 350 lin, 208 339 quad, 8 failed sources (no new ones) |
+| failed tiles, retries | 0, 0 |
+| backlog | 219 333 fits |
+| disk free | 4.9 TB |
+
+Why it's slower right now: the plotter is competing with the fits for the
+cores.
+- Over the last 20 minutes it was 2.0 fits/s. Lin takes 46 s and quad 52 s at
+  the median, about 1.5× slower than without the plotter. The quad seed stage
+  takes 32 s.
+- It isn't the memory problem again: kernel time is 5 % (it was 25 % with the
+  memory binding), and node 1 has 13 GB free.
+
+The script extrapolates the slow rate and arrives at Monday. The plotter is at
+140 700 of about 193 000 and should finish in about 2 hours, around 12:00.
+After that the fitter speeds up again and the site is rebuilt.
+
+The watchdog is running for another 3 hours.
+
+  [...]
+  - The plotter finished and the site was rebuilt at 12:28 (16 GB, 192,837
+    sources).
+
+--- Claude (done Saturday 1:00 PM) ---
+The plotter has finished, and the site was rebuilt automatically at 12:28: 192
+837 sources, each with its residual plot. html/ is now 16 GB and ready to
+sync. Downloads: parquet 158 MB, sqlite 192 MB, csv.gz 65 MB.
+
+The 3-hour check (13:00):
+
+| | |
+|---|---|
+| tiles fetched | 1694 / 1788 |
+| sources fetched | 332 182 / 353 837 (94 %) |
+| new fits done | 221 784 lin, 221 781 quad |
+| failed sources | 10, up from 8 (below the threshold of 20) |
+| failed tiles, retries | 0, 0 |
+| backlog | 220 796 fits |
+| disk free | 4.9 TB |
+
+Estimated finish: all fits done around Sun 13 Dec, afternoon to evening. The
+script says 22:30, but its 30-minute rate (2.2 fits/s) still includes the end
+of the plotter. Without the plotter the fitter manages about 4 fits/s, so the
+roughly 263 000 remaining fits (backlog plus sources still to fetch) need
+about 18 hours, which puts the finish around Sunday 07:00–10:00. The truth is
+probably in between, depending on how heavy the last tiles are. The fetch ends
+around 18:00 today.
+
+The watchdog is running for another 3 hours.
+
+
+##############################################################################
+### PROMPT 38
+##############################################################################
+
+> will you fetch the null sample right after the main? (info in paper or md
+> files might have changed meanwhile)
+
+[In between, condensed]
+  - Checked LATER.md, the paper and the handoff for the null and control
+    samples; the in-sample nulls are already in the target run, the 1 %
+    control sample (72,922 stars without RUWE cut) is not.
+  - Wrote control_chain.sh (tmux-independent background chain): after the
+    target fetch finishes it links the images of the 3,548 control stars that
+    are also targets, starts three control fetchers (cfetch0-2, same throttle)
+    into data/fullrun_control, and starts a control fitter once the target
+    fits are done. Copied CODE_VERSION.
+
+--- Claude (done Saturday 2:21 PM) ---
+Yes. I checked the current notes first, since a lot has changed:
+
+- The null sets themselves don't need a separate fetch. The paper now uses
+  in-sample nulls: 17 222 targets with a Gaia orbit solution whose largest
+  separation is below 10 mas, plus red giants and long-period variables. All
+  of those are already in the target run.
+- The 1 % control sample is still needed. That's control_1pc.ecsv: 72 922
+  stars without a RUWE cut. The paper uses it in three places:
+  - its RUWE < 1.2 stars as nulls (around l. 940),
+  - "twins vs RUWE" (l. 1375 and the LATER.md list),
+  - what the RUWE selection misses (l. 1420 and l. 1512).
+
+What I've set up: a background chain that runs on its own.
+1. It waits until the target fetchers have finished, expected today around
+   18:00.
+2. It links in the images of the 3 548 control stars that are also targets, so
+   they aren't downloaded a second time.
+3. It starts three control fetchers, cfetch0–cfetch2, as tmux sessions into
+   data/fullrun_control. They use the same throttle: 1.6 MB/s each, with the 5
+   s pause.
+4. Once the target fits are done, it starts the control fitter, cfit, at -j
+   100 with --follow. So the two fitters don't compete for the 100 cores.
+
+Expected durations: the control stars lie in 1 784 of the same tiles whose
+indexes are already cached, so the one-minute indexing per tile is gone. The
+fetch should take about 16–20 hours, until about Sunday midday. The fits,
+about 146 000 of them, take about 10 hours at 4 fits/s. Since they only start
+after the target fits (Sunday morning to afternoon), the control run should be
+done around Sunday night or Monday morning.
+
+The colours for the control stars are already cached. The astrometry (for the
+site and the catalogue) I'll fetch at the end with fill_astrometry.py. When
+the target fetchers finish, the watchdog will report "fetcher gone"; that's
+expected, and I'll restart it pointed at the control run.
+
+  [...]
+  - Watchdog check at 16:05; made the watchdog accept fetchers that stop
+    because they ran out of tiles.
+
+--- Claude (done Saturday 4:06 PM) ---
+The 3-hour check (16:05) found the target fetch almost done. Estimated finish:
+target fetch around 17:30 today, all target fits around Sun 13 Dec 09:30.
+
+| | |
+|---|---|
+| tiles fetched | 1755 / 1788 |
+| sources fetched | 347 402 / 353 837 (98 %) |
+| new fits done | 241 997 lin, 241 990 quad, 10 failed sources (no new ones) |
+| failed tiles | 0 |
+| fit rate | 3.6 fits/s |
+| backlog | 210 803 fits |
+| disk free | 4.9 TB |
+
+The control chain is waiting for the target fetchers to finish. The watchdog
+now accepts it when a fetcher stops because it has run out of tiles; it only
+reports a crash or the circuit breaker. Its next report also includes the
+status of the control run. It is running for another 3 hours.
+
+
+##############################################################################
+### PROMPT 39
+##############################################################################
+
+> ok thx. pls rebuild site and let the plots catch up at every watchdog, to
+> keep up more closely
+
+[In between, condensed]
+  - Wrote refresh_site.sh (ingest -> residual plots for new fits -> build, in
+    tmux siteplots, skipped if the previous run still goes) and started the
+    first refresh; the watchdog calls it at each check.
+
+--- Claude (done Saturday 5:39 PM) ---
+The site refresh is running (tmux siteplots): first the ingestion, then plots
+for all new fits, then build_site. From now on it runs at every watchdog
+report. If the previous refresh hasn't finished by then, the next one is
+skipped, so they don't pile up. The log goes to data/catalogue/refresh.log.
+
+The first refresh covers about 50 000 new sources and should take a good hour.
+Later ones only cover the fits of the past 3 hours, about 15 000–20 000
+sources, so 30–40 minutes each. While a refresh runs, the fitter is somewhat
+slower, as before; the ETA in the reports takes that into account.
+
+
+##############################################################################
+### PROMPT 40
+##############################################################################
+
+> all tiles from main sample done and control sample started?
+
+[In between, condensed]
+  - Target fetch finished at 17:53 (1788 tiles), control fetch started
+    automatically, 3,548 images linked; added the control fetchers to the
+    watchdog.
+
+--- Claude (done Saturday 6:15 PM) ---
+Yes to both.
+
+Main sample: the fetch completed at 17:53: all 1788 tiles and 353 837 sources,
+no failed tiles in the end. Fits: 251 863 lin and 251 861 quad done; 11
+sources failed. That leaves about 204 000 fits in the backlog, from images
+already on disk. At about 4 fits/s, the target fits should be done around
+Sunday morning.
+
+Control sample: started automatically at 17:53.
+- The 3 548 stars that are also targets were linked from the target run rather
+  than downloaded again.
+- Three fetchers (cfetch0–cfetch2) are running with the same throttle. After
+  20 minutes: 15 of 1784 tiles and 1 357 of 72 922 sources.
+- The control fitter (cfit) starts automatically as soon as the target fits
+  are done.
+
+The watchdog now also monitors the control fetchers (crash, circuit breaker,
+failed tiles). The site refresh started at 17:39 is still running.
+
+  [...]
+  - The watchdog had died at ~18:15 (editing a running bash script broke it);
+    restarted from a copy. The user's 16 new commits had been merged at 18:40
+    (G-dependent thresholds, red/LPV suspect); frozen fitting files unchanged.
+
+--- Claude (done Saturday 7:07 PM) ---
+The 3-hour check (19:05). There was one failure on my side, and the jump in
+the detection rate has an explanation.
+
+The watchdog had died at about 18:15: I edited watch.sh while it was running,
+and bash reads running scripts line by line, so the change broke it. The run
+itself carried on normally. The watchdog is running again, and from now on
+from a copy (watch_run.sh), so editing watch.sh can't break it again. At the
+end of each check it starts the site refresh on its own.
+
+Detection rate 50.4 % instead of 38.5 %: that comes from your 16 commits,
+merged here at 18:40. They include the G-dependent thresholds from the
+in-sample nulls (1.7–2.5 instead of the fixed 3) and red/LPV classed as
+suspect. The site refresh started at 17:39 already ingested with the new
+ingest.py. I checked that the fitting code is unaffected: joint_fit.py,
+lsf.py, full_run.py, dza.py and uv.lock are unchanged.
+
+Status
+
+| | |
+|---|---|
+| target fetch | complete: 1788 tiles, 353 837 sources |
+| target fits | 254 967 lin, 254 961 quad, 12 failed sources (no new ones since 18:15) |
+| target backlog | 197 741 fits |
+| control fetch | 81 / 1784 tiles, 6 073 / 72 922 sources, no failed tiles |
+| disk free | 4.9 TB |
+
+Site: the first refresh finished at 18:50 with 249 446 sources, each with a
+plot. The next one is already running.
+
+ETA: the script says Mon 14 Dec 00:45, but its fit rate (1.85 fits/s) comes
+from the last 30 minutes, when the refresh's 32 plot workers were competing
+with the fitter. Without the plots it's about 4 fits/s. So realistically the
+target fits finish Sunday 13 Dec around midday. Because of the regular site
+refreshes it may be a few hours later. The control fits only start after that,
+so the control run will probably be done on Monday.
+
+  [...]
+  - 22:05 check: fits at 1.5 fits/s on heavy sources (median 952 windows);
+    remaining 84,089 sources, cost model 13 h, measured ~1.5-1.7x slower.
+
+--- Claude (done Saturday 10:08 PM) ---
+The 3-hour check (22:05) found the run healthy, but the heavy sources are
+holding it up. Estimated finish: target fits on Sunday 13 Dec around
+19:00–21:00. The control fits start after that and will probably run until
+Monday afternoon.
+
+| | |
+|---|---|
+| target fits | 269 710 lin, 269 702 quad, 14 failed sources (2 new) |
+| target backlog | 168 252 fits = 84 089 sources |
+| control fetch | 355 / 1784 tiles, 22 677 / 72 922 sources, no failed tiles |
+| disk free | 4.9 TB |
+| site | refresh at 19:27 with 254 981 sources and all plots; the next one is running |
+
+Why it's slow: the sources the fitter is on have a median of 952 windows. Lin
+takes 61 s, quad 69 s, so about 1.5 fits/s. Of the remaining 84 089 sources,
+14 763 are heavy (more than 1.5 MB of images). My cost model (fit time against
+image size) gives 13 hours at the old speed per fit. Measured today, the fits
+are about 1.5–1.7× slower than that model, which gives roughly 20–23 hours.
+The site refreshes add a little on top.
+
+I'll check the 2 new failed sources together with the others at the end.
+
+The watchdog is running for another 3 hours, with the site refresh at the end
+of each check.
+
+  [...]
+  - Checks at 01:10, 04:10, 07:10 (Sunday): healthy; control fetch 904, 1275,
+    1774 of 1784 tiles. Fixed the ETA script (crashed once the fetch was
+    complete) and made it work for the control run; fetched the control stars'
+    astrometry (72,922 cached). 10:13 check: fit rate 0.71 fits/s, fits
+    120-135 s, kernel time 26 %; compact_stall rising ~4,000/s. numpy madvises
+    huge pages and with RAM full of page cache every fault waits for
+    compaction. Heavy quad fit: 193 s default vs 54 s with
+    NUMPY_MADVISE_HUGEPAGE=0, identical output. Set it globally with tmux
+    set-environment, stopped and restarted the target fitter (100 interrupt
+    markers removed) before the control chain could notice, wrote the finding
+    into CLAUDE.md (61ac458).
+
+--- Claude (done Sunday 10:20 AM) ---
+The 3-hour check (10:13) showed a slowdown, and I found and removed the cause.
+The control fetch is complete.
+
+What happened: the fit rate had dropped to 0.7 fits/s, the fits took 120–135
+s, and kernel time was again at 26 %. This time the cause was memory
+compaction (compact_stall rising by about 4 000 per second). numpy requests
+huge pages for its large arrays. With RAM almost entirely full of file cache
+(943 GB, only 18 and 15 GB free per node), the kernel stalls on every such
+request to assemble contiguous memory.
+
+Fix: the environment variable NUMPY_MADVISE_HUGEPAGE=0, with no code change.
+The same heavy quad fit took 193 s before and 54 s after, with identical
+results apart from the timings. I set it via tmux set-environment -g, so it
+applies to:
+- the restarted target fitter (all 100 processes have it),
+- the control fitter that the chain will start,
+- every future site refresh.
+
+The restart cost the 100 fits in progress; I deleted their interruption
+markers. I wrote the finding into CLAUDE.md (committed 61ac458).
+
+A close call: the control chain starts the control fitter as soon as it no
+longer sees a target fitter. I started the target fitter again quickly enough,
+before the chain's next check, which runs once a minute. So the two fitters
+aren't running at the same time.
+
+Status
+
+| | |
+|---|---|
+| target fits | 319 452 per model, 14 failed sources (no new ones) |
+| target backlog | 68 770 fits |
+| control fetch | complete: 1784 tiles, 72 922 sources, no failed tiles |
+| control astrometry | complete (72 922 sources cached) |
+| disk free | 4.8 TB |
+| site | refresh at 07:47 with 300 739 sources; the next one is running |
+
+Estimated finish: with about 4 fits/s, the remaining 68 770 target fits need
+about 5 hours, so roughly 15:00–16:00 today. The control fits then take about
+10 hours, finishing around 02:00 on Monday. My next report will show whether
+the fix holds up over a longer stretch.
+
+  [...]
+  - 13:20 check: found a tmux session ctlfit (started 11:24 by the user or
+    another session) running the control list at -j 80; Claude killed its own
+    chain to avoid fitting twice.
+
+--- Claude (done Sunday 1:21 PM) ---
+At the 3-hour check (13:20) I found a second fitter running, started by you or
+another session. I stopped my automatic chain so the control run doesn't get
+fitted twice.
+
+The other fitter: tmux ctlfit, started at 11:24. It runs full_run.py fit
+data/targets/control_list.ecsv data/fullrun_control -j 80, without --follow,
+which is fine since the control fetch is complete.
+- control_list.ecsv (from 08:37) has 72 872 stars, all of them in control_1pc,
+  with the full columns (ruwe, hamp, …). 50 stars of control_1pc aren't in it.
+- Its fits also run with NUMPY_MADVISE_HUGEPAGE=0, because it was started
+  after I set that variable globally in tmux.
+- The fitting code is unchanged by the new commits (joint_fit.py, lsf.py,
+  full_run.py, uv.lock).
+
+What I stopped: my chain would have started a second control fitter (cfit) on
+the same directory once the target fits were done. That would have meant
+double work and two processes writing the same files.
+
+Status
+
+| | |
+|---|---|
+| target fits | 334 195 lin, 334 190 quad, 14 failed sources (no new ones) |
+| target backlog | 39 282 fits |
+| control fits | 6 686 lin, 6 677 quad, none failed |
+| load | 181: 100 target fits + 80 control fits (+ 32 plot workers during refreshes) |
+| site | refresh at 11:09 with 319 452 sources; the next one is running |
+
+The hugepage fix holds: compact_stall is hardly rising any more. But with 180
+parallel fits, the target fitter now runs at about 2 fits/s, so the target
+fits should be done around 18:30–19:00 today. After that the control fitter
+has the machine more or less to itself. It's at -j 80, so with its roughly 133
+000 remaining fits at about 3 fits/s it should finish around Monday 13:00.
+
+The watchdog is running for another 3 hours, with the site refresh at the end
+of each check.
+
+--- Claude (done Sunday 4:26 PM) ---
+The 3-hour check (16:25) found the run healthy. Estimated finish: target fits
+around 18:40 today, control fits around 04:00 on Monday.
+
+| | |
+|---|---|
+| target fits | 343 726 lin, 343 722 quad, 14 failed sources (no new ones) |
+| target backlog | 20 213 fits |
+| fit rate (targets) | 2.5 fits/s |
+| control fits | 15 485 lin, 15 475 quad, 2 failed sources |
+| disk free | 4.8 TB |
+| site | refresh at 14:12 with 334 203 sources; the next one is running |
+
+The control fitter (ctlfit, -j 80) is sharing the machine with the target
+fitter and has managed only about 1.7 fits/s in 5 hours. Once the target fits
+are done, it gets the cores more or less to itself. At about 3.5 fits/s, its
+roughly 115 000 remaining fits take about 9 hours.
+
+The site so far only shows the target run. Do you also want the control sample
+on the site, as its own catalogue or with a flag? Or only as a separate
+catalogue for the paper?
+
+The watchdog is running for another 3 hours, with the site refresh at the end
+of each check.
+
+  [...]
+  - Target fitter finished at ~19:00.
+
+--- Claude (done Sunday 7:28 PM) ---
+The 3-hour check (19:28): the target run is complete.
+
+Target run
+- 353 823 of 353 837 sources fitted with both models; 14 failed.
+- The target fitter ended normally at about 19:00.
+- The site refresh running now ingests the final state and renders the last
+  roughly 10 000 plots. When it finishes (in about 40 minutes), the site will
+  show the complete target run.
+
+Control run
+- 29 752 lin and 29 750 quad fits done; 4 failed sources.
+- Now that it has the machine to itself, the control fitter runs at 4.5
+  fits/s.
+- 86 155 fits remain. Estimated finish: around 00:50 tonight.
+
+The control run isn't on the site; my question about that is still open. Since
+the target run is now complete, I'll stop the site refreshes after this one,
+unless you want the control sample on the site.
+
+The 14 failed target sources and the 4 failed control sources are listed in
+LATER.md for a look at the end.
+
+The watchdog keeps running for the control run, without site refreshes.
+
+  [...]
+  - Claude noticed that its last report was wrong about the failed sources
+    being in LATER.md (only 3 were) and wrote the complete list (commit
+    53d6abe).
+
+--- Claude (done Sunday 10:29 PM) ---
+The 3-hour check (22:30) found the control run healthy, and the site now shows
+the complete target run.
+
+Site: the final refresh finished at 19:58: 353 823 sources, each with its
+residual plot. Downloads: parquet 254 MB, sqlite 343 MB, csv.gz 108 MB. There
+are no more automatic refreshes.
+
+Control run: 51 036 lin and 51 024 quad fits done, 8 failed sources. 43 679
+fits remain at about 3 fits/s. Estimated finish: around 02:30 tonight.
+
+Correction: in my last report I wrote that the failed sources were already in
+LATER.md. They weren't, only the 3 early ones. The complete list is in there
+now (committed 53d6abe). There are 22 failed sources across both runs, in
+three groups:
+
+| cause | sources |
+|---|---|
+| 1-D windows despite G < 13 (the assertion in joint_fit) | 17 |
+| singular matrix in np.linalg.inv | 3 |
+| non-finite residuals at the starting point | 2 |
+
+They fail in both models in each case. The fit code is unchanged; none of
+these were fixed during the run.
+
+The watchdog keeps running until the control run is done.
+
+  [...]
+  - Control fitter finished at 02:07 (waited for it); updated the failure list
+    in LATER.md (877c144).
+
+--- Claude (done Monday 2:07 AM) ---
+Both runs are complete, and the site shows the full target catalogue.
+
+| run | sources | fitted (lin and quad) | failed |
+|---|---|---|---|
+| targets | 353 837 | 353 823 | 14 |
+| control (control_list.ecsv) | 72 872 | 72 854 | 18 |
+
+- Control run: finished at 02:07, about 15 hours after ctlfit was started
+  (11:24). It hasn't been ingested yet. I only ingest and build the site for
+  the target run; whether and how the control sample should appear on the site
+  is still your call.
+- Failures: the final list of all 32 failed sources is in LATER.md (committed
+  877c144):
+
+| cause | sources |
+|---|---|
+| 1-D windows despite G < 13 | 26 |
+| singular matrix in np.linalg.inv | 4 |
+| non-finite residuals at the starting point | 2 |
+
+  The 1-D group is the only one that grew noticeably in the control run (15 of
+  its 18 failures). That fits with the control sample having no RUWE cut and
+  reaching fainter stars.
+- Still running: only the web server (tmux site, on localhost). The fetchers,
+  fitters, watchdog and disk guard have all finished. I left the run data, the
+  old fits (fits_v4) and the old plots (plots_v4) in place.
+- Committed but not pushed: 6 commits on main here. Your laptop can fetch them
+  over ssh as usual.
+
+
+##############################################################################
+### PROMPT 41
+##############################################################################
+
+> nice, you got the boring stuff todo so far, but now taht's done so lets dig
+> in. pls re-read the md and the paper to se the latest status, then pick a
+> todo
+
+[In between, condensed]
+  - Read recent commits, LATER.md and the \todo list of the paper. Chose the
+    paper todo on wide companions: refit of full-run detections with wide
+    seeds (aliasing of faint wide companions into false close solutions).
+  - Added a --wide option to joint_fit.py (wider seed grid, a strict superset
+    of the normal seeds), set up a blind injection test on the six injection
+    hosts, standard vs --wide, 40 workers each (tmux inj_std / inj_wide),
+    looked at the remaining chi2 per window by class in the catalogue (median
+    ~5 for pairs and nulls alike, 90th percentile 9-10: no separation by
+    itself).
+  - The first test runs ended within a minute with no result: the symlinks of
+    templates_loo6 pointed to /Users/tom/ paths from the laptop. Repaired
+    them, started rebuilding its LSF cache, killed two leftover waiting shells
+    from earlier; the user then rejected the next restart command (interrupt).
+
+
+##############################################################################
+### PROMPT 42
+##############################################################################
+
+> sry cont.
+
+[In between, condensed]
+  - Rebuilt the templates_loo6 LSF cache (done 06:36) and started cache build
+    plus both injection runs inside one tmux session (injwide), so a restart
+    of the Claude session cannot stop them. First null host gives rho = 88.6
+    mas; 91 of 504 fits done at 06:37.
+
+--- Claude (done Monday 6:37 AM) ---
+The injection test is running in tmux injwide, so a restart of my session
+won't stop it again. The LSF cache for templates_loo6 was rebuilt at 06:36.
+The fits are producing correct results (the first null host gives ρ = 88.6
+mas). I'll get a notification when both runs are done and will then compare
+default and --wide.

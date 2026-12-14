@@ -1,0 +1,286 @@
+Paper review from a binary-star expert's view: Claude Code session log, edited
+=============================================================================
+
+Session of 2026-12-09 (Wed), Thomas Marquart with Claude Code (Opus 5.5), in
+~/gaia. A review of the draft paper (paper/gaia_pairs.tex) for what a binary-
+star expert would question, without re-running anything. Edited from the raw
+Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited.
+- Slash commands (/export, /rename, /copy) and loop wake-ups are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> lets do another review of this paper that other-yous made. we verified that
+> the claims in the paper match what the code executes and that the numbers
+> are real. so no need to re-run anything here. let's instead focus on what an
+> expert on binaries would wonder. tests being run correclty is one thing, but
+> are they the right tests? what is missing? do the put-in-context pieces of
+> text make sense? and whatever else comes to mind...
+
+[In between, condensed]
+  - Read plan.md and the full paper draft (1560 lines of gaia_pairs.tex), the
+    memory note on method complexity vs credibility, LATER.md and an
+    untracked draft e-mail note (lennart.txt) for prior expert feedback.
+  - Arithmetic only, no fits re-run: compared fitted flux ratios with ORB6
+    Delta V for the 14 calibration pairs (11 within +-0.2 mag, HU 1335 -0.69,
+    B 1870 +0.28), and computed the model-independent lower mass limit
+    M >= a_rel rho^2 / (4 pi^2 plx^3) for the accelerating pilot pairs.
+  - Searched Zotero for the DR4 NSS input selection; extracted Arenou+2026
+    and read App. B and Sect. 2.6 (acceptance cuts on
+    ipd_gof_harmonic_amplitude, scan-angle signal, multi-peak fraction for
+    P < 1 yr orbits).
+
+--- Claude (done Wednesday 12:17 PM) ---
+I went through the whole draft as a binary-star referee would. I didn't re-run
+anything. The only new numbers are arithmetic on values already in the paper's
+tables, plus one lookup in Arenou et al. 2026 (Zotero C4L3UENT). That lookup
+turned up the most serious problem.
+
+## 1. The high-RUWE null set was cleaned by DPAC's own filters
+
+Arenou 2026, App. B, sets these acceptance criteria for the astrometric NSS
+solutions:
+- every solution needs `ipd_gof_harmonic_amplitude < 2` and a
+  scan-angle-signal cut (`SA_ASTRO_3PSI`);
+- orbits with **P < 1 yr** also need `ipd_gof_harmonic_amplitude < 0.5`,
+  `ipd_frac_multi_peak = 0` and no multi-peaked or blended transits.
+
+Their Sect. 2.6 gives the reason: partially resolved sources make spurious
+orbits (they cite Holl et al. 2023).
+
+All 24 of your NSS nulls are orbits with P = 18–389 d
+(gaia_pairs.tex:901–907). DPAC therefore selected them to have clean,
+non-elongated images. This has three consequences:
+- **"The 24 NSS nulls have A_h ≤ 0.38, our detections ≥ 0.34"** (:920–924)
+  follows from that selection. It is not a finding.
+- **Table 8 is partly built in as well.** "Low A_h → NSS solution, high A_h →
+  none" is what the acceptance cuts do. "DR4 itself flags which one applies"
+  (:934) needs this context. Holl+2023 is the prior work on blend-induced
+  scan-angle signals, and it should be cited in the Introduction next to the
+  `ipd_gof_harmonic` paragraph.
+- **The threshold is calibrated on the wrong population.** The full run
+  selects A_h above the 90th percentile, which is exactly the population DPAC
+  kept out of the null set. The thresholds of 3 and 5 are therefore set on
+  stars with the cleanest possible images. Your targets are the stars with
+  elongated images.
+
+A better null set:
+- NSS orbits with **P > 1 yr** (A_h only needs to be < 2) but expected ρ < 10
+  mas;
+- acceleration-only solutions with a known small separation;
+- matched to the targets in G, colour, ecliptic latitude and A_h;
+- several hundred stars, not 24. At 5 s per fit that is cheap.
+
+The section's other caveat ("24 stars constrain the false-positive rate only
+to ~5–10 %") also matters more than it sounds. The paper itself estimates
+about ten targets per real pair, so a 5 % false-alarm rate would mean roughly
+a third of the catalogue is false.
+
+This also answers "why they lack NSS acceleration solutions we have not
+established" (:841). Your pilot pairs are what the scan-angle and A_h filters
+were designed to reject. Say so; it is a nice point in your favour.
+
+## 2. Total masses: the arc gives only a lower limit, and one claimed mass is
+below it
+
+The projected relative acceleration is a_proj = GMρ/r³, and r ≥ ρ. That gives
+a lower mass limit that does not depend on any model:
+
+M ≥ a_rel ρ² / (4π² ϖ³)
+
+Using Tables 4 and 6:
+
+| source | a_rel [mas/yr²] | ρ [mas] | ϖ | M_min [M☉] | paper's M_tot |
+|---|---|---|---|---|---|
+| 1246037121434919552 | 27.2 | 71.4 | 12.9 | **1.64** | 1.8–2.25 |
+| 412879539795591552 | 6.5 | 73.1 | 12.2 | **0.48** | 0.64–1.0 |
+| 4437544958802101376 | 29.5 | 116.5 | 12.1 / 14.6 | **5.7 / 3.3** | **1.9–2.6** ✗ |
+| 1670777776049708416 | 3.4 | 131.8 | 10.9 | 1.16 | – |
+
+- **4437544958802101376: the two tables contradict each other** whichever
+  parallax you use. One way out is that the quadratic |a_rel| is inflated by
+  the jerk the paper already reports. The other is that ρ dips well below 116
+  mas inside the window, near periastron. Either way, Table 6 currently lists
+  an acceleration that the Table 7 mass cannot produce. Masses also scale as
+  ϖ⁻³, and 12.1 against 14.6 mas is a factor of 1.75 in mass. The paper never
+  says which parallax enters M_tot.
+- **412879539795591552: the "mass too low" puzzle probably isn't one.** The
+  images only require M ≥ 0.48. The expected 1.8 M☉ needs the companion about
+  1.2ρ out of the sky plane (z ≈ 1.2ρ), which is ordinary geometry. Whatever
+  excludes large z must come from the velocity or jerk terms of the Keplerian
+  profile, and with weights the paper itself calls arbitrary.
+- **The "dynamical mass from Gaia data alone" for 1246… (±10 %)** says r/ρ =
+  1.03–1.11, i.e. the pair sits almost in the sky plane. A referee will ask
+  what constrains z.
+
+Recommendation: quote M_min as the robust result and treat the upper bounds as
+model-dependent until item 3 is done.
+
+## 3. The most important missing data are already in DR4: epoch RVs
+
+Every pilot star (G = 8–10.5) has G_RVS well below 14, so it has DR4 epoch
+RVs. For the primary, the line-of-sight acceleration is a_los = B · a_rel,proj
+· (z/ρ), which measures z directly:
+- **1246…:** the relative acceleration is 10 km/s/yr in projection. For the
+  claimed r/ρ ≈ 1.05, a_los ≈ 1–2 km/s/yr, i.e. 6–12 km/s over the mission.
+  The near-twin (f = 0.75) may also be double-lined in the RVS spectra.
+- **412879…:** M = 0.8 predicts about 0.7 km/s/yr; M = 1.8 predicts about 1.3
+  km/s/yr. With around 30 epochs at roughly 1 km/s each, that is decisive.
+- **4437…:** a trend plus curvature in the RVs tests the "heavier companion"
+  claim. It also tests the alternative the paper doesn't discuss: an inner
+  companion of the *primary*, which would put an extra jerk into the
+  photocentre and corrupt k.
+
+Two further baselines:
+- **Hipparcos.** These are mostly Hipparcos stars. Check the DMSA flags (G/C/X
+  solutions), and use the Hipparcos–Gaia proper-motion anomaly (Kervella,
+  Brandt HGCA). That gives a roughly 25-yr baseline, which is what breaks the
+  P degeneracy. This is how orvara-type orbit fits are done today.
+- **Ground-based confirmation.** One night of speckle (SOAR HRCam, or
+  'Alopeke/Zorro) would confirm all five pairs. The paper can print predicted
+  ρ and PA for 2027. Before calling them "new", also check SB9, Tokovinin's
+  MSC and the Hipparcos double-star annex, not just WDS. Speckle
+  *non*-resolutions never reach WDS, and the SOAR programmes on high-RUWE Gaia
+  stars are the natural comparison for your detection rate.
+
+## 4. The calibration doesn't cover where the science claims sit
+
+- **Flux ratios.** The ORB6 pairs have f = 0.33–0.97. Every interesting claim
+  is at f ≈ 0.07–0.13: the q > 1 cases, the faintest pilot companions and
+  completeness at f = 0.1. That regime is tested only by injection.
+- **The fitted f has never been compared with real pairs, but it works:**
+
+| | ΔG_fit − ΔV |
+|---|---|
+| 11 of 14 pairs | within ±0.2 mag, mostly ≤ 0 |
+| HU 1335 | −0.69 |
+| B 1870 | +0.28 |
+
+The sign is what you expect, since the secondaries are redder and so the
+magnitude difference is smaller in G than in V. Put this in the paper. It
+supports the twin-fraction science. Hipparcos ΔHp is a better reference than
+ORB6 V magnitudes.
+- **A large calibration sample is available in the same data.** These are DR4
+  pairs resolved at 120–250 mas (`nss_resolved_pair`, `resolved_pair_orbit`):
+  thousands of them, at the same epochs, with G for both components and no
+  orbit extrapolation. Three of the red ORB6 pairs are already in it. The
+  geometry check only used one such pair, qualitatively.
+- **Individual measures instead of orbits.** Comparing with individual speckle
+  measures (INT4) from 2015–2019 instead of orbit ephemerides separates the
+  1.9-mas floor from ORB6 errors.
+
+## 5. Contaminants the tests don't probe
+
+- **Companions outside the grid.** The injections stop at 180 mas and the
+  seeds at |w| ≤ 250 mas. Pairs at 200–500 mas (`ipd_frac_multi_peak ≤ 2`
+  doesn't remove them all) and third stars in the window wings are untested.
+  Do they come back at the right ρ, or alias into a false 40–200-mas solution?
+  This is also the first thing a WDS person checks for HU 1320: is there a
+  known third component?
+- **Red stars, giants and variables.** 47 % of the full sample are giants, and
+  many are redder than any template (template colours 0.58–1.27). The paper's
+  own example (6024291489270494976) shows red stars make spurious pairs: Δχ² =
+  776 before the colour term, still 212 after. The red ORB6 test contains only
+  real pairs; there is no red *null* set. Long-period variables are worse
+  still: colour changes with phase → LSF changes with time → the scanning law
+  turns that into scan angle → a fake pair. The target list does not exclude
+  variables.
+- **Optical pairs.** Small but nonzero: roughly 10⁻⁴–10⁻³ chance per star in
+  the plane, i.e. tens to hundreds of 3.5×10⁵ targets. The fitted relative
+  motion separates them (check against the maximum bound orbital speed). One
+  sentence is enough.
+
+## 6. Selection-function issues for the statistics section
+
+- **Completeness depends on scan-angle coverage**, and so on ecliptic latitude
+  and PA. Near the ecliptic, a pair perpendicular to the dominant scans has w
+  ≈ 0 in most transits. The injections come from two fields, so "the selection
+  function is computable" (:1098) is a promise, not yet a result. Per-region
+  injections are needed, and now affordable.
+- **Twins and RUWE: the physics is subtler than the text says** (:1135–1142).
+  A symmetric blend (f → 1) doesn't move the IPD centroid at all. It broadens
+  the image, but the AL centroid stays at the midpoint, and orbital wobble
+  also vanishes when β = B.
+  - So at 40–80 mas, twins may have RUWE ≈ 1.
+  - At ≳ 120 mas the profile becomes bimodal and the centroid jumps between
+    peaks, which gives huge RUWE. That is probably why A 2700 (f = 0.97, ρ =
+    138 mas) is high.
+  - Prediction: the twin deficit of a RUWE-selected sample is strongest at the
+    smallest separations. Analyse the 1 % control explicitly in this way
+    (detected pairs with RUWE < 1.4, as a function of f and ρ).
+- **Use isochrones, not q = f^{1/4.5}.** The power law happens to be close for
+  G-dwarf primaries at f = 0.1 (q ≈ 0.6 against about 0.66 from tables), but
+  q-completeness depends on the primary's spectral type. With half the sample
+  giants, "complete for q ≳ 0.6" applies only to the dwarf half.
+
+## 7. What the binary community wants from the output
+
+- **Intermediate data, not only model parameters.** Publish per-transit signed
+  w with error, θ and epoch (like the Hipparcos intermediate astrometric
+  data), or seasonal 2-D normal points with covariances. Orbit computers can
+  use those directly; linear+quadratic parameters at a mean epoch they mostly
+  cannot.
+- **Resolving quadrants is a selling point.** Speckle orbits commonly have a
+  180° ambiguity. Your third-moment asymmetry plus f tells which component is
+  brighter in G. Show the mirror Δχ² against f, so readers know where the
+  orientation is determined (HU 445AB is the example).
+- **The 8 WDS controls are "detected", but ρ and PA are never compared** with
+  the latest WDS measures or orbits. That is a free extra validation from
+  existing fits.
+- **A cheap independent check of each pair:** blends also leave a scan-angle
+  signature in the epoch photometry (DPAC's `SA_PHOTO` statistics). Your
+  fitted (ρ, PA, f) predicts it.
+
+## 8. Context text and structure
+
+- **Structure.** The pilot sits in the Method section (Sect. 3.12), Results
+  (Sect. 4) is empty, and the photocentre and Keplerian results are in the
+  Discussion. A referee will ask for method and validation → results (pilot,
+  photocentre, profiles) → discussion.
+- **"The images disfavour the fourteenth orbit"** (abstract, :547–550). Until
+  the individual measures are checked, a binary referee will read this as
+  blaming the orbit for your outlier. Soften it, or show the Gaia point on the
+  measurement history.
+- **"10–200 au are the least homogeneously surveyed"** (:58–60). FG-67 and
+  similar surveys do cover this range for nearby stars. What's missing is
+  large samples with a modelled selection function and q. Rephrase.
+- **Parallaxes.** "Parallax may be biased by up to 20 %" (:844) rests on one
+  star with χ²/dof 60–200. Forward-model the blend centroid per window (your
+  β_eff calculation, done per transit instead of averaged) before claiming it.
+  The same forward model would also bring the χ²/dof of 60–200 down and make k
+  honest.
+- **Two companion-heavier stars.** For 4437… (f = 0.09, q 1.3–1.5) the paper
+  mentions a triple, but an inner main-sequence pair can't reach q ≈ 1.4 at f
+  = 0.09: two K7 dwarfs give f ≈ 0.09 but only q ≈ 1.1. So it needs dark mass
+  (a white dwarf plus a K dwarf) or the primary-wobble alternative from item
+  3. Spell that out. It also makes the RV test more pressing.
+- **Minor.** "the 100 resolved DR4 pairs … of Babusiaux2026, which DR4
+  resolves" is redundant. Intro "peak at a few tens of au" against "a ≈ 50 au"
+  in Sect. 5.7: harmonise.
+
+## Priorities
+
+If I had to pick three:
+1. Replace or extend the null set (item 1).
+2. Add the DR4 epoch-RV check for the pilot pairs, with M_min stated (items
+   2–3).
+3. Calibrate on DR4-resolved pairs at 120–250 mas (item 4).
+
+All three use data you already have access to, and none needs a new model
+term.
+
+The bottom line on whether these are the right tests: the validation shows the
+fitter is accurate on bright, near-equal, template-like pairs. It doesn't yet
+show that detections in the full-run population are clean, or that the mass
+claims are more than lower limits. A referee who knows binaries will see both
+gaps.

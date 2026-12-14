@@ -1,0 +1,81 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (session logs)
+==========================================================================
+
+Session of 2026-12-09 (Wed), Thomas Marquart with Claude Code (Opus 5.5), in
+~/gaia. The session turned two raw session-log exports of the Gaia DR4 work
+into edited, readable logs for colleagues (the two parts of this series).
+Edited from the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited.
+- Slash commands and loop wake-ups are left out.
+- File paths refer to the repo at the time.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> session[12].txt are session log exports. pls edit them down to make
+> readable for colleagues. keep my prompts and mark them to allow searching.
+> keep the summaries before each prompt, but replace all the tool-calls and
+> intermediate steps in-between by a summary that contains only the most
+> necessary info to allow a reader to understand.
+
+[In between, condensed]
+  - Checked the inputs: session1.txt (5096 lines), session2.txt (6868 lines)
+    and a short lennart.txt. session2.txt is session1.txt plus its
+    continuation (only version strings and time stamps differ), so the
+    prompt numbering runs on across both edited files.
+  - Parsed the log into 40 prompt turns with a script, located each turn's
+    final reply, and read the intermediate narration, agent reports and
+    Write blocks of every turn to write the condensed summaries.
+  - Wrote a build script that assembles both edited files (prompts quoted,
+    condensed bullets, final replies kept verbatim). First build gave
+    session1_edited.txt (20 prompts) and session2_edited.txt (18 prompts);
+    fixed a bullet-wrapping bug with multi-line bullets, rebuilt, and
+    spot-checked several sections, a turn with two kept replies, and leftover
+    tool-call debris.
+
+--- Claude (done Wednesday 10:02 AM) ---
+I've edited both logs: `session1_edited.txt` (108 KB, prompts 01-20) and
+`session2_edited.txt` (67 KB, prompts 21-38). The raw exports were 271 KB and
+364 KB.
+
+**Overlap:** `session2.txt` is not a separate session. It contains all of
+`session1.txt` and then continues. So part 2 picks up where part 1 ends
+instead of repeating it, and the prompt numbers run on across both files.
+
+**Format:**
+- **Prompts:** each one starts with a line `### PROMPT nn`, so grepping for
+  `PROMPT` jumps between them. Your text follows unchanged, quoted with `> `.
+- **Condensed steps:** `[In between, condensed]` replaces the tool calls,
+  agent reports and interim narration. It keeps only what a reader needs:
+  what was tried, what failed and why, key numbers, and which scripts were
+  written.
+- **Claude's replies:** `--- Claude (done <day time>) ---` marks the reply
+  before your next prompt, copied unchanged.
+- **Extra replies kept:** sometimes there was more than one substantial reply
+  between two of your prompts, usually when a background job finished. I kept
+  those too, because some carry results you then responded to (e.g. the
+  A 2700 calibration, the Keplerian batch, the period profiles).
+- **Dropped:** `/export`, `/rename` and the `/loop` wake-up that only
+  repeated the idea ranking.
+- **Interrupted turn:** your "build the page-level DZA reader" prompt was cut
+  off by your next message, so it has only a short summary. Its result
+  appears under the following prompt.
+
+**Before sharing:**
+- **Your details:** both DZA email drafts (English and German) are kept with
+  your name and affiliation.
+- **Outdated figure:** prompt 32 quotes a systematic floor of 1.0 mas per
+  axis. Your `CLAUDE.md` says it was later raised to 1.9 mas because 1.0
+  never reproduced, and a reader comparing the log with the paper could trip
+  over that.
+
+The originals and `lennart.txt` are untouched. Nothing is committed, since
+these are untracked logs.
