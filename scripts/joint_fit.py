@@ -33,6 +33,8 @@ ap.add_argument("--noplot", action="store_true")
 ap.add_argument("--visitcorr", help="npz from visit_corr.py: add the leave-one-out per-visit residual profile of "
                 "co-temporal field stars to each window's LSF (experimental)")
 ap.add_argument("--start", nargs=2, type=float, help="initial dra* ddec [mas]")
+ap.add_argument("--wide", action="store_true", help="seeds out to 550 mas (default 250): companions near the window edge "
+                "otherwise alias to false close pairs")
 ap.add_argument("--inject", nargs=6, metavar=("DRA", "DDEC", "MURA", "MUDEC", "F", "TRUTH_TDIR"),
                 help="add a synthetic companion drawn with the LSFs of TRUTH_TDIR (injection test)")
 a = ap.parse_args()
@@ -295,12 +297,12 @@ def transit_scan(f=0.8, wgrid=np.arange(-250, 251, 5.0)):
     return np.c_[th, yr, best][ok]
 
 
-def seeds_from_scan(sc, nbest=3):
+def seeds_from_scan(sc, nbest=3, radii=(60, 120, 180)):
     th_, yr_, aw = sc.T
     s_, c_ = np.sin(np.deg2rad(th_)), np.cos(np.deg2rad(th_)); tau_ = yr_ - TREF
     found = []
     for pa0 in range(0, 180, 10):
-        for r0 in (60, 120, 180):
+        for r0 in radii:
             q0 = [r0 * np.sin(np.deg2rad(pa0)), r0 * np.cos(np.deg2rad(pa0)), 0, 0]
             r = least_squares(lambda qq: np.abs((qq[0] + qq[2] * tau_) * s_ + (qq[1] + qq[3] * tau_) * c_) - aw,
                               q0, loss="soft_l1", f_scale=10)
@@ -323,19 +325,24 @@ else:
     base = []
     for fs in ((0.8,) if a.powell else (0.8, 0.15)):
         base += [(b, fs) for b in seeds_from_scan(transit_scan(f=fs))]
+        if a.wide:  # extra seeds from a scan to the window edge; the inner seeds above stay unchanged
+            base += [(b, fs) for b in seeds_from_scan(transit_scan(f=fs, wgrid=np.arange(-550, 551, 5.0)),
+                                                       nbest=2, radii=(300, 420, 520))]
     if not a.powell:
         # direct grid for faint wide companions, which the per-transit scans miss when the LSF mismatch
         # dominates the per-transit chi2 (e.g. hosts redder than the templates)
-        cand = sorted((chi2(np.r_[r0 * np.sin(np.radians(p0)), r0 * np.cos(np.radians(p0)), 0, 0, 0.1,
-                                  [0, 0] if a.quad else []]), r0, p0)
-                      for r0 in (50, 75, 100, 140, 190) for p0 in range(0, 360, 30))
-        used = []
-        for _, r0, p0 in cand:
-            if all(abs((p0 - u + 180) % 360 - 180) > 45 for u in used):
-                used.append(p0)
-                base.append((np.r_[r0 * np.sin(np.radians(p0)), r0 * np.cos(np.radians(p0)), 0, 0], 0.1))
-            if len(used) == 2:
-                break
+        # --wide adds its own two picks from the outer radii, so the inner seeds stay as without it
+        for radii in ((50, 75, 100, 140, 190),) + (((250, 350, 450, 530),) if a.wide else ()):
+            cand = sorted((chi2(np.r_[r0 * np.sin(np.radians(p0)), r0 * np.cos(np.radians(p0)), 0, 0, 0.1,
+                                      [0, 0] if a.quad else []]), r0, p0)
+                          for r0 in radii for p0 in range(0, 360, 30))
+            used = []
+            for _, r0, p0 in cand:
+                if all(abs((p0 - u + 180) % 360 - 180) > 45 for u in used):
+                    used.append(p0)
+                    base.append((np.r_[r0 * np.sin(np.radians(p0)), r0 * np.cos(np.radians(p0)), 0, 0], 0.1))
+                if len(used) == 2:
+                    break
     print(f"seed stage ({time.time() - t1:.0f}s): " + "; ".join(f"f={fs}: ({b[0]:.0f},{b[1]:.0f}; {b[2]:.0f},{b[3]:.0f})" for b, fs in base))
 starts = []
 for b, fv in base:
