@@ -28,13 +28,20 @@
 \date{Draft, December 2026}
 
 \abstract{
-\todo{abstract once the full run is in. Working claim: the public \textit{Gaia} DR4 epoch-image windows of $G < 13$
-stars contain the scan-angle-dependent signature of pairs at 40--200\mas, below the DR4 resolved-pair limit and the
-width of the along-scan LSF. A joint pixel-level fit with an empirical LSF built from the windows themselves gives
-separation, position angle, flux ratio and relative motion; it reproduces ORB6 orbits and DR4 resolved pairs to
-1--3\,\% in separation, with thresholds set on unresolvable DR4 orbits (false alarms $\lesssim 3$\,\%). Applied to
-$3.5\times10^5$ stars with elevated RUWE it finds about $1.8\times10^5$ pairs, years before DR5 publishes the LSF.}
-}
+\textit{Gaia} DR4 resolves pairs from 0.16\arcsec{} on and measures closer ones only through their photocentre, leaving a
+gap across the peak of the separation distribution of solar-type binaries. DR4 also publishes, for the first time, the
+epoch images, but not the line spread function (LSF) needed to analyse them.
+We show that pairs at 40--200\mas, below the resolution limit and the LSF width, can be measured from these public
+epoch images, which record how the profile broadens with scan angle.
+We build an empirical LSF from single stars in the windows themselves, with corrections for gate, epoch and colour, and
+fit all windows of a source jointly with a pair whose relative position moves with time.
+The fits reproduce 13 ORB6 orbits and 67 pairs resolved by DR4 to 1--3\,\% in separation, and the orbits of 284 pairs
+with DR4 photocentre orbits, for which they give mass ratios and dynamical masses from \textit{Gaia} data alone. Detection
+thresholds set on stars whose DR4 orbits are too small to resolve keep false alarms below 3\,\%. Applied to all
+$3.5\times10^5$ stars with $G < 13$, elevated RUWE and a scan-angle-dependent image signature, the method finds
+$1.8\times10^5$ pairs. A random control sample shows that this selection holds about 40\,\% of the detectable pairs and
+misses near-equal ones, which hide at low RUWE.
+The catalogue, the epoch images used, the LSF libraries and all code are public.}
 
 \keywords{binaries: visual -- astrometry -- methods: data analysis -- techniques: high angular resolution}
 
@@ -1141,17 +1148,13 @@ mass (Sect.~\ref{sec:disc_photo}).
 \subsection{Implications for binary statistics}
 \label{sec:disc_stats}
 
-\todo{Draft written before the full run, assuming its yield and completeness match the pilot and the
-injection grid; replace the expectations by measured numbers.}
-
-\paragraph{Where the census falls.} For solar-type dwarfs with $G < 13$ ($d \lesssim 500$\,pc), the complete
-range of the method, 60--200\mas, corresponds to projected separations of $\approx$\,6--100\,au, and for
-A-type and early-F stars, seen to 1--2\,kpc, to several hundred au. This range contains the peak of the
-log-normal separation distribution of solar-type binaries ($\log P \approx 5$, i.e.\ a few tens of au;
-\citealt{DuquennoyMayor1991,Raghavan2010}). It also bridges the two \gdr{} binary products: the NSS photocentre
-solutions \citep{Arenou2026} below and the resolved pairs \citep{Dsilva2026} above. A homogeneous sample there
-lets the three products be joined into a single separation distribution, whose shape across the gap has so far been
-interpolated between techniques with different selection functions \citep{MoeDiStefano2017}.
+\paragraph{Where the census falls.} For solar-type dwarfs with $G < 13$ ($d \lesssim 500$\,pc), the range of the method,
+40--200\mas, corresponds to projected separations of about 5--100\,au, and for A and early-F stars, seen to 1--2\,kpc,
+to several hundred au. This range contains the peak of the separation distribution of solar-type binaries
+\citep{DuquennoyMayor1991,Raghavan2010} and bridges the two \gdr{} binary products, the photocentre solutions below
+\citep{Arenou2026} and the resolved pairs above \citep{Dsilva2026}. A homogeneous sample there lets the three be
+joined into a single separation distribution, whose shape across the gap has so far been interpolated between
+techniques with different selection functions \citep{MoeDiStefano2017}.
 
 \paragraph{Homogeneity and its limits.} This is the main strength of the catalogue: one instrument, one epoch range,
 one method and one detection rule for $3.5\times10^5$ stars over the whole sky, with completeness and false alarms
@@ -1161,8 +1164,7 @@ selection, and four things limit what it says about binary statistics.
 \begin{itemize}
 \item \emph{The selection on RUWE.} The targets were chosen for astrometric wobble. Near-equal pairs barely wobble,
   because their photocentre stays near the barycentre, so twins are under-represented among the targets in a way that
-  depends on $q$, $f$ and the period. The control sample, which is fitted without any selection, measures this
-  \todo{numbers from control\_stats.py}.
+  depends on $q$, $f$ and the period. The control sample, which is fitted without any selection, measures this (below).
 \item \emph{The selection on the image.} The cut on $A_\mathrm{h}$ is relative to single stars at the same latitude and
   magnitude and thus similar everywhere, but its completeness for pairs also comes only from the control sample. The
   cut on \texttt{ipd\_frac\_multi\_peak} removes pairs that the IPD already resolves, i.e.\ bright companions at the wide
@@ -1177,81 +1179,59 @@ selection, and four things limit what it says about binary statistics.
 None of these is a problem for the relative astrometry of individual pairs; all of them matter for distributions,
 which therefore have to be corrected with the control sample and the injections, not read off the catalogue.
 
-\paragraph{Mass ratios and twins.} The method measures the $G$-band flux ratio directly. For solar-type dwarf
-primaries, $f = 0.1$, 0.3 and 0.6 correspond roughly to $q \approx 0.6$, 0.77 and 0.89 ($q \approx f^{1/4.5}$), so the
-census is complete for $q \gtrsim 0.6$ at $\rho \ge 60$\mas, but only for $q \gtrsim 0.9$ at 40\mas{}
-(Table~\ref{tab:inject}). The conversion depends on the spectral type of the primary and should be made with
-isochrones; for the giants, about half of the sample, $f$ says little about $q$. It
-therefore cannot measure the full mass-ratio distribution, but it covers the upper half, where the twin excess
-lives. The twin fraction falls with separation in the compilation of \citet{MoeDiStefano2017}, while
-\citet{ElBadry2019} find twins out to $\gtrsim$\,1000\,au in \gaia{} wide binaries; the 10--100\,au range,
-where the two descriptions should join, is poorly constrained. The census can measure the shape of $dN/dq$ for
-$q > 0.6$ as a function of separation. Two biases need modelling. In a magnitude-limited sample, pairs with
-$f \to 1$ are up to 0.75\,mag brighter than their primaries and over-represented by up to a factor
-$2^{3/2}$ in volume. And the candidate selection must not depend on $f$ (see below).
+\paragraph{What the selection misses.} The control sample measures this directly. Of its 72\,854 stars, 6.1\,\% are
+detected, from 0.6\,\% at RUWE\,$< 1.1$ to 49\,\% at RUWE\,$> 4$; scaled to the sky, about $4.5\times10^5$ stars with
+$G < 13$ have a pair within reach, of which the targets hold $1.8\times10^5$. Only 40\,\% of the control detections
+would pass the target selection (53\,\% at 60--200\mas). The largest loss is the cut on
+\texttt{ipd\_frac\_multi\_peak}, failed by about half of the detections: these are pairs that the IPD already sees as
+double, which the resolved-pair processing of \gdr{} covers above 160\mas. The cut on $A_\mathrm{h}$ loses 12--24\,\%,
+the RUWE cut only 5--14\,\%. The thresholds also hold on this unselected sample: of the in-sample nulls in the control,
+0.1\,\% are detected.
 
-\paragraph{Metallicity.} The anticorrelation of the close-binary fraction with metallicity
-\citep{Moe2019} disappears somewhere between 10 and 250\,au \citep{ElBadryRix2019}. The 50--250\,au bin of
-\citet{ElBadryRix2019} lies at the resolution limit of \gaia{} Data Release 2 (DR2), where the completeness corrections are
-largest. With metallicities from the General Stellar Parametrizers for spectroscopy or photometry (GSP-Spec,
-GSP-Phot) for the primaries, the census can locate the transition in
-separation directly. Because the transition is thought to mark the boundary between disc fragmentation and
-core fragmentation \citep{TokovininMoe2020}, its location is a test of formation models. Unresolved
-companions bias the \gdr{} metallicities of exactly these stars, which has to be checked first.
+\paragraph{Mass ratios and twins.} The method measures the $G$-band flux ratio, which for dwarf primaries maps onto the
+upper half of the mass-ratio distribution ($f = 0.1$, 0.3, 0.6 correspond to $q \approx 0.6$, 0.77, 0.89), where the
+twin excess lives \citep{MoeDiStefano2017,ElBadry2019}. The control sample confirms the expected bias of a selection on
+RUWE: a near-equal pair barely moves its photocentre, so twins hide at low RUWE. Among control detections at
+$\rho \ge 60$\mas, 53\,\% have $f > 0.6$ and 24\,\% $f > 0.9$ at RUWE\,$< 1.1$, against 11--27\,\% and 2--7\,\% at higher
+RUWE. A twin fraction must therefore come from the control sample, or from the targets corrected with it, not from the
+targets alone. For pairs with \gdr{} photocentre orbits the images give $q$ dynamically (Sect.~\ref{sec:calib_nss}), and
+the two mass ratios agree with the main-sequence relation.
 
-\paragraph{Higher-order multiples.} For one of the four photocentre-tested pilot pairs the faint companion is
-probably more massive than the primary, and for a second one this is allowed but not required
-(Sect.~\ref{sec:disc_photo}). The natural explanation for such cases is an inner binary in the companion. Subsystems are common: about 12\,\% of the components of solar-type wide binaries have a subsystem
-beyond 5\,au \citep{Tokovinin2010}, and systems with three or more components make up about 13\,\% of the FG-67 sample of F and G dwarfs within 67\,pc
-\citep{Tokovinin2014b}. Small-$N$ statistics aside, a large fraction of $q > 1$ systems in the full run would
-mean either many triples among high-RUWE stars, which the selection favours because an unresolved companion
-binary adds astrometric noise, or a systematic underestimate of $\rho$ at intermediate $f$
-(Sect.~\ref{sec:disc_calib}). The dynamical $q$ from images plus photocentre is thus also a consistency check
-of the method. The resolved-pair processing finds candidate hierarchical triples in 4.1\,\% of its pairs
-\citep{Dsilva2026}; our pairs add the inner 10--100\,au level to such systems, and the ratio of inner to outer
-separations can be compared with the dynamical-stability limit and with triple-formation models
-\citep{Tokovinin2008,MoeKratter2018}.
+\paragraph{Metallicity.} The anticorrelation of the close-binary fraction with metallicity \citep{Moe2019} disappears
+somewhere between 10 and 250\,au \citep{ElBadryRix2019}, a transition thought to mark the boundary between disc and core
+fragmentation \citep{TokovininMoe2020}. With metallicities of the primaries from \gdr{}, the catalogue can locate it in
+separation directly, after checking how unresolved companions bias those metallicities.
 
-\paragraph{Selection effects.} Three properties of the candidate selection matter more for statistics than
-the fit itself. (i) RUWE: a twin ($f = 1$, $q = 1$) has no orbital photocentre wobble ($\beta = B$,
-Eq.~\ref{eq:photo}), and its blended profile is symmetric about the light centre, so the image parameter determination
-places the centroid there whatever the scan angle; only the asymmetry of the LSF and the pixel sampling leave a small
-scan-angle-dependent shift. RUWE then stays low, and a RUWE-selected sample is biased against twins. The bias should
-be strongest at the smallest separations: once the profile becomes bimodal ($\rho \gtrsim 120$\mas), the fitted
-centroid can jump between the peaks, which inflates RUWE again. The calibration pairs show both regimes but do not
-settle the question: A~2244AB ($f = 0.83$, 69\mas) has RUWE 5.8, A~2700 ($f = 0.97$, 138\mas) has RUWE 54, while
-A~1789 ($f = 0.94$, 191\mas) has only 1.8. The random control sample, fitted without a RUWE cut, measures this
-directly: the fraction of detected pairs with RUWE\,$< 1.4$ as a function of $f$ and $\rho$. (ii) NSS solutions: the pilot excluded sources with NSS solutions, but at
-5--30\,au many pairs will have acceleration solutions \citep{Arenou2026}. At $G < 13$, 25\,\% of all sources
-and 73\,\% of those with single-star RUWE\,$>$\,1.4 carry an NSS flag (Table~\ref{tab:fullrun}). Excluding them would carve a hole
-into the separation distribution, so they must stay in the sample, where they also give $q$
-(Sect.~\ref{sec:disc_photo}). (iii) Projection: $\rho$ is a projected separation, and with a 5.5-yr arc the
-orbit is generally not determined (Sect.~\ref{sec:kepler}). Separation distributions therefore have to be
-compared in projection or deprojected statistically.
+\paragraph{Higher-order multiples.} Some pairs have a dynamical mass ratio above one, i.e.\ a faint companion heavier
+than the primary, which points to an inner binary in the companion (Sect.~\ref{sec:disc_photo}); the spectroscopic hosts
+of Sect.~\ref{sec:disc_nulls}, half of which have a resolvable companion, are the clearest sign that the catalogue holds
+many triples, as expected when about 12\,\% of the components of solar-type binaries have a subsystem
+\citep{Tokovinin2010}. The resolved-pair processing finds candidate triples in 4\,\% of its pairs \citep{Dsilva2026}; our pairs add
+the inner 10--100\,au level, and the ratio of inner to outer separations can be compared with stability limits and
+formation models \citep{Tokovinin2008,MoeKratter2018}.
 
-\paragraph{Dynamical masses and planet hosts.} Where the orbit curvature is detected in both images and photocentre,
-the mass ratio is robust against the period degeneracy, and the total mass
-too, once the epoch radial velocities fix the depth of the companion (Sect.~\ref{sec:rv}). This complements the 100
-resolved \gdr{} pairs with dynamical masses of \citet{Babusiaux2026}. More generally, photocentre orbits constrain the companion mass only
-together with its light fraction, which epoch astrometry alone does not measure (e.g.\ \citealt{Wen2026}); for
-companions wide enough to resolve, the images supply it directly. Companions at 10--100\,au also matter for exoplanet
-demographics. Such companions suppress planet occurrence \citep{Kraus2016,MoeKratter2021}, and near-equal-flux
-binaries are a main source of false positives among the \gdr{} astrometric planet and brown-dwarf candidates
-\citep{Segransan2026}. For the nearest hosts ($d \lesssim 50$\,pc) the outer end of these twin-binary orbits
-reaches 60--100\mas{} and could be tested directly with the method.
+\paragraph{Projection and orbits.} The separations are projected, and with a 5.5-yr arc the orbit is generally not
+determined (Sect.~\ref{sec:kepler}), so distributions must be compared in projection or deprojected statistically. Pairs
+with \gdr{} photocentre orbits are the exception: for them the images and the NSS orbit together give mass ratios and total
+dynamical masses from \gaia{} data alone (Sect.~\ref{sec:calib_nss}), since the images supply the light fraction that
+photocentre orbits alone cannot measure \citep[e.g.][]{Wen2026}, complementing the dynamical masses of resolved
+\gdr{} pairs \citep{Babusiaux2026}.
 
-\subsection{Outlook: size of a full run}
+\paragraph{Planet hosts.} Companions at 10--100\,au suppress planet occurrence \citep{Kraus2016,MoeKratter2021}, and
+near-equal binaries are a main source of false positives among the \gdr{} astrometric planet and brown-dwarf candidates
+\citep{Segransan2026}. For hosts within $\sim$50\,pc the method tests such binaries directly.
+
+\subsection{The full run}
 \label{sec:disc_outlook}
 
-We estimated the size of a full search from a 0.1\,\% random sample of \texttt{gaia\_source}
-($\texttt{random\_index} < 2\times10^6$, 7287 sources with $G < 13$, all of which have epoch images), with
-RUWE, \texttt{ipd\_frac\_multi\_peak} and the IPD harmonic amplitude taken from \texttt{all\_source\_astrometry}
-because \texttt{gaia\_source} leaves them empty for NSS solutions (18\,\% of these stars). Table~\ref{tab:fullrun}
-gives the counts scaled to the full sky with the DZA traffic (3.5\,MB per source) and the CPU time of the
-joint fit (10\,s per source on one core for the linear and the quadratic model). The final target list
-comes from a full query of \texttt{all\_source\_astrometry}: $1.07\times10^6$ stars with $G < 13$,
-RUWE\,$>$\,1.4 and \texttt{ipd\_frac\_multi\_peak}\,$\le$\,2, of which $3.54\times10^5$ pass the relative
-amplitude cut of Sect.~\ref{sec:disc_nulls}, spread over 1788 tiles of the DZA mirror.
+We estimated the size of the run from a 0.1\,\% random sample of \texttt{gaia\_source} (Table~\ref{tab:fullrun}; values
+from \texttt{all\_source\_astrometry}, which unlike \texttt{gaia\_source} gives RUWE and the IPD parameters also for NSS
+solutions). The target list has $1.07\times10^6$ stars with $G < 13$, RUWE\,$>$\,1.4 and
+\texttt{ipd\_frac\_multi\_peak}\,$\le$\,2, of which $3.54\times10^5$ pass the relative amplitude cut, spread over 1788
+tiles of the DZA mirror. All but 14 were fitted. The fetch took about 1.2\,TB of traffic through three parallel
+connections and left 357\,GB of epoch images (1\,MB per source). The fits of both models ran for 71\,h on 100 server cores,
+at most $\sim$300 core-days including the waiting for data; a laptop core takes 10\,s per source and both models. CPU time
+is thus not the limit, the data volume is: all $G < 13$ stars would need 25\,TB, too much to ask of a volunteer mirror.
 
 \begin{table}
   \caption{Size of a full run at $G < 13$, from a 0.1\,\% random sample (7287 stars), scaled to the sky.}
@@ -1278,54 +1258,15 @@ amplitude cut of Sect.~\ref{sec:disc_nulls}, spread over 1788 tiles of the DZA m
   errors $\lesssim$\,5\,\%, 13\,\% for the last row). 3.5\,MB and 10\,s per source (linear and quadratic fit).}
 \end{table}
 
-\paragraph{Expected yield.} A simple population model gives the number of pairs within reach. We draw
-companions with a frequency of 0.46 per primary, the log-normal period distribution of \citet{Raghavan2010}
-($\overline{\log P/\mathrm{d}} = 5.03$, $\sigma = 2.28$), $q$ uniform in 0.1--1, $f = q^{4.5}$, circular
-orbits with random orientation and phase, and primary masses from $M_G$ on the main sequence (1.5\,M$_\odot$
-for giants, which make up 47\,\% of the sample and are counted only for $q > 0.97$). Applied to the
-6.7$\times10^6$ sample stars with $\varpi/\sigma_\varpi > 5$ and the completeness of
-Table~\ref{tab:inject} at $G < 11$ (40--60\mas{} for $f \ge 0.6$, 60--200\mas{} for $f \ge 0.1$) and of the
-faint grid at $G \ge 11$ ($f \ge 0.3$ from 60\mas, $f \ge 0.1$ from 90\mas; Sect.~\ref{sec:faint}), this gives
-$\approx 1.0\times10^5$ pairs: $1.1\times10^4$ at 40--60\mas, $4.8\times10^4$ at 60--120\mas{} and
-$4.2\times10^4$ at 120--200\mas, i.e.\ 1.5\,\% of all $G < 13$ stars, 92\,\% of them with dwarf primaries.
-About $6\times10^4$ lie below the 120\mas{} where the \gdr{} resolved pairs begin \citep{Dsilva2026}.
-The fraction of these pairs that have elevated RUWE is unknown; in the sample 20\,\% of all stars have
-RUWE\,$>$\,1.4, so a RUWE-selected run fits roughly ten stars per expected pair.
+\paragraph{Caveats.} The detection floor near 25--40\mas{} is set by visit-to-visit changes of the image width, which are
+common to a field (Sect.~\ref{sec:disc_scanlaw}); detections close to it should be checked with the field-star correction.
+Orbits shorter than the window and strongly curved arcs need the Keplerian model, whose blind search still fails for some
+pairs; with an NSS orbit as a start it works (Sect.~\ref{sec:calib_nss}). Faint companions come out somewhat too close
+(Sects.~\ref{sec:faint} and \ref{sec:calib_dr4}). The reddest stars and long-period variables give false close pairs and
+are classed as suspect (Sect.~\ref{sec:disc_nulls}).
 
-\paragraph{Cost.} With the Levenberg--Marquardt fit the CPU time is no longer a limitation. Both models
-together take 10\,s per source on a laptop core (Apple M4), i.e.\ 41 core-days for the $3.5\times10^5$ targets,
-about a week on a laptop. Server cores are slower: on a 172-core Xeon~6787P with 50 fits in parallel a source takes
-30\,s, about 120 core-days or under a day on the whole machine. The limitation is the data volume. The targets need
-1.2\,TB; a single connection is latency-bound at $\sim$2\,MB/s (a week), three in parallel reach the
-5\,MB/s we allowed ourselves (3--4 days), while all $G < 13$ stars would need 25\,TB, too much for a volunteer mirror. No screening stage is needed in
-front of the joint fit, and the cheap fit also makes bootstrap errors for every detection and a much larger injection grid affordable. A random
-subsample of $\sim$1\,\% of all $G < 13$ stars without any RUWE or amplitude cut ($7\times10^4$ sources,
-0.26\,TB) measures what the RUWE selection misses, in particular near-equal pairs (Sect.~\ref{sec:disc_stats}).
-\todo{replace the estimates by the actual cost of the full run (server, Dec 2026): total core time from the
-per-fit log timestamps in data/fullrun/fits/*/*.log (birth to last write; wall time of single-threaded fits, slightly
-above CPU time; 14\,s lin + 16.5\,s quad per source under load, 5--10\,s per model on a quiet core), transferred
-volume and fetch time from data/fullrun/fetch*.log (3 parallel fetchers, 1.6\,MB/s each), disk use
-($\sim$0.8\,MB per source as parquet, not 3.5\,MB).}
-
-\paragraph{Caveats.} At $G = 11$--13, where 79\,\% of the selected sample lies, the method works with about
-one magnitude less contrast, and faint companions ($f \approx 0.1$) come out at too small separations
-(Sect.~\ref{sec:faint}), although with separate faint templates the bias is only 2--5\mas. For periods below
-$\sim$20\,yr the Keplerian model is needed, and its search still fails for some pairs. The relative amplitude
-cut has the same single-star pass rate at all latitudes, but whether real pairs pass it equally well near the
-ecliptic, where single stars scatter more, only the random control can tell.
-Visit-to-visit changes of the image width set the detection floor near 25\mas{} and are common to a field
-(Sect.~\ref{sec:disc_scanlaw}); detections close to the floor need a check with the per-visit correction
-derived from field stars. Stars with \texttt{ipd\_frac\_multi\_peak}\,$>$\,2
-($3.5\times10^5$ with RUWE\,$>$\,1.4) are left out; most of them are presumably wider pairs whose double peak the IPD already sees.
-The target list does not exclude variables or giants. Red giants and long-period variables lie partly outside the
-colour range of the templates, and colour or photocentre changes over the pulsation cycle, mapped onto scan angle by the
-scanning law, could imitate a pair. In the full run red giants are not over-represented among the detections,
-but the reddest targets ($G_\mathrm{BP}-G_\mathrm{RP} > 3$, most of them long-period variables) are nearly all
-detected as close near-equal pairs; they are classed as suspect (Sect.~\ref{sec:disc_nulls}).
-
-\paragraph{Expected results.} Beyond the catalogue of pairs itself ($10^4$--$10^5$, depending on how many
-of the $\approx 1.0\times10^5$ pairs within reach survive the pre-selection), a full run should give the
-following.
+\paragraph{What the catalogue enables.} Beyond the $1.8\times10^5$ pairs themselves, the catalogue and its data allow
+the following.
 
 \noindent\textit{Binary statistics} (Sect.~\ref{sec:disc_stats}):
 \begin{itemize}
