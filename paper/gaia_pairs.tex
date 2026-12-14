@@ -130,7 +130,7 @@ approaches that failed, is told in Appendix~\ref{app:history}. The work made ext
   (Sects.~\ref{sec:inject} and \ref{sec:faint}), accuracy and error floor (Sects.~\ref{sec:calib} and
   \ref{sec:errors}), the physical nature and mass ratios of the pairs (Sect.~\ref{sec:disc_photo}), and the origin of
   the floor (Sect.~\ref{sec:disc_scanlaw}). Right: the pilot (Sect.~\ref{sec:pilot}) and the selection for a full run,
-  with the expected number of pairs (Sect.~\ref{sec:disc_outlook}). \todo{update the figure: in-sample nulls set the
+  with the expected number of pairs (Sect.~\ref{sec:sample}). \todo{update the figure: in-sample nulls set the
   threshold, DR4 resolved pairs as a second calibration, the full run instead of the expected yield.}}
   \label{fig:flow}
 \end{figure*}
@@ -189,8 +189,102 @@ headers and Parquet footers, $\sim$1\,min), locate the rows of the requested sou
 writing, per column, a minimal valid Parquet file (the selected pages plus a rewritten footer with a pruned
 schema, corrected offsets, value counts and row count), which pyarrow reads. This costs 3--4\,MB and 2--3\,s
 per source. For a test source (A~1223AB, DR4 1766331555615860480), all 576 windows are identical to the
-DataLink product. The full run (Sect.~\ref{sec:disc_outlook}) needs about 1.2\,TB of traffic; we contacted
+DataLink product. The full run (Sect.~\ref{sec:sample}) needs about 1.2\,TB of traffic; we contacted
 the mirror operators before starting it.
+
+\subsection{Targets, control sample and in-sample nulls}
+\label{sec:sample}
+
+Fitting all $7.3\times10^6$ stars with $G < 13$ would need 25\,TB of epoch images (Table~\ref{tab:fullrun}), so we
+fit a selection of likely pairs and measure what it misses with a random control sample.
+
+\paragraph{Targets.} The pilot (Sect.~\ref{sec:pilot}) showed that \gdr{} itself separates the two causes of a high RUWE. The IPD
+harmonic amplitude $A_\mathrm{h}$ (\texttt{ipd\_gof\_harmonic\_amplitude}) measures how the goodness of fit of the
+image parameters varies with scan angle, the catalogue counterpart of our signal. Our 14 pilot and WDS detections
+have $A_\mathrm{h} \ge 0.34$, the 24 nulls of Sect.~\ref{sec:disc_nulls} $A_\mathrm{h} \le 0.38$. In a 0.1\,\% random sample, stars with high RUWE and
+low $A_\mathrm{h}$ mostly have NSS solutions, i.e.\ orbital motion, whereas those with high $A_\mathrm{h}$ mostly have
+none, and their pseudocolour (the sixth astrometric parameter) is shifted, as expected for a blended image
+(Table~\ref{tab:hamp}). $A_\mathrm{h}$ also depends on ecliptic latitude (Fig.~\ref{fig:hamp}): near the ecliptic,
+where the scans cover few position angles, single stars have a median $A_\mathrm{h}$ of 0.41, far from it 0.05. We
+therefore select relative to single stars: $A_\mathrm{h}$ must exceed the 90th percentile of single stars at the same
+latitude and magnitude, which passes 10\,\% of single stars everywhere and kept 13 of the 14 detections. We need this
+cut only because the data volume rules out fitting all high-RUWE stars; its completeness comes from the random
+control sample, which is fitted without it.
+The target list has $1.07\times10^6$ stars with $G < 13$, RUWE\,$>$\,1.4 and
+\texttt{ipd\_frac\_multi\_peak}\,$\le$\,2, of which $3.54\times10^5$ pass the relative amplitude cut, spread over 1788
+tiles of the DZA mirror.
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\columnwidth]{figs/hamp_beta.pdf}
+  \caption{IPD harmonic amplitude against ecliptic latitude. Grey band and line: 10--90 percentile range and median
+  for single stars (RUWE\,$<$\,1.2) of the 0.1\,\% random sample with $G < 13$. Dots: the image detections and the
+  NSS-orbit nulls of Sect.~\ref{sec:disc_nulls}.}
+  \label{fig:hamp}
+\end{figure}
+
+\begin{table}
+  \caption{Stars with RUWE\,$>$\,1.4 in the 0.1\,\% random sample ($G < 13$), by IPD harmonic amplitude.}
+  \label{tab:hamp}
+  \centering
+  \begin{tabular}{lrccc}
+  \hline\hline
+  $A_\mathrm{h}$ & $N$ & NSS & \multicolumn{2}{c}{$C - \nu_\mathrm{eff}$} \\
+                 &     &     & $> +3\sigma$ & $< -3\sigma$ \\
+  \hline
+  $< 0.3$        & 628 & 92\,\% & 9\,\%  & 6\,\% \\
+  0.3--1         & 290 & 65\,\% & 24\,\% & 6\,\% \\
+  $> 1$          & 167 & 16\,\% & 77\,\% & 1\,\% \\
+  \hline
+  RUWE\,$<$\,1.4 & 5853 & 15\,\% & 6\,\% & 7\,\% \\
+  \hline
+  \end{tabular}
+  \tablefoot{RUWE, $A_\mathrm{h}$ and the pseudocolour $C$ from \texttt{all\_source\_astrometry};
+  \texttt{ipd\_frac\_multi\_peak}\,$\le$\,2. NSS: fraction with a non-single-star solution.}
+\end{table}
+
+\paragraph{Control sample.} A random 1\,\% of all stars with $G < 13$ (72\,872) is fitted in the same way, without
+any selection. It measures the completeness of the target selection (Sect.~\ref{sec:control}) and tests the
+detection rule on an unselected sample.
+
+\paragraph{In-sample nulls.} The full run itself provides a large null set that passed the same selection as the
+targets. About 33\,000 targets have a \gdr{} astrometric orbit whose largest relative
+separation $a(1+e)$, for 1.5\,M$_\odot$, is below 10\mas, far below our 40\mas{} floor. They span all magnitudes,
+RUWE values and ecliptic latitudes, and 91\,\% have $P > 1$\,yr, for which DPAC required only $A_\mathrm{h} < 2$, so
+they are not clean by construction. Some may still hold a real resolvable third star, so the false-alarm rates derived
+from them are upper limits.
+
+\paragraph{The run.} We estimated the size of the run from a 0.1\,\% random sample of \texttt{gaia\_source} (Table~\ref{tab:fullrun}; values
+from \texttt{all\_source\_astrometry}, which unlike \texttt{gaia\_source} gives RUWE and the IPD parameters also for NSS
+solutions). All but 14 targets were fitted. The fetch took about 1.2\,TB of traffic through three parallel
+connections and left 357\,GB of epoch images (1\,MB per source). The fits of both models ran for 71\,h on 100 server cores,
+at most $\sim$300 core-days including the waiting for data; a laptop core takes 10\,s per source and both models. CPU time
+is thus not the limit, the data volume is: all $G < 13$ stars would need 25\,TB, too much to ask of a volunteer mirror.
+
+\begin{table}
+  \caption{Size of a full run at $G < 13$, from a 0.1\,\% random sample (7287 stars), scaled to the sky.}
+  \label{tab:fullrun}
+  \centering
+  \begin{tabular}{lrrr}
+  \hline\hline
+  Selection & $N$ & DZA & Fit \\
+            &     & [TB] & [core-d] \\
+  \hline
+  all $G < 13$                                  & $7.3\times10^6$ & 25.5 & 840 \\
+  \quad of which NSS flag                       & $1.8\times10^6$ &      &      \\
+  RUWE$>$1.4                          & $1.1\times10^6$ & 3.8  & 126 \\
+  \quad without NSS                             & $2.9\times10^5$ & 1.0  & 34 \\
+  RUWE$>$2                            & $6.6\times10^5$ & 2.3  & 76 \\
+  RUWE$>$3                            & $3.7\times10^5$ & 1.3  & 42 \\
+  RUWE$>$1.4, $A_\mathrm{h} > A_{90}$ & $3.5\times10^5$ & 1.2  & 41 \\
+  RUWE$>$1.4, $\varpi > 5$\mas        & $6.3\times10^4$ & 0.2  & 7 \\
+  \hline
+  \end{tabular}
+  \tablefoot{RUWE, mp (\texttt{ipd\_frac\_multi\_peak}) and $A_\mathrm{h}$
+  (\texttt{ipd\_gof\_harmonic\_amplitude}) from \texttt{all\_source\_astrometry}; all rows below the first two require mp\,$\le$\,2. $A_{90}$: 90th percentile of single stars at the same ecliptic latitude and $G$
+  (Sect.~\ref{sec:disc_nulls}); this row is from the full query, the others are scaled from the sample (Poisson
+  errors $\lesssim$\,5\,\%, 13\,\% for the last row). 3.5\,MB and 10\,s per source (linear and quadratic fit).}
+\end{table}
 
 %--------------------------------------------------------------------
 \section{Method}
@@ -375,6 +469,56 @@ periastron and the orientation of the orbit, but $P = 16$ instead of 83\,yr. The
 drops from 6298 to 2594. Orbital elements from the images alone must therefore be quoted with a profile over $P$
 (Sect.~\ref{sec:disc_photo}); more examples are in Appendix~\ref{app:kepler}.
 
+\subsection{Detection and classification}
+\label{sec:detect}
+
+\paragraph{Where false pairs fall.} The fitted companions of the in-sample nulls do not scatter over the $\rho$--$f$
+plane (Fig.~\ref{fig:thresholds}, top left). They pile up at $\rho < 30$\mas, where a change of the image width is
+absorbed as a close pair (Sect.~\ref{sec:disc_scanlaw}), and at $f < 0.06$, where a faint companion absorbs mismatch in
+the wings of the LSF. Elsewhere they are rare: at $G \ge 11$ a companion at 40--60\mas{} with $f = 0.1$--0.2 is about 45
+times rarer among the nulls than among the targets. Where a fit puts the companion is thus evidence in itself, which a
+threshold on $\Delta\chi^2/N_\mathrm{win}$ alone ignores (Appendix~\ref{app:thrG}).
+
+\paragraph{Detection rule.} We therefore judge each fit by the false-discovery rate of the rule that accepts all targets
+near its $G$, $\rho$ and $f$ whose $\Delta\chi^2/N_\mathrm{win}$ is at least $t$,
+\begin{equation}
+  \mathrm{FDR}(t) = \frac{N_\mathrm{t}}{N_\mathrm{n}}\,\frac{S_\mathrm{n}(t)}{S_\mathrm{t}(t)}, \qquad
+  q = \min_{t \le d}\, \mathrm{FDR}(t),
+  \label{eq:qvalue}
+\end{equation}
+where $d$ is the $\Delta\chi^2/N_\mathrm{win}$ of the fit, $S_\mathrm{n}$ and $S_\mathrm{t}$ count nulls and targets with
+$\Delta\chi^2/N_\mathrm{win} \ge t$ near the fit, weighted with a Gaussian kernel of 0.11\,dex in $\rho$, 0.15\,dex in $f$
+and 0.45\,mag in $G$, and $N_\mathrm{n}$ and $N_\mathrm{t}$ count all nulls and targets at that $G$. The minimum over $t$
+makes $q$ the smallest false-discovery rate of any such rule that accepts the fit, the $q$-value of multiple testing
+\todo{cite Storey (2003, Ann. Stat.) for the q-value; check ADS}. Two choices keep $q$ meaningful where nulls are
+scarce. The bright library has 30 times fewer nulls per magnitude, so there the kernel spans 1\,mag in $G$, over which
+the null distribution hardly changes. And where no null falls near the fit, $S_\mathrm{n}$ is floored at half a null,
+scaled by the fraction of nulls at that $G$ with $\Delta\chi^2/N_\mathrm{win} \ge t$; a flat floor would keep strong but
+rare pairs, such as bright near-equal pairs at 180\mas, from ever reaching a small $q$. The two libraries have different
+noise models and are mapped separately.
+
+We detect at $q < 0.03$; Sect.~\ref{sec:disc_nulls} tests the rule and estimates its false-discovery rate. Detections
+below 40\mas{} keep the class \emph{near floor} (Sect.~\ref{sec:disc_scanlaw}).
+
+\paragraph{Suspect fits and warnings.} Detections of stars with $G_\mathrm{BP}-G_\mathrm{RP} > 3$ and of \gdr{}
+long-period variables at $\rho < 60$\mas{} and $f > 0.4$ are \emph{suspect}, the region where such stars give
+false close pairs (Sect.~\ref{sec:disc_nulls}). Two more kinds of fit are suspect: those without a single-star $\chi^2$, for
+which no detection can be judged, and detections whose companion lies beyond the window ($\rho > 600$\mas) or moves
+faster than 100\masyr, far faster than a bound orbit allows. A non-detection with such values is not suspect: with
+$f \to 0$ its pair parameters mean nothing. Suspect fits do not count as detections. Warnings leave the class
+unchanged: \emph{red} and \emph{lpv} mark the remaining detections of very red stars and long-period variables, and
+\emph{faint\_close} ($f < 0.1$, $\rho < 60$\mas) and \emph{faint\_wide} ($f < 0.06$, $\rho > 150$\mas) the regions of
+Table~\ref{tab:faintinj} where the positions of real faint companions are unreliable. 6\,\% of the detections carry a
+warning. Figure~\ref{fig:classes_tree} shows how a target ends up in its class.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/classes_tree.pdf}
+  \caption{Classes, flags and warnings of the catalogue, in the order in which they are assigned, with the counts of
+  the full run.}
+  \label{fig:classes_tree}
+\end{figure*}
+
 \subsection{Implementation}
 \label{sec:impl}
 
@@ -386,7 +530,8 @@ evaluated at once by interpolation in this table. A source takes 2--10\,s (media
 \label{sec:validation}
 
 We test the method on injected companions, on pairs with known orbits or \gdr{} solutions, at the faint and red end,
-and on stars that cannot hold a resolvable pair. The last of these calibrates the detection.
+and on stars that cannot hold a resolvable pair, which calibrate the detection rule. The control sample
+measures the completeness of the target selection.
 
 \subsection{Injection tests}
 \label{sec:inject}
@@ -575,29 +720,9 @@ orbit started from it. The NSS periastron time counts from J2017.5; with J2016.0
 The two independent measurements agree. For the detected pairs the NSS orbit shape fits the images better than our
 quadratic model in 71\,\% of the cases, and the scale has the physical sign, $s < 0$, in 96\,\%, against 50\,\% by
 chance. For 71\,\% of them the free Keplerian fit returns the NSS orbit shape (correlation of the Thiele--Innes
-constants above 0.9) and a period within 10\,\% of the NSS one. The resulting mass ratios, $q = 0.84$ (median; 0.58--1.04
-for 80\,\% of the pairs), are those expected for main-sequence pairs with the observed flux ratios; they still use the
-light fraction $\beta$ rather than the centroid response of the blend (Sect.~\ref{sec:disc_photo}), which would lower
-them somewhat. With the NSS period and parallax, the relative semi-major axis from the images gives a total dynamical
-mass, from \gaia{} data alone and without the period degeneracy of short arcs: for 271 pairs the median is
-1.35\,M$_\odot$, 1.15 times (0.97--1.47 for half of them) a rough main-sequence expectation from $M_G$ and $q$
-(Fig.~\ref{fig:nss_orbits}). The mass ratios follow the main-sequence relation closely. The masses scatter by a factor of
-1.7 (rms), more where the NSS orbit is less significant or the parallax less precise, both of which enter cubed; for
-the 76 pairs with $f > 0.3$, $P < 4.5$\,yr and a confirmed orbit shape the scatter is a factor of 1.4. The median offset
-of 1.13--1.15 is the same in all subsets and may come from the crude main-sequence masses as much as from the data. The free Keplerian period agrees with the NSS one up to
-$P \approx 4.5$\,yr and drifts longer beyond, where the 5.5-yr window no longer covers a full orbit.
-\todo{$\beta_\mathrm{eff}$ correction of $q$.}
-
-\begin{figure*}
-  \centering
-  \includegraphics[width=\textwidth]{figs/nss_orbits.pdf}
-  \caption{Pairs with \gdr{} photocentre orbits of $P = 2$--6\,yr (detected, physical sign). Left: mass ratio from
-  the scale between relative and photocentre orbit, against the flux ratio from the images, with the main-sequence
-  expectation. Middle: total dynamical mass from the NSS period and parallax and the relative semi-major axis from the
-  images, against a rough main-sequence mass. Right: period of the free Keplerian fit against the NSS period; blue where
-  the fitted orbit has the NSS shape.}
-  \label{fig:nss_orbits}
-\end{figure*}
+constants above 0.9) and a period within 10\,\% of the NSS one. The free Keplerian period agrees with the NSS one up to
+$P \approx 4.5$\,yr and drifts longer beyond, where the 5.5-yr window no longer covers a full orbit (Fig.~\ref{fig:nss_orbits}, right).
+The mass ratios and dynamical masses that follow are presented in Sect.~\ref{sec:res_masses}.
 
 This also shows where our own search falls short: orbits that close within the window are in the data
 (Sect.~\ref{sec:disc_model}), but a blind search seeded from linear or quadratic tracks does not find them. With an
@@ -672,7 +797,7 @@ blind Keplerian fits recover the tracks of six of the nine to 14\mas{} or better
   \label{fig:faint}
 \end{figure*}
 
-\subsection{False positives among high-RUWE stars}
+\subsection{False alarms}
 \label{sec:disc_nulls}
 
 The dangerous contaminants are not single stars but stars with a high RUWE for another reason, such as a photocentre
@@ -681,81 +806,7 @@ resolve ($P < 1$\,yr, expected separations 3--10\mas) stayed well below the pilo
 threshold used until the full run (Appendix~\ref{app:thr1}). But it was small, and clean by construction: DPAC
 accepted orbits with $P < 1$\,yr only for sources passing strict image-quality cuts \citep[App.~B]{Arenou2026}.
 
-\paragraph{Target selection.} The pilot also showed that \gdr{} itself separates the two causes of a high RUWE. The IPD
-harmonic amplitude $A_\mathrm{h}$ (\texttt{ipd\_gof\_harmonic\_amplitude}) measures how the goodness of fit of the
-image parameters varies with scan angle, the catalogue counterpart of our signal. Our 14 pilot and WDS detections
-have $A_\mathrm{h} \ge 0.34$, the 24 nulls $A_\mathrm{h} \le 0.38$. In a 0.1\,\% random sample, stars with high RUWE and
-low $A_\mathrm{h}$ mostly have NSS solutions, i.e.\ orbital motion, whereas those with high $A_\mathrm{h}$ mostly have
-none, and their pseudocolour (the sixth astrometric parameter) is shifted, as expected for a blended image
-(Table~\ref{tab:hamp}). $A_\mathrm{h}$ also depends on ecliptic latitude (Fig.~\ref{fig:hamp}): near the ecliptic,
-where the scans cover few position angles, single stars have a median $A_\mathrm{h}$ of 0.41, far from it 0.05. We
-therefore select relative to single stars: $A_\mathrm{h}$ must exceed the 90th percentile of single stars at the same
-latitude and magnitude, which passes 10\,\% of single stars everywhere and kept 13 of the 14 detections. We need this
-cut only because the data volume rules out fitting all high-RUWE stars; its completeness comes from the random
-control sample, which is fitted without it.
-
-\begin{figure}
-  \centering
-  \includegraphics[width=\columnwidth]{figs/hamp_beta.pdf}
-  \caption{IPD harmonic amplitude against ecliptic latitude. Grey band and line: 10--90 percentile range and median
-  for single stars (RUWE\,$<$\,1.2) of the 0.1\,\% random sample with $G < 13$. Dots: the image detections and the
-  NSS-orbit nulls of Sect.~\ref{sec:disc_nulls}.}
-  \label{fig:hamp}
-\end{figure}
-
-\begin{table}
-  \caption{Stars with RUWE\,$>$\,1.4 in the 0.1\,\% random sample ($G < 13$), by IPD harmonic amplitude.}
-  \label{tab:hamp}
-  \centering
-  \begin{tabular}{lrccc}
-  \hline\hline
-  $A_\mathrm{h}$ & $N$ & NSS & \multicolumn{2}{c}{$C - \nu_\mathrm{eff}$} \\
-                 &     &     & $> +3\sigma$ & $< -3\sigma$ \\
-  \hline
-  $< 0.3$        & 628 & 92\,\% & 9\,\%  & 6\,\% \\
-  0.3--1         & 290 & 65\,\% & 24\,\% & 6\,\% \\
-  $> 1$          & 167 & 16\,\% & 77\,\% & 1\,\% \\
-  \hline
-  RUWE\,$<$\,1.4 & 5853 & 15\,\% & 6\,\% & 7\,\% \\
-  \hline
-  \end{tabular}
-  \tablefoot{RUWE, $A_\mathrm{h}$ and the pseudocolour $C$ from \texttt{all\_source\_astrometry};
-  \texttt{ipd\_frac\_multi\_peak}\,$\le$\,2. NSS: fraction with a non-single-star solution.}
-\end{table}
-
-\paragraph{In-sample nulls.} The full run itself provides a large null set that passed the same selection as the
-targets. About 33\,000 targets have a \gdr{} astrometric orbit whose largest relative
-separation $a(1+e)$, for 1.5\,M$_\odot$, is below 10\mas, far below our 40\mas{} floor. They span all magnitudes,
-RUWE values and ecliptic latitudes, and 91\,\% have $P > 1$\,yr, for which DPAC required only $A_\mathrm{h} < 2$, so
-they are not clean by construction. Some may still hold a real resolvable third star, so the false-alarm rates derived
-from them are upper limits.
-
-\paragraph{Where false pairs fall.} The fitted companions of the in-sample nulls do not scatter over the $\rho$--$f$
-plane (Fig.~\ref{fig:thresholds}, top left). They pile up at $\rho < 30$\mas, where a change of the image width is
-absorbed as a close pair (Sect.~\ref{sec:disc_scanlaw}), and at $f < 0.06$, where a faint companion absorbs mismatch in
-the wings of the LSF. Elsewhere they are rare: at $G \ge 11$ a companion at 40--60\mas{} with $f = 0.1$--0.2 is about 45
-times rarer among the nulls than among the targets. Where a fit puts the companion is thus evidence in itself, which a
-threshold on $\Delta\chi^2/N_\mathrm{win}$ alone ignores (Appendix~\ref{app:thrG}).
-
-\paragraph{Detection rule.} We therefore judge each fit by the false-discovery rate of the rule that accepts all targets
-near its $G$, $\rho$ and $f$ whose $\Delta\chi^2/N_\mathrm{win}$ is at least $t$,
-\begin{equation}
-  \mathrm{FDR}(t) = \frac{N_\mathrm{t}}{N_\mathrm{n}}\,\frac{S_\mathrm{n}(t)}{S_\mathrm{t}(t)}, \qquad
-  q = \min_{t \le d}\, \mathrm{FDR}(t),
-  \label{eq:qvalue}
-\end{equation}
-where $d$ is the $\Delta\chi^2/N_\mathrm{win}$ of the fit, $S_\mathrm{n}$ and $S_\mathrm{t}$ count nulls and targets with
-$\Delta\chi^2/N_\mathrm{win} \ge t$ near the fit, weighted with a Gaussian kernel of 0.11\,dex in $\rho$, 0.15\,dex in $f$
-and 0.45\,mag in $G$, and $N_\mathrm{n}$ and $N_\mathrm{t}$ count all nulls and targets at that $G$. The minimum over $t$
-makes $q$ the smallest false-discovery rate of any such rule that accepts the fit, the $q$-value of multiple testing
-\todo{cite Storey (2003, Ann. Stat.) for the q-value; check ADS}. Two choices keep $q$ meaningful where nulls are
-scarce. The bright library has 30 times fewer nulls per magnitude, so there the kernel spans 1\,mag in $G$, over which
-the null distribution hardly changes. And where no null falls near the fit, $S_\mathrm{n}$ is floored at half a null,
-scaled by the fraction of nulls at that $G$ with $\Delta\chi^2/N_\mathrm{win} \ge t$; a flat floor would keep strong but
-rare pairs, such as bright near-equal pairs at 180\mas, from ever reaching a small $q$. The two libraries have different
-noise models and are mapped separately.
-
-Counting every target as a possible null makes $q$ an upper limit. Tested on nulls left out of the map (five-fold), the
+\paragraph{False-discovery rate.} Counting every target as a possible null makes $q$ an upper limit. Tested on nulls left out of the map (five-fold), the
 actual false-discovery rate is a quarter to a half of the cut for $q \ge 0.03$; at stricter cuts the bright library has too
 few nulls to bound it (Table~\ref{tab:thr}). We detect at $q < 0.03$, which
 keeps 0.9\,\% of the detections false at $G \ge 11$ and 1.5\,\% at $G < 11$. The thresholds in bins of $G$ that we used
@@ -771,7 +822,7 @@ the $G$-bin thresholds, at 40--60\mas{} 15\,\% more. Injections at 35--60\mas{} 
 show that the pairs it admits there are found where the injections put them (Table~\ref{tab:qinj}): at 60\mas{} nearly
 all are detected, at 45\mas{} most of those with $f \ge 0.14$ at $G \ge 11$, with a median error of 2--4\mas, and at
 35\mas{} few. For faint companions at $G > 11$ the injections of Sect.~\ref{sec:faint} show that the companions it admits
-are placed correctly from 60 to 130\mas. Detections below 40\mas{} keep the class \emph{near floor}.
+are placed correctly from 60 to 130\mas.
 Figure~\ref{fig:classes} compares all source classes on this scale.
 
 \begin{figure*}
@@ -842,47 +893,115 @@ detections, 2.6\,\% of all detections (6\,\% at $G < 11$, 2.4\,\% at $G \ge 11$)
 $A_\mathrm{h}$ may have real third stars, this is an upper limit. Two thirds of these false detections lie below
 60\mas, so wider detections are cleaner still.
 
-\paragraph{Spectroscopic hosts.} Targets with a spectroscopic or eclipsing orbit of equally small separation behave
-quite differently: half of them are detected, as many as among all targets, with the same $\rho$ and $f$. Their inner
-orbits cannot explain the high RUWE and $A_\mathrm{h}$, so something else must, most plausibly a third star, which
-close binaries often have \todo{cite Tokovinin et al. 2006 (tertiaries of close spectroscopic binaries); add via ADS
-from the laptop}. An astrometric orbit, in contrast, explains the RUWE of its host by itself.
-
 \paragraph{Red giants and long-period variables.} Changes of colour or photocentre over a pulsation cycle, mapped onto
 scan angle by the scanning law, could imitate a pair, and the reddest stars lie outside the colour range of the
 templates. Red giants as such are not a problem: they are detected less often than the targets overall, with similar
 $\rho$ and $f$. The reddest stars are. Of the targets with $G_\mathrm{BP}-G_\mathrm{RP} > 3$, and of the \gdr{}
 long-period variables among the targets, most are detected as close near-equal pairs. The excess is confined to
 $\rho < 60$\mas{} with $f > 0.4$, where such stars pass the detection rule eight times as often as other targets;
-elsewhere they pass it less often. We therefore class detections of red stars and
-long-period variables in that region as \emph{suspect}; their other detections keep their class with a warning.
-
-\paragraph{Suspect fits and warnings.} Two more kinds of fit are suspect: those without a single-star $\chi^2$, for
-which no detection can be judged, and detections whose companion lies beyond the window ($\rho > 600$\mas) or moves
-faster than 100\masyr, far faster than a bound orbit allows. A non-detection with such values is not suspect: with
-$f \to 0$ its pair parameters mean nothing. Suspect fits do not count as detections. Warnings leave the class
-unchanged: \emph{red} and \emph{lpv} mark the remaining detections of very red stars and long-period variables, and
-\emph{faint\_close} ($f < 0.1$, $\rho < 60$\mas) and \emph{faint\_wide} ($f < 0.06$, $\rho > 150$\mas) the regions of
-Table~\ref{tab:faintinj} where the positions of real faint companions are unreliable. 6\,\% of the detections carry a
-warning. Figure~\ref{fig:classes_tree} shows how a target ends up in its class.
-
-\begin{figure*}
-  \centering
-  \includegraphics[width=\textwidth]{figs/classes_tree.pdf}
-  \caption{Classes, flags and warnings of the catalogue, in the order in which they are assigned, with the counts of
-  the full run.}
-  \label{fig:classes_tree}
-\end{figure*}
+elsewhere they pass it less often. Detections of red stars and long-period variables in that region are therefore classed as \emph{suspect}
+(Sect.~\ref{sec:detect}); their other detections keep their class with a warning.
 
 \paragraph{What remains open.} The in-sample nulls measure false alarms, but not what the target selection misses. That
-needs the random control sample (Sect.~\ref{sec:disc_stats}). Chance alignments are a minor contaminant: they amount to
+needs the random control sample (Sect.~\ref{sec:control}). Chance alignments are a minor contaminant: they amount to
 tens to hundreds of the $3.5\times10^5$ targets, and most of them move faster than a bound orbit allows.
+
+\subsection{Completeness of the target selection}
+\label{sec:control}
+
+Of the 72\,854 fitted control stars, 6.3\,\% are
+detected, from 0.3\,\% at RUWE\,$< 1.1$ to 51\,\% at RUWE\,$> 4$; scaled to the sky, about $4.6\times10^5$ stars with
+$G < 13$ have a pair within reach, of which the targets hold $1.9\times10^5$. Only 42\,\% of the control detections
+would pass the target selection (52\,\% at 60--200\mas). The largest loss is the cut on
+\texttt{ipd\_frac\_multi\_peak}, failed by about half of the detections: these are pairs that the IPD already sees as
+double, which the resolved-pair processing of \gdr{} covers above 160\mas. The cut on $A_\mathrm{h}$ loses 13--22\,\%,
+the RUWE cut only 5--11\,\%. The detection rule also holds on this unselected sample: none of its 5457 in-sample nulls
+is detected.
 
 %--------------------------------------------------------------------
 \section{Results}
 \label{sec:results}
 
-\subsection{Pilot blind search}
+\subsection{The catalogue}
+\label{sec:catalogue}
+
+Of the $3.5\times10^5$ targets, $1.9\times10^5$ (54\,\%) are detected (Fig.~\ref{fig:classes_tree}).
+\todo{Figures from scripts/results\_figs.py and results\_gallery.py; numbers in results\_numbers.json (preliminary values
+from the 2026-12-14 12:16 build, before the wide-seed refits). (1) rho\_f.pdf: detections in the $\rho$--$f$ plane, targets
+and control, warning regions marked. (2) Known vs new: 1477 detections have a WDS pair closer than 0.3\arcsec{} within
+5\arcsec, i.e.\ more than 99\,\% are new. (3) sky.pdf: detected fraction on the sky in ecliptic coordinates (stripes
+of the scanning law; 10--90\,\% of cells at 40--74\,\%) and PA relative to ecliptic north: at $|\beta| < 45\degr$ PAs
+near the ecliptic east--west direction are over-represented by up to 20--36\,\% (max/min), flat at $|\beta| > 45\degr$;
+a scanning-law imprint on completeness. (4) det\_frac.pdf: detected fraction rises with $A_\mathrm{h}$/cut from
+7\,\% to 91\,\%, drops to 39\,\% above 130 transits, 47--64\,\% over $G$. (5) gallery.pdf: residual maps of typical
+detections across the $\rho$--$f$ plane (run on boom).}
+
+\subsection{Physical consistency of the whole sample}
+\label{sec:consistency}
+
+\todo{consistency.pdf. (a) Height above the main sequence against $f$ for K dwarfs with $\varpi/\sigma > 20$ (ridge from
+RUWE\,$<1.1$ control stars): $\Delta M_G$ from $-0.19$ ($f < 0.05$) to $-0.66$ ($f > 0.8$), predicted difference
+$-0.66$, measured $-0.47$; undetected targets at $-0.30$. (b) Relative tangential velocity against the escape speed
+at the projected separation for 3\,M$_\odot$: 12.5\,\% of the pairs above it by more than $2\sigma$, 26\,\% at
+$f < 0.1$, 2\,\% at $f > 0.6$, 1.6\,\% at $\varpi > 5$\mas: the linear motion of faint companions is not physical.
+(c) Acceleration direction for quad pairs: 60\,\% within 30\degr{} of $-\vec\rho$ for $>5\sigma$ (17\,\% by chance),
+20\,\% beyond 90\degr; median minimum mass (Eq.~\ref{eq:mmin}) 2.4\,M$_\odot$ for these, 24\,M$_\odot$ for all quad pairs.}
+
+\subsection{Separations and flux ratios}
+\label{sec:dist}
+
+The control sample confirms the expected bias of a selection on RUWE: a near-equal pair barely moves its
+photocentre, so twins hide at low RUWE. Among control detections at
+$\rho \ge 60$\mas, 50\,\% have $f > 0.6$ and 20\,\% $f > 0.9$ at RUWE\,$< 1.1$, against 9--24\,\% and 2--7\,\% at
+RUWE\,$> 1.4$.
+\todo{separations.pdf, cmd.pdf. Projected separation (detections with $\varpi/\sigma > 5$): median 50\,au, 5--95\,\%
+11--196\,au (control 67\,au, 11--325\,au). Share of $f > 0.6$ ($\rho \ge 60$\mas) falls from 23\,\% at $< 20$\,au to
+6\,\% at 100--300\,au (partly the multi-peak cut, which removes bright wide companions). Twins among target detections:
+0.6\,\% at RUWE 1.4--2, 5\,\% at 2--4, 22\,\% above, against 24, 9 and 22\,\% in the control: the multi-peak cut
+removes them (only 7\,\% of control twins at RUWE 1.4--4, $\rho \ge 60$\mas{} have \texttt{ipd\_frac\_multi\_peak}\,$\le 2$,
+against 37\,\% of the other pairs). CMD: detected fraction per cell, 56\,\% for dwarfs, 54\,\% at $M_G < 2.5$.}
+
+\subsection{Pairs with \gdr{} non-single-star solutions}
+\label{sec:res_nss}
+
+\todo{Table tab\_nss\_types.tex (Orbital 0.9\,\% are in-sample nulls by construction; OrbitalAlternative 17\,\%, SB1 51\,\%,
+SB2 59\,\%, eclipsing 55\,\%, no NSS orbit 63\,\%). Cross-match with nss\_acceleration\_astro still missing
+(fetch\_inputs.py). triples.pdf: 9362 detected pairs have a \gdr{} resolved companion, median separation ratio 31
+(12--67); targets with one are detected less often than others.}
+Targets with a spectroscopic or eclipsing orbit of equally small separation behave
+quite differently: half of them are detected, as many as among all targets, with the same $\rho$ and $f$. Their inner
+orbits cannot explain the high RUWE and $A_\mathrm{h}$, so something else must, most plausibly a third star, which
+close binaries often have \todo{cite Tokovinin et al. 2006 (tertiaries of close spectroscopic binaries); add via ADS
+from the laptop}. An astrometric orbit, in contrast, explains the RUWE of its host by itself.
+
+\subsection{Mass ratios and dynamical masses from photocentre orbits}
+\label{sec:res_masses}
+
+For the pairs with \gdr{} photocentre orbits of Sect.~\ref{sec:calib_nss}, the scale between photocentre and relative
+orbit gives the mass ratio. The resulting mass ratios, $q = 0.84$ (median; 0.58--1.04
+for 80\,\% of the pairs), are those expected for main-sequence pairs with the observed flux ratios; they still use the
+light fraction $\beta$ rather than the centroid response of the blend (Sect.~\ref{sec:disc_photo}), which would lower
+them somewhat. With the NSS period and parallax, the relative semi-major axis from the images gives a total dynamical
+mass, from \gaia{} data alone and without the period degeneracy of short arcs: for 271 pairs the median is
+1.35\,M$_\odot$, 1.15 times (0.97--1.47 for half of them) a rough main-sequence expectation from $M_G$ and $q$
+(Fig.~\ref{fig:nss_orbits}, middle). The mass ratios follow the main-sequence relation closely. The masses scatter by a factor of
+1.7 (rms), more where the NSS orbit is less significant or the parallax less precise, both of which enter cubed; for
+the 76 pairs with $f > 0.3$, $P < 4.5$\,yr and a confirmed orbit shape the scatter is a factor of 1.4. The median offset
+of 1.13--1.15 is the same in all subsets and may come from the crude main-sequence masses as much as from the data.
+\todo{$\beta_\mathrm{eff}$ correction of $q$.}
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/nss_orbits.pdf}
+  \caption{Pairs with \gdr{} photocentre orbits of $P = 2$--6\,yr (detected, physical sign). Left: mass ratio from
+  the scale between relative and photocentre orbit, against the flux ratio from the images, with the main-sequence
+  expectation. Middle: total dynamical mass from the NSS period and parallax and the relative semi-major axis from the
+  images, against a rough main-sequence mass. Right: period of the free Keplerian fit against the NSS period; blue where
+  the fitted orbit has the NSS shape.}
+  \label{fig:nss_orbits}
+\end{figure*}
+
+\subsection{Case studies: the pilot pairs}
 \label{sec:pilot}
 
 Before the full run we tested the method blind on a small pilot. From 10\,\% of the sky we took nearby sources
@@ -940,7 +1059,7 @@ and the public WDS gives their last measures only to 0.1\arcsec.
   \label{fig:pilot}
 \end{figure*}
 
-\subsection{Are the pilot pairs real? The photocentre test}
+\subsubsection{Are the pilot pairs real? The photocentre test}
 \label{sec:disc_photo}
 
 Pairs at 5.5--12\,au have periods of decades or less, so their photocentres should accelerate in the \gdr{} epoch
@@ -1053,7 +1172,7 @@ No total mass is determined by the \gaia{} astrometry alone beyond the lower lim
   unconstrained.}
 \end{table*}
 
-\subsection{Epoch radial velocities}
+\subsubsection{Epoch radial velocities}
 \label{sec:rv}
 
 All five pilot pairs have \gdr{} epoch radial velocities from the Radial Velocity Spectrometer (RVS; 20--42 epochs,
@@ -1219,7 +1338,8 @@ selection, and four things limit what it says about binary statistics.
 \begin{itemize}
 \item \emph{The selection on RUWE.} The targets were chosen for astrometric wobble. Near-equal pairs barely wobble,
   because their photocentre stays near the barycentre, so twins are under-represented among the targets in a way that
-  depends on $q$, $f$ and the period. The control sample, which is fitted without any selection, measures this (below).
+  depends on $q$, $f$ and the period. The control sample, which is fitted without any selection, measures this (Sects.~\ref{sec:control}
+  and \ref{sec:dist}).
 \item \emph{The selection on the image.} The cut on $A_\mathrm{h}$ is relative to single stars at the same latitude and
   magnitude and thus similar everywhere, but its completeness for pairs also comes only from the control sample. The
   cut on \texttt{ipd\_frac\_multi\_peak} removes pairs that the IPD already resolves, i.e.\ bright companions at the wide
@@ -1234,22 +1354,10 @@ selection, and four things limit what it says about binary statistics.
 None of these is a problem for the relative astrometry of individual pairs; all of them matter for distributions,
 which therefore have to be corrected with the control sample and the injections, not read off the catalogue.
 
-\paragraph{What the selection misses.} The control sample measures this directly. Of its 72\,854 stars, 6.3\,\% are
-detected, from 0.3\,\% at RUWE\,$< 1.1$ to 51\,\% at RUWE\,$> 4$; scaled to the sky, about $4.6\times10^5$ stars with
-$G < 13$ have a pair within reach, of which the targets hold $1.9\times10^5$. Only 42\,\% of the control detections
-would pass the target selection (52\,\% at 60--200\mas). The largest loss is the cut on
-\texttt{ipd\_frac\_multi\_peak}, failed by about half of the detections: these are pairs that the IPD already sees as
-double, which the resolved-pair processing of \gdr{} covers above 160\mas. The cut on $A_\mathrm{h}$ loses 13--22\,\%,
-the RUWE cut only 5--11\,\%. The detection rule also holds on this unselected sample: none of its 5457 in-sample nulls
-is detected.
-
 \paragraph{Mass ratios and twins.} The method measures the $G$-band flux ratio, which for dwarf primaries maps onto the
 upper half of the mass-ratio distribution ($f = 0.1$, 0.3, 0.6 correspond to $q \approx 0.6$, 0.77, 0.89); the twin
-excess at $q > 0.95$ \citep{MoeDiStefano2017,ElBadry2019} corresponds to $f \gtrsim 0.8$. The control sample confirms the expected bias of a selection on
-RUWE: a near-equal pair barely moves its photocentre, so twins hide at low RUWE. Among control detections at
-$\rho \ge 60$\mas, 50\,\% have $f > 0.6$ and 20\,\% $f > 0.9$ at RUWE\,$< 1.1$, against 9--24\,\% and 2--7\,\% at
-RUWE\,$> 1.4$. A twin fraction must therefore come from the control sample, or from the targets corrected with it, not from the
-targets alone. For pairs with \gdr{} photocentre orbits the images give $q$ dynamically (Sect.~\ref{sec:calib_nss}), and
+excess at $q > 0.95$ \citep{MoeDiStefano2017,ElBadry2019} corresponds to $f \gtrsim 0.8$. Twins hide at low RUWE and are removed by the multi-peak cut (Sect.~\ref{sec:dist}), so a twin fraction must come from the control sample, or from the targets corrected with it, not from the
+targets alone. For pairs with \gdr{} photocentre orbits the images give $q$ dynamically (Sect.~\ref{sec:res_masses}), and
 the two mass ratios agree with the main-sequence relation.
 
 \paragraph{Metallicity.} The anticorrelation of the close-binary fraction with metallicity \citep{Moe2019} persists
@@ -1276,42 +1384,8 @@ photocentre orbits alone cannot measure \citep[e.g.][]{Wen2026}, complementing t
 near-equal binaries are a main source of false positives among the \gdr{} astrometric planet and brown-dwarf candidates
 \citep{Segransan2026}. For hosts within $\sim$50\,pc the method tests such binaries directly.
 
-\subsection{The full run}
+\subsection{Caveats and outlook}
 \label{sec:disc_outlook}
-
-We estimated the size of the run from a 0.1\,\% random sample of \texttt{gaia\_source} (Table~\ref{tab:fullrun}; values
-from \texttt{all\_source\_astrometry}, which unlike \texttt{gaia\_source} gives RUWE and the IPD parameters also for NSS
-solutions). The target list has $1.07\times10^6$ stars with $G < 13$, RUWE\,$>$\,1.4 and
-\texttt{ipd\_frac\_multi\_peak}\,$\le$\,2, of which $3.54\times10^5$ pass the relative amplitude cut, spread over 1788
-tiles of the DZA mirror. All but 14 were fitted. The fetch took about 1.2\,TB of traffic through three parallel
-connections and left 357\,GB of epoch images (1\,MB per source). The fits of both models ran for 71\,h on 100 server cores,
-at most $\sim$300 core-days including the waiting for data; a laptop core takes 10\,s per source and both models. CPU time
-is thus not the limit, the data volume is: all $G < 13$ stars would need 25\,TB, too much to ask of a volunteer mirror.
-
-\begin{table}
-  \caption{Size of a full run at $G < 13$, from a 0.1\,\% random sample (7287 stars), scaled to the sky.}
-  \label{tab:fullrun}
-  \centering
-  \begin{tabular}{lrrr}
-  \hline\hline
-  Selection & $N$ & DZA & Fit \\
-            &     & [TB] & [core-d] \\
-  \hline
-  all $G < 13$                                  & $7.3\times10^6$ & 25.5 & 840 \\
-  \quad of which NSS flag                       & $1.8\times10^6$ &      &      \\
-  RUWE$>$1.4                          & $1.1\times10^6$ & 3.8  & 126 \\
-  \quad without NSS                             & $2.9\times10^5$ & 1.0  & 34 \\
-  RUWE$>$2                            & $6.6\times10^5$ & 2.3  & 76 \\
-  RUWE$>$3                            & $3.7\times10^5$ & 1.3  & 42 \\
-  RUWE$>$1.4, $A_\mathrm{h} > A_{90}$ & $3.5\times10^5$ & 1.2  & 41 \\
-  RUWE$>$1.4, $\varpi > 5$\mas        & $6.3\times10^4$ & 0.2  & 7 \\
-  \hline
-  \end{tabular}
-  \tablefoot{RUWE, mp (\texttt{ipd\_frac\_multi\_peak}) and $A_\mathrm{h}$
-  (\texttt{ipd\_gof\_harmonic\_amplitude}) from \texttt{all\_source\_astrometry}; all rows below the first two require mp\,$\le$\,2. $A_{90}$: 90th percentile of single stars at the same ecliptic latitude and $G$
-  (Sect.~\ref{sec:disc_nulls}); this row is from the full query, the others are scaled from the sample (Poisson
-  errors $\lesssim$\,5\,\%, 13\,\% for the last row). 3.5\,MB and 10\,s per source (linear and quadratic fit).}
-\end{table}
 
 \paragraph{Caveats.} The detection floor near 25--40\mas{} is set by visit-to-visit changes of the image width, which are
 common to a field (Sect.~\ref{sec:disc_scanlaw}); detections close to it should be checked with the field-star correction.
@@ -1462,7 +1536,6 @@ Stars maintained at the U.S.\ Naval Observatory.
 
 \bibliographystyle{aa}
 \bibliography{gaia_pairs}
-
 
 \begin{appendix}
 
