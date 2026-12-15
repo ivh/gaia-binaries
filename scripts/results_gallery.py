@@ -122,9 +122,12 @@ def draw(rows, root, ncols, out, col_titles=None, row_titles=None):
             ax.set_xlim(-300, 300)
         ax_s.set_yticks([0, 90, 180, 270, 360], None if i % ncols == 0 else [])
         ax_p.set_yticks([0, 90, 180, 270, 360], [])
-        fs = 5.5 if small else 6.5
-        ax_s.set_title(f"{row.source_id}\nsingle star", fontsize=fs)
-        ax_p.set_title(f"$\\rho$ = {row.rho:.0f} mas, $f$ = {row.f:.2f}\n" + (f"q = {row.q:.2g}, pair" if small else "pair model"), fontsize=fs)
+        if small:  # three sources per row: shorter titles
+            ax_s.set_title(f"{row.source_id}\nsingle", fontsize=4.8)
+            ax_p.set_title(f"{row.rho:.0f} mas, f = {row.f:.2f}\nq = {row.q:.1g}, pair", fontsize=4.8)
+        else:
+            ax_s.set_title(f"{row.source_id}\nsingle star", fontsize=6.5)
+            ax_p.set_title(f"$\\rho$ = {row.rho:.0f} mas, $f$ = {row.f:.2f}\npair model", fontsize=6.5)
         cb = fig.colorbar(im, ax=ax_p, pad=0.02, fraction=0.08)
         cb.ax.tick_params(labelsize=5)
         print(row.source_id, f"G={row.g:.2f} rho={row.rho:.1f} f={row.f:.3f} q={row.q:.3g} N_tr={row.n_tr} "
