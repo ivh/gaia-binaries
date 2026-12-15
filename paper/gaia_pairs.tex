@@ -1620,8 +1620,11 @@ relative astrometry of known pairs do not.
 \section{Data and code release}
 \label{sec:release}
 
-Everything needed to use, check or repeat this work is public \todo{hosting and URLs: Zenodo records with DOIs
-(50\,GB per record), repository, website; the catalogue also at CDS}. The release has six parts.
+Everything needed to use, check or repeat this work is public: an archive with a DOI holds the catalogue, the inputs
+and the fit results, and the website \url{https://www.astro.uu.se/gaia-dr4-binaries/} the explorer and the epoch images
+\todo{Zenodo DOI; repository URL; the catalogue also at CDS}. The \gaia{} data are distributed by ESA under the CC BY-NC
+3.0 IGO licence; the epoch images we redistribute keep that licence and the credit to ESA/\gaia{}/DPAC. The release has
+six parts.
 
 \paragraph{Catalogue.} One row per target, $3.5\times10^5$ in all, with the class, flags and warnings
 (Fig.~\ref{fig:classes_tree}), the detection strength and its $q$-value, the parameters and errors of the chosen model,
@@ -1630,10 +1633,12 @@ and those of both models, so that users can apply their own model choice and the
 injections. A second table holds the control sample.
 Both come as Parquet, FITS, CSV and SQLite files.
 
-\paragraph{Epoch images.} The \gdr{} epoch-image windows of all targets and of the control sample, about 0.6\,TB as
-Parquet files in chunks per HEALPix tile with a \texttt{source\_id} index. This is a partial mirror of the
-\texttt{EpochImage} table for the stars studied here, identical to the archive product, so that the fits can be
-repeated without loading the archive or the DZA mirror again.
+\paragraph{Epoch images.} The \gdr{} epoch-image windows of all targets and of the control sample, 423\,GB of Parquet
+files for $4.2\times10^5$ sources, in one tar file per HEALPix tile as on the DZA mirror, so that the same code reads
+either. It holds the 11 columns of the \texttt{EpochImage} table that the fits use (identifiers, transit, CCD row,
+window class, gates, sample geometry, scan angle and the AF samples), with values identical to the archive; the
+across-scan positions, backgrounds and flags are left out. The fits can thus be repeated without loading the archive
+or the DZA mirror again.
 
 \paragraph{LSF libraries.} The two empirical LSF libraries of Sect.~\ref{sec:lsf} as FITS tables: the base profiles
 per CCD, the gate, time and colour corrections and the noise model, tabulated on the grid that the fits use, with a
@@ -1696,7 +1701,9 @@ This work has made use of data from the European Space Agency (ESA) mission \gai
 (\url{https://www.cosmos.esa.int/gaia}), processed by the \gaia{} Data Processing and Analysis Consortium
 (DPAC, \url{https://www.cosmos.esa.int/web/gaia/dpac/consortium}). Funding for the DPAC has been provided by
 national institutions, in particular the institutions participating in the \gaia{} Multilateral Agreement.
-We thank the Deutsches Zentrum f\"ur Astrophysik for the bulk \gdr{} mirror. \todo{thank the readers of the
+\todo{also cite the \gaia{} mission paper (Gaia Collaboration 2016), as ESA asks for DR4.} We thank the Deutsches
+Zentrum f\"ur Astrophysik (DZA) for its mirror of \gdr{} (\url{https://gaia.dzastro.de/}), from which we obtained the
+epoch images and epoch astrometry; without it the full run would not have been possible. \todo{thank the readers of the
 manuscript.}
 This research has made use of the Washington Double Star Catalog and the Sixth Catalog of Orbits of Visual Binary
 Stars maintained at the U.S.\ Naval Observatory.
