@@ -12,6 +12,8 @@ The site (site_plots, build_site) is left out: run it afterwards. Writes data/ca
 """
 import argparse
 import datetime
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -42,8 +44,11 @@ def main():
     a = ap.parse_args()
     global DRY
     DRY = a.dry_run
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
-    dirty = subprocess.run(["git", "status", "--porcelain", "scripts", "selections"], capture_output=True, text=True).stdout.strip()
+    commit = os.environ.get("GAIA_CODE_VERSION")
+    dirty = False
+    if not commit and shutil.which("git"):
+        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain", "scripts", "selections"], capture_output=True, text=True).stdout.strip()
 
     # wide-seed refits (scripts/wide_list.py; rule lists frozen from the default fits) replace the default fits
     WIDE = {"data/fullrun": "data/targets/refit_wide_q.ecsv", "data/fullrun_control": "data/targets/control_wide_q.ecsv"}
@@ -72,7 +77,10 @@ def main():
         uv("paper_figs.py")
         if a.control or Path(CTL).exists():
             uv("results_figs.py", "--cat", CAT, "--ctl", CTL)
-        run("uvx", "tecto", "-X", "compile", "gaia_pairs.tex", cwd="paper")
+        if shutil.which("latexmk"):
+            run("latexmk", "-pdf", "-halt-on-error", "-interaction=nonstopmode", "gaia_pairs.tex", cwd="paper")
+        else:
+            run("uvx", "tecto", "-X", "compile", "gaia_pairs.tex", cwd="paper")
     info = [f"built {datetime.datetime.now().isoformat(timespec='minutes')}", f"code {commit}" + (" (uncommitted changes in scripts/ or selections/)" if dirty else ""),
             f"thresholds {'kept' if a.keep_thresholds else 'recalibrated'}", f"control {'yes' if a.control else 'no'}",
             f"wide refits {'ignored' if a.no_wide else 'adopted where rule lists exist'}"]

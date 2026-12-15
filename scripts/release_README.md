@@ -1,7 +1,8 @@
-# Pairs at 40-200 mas from the Gaia DR4 epoch images: catalogue, inputs and fit results
+# Close pairs in Gaia DR4 epoch images
 
-Release archive for the paper "Resolving 40-200 mas binaries below the Gaia DR4 resolution limit with public epoch images" (paper/gaia_pairs.tex in
-code.tar.zst; code version {REV}). Website, explorer and the epoch-image mirror: https://www.astro.uu.se/gaia-dr4-binaries/
+Release for *Close pairs in Gaia DR4 epoch images. Relative astrometry and flux ratios at 40–200 mas*.
+The paper source is in `paper/gaia_pairs.tex` at revision `{REV}`.
+[Website, explorer and image mirror](https://www.astro.uu.se/gaia-dr4-binaries/)
 
 ## Contents
 
@@ -18,17 +19,45 @@ code.tar.zst; code version {REV}). Website, explorer and the epoch-image mirror:
 | `code.tar.zst` | the repository at version {REV}: scripts, frozen selections, paper sources, website sources, session logs |
 | `SHA256SUMS` | checksums |
 
-## Rebuilding the catalogue, figures and paper (no network, no refitting)
+## Reproducing the results
 
-    tar --zstd -xf code.tar.zst                 # -> gaia/
+Keep the archives together. Unpack only the code first. Install [uv](https://docs.astral.sh/uv/).
+The two modes that build the paper also need `latexmk` and a LaTeX installation with the paper's packages.
+
+    tar --zstd -xf code.tar.zst
     cd gaia
-    for f in inputs validation fits_targets fits_control; do tar --zstd -xf ../$f.tar.zst; done
-    cp ../catalogue/qmap.npz data/catalogue/    # or let finalize rebuild it
-    uv run scripts/finalize.py --control       # ingest -> q map -> ingest -> control -> figures -> paper
+    uv sync --locked
 
-Without a zstd-enabled `tar`, Python 3.14+ unpacks the archives: `python3 -c "import tarfile; tarfile.open('code.tar.zst').extractall(filter='data')"`.
-`uv` (https://docs.astral.sh/uv/) installs the Python dependencies from pyproject.toml. Refitting needs the epoch
-images (website mirror, or the DZA mirror / ESA archive with scripts/fetch_inputs.py --images) and scripts/full_run.py.
+Run any of the following from `gaia/`. Add `--dry-run` to check the required release files against
+`SHA256SUMS` without extracting them or running the fits. Use `--archive DIR` if the archives are elsewhere.
+
+    uv run --locked scripts/reproduce.py --paper
+    uv run --locked scripts/reproduce.py --sample 100 --seed 1 --images /path/to/data
+    uv run --locked scripts/reproduce.py --all --images /path/to/data -j 1
+
+* **Paper.** Rebuild both catalogues from saved fits, derive the q map, repeat the five-fold null test,
+  regenerate the catalogue and validation figures and compile the paper. The galleries, diagrams, other
+  fixed illustrations and validation fits come from the release. No epoch-image download or refitting is needed.
+  Allow room for about a million small fit files.
+* **Sample.** Draw targets without replacement from the full list, including non-detections. Refit the
+  images and classify them with the published q map. Open `index.html` in the output directory to inspect
+  the residuals and `fullrun.csv` to compare each source with the release.
+* **All.** Refit the targets and controls before rebuilding the catalogues and paper. This is a large
+  computing job. Both refit modes use the released FITS LSFs, cross-matches and frozen lists for the
+  default and extended searches. They do not repeat the TAP selection or fit the validation samples.
+
+The image directory contains `fullrun/images/<tile>/<source_id>.parquet` and, for the complete run,
+`fullrun_control/images/<tile>/<source_id>.parquet`. It defaults to `gaia/data`. To fetch images
+from the DZA mirror instead, replace `--images /path/to/data` with `--fetch`. Prefer the local mirror
+for large runs (about 423 GB). A missing image stops the run. The scripts use cached colours only.
+
+Each command creates a new directory below `data/reproduced/`. Use `--out DIR` for another destination.
+`run.json` records the inputs, code fingerprint and arguments. `comparison.json` counts discrepancies
+by column. The CSV files show both versions of changed values. The code compares identifiers, classes,
+flags and counts exactly. Floating-point columns use relative tolerance 1e-6 and absolute tolerance 1e-7,
+with position angles compared modulo 360 degrees. These tolerances test numerical agreement. They are
+unrelated to measurement uncertainties. The two paper modes also compare the contents of
+`results_numbers.json` and `q_validate.json` exactly. Differences give a non-zero exit status.
 
 ## Licence and credit
 

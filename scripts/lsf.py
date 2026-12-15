@@ -77,6 +77,8 @@ def colour_of(source_id):
             _COLOURS = {int(a): float(b) for a, b in zip(c["source_id"], c["bp_rp"])}
     sid = int(source_id)
     if sid not in _COLOURS:
+        if os.environ.get("GAIA_OFFLINE") == "1":
+            raise RuntimeError(f"no cached colour for {sid} in {COLOUR_CACHE}")
         import pyvo
         q = f"SELECT source_id, bp_rp FROM gaiadr4.gaia_source WHERE source_id = {sid}"
         val = None
@@ -262,6 +264,10 @@ def colour_term(corr, w):
 
 
 def get_lsf(lsfs, w, corrections=True):
+    if hasattr(lsfs, "profile"):
+        if not corrections:
+            raise ValueError("the released FITS reader requires corrections")
+        return lsfs.function(*key(w), w["gate"], w["year"], w.get("bp_rp", np.nan))
     d, strip, glob = lsfs[:3]
     base = d.get(key(w)) or strip.get(w["strip"]) or glob
     if not corrections or len(lsfs) < 4:
@@ -410,6 +416,14 @@ def cached_lsfs(tdir):
     import pickle
     global A_REL, B_WIN
     tdir = Path(tdir)
+    if directory := os.environ.get("GAIA_RELEASE_LSF"):
+        from lsf_release import LSFLibrary
+        name = {"templates_all": "bright", "templates_faint_all": "faint"}[tdir.name]
+        lib = LSFLibrary(Path(directory) / f"gaia_dr4_empirical_lsf_{name}.fits")
+        if lib.meta["REV_MIN"] != REV_MIN or lib.sigma0 != 5 or lib.meta["LIBRARY"] != name:
+            raise ValueError(f"incompatible {name} library")
+        A_REL, B_WIN = lib.A, lib.B
+        return lib
     cache = tdir.with_name(tdir.name + ("_lsf_v5.pkl" if TIME_PER_CCD else "_lsf.pkl"))
     files = template_files(tdir)
     stamp = (len(files), max(f.stat().st_mtime for f in files), "v5-yearccd" if TIME_PER_CCD else "v4-colour", f"revmin{REV_MIN:g}")

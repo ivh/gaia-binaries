@@ -138,6 +138,11 @@ def build(list_path, root, wide=None):
         print(f"wide fits adopted: lin {len(wide_lin)}, quad {len(wide_quad)} of {len(members)} rule members")
     both = L.index.intersection(Q.index)
     L, Q = L.loc[both], Q.loc[both]
+    if both.empty:
+        # A small reproduction sample can contain only failed fits. Keep the catalogue schema.
+        empty = ["chi2", "chi2_single", "chi2_opp", "n_win", "n_tr", "dof", "tref"]
+        L = L.reindex(columns=empty, fill_value=np.nan)
+        Q = Q.reindex(columns=empty, fill_value=np.nan)
 
     gain = (L["chi2"] - Q["chi2"]) / L["n_win"]
     use_q = gain > THR_QUAD
