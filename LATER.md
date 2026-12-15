@@ -136,3 +136,12 @@
   contain it. Needs a search over short periods seeded on the images (grid in P, e, phase evaluated directly on the
   image chi2). TOK 594Aa,Ab (P = 3.8 yr, grade 3): ORB6 track worse than our quadratic fit (11504 vs 7460), open.
   Full-run detections with large remaining chi2/window and no good quad fit are candidates for short periods.
+
+## Formal errors of the full run (2026-12-15, deferred)
+- joint_fit before 5e16bb4 took sqrt(|diag(cov)|): for ~10 % of fits (calib/pilot v7: 3/28, 6/52) the Hessian is not
+  positive definite and the formal errors (hence the recipe errors 3.6 x formal) are meaningless but look normal; fits
+  made since then write NaN. `scripts/hessian_refresh.py LIST ROOT` recomputes only the Hessian at the stored solution
+  (verified bit-identical to the new joint_fit, NaN included), ~6 s per fit: all ~975k fit files ~1600 core-h, the
+  detections only (~400k files, both models) ~700 core-h. Back up the fit dirs first; then re-ingest. Paper caveat in
+  Sect. errors has a \todo.
+

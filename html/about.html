@@ -62,8 +62,8 @@ applies only to fits without the wide seeds (column <span class="mono">wide</spa
   <figcaption class="small muted">How a target ends up in a class, in the order the rules are applied, with the counts of the catalogue build.</figcaption>
 </figure>
 <p><b>Errors.</b> Formal (Hessian) errors are about 3.6 times smaller than bootstrap errors over transits, and those in
-turn need a 1.3 mas per-axis floor to match the ORB6 calibration pairs. Where the Hessian is not positive definite
-(about one fit in ten), the formal error and the catalogue error are empty. The catalogue errors are formal ×
+turn need a 1.3 mas per-axis floor to match the ORB6 calibration pairs. For about one fit in ten the Hessian is not positive definite; only fits redone with the final code leave those
+errors empty, so about 10 % of the catalogue errors (above all of motion, acceleration and f) are unreliable and not flagged. The catalogue errors are formal ×
 <span class="r" data-k="boot"></span>, with <span class="r" data-k="floor"></span> mas per axis added in quadrature for positions (ρ, PA, Δα*, Δδ).</p>
 <p><b>Validation.</b> Injections, 13 ORB6 calibration pairs (Δρ/ρ −0.8 ± 2.9 %, PA rms 1.6°), WDS controls and null
 samples are described in the paper (in preparation).</p>

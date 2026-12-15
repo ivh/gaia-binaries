@@ -782,7 +782,9 @@ NSS orbit as a start, it does.
 The formal errors from the Hessian of $\chi^2$, 0.1--0.4\mas{} in position, are about ten times smaller than the
 deviations from ORB6. That is expected: the residuals are dominated by LSF errors that are correlated between windows
 and transits, while the fit treats the samples as independent. For about one fit in ten the Hessian is not positive
-definite, and the formal errors are not defined; the catalogue leaves them, and the errors derived from them, empty. A
+definite, and some formal errors are not defined. Fits made with the final code leave those empty, but most full-run
+fits predate this check: there, about 10\,\% of the catalogue errors, above all those of motion, acceleration and $f$,
+rest on such a Hessian and are not flagged \todo{recompute the Hessians at the stored solutions (LATER.md)}. A
 bootstrap over transits gives errors larger by a median factor of 3.6, 0.2--4.8\mas{} in position for the calibration
 pairs. These are still too small against ORB6, because a bootstrap over transits cannot see errors shared by all
 transits, such as those of the common LSF library. A floor of 1.3\mas{} per axis, added in quadrature, makes the ORB6
