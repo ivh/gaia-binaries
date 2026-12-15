@@ -14,7 +14,7 @@ upper bound, and that the in-sample nulls represent the target nulls (they have 
 the other way). Where no null lands nearby, S_null is floored at half a null times the fraction of all nulls at this G
 with dchi2/window >= t. q = min over t <= d of FDR(t) (Storey's q-value: the smallest FDR of an acceptance region that
 includes the target). Bright (G < 11) and faint libraries have different noise models and are mapped separately.
-Nulls as in det_threshold.py.
+Nulls: see null_mask (as in det_threshold.py, but without the detection-dependent flags).
 """
 import argparse
 
@@ -37,8 +37,11 @@ G_FLOOR = 5.0  # brighter targets use the first G bin
 
 
 def null_mask(cat):
+    """in-sample nulls. Deliberately independent of the detection: the runaway and red/lpv flags exist only for
+    detections, so excluding flagged fits made the map depend on the previous build's rule (not reproducible from
+    scratch). Fits without a single-star chi2 drop out through dchi2_win; red/lpv warnings are set for all such stars."""
     return ((cat["status"] == "ok") & cat["nss_type"].isin(["Orbital", "AstroSpectroSB1"])
-            & (cat["nss_rmax"].astype(float) < RMAX) & ~cat["flag"].astype(bool)
+            & (cat["nss_rmax"].astype(float) < RMAX)
             & ~cat["warn"].fillna("").str.contains("red|lpv") & cat["dchi2_win"].notna()).to_numpy(bool)
 
 
