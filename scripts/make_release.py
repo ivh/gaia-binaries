@@ -21,10 +21,14 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import tarfile
+from compression import zstd
+
 import pandas as pd
 from astropy.table import Table
 
-ZSTD = f"{shutil.which('zstd') or '/opt/miniforge3/bin/zstd'} -T32 -10"  # not always on PATH (miniforge)
+# Python's own zstd (3.14+): the conda zstd binary on the server is broken, and this needs no external tool
+ZOPT = {zstd.CompressionParameter.compression_level: 10, zstd.CompressionParameter.nb_workers: 32}
 
 
 def files_under(root, patterns=None, exclude_dirs=()):
@@ -40,10 +44,9 @@ def files_under(root, patterns=None, exclude_dirs=()):
 
 
 def tar(out, paths, deref=True):
-    lst = out.with_suffix(".list")
-    lst.write_text("\n".join(paths) + "\n")
-    subprocess.run(["tar", "--use-compress-program", ZSTD, "-c" + ("h" if deref else "") + "f", str(out), "-T", str(lst)], check=True)
-    lst.unlink()
+    with tarfile.open(out, "w:zst", options=ZOPT, dereference=deref) as t:
+        for p in paths:
+            t.add(p, recursive=False)
     print(f"{out.name}: {len(paths)} files, {out.stat().st_size / 1e9:.2f} GB", flush=True)
 
 
@@ -87,7 +90,9 @@ def main():
                 fl += files_under(f"{root}/{sub}", (".ecsv", ".failed", ".log"))
             tar(out / f"{name}.tar.zst", fl, deref=False)
     rev = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
-    subprocess.run(f"git archive --format=tar --prefix=gaia/ HEAD | {ZSTD} > {out / 'code.tar.zst'}", shell=True, check=True)
+    code = subprocess.run(["git", "archive", "--format=tar", "--prefix=gaia/", "HEAD"], capture_output=True, check=True).stdout
+    with zstd.open(out / "code.tar.zst", "wb", options=ZOPT) as fh:
+        fh.write(code)
     (out / "README.md").write_text(Path("scripts/release_README.md").read_text().replace("{REV}", rev))
     sums = []
     for p in sorted(out.rglob("*")):

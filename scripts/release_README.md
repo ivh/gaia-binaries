@@ -26,6 +26,7 @@ code.tar.zst; code version {REV}). Website, explorer and the epoch-image mirror:
     cp ../catalogue/qmap.npz data/catalogue/    # or let finalize rebuild it
     uv run scripts/finalize.py --control       # ingest -> q map -> ingest -> control -> figures -> paper
 
+Without a zstd-enabled `tar`, Python 3.14+ unpacks the archives: `python3 -c "import tarfile; tarfile.open('code.tar.zst').extractall(filter='data')"`.
 `uv` (https://docs.astral.sh/uv/) installs the Python dependencies from pyproject.toml. Refitting needs the epoch
 images (website mirror, or the DZA mirror / ESA archive with scripts/fetch_inputs.py --images) and scripts/full_run.py.
 
