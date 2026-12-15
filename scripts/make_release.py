@@ -44,10 +44,25 @@ def files_under(root, patterns=None, exclude_dirs=()):
 
 
 def tar(out, paths, deref=True):
-    with tarfile.open(out, "w:zst", options=ZOPT, dereference=deref) as t:
+    """deref: store the targets of links; a file reached through several links (e.g. a host image linked once per
+    injection) is stored once and the other names become hard links to it."""
+    seen, nlink = {}, 0
+    with tarfile.open(out, "w:zst", options=ZOPT, dereference=False) as t:
         for p in paths:
+            if deref and os.path.islink(p):
+                real = os.path.realpath(p)
+                if real in seen:
+                    ti = t.gettarinfo(real, arcname=p); ti.type = tarfile.LNKTYPE; ti.linkname = seen[real]; ti.size = 0
+                    t.addfile(ti); nlink += 1
+                    continue
+                seen[real] = p
+                ti = t.gettarinfo(real, arcname=p)
+                with open(real, "rb") as fh:
+                    t.addfile(ti, fh)
+                continue
             t.add(p, recursive=False)
-    print(f"{out.name}: {len(paths)} files, {out.stat().st_size / 1e9:.2f} GB", flush=True)
+    print(f"{out.name}: {len(paths)} files ({nlink} stored as hard links), "
+          f"{out.stat().st_size / 1e9:.2f} GB", flush=True)
 
 
 def catalogue(out):
