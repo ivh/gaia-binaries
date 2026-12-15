@@ -106,6 +106,7 @@ def clean(v, nd):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("catalogue"); ap.add_argument("--site", default="html")
+    ap.add_argument("--control", default="data/catalogue/control.parquet", help="1 %% control sample, shown as a second sample")
     ap.add_argument("--code-version", default="unknown"); ap.add_argument("--shard", type=int, default=500)
     a = ap.parse_args()
     site = Path(a.site); data = site / "data"
@@ -118,10 +119,18 @@ def main():
         urllib.request.urlretrieve(PLOTLY, vendor)
 
     cat = pd.read_parquet(a.catalogue).sort_values("source_id").reset_index(drop=True)
+    # sample: bit 0 target, bit 1 control (1 % random, no selection); stars in both keep their target fits
+    cat["sample"] = np.uint8(1)
+    ctl = pd.read_parquet(a.control) if Path(a.control).exists() else cat.iloc[:0]
+    cat.loc[cat["source_id"].isin(ctl["source_id"][ctl["status"] == "ok"]), "sample"] = np.uint8(3)
+    ctl_only = ctl[~ctl["source_id"].isin(cat["source_id"])].assign(sample=np.uint8(2))
+    allc = pd.concat([cat, ctl_only], ignore_index=True).sort_values("source_id").reset_index(drop=True)
     plots = {int(p.stem) for p in (site / "plots").glob("*.webp")}
+    allc["has_plot"] = allc["source_id"].isin(plots)
     cat["has_plot"] = cat["source_id"].isin(plots)
 
-    ok = cat[cat["status"] == "ok"].reset_index(drop=True)
+    ok = allc[allc["status"] == "ok"].reset_index(drop=True)
+    tok = ok[(ok["sample"] & 1) == 1]
     ok["source_id"].to_numpy(np.int64).tofile(data / "col" / "source_id.i64")
     for name, *_ in COLUMNS:
         ok[name].to_numpy(np.float32, na_value=np.nan).tofile(data / "col" / f"{name}.f32")
@@ -129,13 +138,14 @@ def main():
     ok["cls"].map(codes).to_numpy(np.uint8).tofile(data / "col" / "cls.u8")
     ok["model"].map({m: k for k, m in enumerate(MODELS)}).to_numpy(np.uint8).tofile(data / "col" / "model.u8")
     ok["has_plot"].to_numpy(np.uint8).tofile(data / "col" / "has_plot.u8")
+    ok["sample"].to_numpy(np.uint8).tofile(data / "col" / "sample.u8")
 
     # per-source shards (all targets), rows as arrays with one header per shard
     nd = {name: d for name, *_, d in COLUMNS}
-    cols = [c for c in cat.columns]
+    cols = [c for c in allc.columns]
     first = []
-    for k, lo in enumerate(range(0, len(cat), a.shard)):
-        part = cat.iloc[lo:lo + a.shard]
+    for k, lo in enumerate(range(0, len(allc), a.shard)):
+        part = allc.iloc[lo:lo + a.shard]
         rows = [[clean(v, nd.get(c, 4)) for c, v in zip(cols, r)] for r in part.itertuples(index=False)]
         for r in rows:
             r[0] = str(r[0])  # source_id: JS numbers lose int64 precision
@@ -149,9 +159,13 @@ def main():
     D = Path("data/epoch_image")
     meta = dict(
         built=datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC"), code_version=a.code_version,
-        n_targets=len(cat), n_ok=len(ok), status=cat["status"].value_counts().to_dict(),
-        classes=[dict(id=c, label=l, n=int((ok["cls"] == c).sum())) for c, l in CLASSES],
-        models=MODELS, n_plots=int(ok["has_plot"].sum()), rules=DET, det_summary=det_summary(ok),
+        n_targets=len(cat), n_ok=len(ok), n_targets_ok=len(tok), status=cat["status"].value_counts().to_dict(),
+        classes=[dict(id=c, label=l, n=int((tok["cls"] == c).sum())) for c, l in CLASSES],
+        samples=[dict(id="targets", label="targets", n=int(((ok["sample"] & 1) == 1).sum()),
+                      ndet=int(ok["detected"][(ok["sample"] & 1) == 1].sum())),
+                 dict(id="control", label="control sample (1 %, no selection)", n=int(((ok["sample"] & 2) == 2).sum()),
+                      ndet=int(ok["detected"][(ok["sample"] & 2) == 2].sum()))],
+        models=MODELS, n_plots=int(tok["has_plot"].sum()), rules=DET, det_summary=det_summary(tok),
         columns=[dict(name=n, label=l, unit=u, desc=d, nd=k) for n, l, u, d, k in COLUMNS],
         shards=first,
         completeness=dict(bright=completeness(D / "inject_grid_v4" / "eval.ecsv", "selections/inject_hosts.ecsv"),
@@ -170,12 +184,16 @@ def main():
         fitted.to_sql("pairs", db, index=False)
         db.execute("CREATE UNIQUE INDEX i_sid ON pairs(source_id)")
     fitted.to_csv(dl / "gaia_pairs.csv.gz", index=False, float_format="%.6g")
+    if len(ctl):
+        cf = ctl[ctl["status"] != "unfetched"]
+        cf.to_parquet(dl / "gaia_pairs_control.parquet", index=False)
+        cf.to_csv(dl / "gaia_pairs_control.csv.gz", index=False, float_format="%.6g")
     sizes = {p.name: p.stat().st_size for p in dl.iterdir()}
     meta["downloads"] = sizes
     (data / "meta.json").write_text(json.dumps(meta, indent=1))
     colsize = sum(p.stat().st_size for p in (data / "col").iterdir())
     srcsize = sum(p.stat().st_size for p in (data / "src").iterdir())
-    print(f"{len(ok)} fitted of {len(cat)}; columns {colsize / 1e6:.1f} MB ({colsize / len(ok) / len(COLUMNS):.1f} B/value), "
+    print(f"{len(ok)} fitted (targets {len(tok)} of {len(cat)}, control-only {len(ok) - len(tok)}); columns {colsize / 1e6:.1f} MB ({colsize / len(ok) / len(COLUMNS):.1f} B/value), "
           f"shards {len(first)} x {srcsize / len(first) / 1e3:.0f} kB; plots {meta['n_plots']}; downloads "
           + ", ".join(f"{k} {v / 1e6:.1f} MB" for k, v in sizes.items()))
 

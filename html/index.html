@@ -38,9 +38,11 @@
   <ul style="max-width:52em" class="small">
     <li>Detections below about 40 mas sit near the floor set by field-coherent visit-to-visit changes of the image width; they are flagged as <i>near floor</i>.</li>
     <li>Errors follow a recipe calibrated on 13 ORB6 pairs (formal × 5, plus 1.9 mas per axis for positions), not per-source bootstraps.</li>
-    <li>Companions wider than about 0.5″ can alias into false pairs at 85–210 mas; the seeds of this run did not reach beyond ~250 mas.</li>
+    <li>Faint companions (f &lt; 0.1) were refitted with seeds out to the window edge (column <span class="mono">wide</span>); brighter companions beyond ~250 mas can still alias into closer pairs.</li>
     <li>Strongly curved orbits (fast periastron passages) are not described by the linear or quadratic motion model; ρ then depends on the model.</li>
-    <li>Completeness was measured on bright, near-solar-colour hosts; it does not transfer to very red or crowded targets.</li>
+    <li>Completeness was measured on template-like hosts and on in-sample nulls at G 9–13; it does not transfer to very red or crowded targets.</li>
+    <li>The relative motion of faint companions (f &lt; 0.1) is not physical: use their positions at tref, not μ<sub>rel</sub>.</li>
+    <li>A 1 % random control sample, fitted without any selection, can be shown in the explorer; it measures what the target selection misses.</li>
   </ul>
   <p class="small muted" id="built"></p>
 </main>
@@ -52,7 +54,7 @@ const n = k => M.classes.find(c => c.id === k).n;
 const tile = (v, l) => `<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`;
 document.getElementById("tiles").innerHTML =
   tile(M.n_targets.toLocaleString(), "targets (G < 13, RUWE > 1.4, high IPD amplitude)") +
-  tile(M.n_ok.toLocaleString(), `fitted (${(M.n_targets - M.n_ok).toLocaleString()} fits failed)`) +
+  tile(M.n_targets_ok.toLocaleString(), `fitted (${(M.n_targets - M.n_targets_ok).toLocaleString()} fits failed)`) +
   tile(n("pair").toLocaleString(), "pairs detected, ρ ≥ 40 mas") +
   tile(n("near_floor").toLocaleString(), "detections near the floor, ρ < 40 mas") +
   tile(M.n_plots.toLocaleString(), "residual maps");

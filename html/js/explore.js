@@ -3,14 +3,14 @@ import { meta, loadCol, loadCols, fmt, colInfo, axisTitle, css, classColour, ini
 const M = await meta();
 const N = M.n_ok;
 const COLS = M.columns.map(c => c.name);
-const DEFAULT_FILTERS = ["g", "bp_rp", "ruwe", "rho", "f", "dchi2_win"];
+const DEFAULT_FILTERS = ["g", "bp_rp", "ruwe", "rho", "f", "dchi2_win", "q"];
 const TABLE = ["g", "bp_rp", "ruwe", "rho", "e_rho", "pa", "f", "dG", "dchi2_win", "sep_au"];
 const NBIN_MINI = 48;
 
 // ------------------------------------------------------------------ state <-> URL hash
 const state = {
   tab: "plane", x: "g", y: "dchi2_win", c: "cls", lx: false, ly: true, h: "rho", hlx: true, hly: false,
-  cmdy: "abs_g", comp: "bright", cls: [0, 1, 2, 3], models: [0, 1], plot: false,
+  cmdy: "abs_g", comp: "bright", cls: [0, 1, 2, 3], models: [0, 1], samples: [0], plot: false,
   filters: [...DEFAULT_FILTERS], ranges: {}, sort: "dchi2_win", dir: -1,
 };
 
@@ -21,6 +21,7 @@ function readHash() {
   if (p.has("dir")) state.dir = +p.get("dir");
   if (p.has("cls")) state.cls = p.get("cls").split(",").filter(Boolean).map(Number);
   if (p.has("mod")) state.models = p.get("mod").split(",").filter(Boolean).map(Number);
+  if (p.has("smp")) state.samples = p.get("smp").split(",").filter(Boolean).map(Number);
   if (p.has("fl")) state.filters = p.get("fl").split(",").filter(c => COLS.includes(c));
   if (p.has("r")) for (const s of p.get("r").split(";")) {
     const [c, a, b] = s.split(":");
@@ -33,7 +34,7 @@ function writeHash() {
   const p = new URLSearchParams();
   for (const k of ["tab", "x", "y", "c", "h", "cmdy", "comp", "sort"]) p.set(k, state[k]);
   for (const k of ["lx", "ly", "hlx", "hly", "plot"]) p.set(k, state[k] ? "1" : "0");
-  p.set("dir", state.dir); p.set("cls", state.cls.join(",")); p.set("mod", state.models.join(","));
+  p.set("dir", state.dir); p.set("cls", state.cls.join(",")); p.set("mod", state.models.join(",")); p.set("smp", state.samples.join(","));
   p.set("fl", state.filters.join(","));
   const r = Object.entries(state.ranges).filter(([, v]) => v[0] !== null || v[1] !== null)
     .map(([c, [a, b]]) => `${c}:${a ?? ""}:${b ?? ""}`);
@@ -42,7 +43,7 @@ function writeHash() {
 }
 
 // ------------------------------------------------------------------ data
-const base = await loadCols(["source_id", "cls", "model", "has_plot"]);
+const base = await loadCols(["source_id", "cls", "model", "has_plot", "sample"]);
 let sidStr = null;
 function sid(i) { return base.source_id[i].toString(); }
 function sidStrings() {
@@ -70,9 +71,10 @@ async function computeSelection() {
   const vals = await Promise.all(rc.map(([c]) => loadCol(c)));
   const cls = new Uint8Array(4); state.cls.forEach(k => cls[k] = 1);
   const mod = new Uint8Array(2); state.models.forEach(k => mod[k] = 1);
+  const smp = state.samples.reduce((m, k) => m | (1 << k), 0);   // bit 0 targets, bit 1 control
   const out = new Int32Array(N); let n = 0;
   outer: for (let i = 0; i < N; i++) {
-    if (!cls[base.cls[i]] || !mod[base.model[i]]) continue;
+    if (!cls[base.cls[i]] || !mod[base.model[i]] || !(base.sample[i] & smp)) continue;
     if (state.plot && !base.has_plot[i]) continue;
     for (let k = 0; k < rc.length; k++) {
       const v = vals[k][i], [a, b] = rc[k][1];
@@ -94,6 +96,9 @@ function checkbox(parent, label, checked, onchange, colour) {
 }
 
 function buildChecks() {
+  const sp = document.getElementById("samples"); sp.innerHTML = "";
+  M.samples.forEach((s, k) => checkbox(sp, `${esc(s.label)} <span class="n">${s.n.toLocaleString()}</span>`,
+    state.samples.includes(k), on => { state.samples = on ? [...state.samples, k] : state.samples.filter(x => x !== k); update(); }));
   const cl = document.getElementById("classes"); cl.innerHTML = "";
   M.classes.forEach((c, k) => checkbox(cl, `${esc(c.label)} <span class="n">${c.n.toLocaleString()}</span>`,
     state.cls.includes(k), on => { state.cls = on ? [...state.cls, k] : state.cls.filter(x => x !== k); update(); }, classColour(k)));
@@ -402,7 +407,7 @@ document.getElementById("csv").onclick = async () => {
 };
 document.getElementById("share").onclick = () => navigator.clipboard.writeText(location.href);
 document.getElementById("reset").onclick = () => {
-  state.ranges = {}; state.filters = [...DEFAULT_FILTERS]; state.cls = [0, 1, 2, 3]; state.models = [0, 1]; state.plot = false;
+  state.ranges = {}; state.filters = [...DEFAULT_FILTERS]; state.cls = [0, 1, 2, 3]; state.models = [0, 1]; state.samples = [0]; state.plot = false;
   buildChecks(); buildFilters(); update();
 };
 

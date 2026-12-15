@@ -55,6 +55,7 @@ function render(r) {
   const head = `<h1><span class="mono">Gaia DR4 ${sid}</span></h1>
     <p>${cls >= 0 && r.status === "ok" ? `<span class="badge"><span class="dot" style="background:${classColour(cls)}"></span>${esc(M.classes[cls].label)}</span>` : ""}
     ${statusText ? `<span class="badge">${statusText}</span>` : ""}
+    ${r.sample === 2 ? `<span class="badge">control sample only (not a target)</span>` : r.sample === 3 ? `<span class="badge">target, also in the control sample</span>` : ""}
     ${r.ra !== null && r.ra !== undefined ? `&nbsp; <span class="mono small">RA ${fmt(r.ra, 5)}°, Dec ${fmt(r.dec, 5)}° (J2017.5)</span>` : ""}</p>`;
 
   const star = `<table class="kv">

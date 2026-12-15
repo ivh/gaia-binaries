@@ -27,7 +27,8 @@ The paper's catalogue will also go to CDS/VizieR.</p>
 import { meta, initTheme } from "./js/common.js";
 initTheme();
 const M = await meta();
-const what = { "gaia_pairs.parquet": "Parquet (pandas, astropy, TOPCAT)", "gaia_pairs.csv.gz": "CSV, gzipped", "gaia_pairs.sqlite": "SQLite" };
+const what = { "gaia_pairs.parquet": "Parquet (pandas, astropy, TOPCAT)", "gaia_pairs.csv.gz": "CSV, gzipped", "gaia_pairs.sqlite": "SQLite",
+  "gaia_pairs_control.parquet": "control sample (1 % random, no selection), Parquet", "gaia_pairs_control.csv.gz": "control sample, CSV, gzipped" };
 document.getElementById("dl").innerHTML = `<thead><tr><th class="l">file</th><th class="l">format</th><th>size</th></tr></thead><tbody>` +
   Object.entries(M.downloads).map(([f, s]) => `<tr><td class="l mono"><a href="download/${f}" download>${f}</a></td><td class="l">${what[f] || ""}</td><td>${(s / 1e6).toFixed(1)} MB</td></tr>`).join("") + "</tbody>";
 </script>
