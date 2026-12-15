@@ -23,6 +23,7 @@ from scipy.optimize import least_squares
 
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf as L  # noqa: E402
+from fit_errors import formal_errors  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("target"); ap.add_argument("tdir")
@@ -379,21 +380,8 @@ chi_single = float(np.sum(np.fmin(*_cs)))
 opp = [z for z in sols if (z[1][0] * q[0] + z[1][1] * q[1]) < 0]
 chi_m = min(z[0] for z in opp) if opp else np.nan
 dof = P.size - npar - 2 * NW
-# numerical Hessian of chi2 -> covariance, scaled to chi2/dof
-h = np.array([1.0, 1.0, 0.5, 0.5, 0.01] + ([0.5, 0.5] if a.quad else []))
-f0 = chi2
-H = np.zeros((npar, npar))
-for i_ in range(npar):
-    for j_ in range(i_, npar):
-        ei, ej = np.eye(npar)[i_] * h[i_], np.eye(npar)[j_] * h[j_]
-        H[i_, j_] = H[j_, i_] = (f0(q + ei + ej) - f0(q + ei - ej) - f0(q - ei + ej) + f0(q - ei - ej)) / (4 * h[i_] * h[j_])
-cov = 2 * np.linalg.inv(H) * chi_b / dof
-dg = np.diag(cov)
-e = np.where(dg > 0, np.sqrt(np.abs(dg)), np.nan)  # a negative variance means the Hessian is not positive definite
+e, er, epa = formal_errors(chi2, q, chi_b, dof)
 rho = np.hypot(q[0], q[1]); pa = np.degrees(np.arctan2(q[0], q[1])) % 360
-J = np.array([[q[0] / rho, q[1] / rho], [np.degrees(q[1] / rho**2), np.degrees(-q[0] / rho**2)]])
-dJ = np.diag(J @ cov[:2, :2] @ J.T)
-er, epa = np.where(dJ > 0, np.sqrt(np.abs(dJ)), np.nan)
 print(f"\nchi2: single {chi_single:.0f}, pair {chi_b:.0f} (best opposite orientation {chi_m:.0f}, dchi2 {chi_m - chi_b:.1f}), "
       f"dof {dof}, chi2/dof {chi_b / dof:.2f}  ({time.time() - t0:.0f}s)")
 names = ["dra*", "ddec", "mu_ra*", "mu_dec", "f"] + (["acc_ra*", "acc_dec"] if a.quad else [])

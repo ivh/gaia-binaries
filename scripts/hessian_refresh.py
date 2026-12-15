@@ -5,18 +5,24 @@
 joint_fit before 5e16bb4 took sqrt(|diag(cov)|), which hid negative variances (Hessian not positive definite, about
 one fit in ten). For every ROOT/{fits,fits_wide}/{lin,quad}/<sid>_joint.ecsv of the sources in LIST, this rebuilds the
 data model exactly as joint_fit does (same images, library, reference epoch), evaluates the same numerical Hessian of
-chi2 at the stored parameters, and rewrites the error columns: NaN where a variance is negative. Files are marked
-(meta hessian = refreshed) and skipped when run again. Run make a backup of the fit directories first.
+chi2 at the stored parameters, and rewrites only the formal errors. An indefinite or singular Hessian
+invalidates all of them. Back up the fit directories first. Repeating the command skips completed files,
+including invalid Hessians. Missing images and processing failures give a non-zero exit status.
 """
 import argparse
 import os
 import sys
+import tempfile
+from contextlib import redirect_stdout
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 from astropy.table import Table
 
+from fit_errors import formal_errors
+
+VERSION = "refreshed_pd_v2"
 HERE = Path(__file__).parent
 SRC = None
 
@@ -33,30 +39,15 @@ def errors(target, tdir, fitfile):
     sys.argv = ["joint_fit", str(target), str(tdir), "--start", "0", "0"] + (["--quad"] if quad else [])
     g = {"__file__": str(HERE / "joint_fit.py")}
     try:
-        with open(os.devnull, "w") as dn:
-            so = sys.stdout; sys.stdout = dn
-            try:
-                exec(SRC, g)
-            finally:
-                sys.stdout = so
+        with open(os.devnull, "w") as dn, redirect_stdout(dn):
+            exec(SRC, g)
     finally:
         sys.argv = argv
     names = ["dra*", "ddec", "mu_ra*", "mu_dec", "f"] + (["acc_ra*", "acc_dec"] if quad else [])
     q = np.array([r[n] for n in names], float)
-    chi2, npar = g["chi2"], g["npar"]
-    h = np.array([1.0, 1.0, 0.5, 0.5, 0.01] + ([0.5, 0.5] if quad else []))
-    H = np.zeros((npar, npar))
-    for i_ in range(npar):
-        for j_ in range(i_, npar):
-            ei, ej = np.eye(npar)[i_] * h[i_], np.eye(npar)[j_] * h[j_]
-            H[i_, j_] = H[j_, i_] = (chi2(q + ei + ej) - chi2(q + ei - ej) - chi2(q - ei + ej) + chi2(q - ei - ej)) / (4 * h[i_] * h[j_])
-    cov = 2 * np.linalg.inv(H) * float(r["chi2"]) / float(r["dof"])
-    dg = np.diag(cov)
-    e = np.where(dg > 0, np.sqrt(np.abs(dg)), np.nan)
-    rho = np.hypot(q[0], q[1])
-    J = np.array([[q[0] / rho, q[1] / rho], [np.degrees(q[1] / rho**2), np.degrees(-q[0] / rho**2)]])
-    dJ = np.diag(J @ cov[:2, :2] @ J.T)
-    er, epa = np.where(dJ > 0, np.sqrt(np.abs(dJ)), np.nan)
+    if len(t) != 1 or g["NW"] != r["n_win"] or not np.isclose(g["TREF"], r["tref"], rtol=0, atol=1e-8):
+        raise ValueError("stored fit does not match the image windows or epoch")
+    e, er, epa = formal_errors(g["chi2"], q, float(r["chi2"]), float(r["dof"]))
     return t, dict(zip(["e_" + n for n in names], e)) | {"e_rho": er, "e_pa": epa}
 
 
@@ -64,13 +55,16 @@ def one(job):
     target, tdir, fitfile = job
     try:
         t, new = errors(target, tdir, fitfile)
-    except Exception as ex:  # keep going; report
+        for k, v in new.items():
+            t[k][0] = v
+        t.meta["hessian"] = VERSION
+        with tempfile.TemporaryDirectory(dir=fitfile.parent) as tmp:
+            out = Path(tmp) / fitfile.name
+            t.write(out)
+            out.chmod(fitfile.stat().st_mode & 0o777)
+            out.replace(fitfile)
+    except Exception as ex:
         return fitfile, f"failed: {type(ex).__name__}: {ex}"
-    for k, v in new.items():
-        if k in t.colnames:
-            t[k] = [v]
-    t.meta["hessian"] = "refreshed"
-    t.write(fitfile, overwrite=True)
     return fitfile, "nan" if not np.all(np.isfinite(list(new.values()))) else "ok"
 
 
@@ -84,16 +78,21 @@ def main():
     root = Path(a.root)
     lst = Table.read(a.list)
     jobs = []
+    missing = 0
     for sid, g, tile in zip(lst["source_id"], lst["g"], lst["tile"]):
         img = root / "images" / str(tile) / f"{sid}.parquet"
-        if not img.exists():
-            continue
+        have_image = img.exists()
         lib = next(lib for gmax, lib in LIBRARIES if g < gmax)
         for sub in ("fits", "fits_wide"):
             for model in ("lin", "quad"):
                 f = root / sub / model / f"{sid}_joint.ecsv"
-                if f.exists() and "hessian" not in f.read_text()[:4000]:
-                    jobs.append((img, lib, f))
+                if f.exists() and VERSION not in f.read_text():
+                    if have_image:
+                        jobs.append((img, lib, f))
+                    else:
+                        missing += 1
+                        if missing <= 10:
+                            print(f"missing {img} for {f}", flush=True)
     if a.limit:
         jobs = jobs[:a.limit]
     print(f"{len(jobs)} fit files to refresh", flush=True)
@@ -105,7 +104,9 @@ def main():
                 print(f, status, flush=True)
             if (k + 1) % 5000 == 0:
                 print(f"{k + 1}/{len(jobs)}: {n}", flush=True)
-    print("done", n, flush=True)
+    print("done", n, "missing images for", missing, "fits", flush=True)
+    if n["failed"] or missing:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
