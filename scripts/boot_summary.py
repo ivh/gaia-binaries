@@ -42,7 +42,7 @@ if a.out:
 print(f"bootstrap errors: {'MAD' if a.mad else 'std'}; resamples that jumped to the mirror solution: "
       f"{int(np.sum(np.maximum(t['n_mirror'], 0)))} in total")
 ratio = t["e_boot"] / t["e_formal"]
-print(f"{len(t)} pairs; e_boot/e_formal median {np.median(ratio):.1f}; e_boot {t['e_boot'].min():.1f}-{t['e_boot'].max():.1f} mas "
+print(f"{len(t)} pairs; e_boot/e_formal median {np.nanmedian(ratio):.1f} ({np.sum(~np.isfinite(ratio))} without valid formal errors); e_boot {t['e_boot'].min():.1f}-{t['e_boot'].max():.1f} mas "
       f"(median {np.median(t['e_boot']):.1f}); largest: {t['name'][np.argmax(t['e_boot'])]} (n_tr {t['n_tr'][np.argmax(t['e_boot'])]})")
 k = t[t["name"] != "HU 1320"]
 z = np.r_[k["z_ra"], k["z_dec"]]

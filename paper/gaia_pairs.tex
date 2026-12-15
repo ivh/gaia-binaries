@@ -980,7 +980,8 @@ nulls are detected.
 Of the 353\,823 fitted targets, 192\,689 (54\,\%) are detected: 182\,388 pairs at $\rho \ge 40$\mas{} and 10\,301 near
 the floor (Fig.~\ref{fig:classes_tree}). They fill the $\rho$--$f$ plane within the limits found by the injections
 (Fig.~\ref{fig:rho_f}): near-equal pairs from 40\mas{} on, $f = 0.1$ from about 60\mas, and companions down to
-$f \approx 0.02$ beyond 100\mas. Figure~\ref{fig:gallery} shows the residual maps of typical detections. Almost all
+$f \approx 0.02$ beyond 100\mas. Figure~\ref{fig:gallery} shows the residual maps of typical detections, Fig.~\ref{fig:breakdown} how they fade from
+strong to marginal detections and non-detections for near-equal and faint companions and near the floor. Almost all
 pairs are new: for 1481 detections (0.8\,\%) the nearest WDS entry within 5\arcsec{} is a pair closer than 0.3\arcsec{}
 \citep{Mason2001}.
 
@@ -999,8 +1000,20 @@ pairs are new: for 1481 detections (0.8\,\%) the nearest WDS entry within 5\arcs
   \caption{Residual maps of six typical detections (the median $q$ of their cell), data minus best single star and
   data minus best pair model, per window sorted by scan angle and rebinned to 5\degr{} $\times$ 20\mas. Left column:
   faint companions ($f = 0.05$--0.12); right: bright ones ($f = 0.5$--0.95); rows: $\rho \approx 55$, 95 and 160\mas.
+  The sources are chosen among clean detections (no flag or warning) with 50--110 transits and $10 \le G \le 12.8$.
   Residuals in units of the window flux.}
   \label{fig:gallery}
+\end{figure*}
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/gallery_breakdown.pdf}
+  \caption{Where the method breaks down: residual maps as in Fig.~\ref{fig:gallery} for a strong detection
+  ($q < 10^{-3}$), a marginal one ($0.01 \le q < 0.03$) and a non-detection ($q \ge 0.1$; the pair model then shows the
+  best, insignificant companion), each the typical source of its cell. Rows: near-equal companions ($f \ge 0.6$,
+  $\rho = 40$--150\mas), faint companions ($f < 0.1$, $\rho = 60$--200\mas) and fits near the floor ($\rho < 40$\mas,
+  $f \ge 0.1$). Same quality cuts as Fig.~\ref{fig:gallery}.}
+  \label{fig:breakdown}
 \end{figure*}
 
 Completeness varies over the sky and with the data (Figs.~\ref{fig:sky} and \ref{fig:det_frac}). The detected

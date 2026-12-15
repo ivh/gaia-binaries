@@ -53,7 +53,7 @@ def q_axis(a, label=True):
 
 
 # ---------------------------------------------------------------- 1. injection grid
-e = Table.read(D / "inject_grid_v4" / "eval.ecsv")
+e = Table.read(D / "inject_grid_v7" / "eval.ecsv")
 e["q"] = q_inj(e, host_g("selections/inject_hosts.ecsv"))
 inj, nul = e[e["rho_t"] > 0], e[e["rho_t"] == 0]
 fig, ax = plt.subplots(1, 3, figsize=(TW, 2.35))
@@ -71,7 +71,7 @@ ax[0].set_xlabel("injected $\\rho$ [mas]"); ax[0].set_ylabel("detected fraction"
 ax[0].set_ylim(-0.05, 1.05); ax[0].legend(loc="lower right")
 q_axis(ax[1])
 nss_g = host_g("selections/nss_nulls.ecsv")
-nss_lin = q_dir(D / "nssnull_v4_lin", nss_g)
+nss_lin = q_dir(D / "nssnull_v7_lin", nss_g)
 ax[1].axhspan(1, max(min(nss_lin.min(), nul["q"].min()), QMIN), color="0.85", zorder=0, label="null range")
 ax[1].plot(np.full(len(nul), 15), np.clip(nul["q"], QMIN, None), "kx", ms=4, label="hosts, no injection")
 ax[1].set_xlabel("injected $\\rho$ [mas]"); ax[1].set_ylabel("q-value")
@@ -87,7 +87,7 @@ for a in ax:
 fig.tight_layout(); fig.savefig(OUT / "inject_grid.pdf", dpi=300)
 
 # ---------------------------------------------------------------- 2. detection statistics by class
-pil = Table.read(D / "pilot_v4_chosen" / "pilot_summary.ecsv")
+pil = Table.read(D / "pilot_v7_chosen" / "pilot_summary.ecsv")
 import pandas as pd  # noqa: E402
 pil_q = qvalue.qvalues(QM, pil["g"], pil["rho"], pil["f"], pil["dchi2_per_win"])
 cat = pd.read_parquet("data/catalogue/fullrun.parquet")
@@ -98,7 +98,7 @@ ins_bright = ins["g"].to_numpy(float) < 11
 groups = [("RUWE $\\approx$ 1\nnulls", pil_q[pil["kind"] == "null"]),
           ("injection hosts\n(no injection)", nul["q"]),
           ("NSS nulls\nlinear", nss_lin),
-          ("NSS nulls\nquadratic", q_dir(D / "nssnull_v4_quad", nss_g)),
+          ("NSS nulls\nquadratic", q_dir(D / "nssnull_v7_quad", nss_g)),
           (f"in-sample\nnulls, G<11\n({ins_bright.sum()})", ins_q[ins_bright]),
           (f"in-sample\nnulls, G$\\geq$11\n({(~ins_bright).sum()})", ins_q[~ins_bright]),
           ("pilot\ncandidates", pil_q[pil["kind"] == "new"]),
@@ -121,8 +121,8 @@ ax.set_ylabel("q-value (detections up)")
 fig.tight_layout(); fig.savefig(OUT / "detection_classes.pdf", dpi=300)
 
 # ---------------------------------------------------------------- 3. calibration with errors
-s = Table.read(D / "calib_v4_chosen" / "calib_summary.ecsv")
-b = Table.read(D / "calib_v4_chosen" / "boot_summary.ecsv")
+s = Table.read(D / "calib_v7_chosen" / "calib_summary.ecsv")
+b = Table.read(D / "calib_v7_chosen" / "boot_summary.ecsv")
 eb = {" ".join(n.split()): float(x) for n, x in zip(b["name"], b["e_boot"])}
 SYS = 1.9
 fig, ax = plt.subplots(1, 2, figsize=(TW, 2.5))
@@ -160,7 +160,7 @@ def orb6_offsets(lin_dir, quad_dir, periods):
     return out
 
 
-ef = Table.read(D / "faint_inject_v4" / "eval.ecsv")
+ef = Table.read(D / "faint_inject_v7" / "eval.ecsv")
 ef["q"] = q_inj(ef, host_g("selections/faint_hosts.ecsv"))
 fig, ax = plt.subplots(1, 2, figsize=(TW, 2.5))
 for f in (0.1, 0.3, 0.6):
@@ -175,8 +175,8 @@ for f in (0.1, 0.3, 0.6):
 ax[0].set_xticks(rhos); ax[0].set_ylim(-0.05, 1.05)
 ax[0].set_xlabel("injected $\\rho$ [mas]"); ax[0].set_ylabel("detected fraction"); ax[0].legend(fontsize=6.5, ncol=2, loc="lower right")
 cm = Table.read("data/calib_targets.ecsv"); fm = Table.read("data/faint_orb6.ecsv")
-bright = orb6_offsets(D / "calib_v4_lin", D / "calib_v4_quad", {int(a): float(b) for a, b in zip(cm["source_id"], cm["P"])})
-red = orb6_offsets(D / "faint_orb6_v4_lin", D / "faint_orb6_v4_quad", {int(a): float(b) for a, b in zip(fm["source_id"], fm["P"])})
+bright = orb6_offsets(D / "calib_v7_lin", D / "calib_v7_quad", {int(a): float(b) for a, b in zip(cm["source_id"], cm["P"])})
+red = orb6_offsets(D / "faint_orb6_v7_lin", D / "faint_orb6_v7_quad", {int(a): float(b) for a, b in zip(fm["source_id"], fm["P"])})
 for rows, col, lab in ((bright, "C0", "ORB6 calibration ($G$ 6–9.4)"), (red, "C3", "red ORB6 pairs ($G$ 9–12.2)")):
     for k, (P, d, trk, n) in enumerate(rows):
         if n == "HU 1320":
