@@ -35,8 +35,25 @@ tt = np.linspace(T.min(), T.max(), 40)
 o = np.argsort(T)
 tr_ra, tr_de = np.interp(tt, T[o], np.asarray(sd_ra)[o]), np.interp(tt, T[o], np.asarray(sd_de)[o])
 
-rows = []
-for P in np.logspace(np.log10(pa_.pgrid[0]), np.log10(pa_.pgrid[1]), int(pa_.pgrid[2])):
+def fit_at(P, starts):
+    """best of Powell fits at fixed P from the given full parameter vectors (log P is replaced by P)"""
+    best = (np.inf, None)
+    for p0 in starts:
+        def fu(u, P=P):  # P fixed; e, f via logistic transforms
+            p = np.r_[np.log10(P), 0.97 / (1 + np.exp(-u[0])), u[1:6], 0.02 + 0.98 / (1 + np.exp(-u[6]))]
+            v = objective(p)
+            return v if np.isfinite(v) else 1e30
+        e0, f0 = np.clip(p0[1], 1e-3, 0.969), np.clip(p0[7], 0.021, 0.999)
+        u0 = np.r_[np.log(e0 / (0.97 - e0)), p0[2:7], np.log((f0 - 0.02) / (1 - f0))]
+        r = minimize(fu, u0, method="Powell", options=dict(xtol=1e-4, ftol=1e-7, maxfev=6000))
+        if r.fun < best[0]:
+            best = (r.fun, np.r_[np.log10(P), 0.97 / (1 + np.exp(-r.x[0])), r.x[1:6], 0.02 + 0.98 / (1 + np.exp(-r.x[6]))])
+    return best
+
+
+PS = np.logspace(np.log10(pa_.pgrid[0]), np.log10(pa_.pgrid[1]), int(pa_.pgrid[2]))
+sol = []
+for P in PS:
     cands = []
     for e in (0.0, 0.2, 0.4, 0.6, 0.8):
         for ph in np.linspace(0, 1, 16, endpoint=False):
@@ -48,22 +65,28 @@ for P in np.logspace(np.log10(pa_.pgrid[0]), np.log10(pa_.pgrid[1]), int(pa_.pgr
             cands.append((res, [np.log10(P), e, ph, Ac, Bc, Fc, Gc, float(seed["f"])]))
     cands.sort(key=lambda z: z[0])
     ev = sorted(((objective(np.array(c[1])), c[1]) for c in cands[:15]), key=lambda z: z[0])[:2]
-    best = (np.inf, None)
-    for c0, p0 in ev:
-        def fu(u, P=P):  # P fixed; e, f via logistic transforms
-            p = np.r_[np.log10(P), 0.97 / (1 + np.exp(-u[0])), u[1:6], 0.02 + 0.98 / (1 + np.exp(-u[6]))]
-            v = objective(p)
-            return v if np.isfinite(v) else 1e30
-        e0, f0 = np.clip(p0[1], 1e-3, 0.969), np.clip(p0[7], 0.021, 0.999)
-        u0 = np.r_[np.log(e0 / (0.97 - e0)), p0[2:7], np.log((f0 - 0.02) / (1 - f0))]
-        r = minimize(fu, u0, method="Powell", options=dict(xtol=1e-4, ftol=1e-7, maxfev=6000))
-        if r.fun < best[0]:
-            best = (r.fun, np.r_[np.log10(P), 0.97 / (1 + np.exp(-r.x[0])), r.x[1:6], 0.02 + 0.98 / (1 + np.exp(-r.x[6]))])
-    p = best[1]
+    sol.append(fit_at(P, [p0 for _, p0 in ev]))
+    print(f"P={P:7.1f} yr  first pass chi2 {sol[-1][0]:9.0f}", flush=True)
+# continuation: the optimiser at a fixed P often stops in a local minimum, so the profile jumped between neighbouring
+# periods; start each P also from its neighbours' solutions (phase rescaled), up and down the grid, until nothing improves
+for sweep in range(4):
+    improved = False
+    for order in (range(1, len(PS)), range(len(PS) - 2, -1, -1)):
+        for k_ in order:
+            nb = sol[k_ - 1] if order.step == 1 else sol[k_ + 1]
+            r_ = fit_at(PS[k_], [nb[1]])
+            if r_[0] < sol[k_][0] - 0.5:
+                sol[k_] = r_; improved = True
+    print(f"continuation sweep {sweep + 1}: " + " ".join(f"{c:.0f}" for c, _ in sol), flush=True)
+    if not improved:
+        break
+
+rows = []
+for P, (chi_, p) in zip(PS, sol):
     A, B, F, G = p[3:7]
     u = (A**2 + B**2 + F**2 + G**2) / 2; v = A * G - B * F
     a = np.sqrt(u + np.sqrt(max((u + v) * (u - v), 0)))
-    row = dict(P=P, chi2=best[0], chi2_img=chi2_img(p), e=p[1], a=a, f=p[7])
+    row = dict(P=P, chi2=chi_, chi2_img=chi2_img(p), e=p[1], a=a, f=p[7])
     if EA is not None:
         ca, q, eq = ast_fit(p)
         row.update(k=q[5], plx=q[2])
@@ -71,7 +94,7 @@ for P in np.logspace(np.log10(pa_.pgrid[0]), np.log10(pa_.pgrid[1]), int(pa_.pgr
     if plx:
         row["mass"] = (a / plx) ** 3 / P**2
     rows.append(row)
-    print(f"P={P:7.1f} yr  chi2 {best[0]:9.0f} (img {row['chi2_img']:8.0f})  e={p[1]:.2f}  a={a:6.1f} mas  f={p[7]:.2f}"
+    print(f"P={P:7.1f} yr  chi2 {chi_:9.0f} (img {row['chi2_img']:8.0f})  e={p[1]:.2f}  a={a:6.1f} mas  f={p[7]:.2f}"
           + (f"  k={row['k']:+.3f}" if "k" in row else "") + (f"  M={row['mass']:.2f} Msun" if "mass" in row else ""), flush=True)
 t = Table(rows=rows)
 t.write(str(Path(pa_.target).with_suffix("")) + "_Pprofile.ecsv", overwrite=True)
