@@ -554,7 +554,8 @@ statistics.
 
 For the other 13 pairs the median position difference is 1.7\mas{}
 (Fig.~\ref{fig:calib}). The fractional separation difference averages $-1.6$\,\%
-with an rms of 3.6\,\%, and the rms difference in position angle is 1.3\degr.
+with a scatter of 3.6\,\% about that mean. The rms difference in position
+angle is 1.3\degr.
 A~2700 was used in developing the method. All 14 pairs have $f\geq0.33$ and nine
 would fail our multi-peak cut. This comparison therefore tests the astrometry of
 relatively bright companions.
@@ -892,7 +893,9 @@ detections would pass the target selection. Restricting the comparison to
 multi-peak cut. About half of the control detections already show two peaks often
 enough to fail it. These fractions measure the loss at selection among pairs we
 can detect. They tell us nothing directly about binaries missed by both searches.
-None of the 5457 small astrometric orbits in the control sample gave a detection.
+
+Of the 5457 control stars with small astrometric orbits, one gave a detection
+at 35.6\mas{} and none at or above 40\mas.
 
 %--------------------------------------------------------------------
 
@@ -906,9 +909,9 @@ None of the 5457 small astrometric orbits in the control sample gave a detection
 
 We fitted 353\,823 of the 353\,837 targets. Of the 190\,170 detections, 179\,874 have
 $\rho\geq40\mas$ and 10\,296 fall below this limit (Fig.~\ref{fig:classes_tree}).
-The lower envelope in Fig.~\ref{fig:rho_f} follows the injection tests. Near 40\mas{}
-we mostly find stars of comparable brightness. Beyond 100\mas{} we find companions
-contributing as little as 2\,\% of the primary's flux.
+Near 40\mas{} we mostly find stars of comparable brightness (Fig.~\ref{fig:rho_f}).
+At wider separations we detect much fainter companions. In 7079 detections
+the fitted flux ratio is below 0.02, outside the range of the injection tests.
 
 Figure~\ref{fig:gallery} shows what the second star contributes to the fit. Read each
 pair of panels from left to right. Where a single star leaves a coherent residual
@@ -1350,8 +1353,10 @@ Improving the search thus forced us to reconsider the detection threshold.
 A later check found that a fit started in the opposite quadrant could improve
 $\chi^2$ without replacing the original solution. We corrected the choice of
 minimum, repeated about 47\,700 affected fits and recalibrated the detection
-rule. Some null stars also gained better fits. The resulting change in $q$
-accounts for much of the decrease from 192\,689 to 190\,170 detections.
+rule. The number of detections fell from 192\,689 to 190\,170. We gained 51
+and lost 2570, of which 2462 had $f<0.02$. For 2500 of the lost detections
+the fitted separation, position angle, flux ratio and gain per window were
+unchanged. Better fits to the null stars had changed the threshold.
 
 \subsection{Reference epoch and model choice}
 \label{app:tref}
@@ -1465,8 +1470,10 @@ periastron. Putting the star on the published track lowered $\chi^2$ by
 
 The first Keplerian fitter used Powell's method with parameter bounds. For most sources it returned solutions
 \emph{worse} than its starting point, near the single-star $\chi^2$ with $f \to 0.02$ and a companion far
-outside the window. We now optimise in unbounded variables ($e$ and $f$ through logistic transforms) and keep
-the best point ever evaluated. With this, all fits end at or below their seed.
+outside the window. For the free-period fit we now use logistic transforms for
+$e$ and $f$ and keep the best point evaluated. A Keplerian start approximates
+the linear or quadratic track, so the resulting fit can still be worse than
+the catalogue model.
 
 For HU~445AB the Keplerian fit puts periastron at 2016.58 and the inclination
 at 69\degr, against 2016.75 and 69\degr{} in ORB6. The image $\chi^2$ falls from
@@ -1586,11 +1593,17 @@ companion can coexist with a poor astrometric solution.
 \label{sec:pilot_profiles}
 
 For a short arc, several orbital periods can give much the same apparent motion.
-We fit the images and photocentre together at a sequence of fixed periods to
-see how the inferred masses change along these solutions.
-\todo{Update the period ranges and table from the completed continuation sweeps
-in \texttt{kep\_v7}. Check the smoothness of $\chi^2(P)$ and compare the
-near-sky-plane solutions for 412879539795591552 with the radial velocities.}
+We fit the images and photocentre together at 12 fixed periods from 5 to
+300\,yr. We scale the astrometric errors to give unit reduced $\chi^2$ for
+a separate fit with acceleration and jerk. We solve for the
+photocentre scale $k$ by unconstrained least squares. This can give formally
+good fits with $|k|>1$, which are impossible in the two-star model of
+Eq.~(\ref{eq:photo}). For 929455872320756736, for example, the 32\,yr fit
+gives $k=-1.40$ at $\Delta\chi^2=17$ relative to the grid minimum.
+We therefore withhold mass ranges from these profiles.
+\todo{Check convergence and physical bounds before tabulating the completed
+profiles. Compare the near-sky-plane solutions for 412879539795591552 with
+the radial velocities.}
 % The v4 profiles in 37c24b8 are obsolete. Fill tab:profile from the new
 % *_Pprofile.ecsv files, comparing the ranges at Delta chi^2 < 25 and < 100.
 
