@@ -1,0 +1,105 @@
+"""Tier-1 release archive: everything except the epoch images, enough to rebuild the catalogue, the figures and the
+paper with scripts/finalize.py (no network access, no refitting). The epoch images are mirrored separately.
+
+    uv run scripts/make_release.py [OUT_DIR] [--skip-fits]
+
+OUT_DIR (default data/release/archive) gets:
+  catalogue/    gaia_pairs{,_control}.{parquet,csv.gz,fits}, qmap.npz, q_validate.json, results_numbers.json,
+                control_stats.md, BUILD_INFO
+  lsf/          the two LSF libraries as FITS + reader (scripts/export_lsf.py)
+  inputs.tar.zst      target/control/rule lists, cross-matches, colours, astrometry, tile markers, the calibration,
+                      validation and selection tables of data/, ORB6 and WDS copies
+  validation.tar.zst  data/epoch_image: template images and LSF caches, null/calibration/injection fits (links resolved)
+  fits_targets.tar.zst, fits_control.tar.zst   all full-run fit results and logs (default and wide seeds)
+  code.tar.zst        git archive of HEAD (scripts, selections, paper, site sources, session logs)
+  README.md, SHA256SUMS
+"""
+import argparse
+import hashlib
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pandas as pd
+from astropy.table import Table
+
+ZSTD = "zstd -T32 -10"
+
+
+def files_under(root, patterns=None, exclude_dirs=()):
+    """regular files (links followed, broken links skipped) below root, as paths relative to the repo."""
+    out = []
+    for dp, dn, fn in os.walk(root, followlinks=True):
+        dn[:] = [d for d in dn if d not in exclude_dirs]
+        for f in fn:
+            p = os.path.join(dp, f)
+            if os.path.exists(p) and (patterns is None or any(f.endswith(x) for x in patterns)):
+                out.append(p)
+    return sorted(out)
+
+
+def tar(out, paths, deref=True):
+    lst = out.with_suffix(".list")
+    lst.write_text("\n".join(paths) + "\n")
+    subprocess.run(["tar", "--use-compress-program", ZSTD, "-c" + ("h" if deref else "") + "f", str(out), "-T", str(lst)], check=True)
+    lst.unlink()
+    print(f"{out.name}: {len(paths)} files, {out.stat().st_size / 1e9:.2f} GB", flush=True)
+
+
+def catalogue(out):
+    d = out / "catalogue"; d.mkdir(parents=True, exist_ok=True)
+    for src, name in (("data/catalogue/fullrun.parquet", "gaia_pairs"), ("data/catalogue/control.parquet", "gaia_pairs_control")):
+        c = pd.read_parquet(src)
+        c = c[c["status"] != "unfetched"]
+        c.to_parquet(d / f"{name}.parquet", index=False)
+        c.to_csv(d / f"{name}.csv.gz", index=False, float_format="%.7g")
+        t = Table.from_pandas(c)
+        for col in t.colnames:  # FITS needs fixed-width strings and no object columns
+            if t[col].dtype.kind == "O":
+                t[col] = t[col].astype(str)
+        t.write(d / f"{name}.fits", overwrite=True)
+    for f in ("qmap.npz", "q_validate.json", "results_numbers.json", "control_stats.md", "BUILD_INFO"):
+        shutil.copy(Path("data/catalogue") / f, d / f)
+    shutil.copytree("data/release/lsf", out / "lsf", dirs_exist_ok=True)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out", nargs="?", default="data/release/archive"); ap.add_argument("--skip-fits", action="store_true")
+    a = ap.parse_args()
+    out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    catalogue(out)
+
+    inputs = [str(p) for p in sorted(Path("data").glob("*.ecsv"))] + ["data/orb6orbits.txt", "data/astrometry.parquet"]
+    inputs += [str(p) for p in sorted(Path("data/targets").glob("*.ecsv"))]
+    for d in ("data/xmatch", "data/xmatch_control"):
+        inputs += [str(p) for p in sorted(Path(d).glob("*.parquet"))]
+    inputs += files_under("data/wds") + files_under("data/epoch_astrometry")
+    for root in ("data/fullrun", "data/fullrun_control"):
+        inputs += files_under(f"{root}/fetched")
+    tar(out / "inputs.tar.zst", inputs)
+    tar(out / "validation.tar.zst", files_under("data/epoch_image"))
+    if not a.skip_fits:
+        for root, name in (("data/fullrun", "fits_targets"), ("data/fullrun_control", "fits_control")):
+            fl = []
+            for sub in ("fits", "fits_wide"):
+                fl += files_under(f"{root}/{sub}", (".ecsv", ".failed", ".log"))
+            tar(out / f"{name}.tar.zst", fl, deref=False)
+    rev = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+    subprocess.run(f"git archive --format=tar --prefix=gaia/ HEAD | {ZSTD} > {out / 'code.tar.zst'}", shell=True, check=True)
+    (out / "README.md").write_text(Path("scripts/release_README.md").read_text().replace("{REV}", rev))
+    sums = []
+    for p in sorted(out.rglob("*")):
+        if p.is_file() and p.name != "SHA256SUMS":
+            h = hashlib.sha256()
+            with open(p, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 24), b""):
+                    h.update(chunk)
+            sums.append(f"{h.hexdigest()}  {p.relative_to(out)}")
+    (out / "SHA256SUMS").write_text("\n".join(sums) + "\n")
+    print(f"code {rev}; wrote {out}")
+
+
+if __name__ == "__main__":
+    main()
