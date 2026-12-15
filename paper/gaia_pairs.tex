@@ -254,12 +254,10 @@ RUWE values and ecliptic latitudes, and 91\,\% have $P > 1$\,yr, for which DPAC 
 they are not clean by construction. Some may still hold a real resolvable third star, so the false-alarm rates derived
 from them are upper limits.
 
-\paragraph{The run.} We estimated the size of the run from a 0.1\,\% random sample of \texttt{gaia\_source} (Table~\ref{tab:fullrun}; values
-from \texttt{all\_source\_astrometry}, which unlike \texttt{gaia\_source} gives RUWE and the IPD parameters also for NSS
-solutions). All but 14 targets were fitted. The fetch took about 1.2\,TB of traffic through three parallel
-connections and left 357\,GB of epoch images (1\,MB per source). The fits of both models ran for 71\,h on 100 server cores,
-at most $\sim$300 core-days including the waiting for data; a laptop core takes 10\,s per source and both models. CPU time
-is thus not the limit, the data volume is: all $G < 13$ stars would need 25\,TB, too much to ask of a volunteer mirror.
+\paragraph{Size of the run.} We estimated the size of the run from a 0.1\,\% random sample of \texttt{gaia\_source}
+(Table~\ref{tab:fullrun}; values from \texttt{all\_source\_astrometry}, which unlike \texttt{gaia\_source} gives RUWE and
+the IPD parameters also for NSS solutions). The data volume, not the CPU time, sets the limit: all $G < 13$ stars would
+need 25\,TB, too much to ask of a volunteer mirror. How the run was executed is described in Sect.~\ref{sec:impl}.
 
 \begin{table}
   \caption{Size of a full run at $G < 13$, from a 0.1\,\% random sample (7287 stars), scaled to the sky.}
@@ -526,11 +524,41 @@ carries it. 2\,\% of the detections carry a warning. Figure~\ref{fig:classes_tre
   \label{fig:classes_tree}
 \end{figure*}
 
-\subsection{Implementation}
+\subsection{Implementation and execution}
 \label{sec:impl}
 
 Each window's LSF and its derivative are tabulated once on a 0.5\mas{} grid, and the model of all windows is
-evaluated at once by interpolation in this table. A source takes 2--10\,s (median 5\,s) per model on one core.
+evaluated at once by interpolation in this table. A source takes 2--10\,s (median 5\,s) per model on an idle core.
+
+\paragraph{Execution.} The epoch images were fetched tile by tile from the DZA mirror, about 1.2\,TB of traffic through
+three parallel connections, and kept (357\,GB, 1\,MB per source), so that every fit can be repeated without the archive.
+The fits ran on a shared server, 100--150 at a time with one thread each; the default fits of both models took 71\,h of
+wall time. All but 14 targets were fitted. The final products took about 11\,000 core-hours (Table~\ref{tab:compute}).
+On the loaded machine a default fit took 29\,s on average. A fit with the wide seeds of Sect.~\ref{sec:seeds} costs three
+to four times as much, which is why they are used only where they matter. Superseded runs are described in
+Appendix~\ref{app:revmin}.
+
+\begin{table}
+  \caption{Compute of the final products.}
+  \label{tab:compute}
+  \centering
+  \begin{tabular}{lrr}
+  \hline\hline
+  Stage & Fits & Core-h \\
+  \hline
+  Targets, default seeds (both models)      & 707\,646 & 6700 \\
+  Control sample, default seeds             & 145\,708 & 1100 \\
+  Wide-seed refits, targets                 & 116\,351 & 3090 \\
+  Wide-seed refits, control sample          & 4093     & 100 \\
+  Injections and validation samples         & 15\,085  & 210 \\
+  \hline
+  Total                                     &          & 11\,200 \\
+  \hline
+  \end{tabular}
+  \tablefoot{Sums of the run times recorded per fit, each on one thread of a shared server; upper limits on the CPU
+  time. The wide-seed refits of the targets include 4955 fits of a random test subset. Residual maps for the website
+  (about 190 core-hours) and the catalogue builds are not included.}
+\end{table}
 
 %--------------------------------------------------------------------
 \section{Validation}
@@ -1816,7 +1844,9 @@ and the first month of nominal scanning, the LSF was broader, its core 1--2\,\% 
 stars fitted 5--15 times worse than in the rest of the mission. Seventy per cent of the bright sources have such
 transits, typically 2\,\% of their transits. Dropping them halved the null tail (90th percentile of the bright NSS
 nulls from 1.26 to 0.68), lowered the largest null acceleration gain from 0.49 to 0.27, and turned
-1976393183398098816 into a linear pair at 71\mas. The full run was refitted with this cut.
+1976393183398098816 into a linear pair at 71\mas. The full run was refitted with this cut. The first pass, 312\,000
+fits, had cost 2700 core-hours; with it, the server runs of the project add up to about 14\,000 core-hours, not counting
+the development on a laptop before them.
 
 \subsection{First calibration run}
 \label{app:calib1}
