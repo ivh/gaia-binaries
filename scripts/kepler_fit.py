@@ -170,12 +170,15 @@ u = (A**2 + B**2 + F**2 + G**2) / 2; v = A * G - B * F
 a = np.sqrt(u + np.sqrt((u + v) * (u - v)))
 wpO = np.arctan2(B - F, A + G); wmO = np.arctan2(-B - F, A - G)
 om, Om = (wpO + wmO) / 2, (wpO - wmO) / 2
-inc = 2 * np.arctan(np.sqrt(((A - G) ** 2 + (B + F) ** 2) / ((A + G) ** 2 + (B - F) ** 2)))
+# ((A-G)^2 + (B+F)^2) / ((A+G)^2 + (B-F)^2) = tan^4(i/2)
+inc = 2 * np.arctan((((A - G) ** 2 + (B + F) ** 2) / ((A + G) ** 2 + (B - F) ** 2)) ** 0.25)
+if Om < 0:  # Omega to [0, pi): shifting Omega by pi needs omega shifted by pi too (same projected orbit)
+    Om += np.pi; om += np.pi
 ci = chi2_img(p)
 print(f"\nKeplerian: P = {P:.2f} yr, e = {e:.3f}, T0 = {TREF - p[2] * P:.2f}, a = {a:.1f} mas, i = {np.degrees(inc):.1f}, "
-      f"Omega = {np.degrees(Om) % 180:.1f} (mod 180), omega = {np.degrees(om) % 360:.1f}, f = {p[7]:.3f}")
+      f"Omega = {np.degrees(Om):.1f} (Omega and omega + 180 deg describe the same track), omega = {np.degrees(om) % 360:.1f}, f = {p[7]:.3f}")
 print(f"image chi2: Keplerian {ci:.0f}  vs seed ({'quadratic' if quad else 'linear'}) {seed['chi2']:.0f}  (single star {seed['chi2_single']:.0f})")
-out = dict(target=Path(k_args.target).stem, P=P, e=e, T0=TREF - p[2] * P, a=a, inc=np.degrees(inc), Omega=np.degrees(Om) % 180,
+out = dict(target=Path(k_args.target).stem, P=P, e=e, T0=TREF - p[2] * P, a=a, inc=np.degrees(inc), Omega=np.degrees(Om),
            omega=np.degrees(om) % 360, f=p[7], chi2_img=ci, chi2_seed=float(seed["chi2"]), chi2_single=float(seed["chi2_single"]),
            n_win=int(seed["n_win"]), joint=bool(k_args.joint))
 if k_args.plx:
@@ -204,7 +207,9 @@ if k_args.orb6:
     rr, pp = orb6.rho_theta({kk_: np.full(len(yy), ot[kk_]) for kk_ in ("P", "T0", "e", "omega", "Node", "i", "a")}, yy)
     ox, oy = 1000 * rr * np.sin(np.radians(pp)), 1000 * rr * np.cos(np.radians(pp))
     gx, gy = rel_pos(p, yy)
-    dd = np.minimum(np.hypot(gx - ox, gy - oy), np.hypot(gx + ox, gy + oy))
+    # one orientation for the whole orbit (the one closer on average), not the closer one per epoch
+    d_same, d_flip = np.hypot(gx - ox, gy - oy), np.hypot(gx + ox, gy + oy)
+    dd = d_same if np.median(d_same) <= np.median(d_flip) else d_flip
     print("position difference to ORB6 across the Gaia window (mas):", np.round(dd, 1).tolist())
     out["dpos_orb6_max"] = float(dd.max()); out["dpos_orb6_med"] = float(np.median(dd))
 Table(rows=[out]).write(str(Path(k_args.target).with_suffix("")) + ("_kepjoint.ecsv" if k_args.joint else "_kep.ecsv"), overwrite=True)

@@ -359,15 +359,25 @@ for q0 in starts:
     print(f"  start {np.round(q0[:2]).astype(int)} -> {np.round(r.x, 1)}  chi2 {r.fun:.0f}  nfev {getattr(r, 'nfev_total', r.nfev)}", flush=True)
 sols.sort(key=lambda z: z[0])
 chi_b, q, X0B = sols[0]
+if not a.powell:
+    # start from the mirror of the best solution (components' roles swapped, f <= 1). If it ends lower, it is the
+    # better solution: adopt it and look at its own mirror (once more); every converged solution stays a candidate
+    for _ in range(2):
+        rm = fit_lm(np.r_[-q[:4], min(q[4], 0.95), -q[5:]], fle1=True)
+        sols.append((rm.fun, rm.x, getattr(rm, "x0", None)))
+        sols.sort(key=lambda z: z[0])
+        if sols[0][0] >= chi_b - 1e-6:
+            break
+        print(f"  mirror start found a better solution: chi2 {chi_b:.0f} -> {sols[0][0]:.0f}", flush=True)
+        chi_b, q, X0B = sols[0]
 # single-star chi2 with the same profiling as the pair fit (cold, or Gauss-Newton from the best-fit x0)
-chi_single = float(np.sum(profiled_chi2(np.zeros(NW), 0.0, X0B)))
-# best solution of the opposite orientation, for the A/B ambiguity
-if a.powell:
-    opp = [z for z in sols if (z[1][0] * q[0] + z[1][1] * q[1]) < 0]
-    chi_m = opp[0][0] if opp else np.nan
-else:  # best solution with the components' roles swapped: start from the mirror, keep f <= 1
-    rm = fit_lm(np.r_[-q[:4], min(q[4], 0.95), -q[5:]], fle1=True)
-    chi_m = rm.fun
+# (per window the lower of cold and warm profiling, as for the pair fit; a warm start from a far-out companion
+# solution can fail, so the cold one is always computed too)
+_cs = [np.asarray(profiled_chi2(np.zeros(NW), 0.0, x_), float) for x_ in (None, X0B)]
+chi_single = float(np.sum(np.fmin(*_cs)))
+# best solution that ends in the opposite orientation (A/B ambiguity); NaN if no fit ended there
+opp = [z for z in sols if (z[1][0] * q[0] + z[1][1] * q[1]) < 0]
+chi_m = min(z[0] for z in opp) if opp else np.nan
 dof = P.size - npar - 2 * NW
 # numerical Hessian of chi2 -> covariance, scaled to chi2/dof
 h = np.array([1.0, 1.0, 0.5, 0.5, 0.01] + ([0.5, 0.5] if a.quad else []))
@@ -378,10 +388,12 @@ for i_ in range(npar):
         ei, ej = np.eye(npar)[i_] * h[i_], np.eye(npar)[j_] * h[j_]
         H[i_, j_] = H[j_, i_] = (f0(q + ei + ej) - f0(q + ei - ej) - f0(q - ei + ej) + f0(q - ei - ej)) / (4 * h[i_] * h[j_])
 cov = 2 * np.linalg.inv(H) * chi_b / dof
-e = np.sqrt(np.abs(np.diag(cov)))
+dg = np.diag(cov)
+e = np.where(dg > 0, np.sqrt(np.abs(dg)), np.nan)  # a negative variance means the Hessian is not positive definite
 rho = np.hypot(q[0], q[1]); pa = np.degrees(np.arctan2(q[0], q[1])) % 360
 J = np.array([[q[0] / rho, q[1] / rho], [np.degrees(q[1] / rho**2), np.degrees(-q[0] / rho**2)]])
-er, epa = np.sqrt(np.abs(np.diag(J @ cov[:2, :2] @ J.T)))
+dJ = np.diag(J @ cov[:2, :2] @ J.T)
+er, epa = np.where(dJ > 0, np.sqrt(np.abs(dJ)), np.nan)
 print(f"\nchi2: single {chi_single:.0f}, pair {chi_b:.0f} (best opposite orientation {chi_m:.0f}, dchi2 {chi_m - chi_b:.1f}), "
       f"dof {dof}, chi2/dof {chi_b / dof:.2f}  ({time.time() - t0:.0f}s)")
 names = ["dra*", "ddec", "mu_ra*", "mu_dec", "f"] + (["acc_ra*", "acc_dec"] if a.quad else [])
