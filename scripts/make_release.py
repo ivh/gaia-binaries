@@ -24,7 +24,7 @@ from pathlib import Path
 import pandas as pd
 from astropy.table import Table
 
-ZSTD = "zstd -T32 -10"
+ZSTD = f"{shutil.which('zstd') or '/opt/miniforge3/bin/zstd'} -T32 -10"  # not always on PATH (miniforge)
 
 
 def files_under(root, patterns=None, exclude_dirs=()):
