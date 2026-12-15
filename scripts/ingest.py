@@ -26,7 +26,8 @@ points from the companion to the primary and is at most G M / rho^2): quad_acc_a
 quad_acc_tan_sig (tangential component / its error), quad_mdyn_min (M_sun needed for |a| at r = rho, from the
 parallax). lq_dpos: distance between the lin and quad positions at tref.
 warn (does not change the class): 'red' / 'lpv' (all such targets), 'faint_close' (detected,
-f < 0.1, rho < 60 mas: position unreliable) and 'faint_wide' (f < 0.06, rho > 150 mas: rho probably too small). nss_type / nss_rmax: most
+f < 0.1, rho < 60 mas: position unreliable) and 'faint_wide' (f < 0.06, rho > 150 mas: rho probably too small; only for fits without wide seeds,
+which place such companions correctly, data/epoch_image/inject_faint_wide). nss_type / nss_rmax: most
 significant nss_two_body_orbit solution and its predicted maximum relative separation a(1+e) [mas] for 1.5 M_sun.
 """
 import argparse
@@ -237,10 +238,10 @@ def add_caches(cat, xmatch="data/xmatch"):
         m = m.to_numpy(bool)
         warn = warn.where(~m, (warn + "," + name).str.lstrip(","))
     # injections (data/epoch_image/inject_nss_faint): fits of f < 0.1 companions are misplaced in >= 30 % of cases
-    # below 60 mas, and land near 115 mas for f < 0.06 at 180 mas
+    # below 60 mas, and land near 115 mas for f < 0.06 at 180 mas with the default seeds (not with --wide)
     faint = cat["detected"] & (cat["f"] < F_FAINT)
     for name, m in (("faint_close", faint & (cat["rho"] < FAINT_CLOSE)),
-                    ("faint_wide", faint & (cat["rho"] > FAINT_WIDE) & (cat["f"] < FAINT_WIDE_F))):
+                    ("faint_wide", faint & (cat["rho"] > FAINT_WIDE) & (cat["f"] < FAINT_WIDE_F) & (cat["wide"].fillna("") == ""))):
         m = m.fillna(False).to_numpy(bool)
         warn = warn.where(~m, (warn + "," + name).str.lstrip(","))
     cat["warn"] = warn

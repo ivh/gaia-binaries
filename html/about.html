@@ -54,7 +54,8 @@ times more often than other targets. A non-detection with runaway values is simp
 <p><b>Warnings</b> (column <span class="mono">warn</span>; they do not change the class): <i>red</i> and <i>lpv</i> on all
 very red stars and long-period variables; <i>faint_close</i> (detected, f &lt; 0.1,
 ρ &lt; <span class="r" data-k="faint_close"></span> mas) marks positions that injections show to be unreliable; <i>faint_wide</i>
-(f &lt; <span class="r" data-k="faint_wide_f"></span>, ρ &gt; <span class="r" data-k="faint_wide"></span> mas) marks separations that are probably too small.</p>
+(f &lt; <span class="r" data-k="faint_wide_f"></span>, ρ &gt; <span class="r" data-k="faint_wide"></span> mas) marks separations that are probably too small; it
+applies only to fits without the wide seeds (column <span class="mono">wide</span>), which place such companions correctly, so no detection carries it.</p>
 <figure style="margin:0.8rem 0">
   <img src="data/classes_tree.svg" alt="Decision tree from target to class: fit, single-star χ², q-value, runaway and red/LPV tests, 40-mas floor, warnings"
        style="width:100%;max-width:760px;height:auto;border:1px solid var(--border);border-radius:6px;background:#fff">
@@ -87,7 +88,7 @@ const extra = [
   ["detected", "", "detection rule passed (q < q_det) and not suspect"],
   ["warn", "", "comma-separated warnings, class unchanged: red, lpv, faint_close, faint_wide (see Method)"],
   ["nss_type, nss_period", "d", "most significant DR4 nss_two_body_orbit solution of the target and its period"],
-  ["nss_rmax", "mas", "predicted maximum relative separation a(1+e) of that orbit for 1.5 M☉ (from the period and parallax)"], ["model", "", "lin or quad (chosen model)"], ["tref", "yr", "reference epoch (mean epoch of the data)"],
+  ["nss_rmax", "mas", "predicted maximum relative separation a(1+e) of that orbit for 1.5 M☉ (from the period and parallax)"], ["model", "", "lin or quad (chosen model)"], ["wide", "", "models taken from the wide-seed refit (seeds out to the window edge; targets with f < 0.1 and q < 0.3 in the default fit)"], ["tref", "yr", "reference epoch (mean epoch of the data)"],
   ["chi2_single, chi2_lin, chi2_quad, dof", "", "χ² of the single-star, linear and quadratic pair fits"],
   ["dra, ddec", "mas", "relative position of the fainter component (Δα*, Δδ) at tref"], ["e_dra_formal, e_ddec_formal", "mas", "formal errors"],
   ["mu_ra, mu_dec", "mas/yr", "relative proper motion"], ["acc_ra, acc_dec", "mas/yr²", "relative acceleration (quad only)"],

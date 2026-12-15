@@ -513,9 +513,10 @@ which no detection can be judged, and detections whose companion lies beyond the
 faster than 100\masyr, far faster than a bound orbit allows. A non-detection with such values is not suspect: with
 $f \to 0$ its pair parameters mean nothing. Suspect fits do not count as detections. Warnings leave the class
 unchanged: \emph{red} and \emph{lpv} mark the remaining detections of very red stars and long-period variables, and
-\emph{faint\_close} ($f < 0.1$, $\rho < 60$\mas) and \emph{faint\_wide} ($f < 0.06$, $\rho > 150$\mas) the regions of
-Table~\ref{tab:faintinj} where the positions of real faint companions are unreliable. 6\,\% of the detections carry a
-warning. Figure~\ref{fig:classes_tree} shows how a target ends up in its class.
+\emph{faint\_close} ($f < 0.1$, $\rho < 60$\mas) the region of Table~\ref{tab:faintinj} where the positions of real faint
+companions are unreliable. A third warning, \emph{faint\_wide} ($f < 0.06$, $\rho > 150$\mas, where the default seeds
+misplace faint companions), applies only to fits without the wide seeds of Sect.~\ref{sec:seeds}, and no detection
+carries it. 2\,\% of the detections carry a warning. Figure~\ref{fig:classes_tree} shows how a target ends up in its class.
 
 \begin{figure*}
   \centering
@@ -765,10 +766,12 @@ Since faint companions are within reach here, we tested them with a larger grid:
 40--180\mas, injected into 120 in-sample nulls with $G = 11$--13 (Sect.~\ref{sec:disc_nulls}), 24 in each of five bins
 of ecliptic latitude (Table~\ref{tab:faintinj}). From 90\mas{} on, companions with $f \ge 0.03$ are nearly always
 found, at 60\mas{} those with $f = 0.07$--0.1 and half of those with $f = 0.05$. From 60 to 130\mas{} most of them are placed well, with a
-median error of about 5\,\% in $\rho$ and 3\degr{} in position angle. Two regions are not reliable: below 60\mas{} few
-faint companions are found and those with $f \le 0.05$ are misplaced, and at 180\mas{} companions with $f \le 0.05$ are
-found but often put near 115\mas, a failure of the search rather than of the detection. The catalogue flags detections in both regions
-(Sect.~\ref{sec:disc_nulls}). The detected fraction does not depend on ecliptic latitude. Two of the 120 uninjected
+median error of about 5\,\% in $\rho$ and 3\degr{} in position angle. Below 60\mas{} few faint
+companions are found and those with $f \le 0.05$ are misplaced; the catalogue flags detections there
+(Sect.~\ref{sec:detect}). At 180\mas{} the default seeds put companions with $f \le 0.05$ near 115\mas, a failure of the
+search rather than of the detection. With the wide seeds of Sect.~\ref{sec:seeds}, 96--100\,\% of the companions with
+$f = 0.03$ and 0.05 at 180 and 250\mas{} are found, and 92--100\,\% of these within 30\,\% of $\rho$ (median offset
+$-1$\mas{} at 180\mas, $-6$ to $-8$\mas{} at 250\mas). The detected fraction does not depend on ecliptic latitude. Two of the 120 uninjected
 hosts are detected, where the nulls as a whole would predict 0.6.
 
 \begin{table}
@@ -787,7 +790,7 @@ hosts are detected, where the nulls as a whole would predict 0.6.
   180 & 91 (37) & 98 (18) & 100 (0) & 100 (0) \\
   \hline
   \end{tabular}
-  \tablefoot{120 injections per cell; detection as in the catalogue ($q < 0.03$).}
+  \tablefoot{120 injections per cell, fitted with the default seeds; detection as in the catalogue ($q < 0.03$).}
 \end{table}
 
 For real red pairs we took 15 ORB6 orbits with $V_1 = 10.5$--13.5 and $\rho = 40$--200\mas, mostly M and K dwarfs
