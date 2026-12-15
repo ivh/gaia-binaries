@@ -150,6 +150,14 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
   Floor: half a null x G-wide null tail fraction (a flat floor missed bright 180-mas pairs at dchi2/win 950). 5-fold
   out-of-fold FDR: 0.9 % (G>=11), 1.5 % (G<11); A_h-weighted 2.6 % (old G-bin rule: 2.6 % with 9 % fewer detections).
   Injection check at 35-60 mas: data/epoch_image/inject_q_{faint,bright}. inject_eval.py --qmap scores injections.
+- Review fixes (2026-12-15, docs/paper-review-2026-12-15.md): joint_fit 5e16bb4 adopts a better mirror-start solution
+  (the old code kept the worse one: 47.7k full-run fits had chi2_opp < chi2; refitted via scripts/mirror_refit.py, old
+  fits in data/fullrun*/premirror/), chi_m from fits ending in the opposite orientation, NaN for negative variances
+  (the ~650k older fits still hide them: LATER.md, hessian_refresh.py). Detections 192,689 -> 190,170, mostly via the
+  q map (refitted nulls gained dchi2). kepler_fit: inclination 2 atan(R^1/4), Omega/omega convention, one orientation
+  per orbit. Validation sets rerun with the final code as *_v7_* (calib, faint_orb6, nssnull, pilot, inject_grid,
+  faint_inject; paper_figs reads them); Kepler re-analysis in data/epoch_image/kep_v7 (kep_v7.sh, prof_v7.sh).
+  kepler_profile.py got continuation sweeps; the pilot profile table is still v4 (todo in the paper).
 - Wide-seed refits (joint_fit --wide, 2026-12-14): rule in scripts/wide_list.py on the DEFAULT fit, for all targets
   alike (nulls included, never select by null membership): lin if f < 0.1 and q < 0.3 (97,736 targets, 2,850 control;
   frozen lists data/targets/{refit_wide_q,control_wide_q}.ecsv - never regenerate from a post-adoption catalogue), quad
@@ -179,7 +187,8 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
   probably heavier (q 1.3–1.5). 929455872320756736: photocentre test inconclusive.
 - Model choice (blind): quadratic if it lowers chi2 by > 0.5/window (null max 0.48). Calibration with that rule:
   13 pairs w/o HU 1320: Δρ/ρ −0.8 % ± 2.9 %, PA rms 1.6°, median 2.4 mas (LM fits: data/epoch_image/*_lm3_*).
-  Errors: bootstrap (×5 formal) + 1.9 mas/axis floor (scripts/boot_summary.py; the old 1.0 mas never reproduced).
+  Errors (since 2026-12-15, calib_v7): bootstrap = 3.6 × formal, floor 1.3 mas/axis (0.5-2.5); catalogue recipe
+  3.6 × formal ⊕ 1.3 mas (ingest BOOT_FACTOR, FLOOR). Was ×5 ⊕ 1.9 with the v4 (pre-cut) calibration.
 - 2026-12-09 independent check (/tmp/check.md) addressed: current runs are data/epoch_image/*_v4_* (consistent
   profiling: single-star and ORB6-track chi2 use the same per-window min of cold/warm-from-best-x0 as the fit;
   bootstrap = std, n_boot_mirror recorded). Pilot numbers always from the chosen model (pilot_v4_chosen).

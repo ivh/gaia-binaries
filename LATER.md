@@ -144,4 +144,8 @@
   (verified bit-identical to the new joint_fit, NaN included), ~6 s per fit: all ~975k fit files ~1600 core-h, the
   detections only (~400k files, both models) ~700 core-h. Back up the fit dirs first; then re-ingest. Paper caveat in
   Sect. errors has a \todo.
+- Pilot period profiles (Table profile, Sect. disc_photo bullets): rerun with the continuation fix in
+  data/epoch_image/kep_v7 (prof_v7.sh, 2026-12-15 evening); the first continuation attempt is in kep_v7/prof_try1
+  (still jumpy: phase was not rescaled). Update the table and the 412879539795591552 RV statement on near-sky-plane
+  solutions from the new *_Pprofile.ecsv; check that chi2(P) is smooth first.
 
