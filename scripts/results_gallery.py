@@ -32,6 +32,11 @@ RHOS = (55, 95, 160)
 FS = ((0.05, 0.12), (0.5, 0.95))
 
 
+
+def fits_dir(row):
+    """the fit the catalogue chose: wide-seed refit where ingest --wide adopted it (column wide)"""
+    return "fits_wide" if row.model in str(getattr(row, "wide", "") or "").split(",") else "fits"
+
 def pick(cat, root):
     c = cat[(cat["cls"] == "pair") & (cat["flag"].fillna("") == "") & (cat["warn"].fillna("") == "")
             & cat["n_tr"].between(50, 110) & cat["g"].between(10, 12.8)].copy()
@@ -70,7 +75,7 @@ def compute(row, root):
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         (tmp / img.name).symlink_to(img.resolve())
-        shutil.copy(root / "fits" / row.model / f"{row.source_id}_joint.ecsv", tmp / f"{row.source_id}_joint.ecsv")
+        shutil.copy(root / fits_dir(row) / row.model / f"{row.source_id}_joint.ecsv", tmp / f"{row.source_id}_joint.ecsv")
         return maps(tmp / img.name, lib)
 
 

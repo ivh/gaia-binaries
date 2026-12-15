@@ -3,7 +3,7 @@
     uv run scripts/site_plots.py CATALOGUE.parquet ROOT OUTDIR [-j 4] [--code SCRIPTS_DIR] [--limit N]
 
 Renders every fitted source whose epoch images exist under ROOT/images/<tile>/<sid>.parquet and that has no plot
-in OUTDIR yet. --code: run pair_residuals.py/joint_fit.py from another checkout (must match the fitting code).
+in OUTDIR yet (--redo-wide: also those whose chosen fit came from the wide refit, column wide). --code: run pair_residuals.py/joint_fit.py from another checkout (must match the fitting code).
 """
 import argparse
 import os
@@ -20,17 +20,22 @@ LIBRARIES = [(11.0, "data/epoch_image/templates_all"), (99.0, "data/epoch_image/
 ENV = os.environ | {v: "1" for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")}
 
 
-def render(row, root, out, code):
+
+def fits_dir(row):
+    """the fit the catalogue chose: wide-seed refit where ingest --wide adopted it (column wide)"""
+    return "fits_wide" if row.model in str(getattr(row, "wide", "") or "").split(",") else "fits"
+
+def render(row, root, out, code, redo_wide=False):
     sid = int(row.source_id)
     img = root / "images" / row.tile / f"{sid}.parquet"
     dst = out / f"{sid}.webp"
-    if not img.exists() or dst.exists():
+    if not img.exists() or (dst.exists() and not (redo_wide and fits_dir(row) == "fits_wide")):
         return None
     lib = next(lib for gmax, lib in LIBRARIES if row.g < gmax)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         (tmp / img.name).symlink_to(img.resolve())
-        shutil.copy(root / "fits" / row.model / f"{sid}_joint.ecsv", tmp / f"{sid}_joint.ecsv")
+        shutil.copy(root / fits_dir(row) / row.model / f"{sid}_joint.ecsv", tmp / f"{sid}_joint.ecsv")
         r = subprocess.run(["nice", "-n", "10", "uv", "run", str(code / "pair_residuals.py"), str(tmp / img.name), lib],
                            capture_output=True, text=True, env=ENV)
         png = tmp / f"{sid}_pairresid.png"
@@ -45,15 +50,16 @@ def main():
     ap.add_argument("catalogue"); ap.add_argument("root"); ap.add_argument("out")
     ap.add_argument("-j", type=int, default=4); ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--code", default=str(Path(__file__).parent))
+    ap.add_argument("--redo-wide", action="store_true", help="re-render sources whose chosen fit is a wide refit")
     a = ap.parse_args()
-    cat = pd.read_parquet(a.catalogue, columns=["source_id", "tile", "g", "model", "status"])
+    cat = pd.read_parquet(a.catalogue, columns=["source_id", "tile", "g", "model", "status", "wide"])
     cat = cat[cat.status == "ok"]
     if a.limit:
         cat = cat.head(a.limit)
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     root, code = Path(a.root), Path(a.code)
     with ThreadPoolExecutor(a.j) as ex:
-        res = [r for r in ex.map(lambda r: render(r, root, out, code), cat.itertuples()) if r]
+        res = [r for r in ex.map(lambda r: render(r, root, out, code, a.redo_wide), cat.itertuples()) if r]
     ok = [r for r in res if r[1] != "failed"]
     for r in res:
         if r[1] == "failed":
