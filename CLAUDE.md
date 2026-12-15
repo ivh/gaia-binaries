@@ -239,6 +239,13 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
   bit-identical to lsf.get_lsf (all gate groups and time bins). Noise: bright A=0.012 B=0.0051, faint A=0.023 B=0.0088.
 - `scripts/control_stats.py prepare|analyse` — 1 % control (data/targets/control_list.ecsv, data/fullrun_control):
   selection completeness, twins vs RUWE, thresholds on an unselected sample. `ingest.py --xmatch DIR` per list.
+- Release: `scripts/make_release.py [OUT]` -> data/release/archive (tier 1, 2.4 GB: catalogue, inputs, validation, fits,
+  code, README from scripts/release_README.md, SHA256SUMS; zstd via Python's compression.zstd, the conda zstd binary on
+  boom is broken). Tested 2026-12-15: unpacked into an empty dir, `finalize.py --control` runs offline. Epoch-image mirror
+  (tier 2, 423 GB, DZA tile-tar layout) still to do; host https://www.astro.uu.se/gaia-dr4-binaries/ (older server).
+  Gaia data licence: CC BY-NC 3.0 IGO, credit ESA/Gaia/DPAC; DZA states no terms.
+- `scripts/q_validate.py` (5-fold out-of-fold FDR, A_h-weighted false alarms, Table thr), `scripts/nss_beta_eff.py`
+  (centroid response for the NSS-orbit pairs; needs images), `scripts/wide_list.py` (wide-refit rule).
 - `scripts/epoch_image_look.py <csv> [--lsf-from single.csv] [--companion DRA DDEC] [--orb6 NAME]` —
   epoch-image windows, AL residuals vs an empirical LSF sorted by scan angle, ORB6 track + variance test.
 - `scripts/orb6.py data/orb6orbits.txt` — parse USNO Sixth Orbit Catalog, ρ/θ at any epoch.
