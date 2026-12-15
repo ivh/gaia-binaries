@@ -2,11 +2,14 @@
 
     uv run scripts/nss_orbit_summary.py [CATALOGUE.parquet]
 
-Prints the agreement statistics and writes data/epoch_image/nss_orbit_test/summary.ecsv (one row per source, with
+Mass ratios use the centroid response beta_eff where data/epoch_image/nss_orbit_test/beta_eff.ecsv exists
+(scripts/nss_beta_eff.py; q_beta keeps the light-fraction value). Prints the agreement statistics and writes data/epoch_image/nss_orbit_test/summary.ecsv (one row per source, with
 the dynamical total mass M = (a_rel/plx)^3 / P^2 from the NSS period and parallax and the image a_rel).
 """
 import glob
 import sys
+
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -25,6 +28,14 @@ o = o[o.solution_type.isin(["Orbital", "AstroSpectroSB1", "OrbitalAlternative"])
 o = o.sort_values("significance", ascending=False).drop_duplicates("source_id")[["source_id", "solution_type", "parallax"]]
 r = r.merge(d, on="source_id").merge(o, on="source_id")
 r["det"] = r.detected.astype(bool)
+# centroid response of the blend (scripts/nss_beta_eff.py): B = beta_eff - k; q_beta keeps the light-fraction value
+be = Path(D) / "beta_eff.ecsv"
+r["q_beta"] = r.q
+if be.exists():
+    r = r.merge(Table.read(be).to_pandas()[["source_id", "beta_eff"]], on="source_id", how="left")
+    B_eff = r.beta_eff - r.k
+    r["q"] = np.where((B_eff > 0) & (B_eff < 1), B_eff / (1 - B_eff), np.nan)
+    print(f"q from beta_eff ({r.beta_eff.notna().sum()} pairs); without it q_beta")
 r["gain_fix"] = (r.chi2_quad - r.chi2_fixed) / r.n_win
 r["sig_fix"] = (r.chi2_single - r.chi2_fixed) / r.n_win
 # detection of the NSS-shape pair: q at the catalogue position, with its own f and dchi2/win
