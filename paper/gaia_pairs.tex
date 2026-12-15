@@ -38,7 +38,7 @@ fit all windows of a source jointly with a pair whose relative position moves wi
 The fits reproduce 13 ORB6 orbits and 67 pairs resolved by DR4 to 1--3\,\% in separation, and the orbits of 283 pairs
 with DR4 photocentre orbits, for which they give mass ratios and dynamical masses from \textit{Gaia} data alone. Stars
 whose DR4 orbits are too small to resolve show where false pairs fall; a false-discovery rate calibrated on them, which
-uses the fitted position of the companion as well as the gain in $\chi^2$, keeps false detections below 3\,\%. Applied
+uses the fitted position of the companion as well as the gain in $\chi^2$, keeps false detections at about 3\,\%. Applied
 to all $3.5\times10^5$ stars with $G < 13$, elevated RUWE and a scan-angle-dependent image signature, the method finds
 $1.9\times10^5$ pairs. A random control sample shows that this selection holds about 40\,\% of the detectable pairs and
 misses near-equal ones, which hide at low RUWE.
@@ -245,7 +245,9 @@ tiles of the DZA mirror.
 \end{table}
 
 \paragraph{Control sample.} A random 1\,\% of all stars with $G < 13$ (72\,872) is fitted in the same way, without
-any selection. It measures the completeness of the target selection (Sect.~\ref{sec:control}) and tests the
+any selection. Its magnitude limit uses \texttt{phot\_g\_mean\_mag} of \texttt{gaia\_source}, that of the targets
+\texttt{raw\_g\_mean\_mag} of \texttt{all\_source\_astrometry}; the two differ slightly, so near $G = 13$ the
+control's test of the target selection is not exact. It measures the completeness of the target selection (Sect.~\ref{sec:control}) and tests the
 detection rule on an unselected sample.
 
 \paragraph{In-sample nulls.} The full run itself provides a large null set that passed the same selection as the
@@ -493,9 +495,10 @@ and 0.45\,mag in $G$, and $N_\mathrm{n}$ and $N_\mathrm{t}$ count all nulls and 
 makes $q$ the smallest false-discovery rate of any such rule that accepts the fit, the $q$-value of multiple testing
 \todo{cite Storey (2003, Ann. Stat.) for the q-value; check ADS}. Two choices keep $q$ meaningful where nulls are
 scarce. The bright library has 30 times fewer nulls per magnitude, so there the kernel spans 1\,mag in $G$, over which
-the null distribution hardly changes. And where no null falls near the fit, $S_\mathrm{n}$ is floored at half a null,
-scaled by the fraction of nulls at that $G$ with $\Delta\chi^2/N_\mathrm{win} \ge t$; a flat floor would keep strong but
-rare pairs, such as bright near-equal pairs at 180\mas, from ever reaching a small $q$. The two libraries have different
+the null distribution hardly changes. And $S_\mathrm{n}$ gets a pseudocount of half a null at the kernel peak, scaled by
+the fraction of nulls at that $G$ with $\Delta\chi^2/N_\mathrm{win} \ge t$, so that a fit with no null nearby still has a
+finite false-discovery rate; $S_\mathrm{t}$ is floored at one target at the kernel peak. An unscaled pseudocount would keep
+strong but rare pairs, such as bright near-equal pairs at 180\mas, from ever reaching a small $q$. The two libraries have different
 noise models and are mapped separately.
 
 We detect at $q < 0.03$, and targets with $0.03 \le q < 0.1$ can be considered candidates;
@@ -580,7 +583,7 @@ and 180\mas{} and $f = 0.03$, 0.05, 0.1, 0.3, 0.6 and 0.9, with random position 
 one; detection follows the catalogue rule ($q < 0.03$, Sect.~\ref{sec:disc_nulls}).
 
 Companions with $f \ge 0.3$ are found from 60\mas{} on, those with $f = 0.1$ from 90\mas, and most of them already at
-60\mas{} (Table~\ref{tab:inject}). Where the search is complete, the median errors are 0.4\mas{} in $\rho$ and
+60\mas{} (Table~\ref{tab:inject}). Where the search is complete, the median errors, allowing a swap of the components, are 0.4\mas{} in $\rho$ and
 0.4\degr{} in position angle, and $f$ is right to 0.06. Fainter companions need larger separations: $f = 0.05$ is
 found from 90\mas, $f = 0.03$ from 130\mas. Close pairs pay for the systematics of bright stars
 (Sect.~\ref{sec:disc_nulls}): at 40\mas{} only near-equal pairs are found reliably, at 25\mas{} hardly any. None of
@@ -802,7 +805,8 @@ companions are found and those with $f \le 0.05$ are misplaced; the catalogue fl
 search rather than of the detection. With the wide seeds of Sect.~\ref{sec:seeds}, 96--100\,\% of the companions with
 $f = 0.03$ and 0.05 at 180 and 250\mas{} are found, and 92--100\,\% of these within 30\,\% of $\rho$ (median offset
 $-1$\mas{} at 180\mas, $-6$ to $-8$\mas{} at 250\mas). The detected fraction does not depend on ecliptic latitude. Two of the 120 uninjected
-hosts are detected, where the nulls as a whole would predict 0.6.
+hosts are detected, where the nulls as a whole would predict 0.6; since the hosts were chosen among targets classed
+as nulls, this count is not an independent false-alarm test.
 
 \begin{table}
   \caption{Faint companions injected into 120 in-sample nulls with $G = 11$--13: detected fraction and, in brackets,
@@ -846,12 +850,13 @@ blind Keplerian fits recover the tracks of six of the nine to 14\mas{} or better
 
 The dangerous contaminants are not single stars but stars with a high RUWE for another reason, such as a photocentre
 orbit with a faint or dark companion. A first null set of 24 bright stars with \gdr{} astrometric orbits too small to
-resolve ($P < 1$\,yr, expected separations 3--10\mas) stayed well below the pilot detections and set the provisional
+resolve ($P = 18$--389\,d, all but three below one year, expected separations 3--10\mas) stayed well below the pilot detections and set the provisional
 threshold used until the full run (Appendix~\ref{app:thr1}). But it was small, and clean by construction: DPAC
 accepted orbits with $P < 1$\,yr only for sources passing strict image-quality cuts \citep[App.~B]{Arenou2026}.
 
-\paragraph{False-discovery rate.} Counting every target as a possible null makes $q$ an upper limit. Tested on nulls left out of the map (five-fold), the
-actual false-discovery rate is a quarter to a half of the cut for $q \ge 0.03$; at stricter cuts the bright library has too
+\paragraph{False-discovery rate.} Counting every target as a possible null makes $q$ an upper limit. Tested on nulls left out of the map (five-fold; the
+held-out nulls still count among the targets in $S_\mathrm{t}$, so this tests the null side of the estimate, not the whole
+pipeline), the actual false-discovery rate is a quarter to a half of the cut for $q \ge 0.03$; at stricter cuts the bright library has too
 few nulls to bound it (Table~\ref{tab:thr}). Single nulls matter where nulls are scarce: maps built from null sets that
 differ by three stars disagree on 0.4\,\% of the detections, an irreducible noise of the rule. We detect at $q < 0.03$, which
 keeps 0.9\,\% of the detections false at $G \ge 11$ and 1.5\,\% at $G < 11$. The thresholds in bins of $G$ that we used
@@ -933,9 +938,11 @@ Figure~\ref{fig:classes} compares all source classes on this scale.
 
 \paragraph{False alarms on the targets.} Of the nulls as a whole, 0.5\,\% are detected, but the rate rises with
 $A_\mathrm{h}$, from 0.1\,\% just above the selection cut to 1--2\,\% above twice the cut, and the targets have higher
-$A_\mathrm{h}$ than the nulls. Weighted like the targets, the nulls left out of the map predict about 5500 false
-detections, 2.9\,\% of all detections (6.6\,\% at $G < 11$, 2.2\,\% at $G \ge 11$); since some nulls with high
-$A_\mathrm{h}$ may have real third stars, this is an upper limit. Two thirds of these false detections lie below
+$A_\mathrm{h}$ than the nulls. Weighted like the targets, separately for the two libraries, the nulls left out of
+the map predict about 5500 false detections, 2.9\,\% of all detections: 6.6\,\% at $G < 11$ and 2.2\,\% at $G \ge 11$,
+with statistical uncertainties of about 20 and 8\,\% of these values from the numbers of nulls. Pooled over both
+libraries before weighting, the estimate would be 2.4\,\%. Some nulls with high $A_\mathrm{h}$ may have real third stars,
+which would make the estimate too high. Two thirds of these false detections lie below
 60\mas, so wider detections are cleaner still.
 
 \paragraph{Red giants and long-period variables.} Changes of colour or photocentre over a pulsation cycle, mapped onto
@@ -974,7 +981,8 @@ Of the 353\,823 fitted targets, 192\,689 (54\,\%) are detected: 182\,388 pairs a
 the floor (Fig.~\ref{fig:classes_tree}). They fill the $\rho$--$f$ plane within the limits found by the injections
 (Fig.~\ref{fig:rho_f}): near-equal pairs from 40\mas{} on, $f = 0.1$ from about 60\mas, and companions down to
 $f \approx 0.02$ beyond 100\mas. Figure~\ref{fig:gallery} shows the residual maps of typical detections. Almost all
-pairs are new: 1481 detections (0.8\,\%) have a WDS pair closer than 0.3\arcsec{} within 5\arcsec{} \citep{Mason2001}.
+pairs are new: for 1481 detections (0.8\,\%) the nearest WDS entry within 5\arcsec{} is a pair closer than 0.3\arcsec{}
+\citep{Mason2001}.
 
 \begin{figure*}
   \centering
@@ -1101,8 +1109,8 @@ with $M_G < 2.5$.
 \paragraph{Orbits.} The detected fraction depends strongly on the type of NSS solution (Table~\ref{tab:nss_types}).
 Astrometric orbits are hardly ever detected: those with $a(1+e) < 10$\mas{} are the in-sample nulls, and the remaining
 \emph{OrbitalAlternative} solutions reach 17\,\%. Targets with a spectroscopic or eclipsing orbit of equally small
-separation behave quite differently: 52--59\,\% of them are detected, as many as among all targets, with the same
-$\rho$ and $f$. Their inner orbits cannot explain the high RUWE and $A_\mathrm{h}$, so something else must, most
+separation behave quite differently: 53--58\,\% of those with $a(1+e) < 10$\mas{} are detected (51--59\,\% of all
+spectroscopic and eclipsing hosts, Table~\ref{tab:nss_types}), as many as among all targets, with the same $\rho$ and $f$. Their inner orbits cannot explain the high RUWE and $A_\mathrm{h}$, so something else must, most
 plausibly a third star, which close binaries often have \todo{cite Tokovinin et al. 2006 (tertiaries of close
 spectroscopic binaries); add via ADS from the laptop}. An astrometric orbit, in contrast, explains the RUWE of its host
 by itself.
