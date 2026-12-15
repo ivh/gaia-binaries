@@ -74,7 +74,9 @@ for sweep in range(4):
     for order in (range(1, len(PS)), range(len(PS) - 2, -1, -1)):
         for k_ in order:
             nb = sol[k_ - 1] if order.step == 1 else sol[k_ + 1]
-            r_ = fit_at(PS[k_], [nb[1]])
+            p0 = nb[1].copy()
+            p0[2] = p0[2] * 10 ** nb[1][0] / PS[k_]  # same periastron time T0 = TREF - phase * P at the new P
+            r_ = fit_at(PS[k_], [p0])
             if r_[0] < sol[k_][0] - 0.5:
                 sol[k_] = r_; improved = True
     print(f"continuation sweep {sweep + 1}: " + " ".join(f"{c:.0f}" for c, _ in sol), flush=True)
