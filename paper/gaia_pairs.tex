@@ -583,11 +583,13 @@ and 180\mas{} and $f = 0.03$, 0.05, 0.1, 0.3, 0.6 and 0.9, with random position 
 one; detection follows the catalogue rule ($q < 0.03$, Sect.~\ref{sec:disc_nulls}).
 
 Companions with $f \ge 0.3$ are found from 60\mas{} on, those with $f = 0.1$ from 90\mas, and most of them already at
-60\mas{} (Table~\ref{tab:inject}). Where the search is complete, the median errors, allowing a swap of the components, are 0.4\mas{} in $\rho$ and
-0.4\degr{} in position angle, and $f$ is right to 0.06. Fainter companions need larger separations: $f = 0.05$ is
-found from 90\mas, $f = 0.03$ from 130\mas. Close pairs pay for the systematics of bright stars
+60\mas{} (Table~\ref{tab:inject}). Where the search is complete, the median errors, allowing a swap of the components, are 0.2\mas{} in $\rho$ and
+0.3\degr{} in position angle for $f \ge 0.3$ from 60\mas{} on, and $f$ is right to 0.06. Fainter companions need larger separations: $f = 0.05$ is
+found from 90\mas, $f = 0.03$ from 130\mas{} (most already at 90\mas). Close pairs pay for the systematics of bright stars
 (Sect.~\ref{sec:disc_nulls}): at 40\mas{} only near-equal pairs are found reliably, at 25\mas{} hardly any. None of
-the uninjected hosts is detected.
+the uninjected hosts is detected. This grid also exposed a flaw of a first version of the detection rule
+(Appendix~\ref{app:thrG}), so it is not fully independent of the rule; the faint-companion grids of
+Sect.~\ref{sec:faint} and Table~\ref{tab:qinj} were not used for tuning.
 
 These are best-case numbers. The hosts are template stars in the template fields, and the companions are drawn with a
 library that contains the host. The calibrations on real pairs below give the realistic accuracy, about twice as
@@ -602,12 +604,12 @@ large.
   \hline\hline
   $\rho$ [mas] & $f=0.03$ & $f=0.05$ & $f=0.1$ & $f=0.3$ & $f=0.6$ & $f=0.9$ \\
   \hline
-  25  & 0/6 & 0/6 & 0/6 & 0/6 & 2/6 (6.1) & 1/6 (0.5) \\
-  40  & 0/6 & 0/6 & 0/6 & 3/6 (3.4) & 5/6 (0.3) & 5/6 (0.7) \\
-  60  & 0/6 & 0/6 & 5/6 (1.6) & 6/6 (1.1) & 6/6 (0.5) & 6/6 (0.3) \\
-  90  & 2/6 (12.7) & 6/6 (6.5) & 6/6 (5.0) & 6/6 (1.3) & 6/6 (0.2) & 6/6 (0.4) \\
-  130 & 5/6 (4.9) & 6/6 (3.8) & 6/6 (1.1) & 6/6 (0.2) & 6/6 (0.4) & 6/6 (0.1) \\
-  180 & 6/6 (5.8) & 6/6 (3.6) & 6/6 (2.5) & 6/6 (0.4) & 6/6 (0.4) & 6/6 (0.1) \\
+  25  & 0/6 & 0/6 & 0/6 & 1/6 (3.0) & 2/6 (3.6) & 1/6 (0.1) \\
+  40  & 0/6 & 0/6 & 0/6 & 3/6 (1.2) & 6/6 (0.3) & 6/6 (0.6) \\
+  60  & 0/6 & 1/6 (8.1) & 5/6 (2.1) & 6/6 (0.6) & 6/6 (0.5) & 6/6 (0.1) \\
+  90  & 4/6 (6.9) & 6/6 (5.6) & 6/6 (2.7) & 6/6 (0.6) & 6/6 (0.1) & 6/6 (0.1) \\
+  130 & 5/6 (9.8) & 6/6 (3.9) & 6/6 (1.3) & 6/6 (0.2) & 6/6 (0.4) & 6/6 (0.1) \\
+  180 & 6/6 (8.2) & 6/6 (6.0) & 6/6 (2.6) & 6/6 (0.2) & 6/6 (0.3) & 6/6 (0.1) \\
   \hline
   \end{tabular}
 \end{table*}
@@ -643,14 +645,15 @@ rather than extrapolated. Thirteen lie in fields without templates. We compare t
 epoch with the ORB6 prediction (Table~\ref{tab:calib}, Fig.~\ref{fig:calib}). Our fit orients a pair by brightness in
 $G$, ORB6 by $V$; for three near-equal pairs the two differ, and we take the ORB6 orientation closer to the fit.
 
-Thirteen pairs agree with their orbits: $\Delta\rho/\rho = -0.8$\,\% with 2.9\,\% rms, 1.6\degr{} rms in position
-angle, and a median position offset of 2.4\mas{} (largest 8.9\mas, for A~730). Leaving out A~2700, which helped to
-shape the method, changes this by less than 0.5\,\%. The acceleration term is chosen for 12 of the 14 pairs, among them
-HU~445AB, which passes periastron during the \gaia{} window and still agrees to 6\mas. For 11 pairs the fitted flux
+Thirteen pairs agree with their orbits: $\Delta\rho/\rho = -1.6$\,\% with 3.6\,\% rms, 1.3\degr{} rms in position
+angle, and a median position offset of 1.7\mas{} (largest 9.6\mas, for A~730, which lost 20 of its 98 transits to the
+cut of Sect.~\ref{sec:data}). Leaving out A~2700, which helped to shape the method, changes this by less than 0.5\,\%.
+The acceleration term is chosen for 9 of the 14 pairs, among them HU~445AB, which passes periastron during the \gaia{}
+window and still agrees to 6\mas. For 11 pairs the fitted flux
 ratio agrees with the catalogue $\Delta V$ to 0.2\,mag, about the accuracy of speckle magnitudes.
 
 One pair disagrees. For HU~1320 we placed the companion on the ORB6 track at every transit epoch and fitted only $f$;
-this raises $\chi^2$ by 55\,000 over our fit. The orbit puts periastron at 2020.5, so the \gaia{} window covers a
+this raises $\chi^2$ by 62\,000 over our fit. The orbit puts periastron at 2020.5, so the \gaia{} window covers a
 strongly curved arc, but the disagreement is not a failure of our motion model: a Keplerian fit describes the images
 better than the quadratic one and still departs from the ORB6 track by 18--32\mas. The orbit
 \citep{Docobo2024} rests on measures up to 2014 and one in 2023.6, so its passage through periastron is interpolated
@@ -672,20 +675,20 @@ instead of ORB6 ephemerides.}
   Pair & $G$ & $P$ & $\Delta V$ & $N_\mathrm{tr}$ & $f$ & $t_\mathrm{ref}$ & model & gain & $\rho$ & $\rho_\mathrm{ORB6}$ & $\Delta\rho/\rho$ & $\Delta$PA & $|\Delta\mathrm{pos}|$ \\
        & mag & yr & mag & & & yr & & & mas & mas & & deg & mas \\
   \hline
-  A 2244AB  & 7.8 & 44.8 & $+0.22$ & 68 & 0.83 & 2017.1 & q & 2.92 & 68.8 & 69.5 & $-0.01$ & $+1.9$ & 2.4 \\
-  A 730     & 6.4 & 90.4 & $+0.69$ & 98 & 0.55 & 2016.9 & q & 0.51 & 70.9 & 77.0 & $-0.08$ & $-5.0$ & 8.9 \\
-  B 1870    & 8.3 & 111.3 & $+0.20$ & 62 & 0.64 & 2017.4 & q & 0.51 & 89.4 & 88.1 & $+0.01$ & $0.0$ & 1.2 \\
-  HU 1320   & 7.6 & 64.2 & $-0.11$ & 115 & 0.90 & 2017.3 & q & 6.39 & 90.9 & 110.3 & $-0.18$ & $+9.7$ & 25.8 \\
-  FIN 348   & 6.0 & 41.7 & $+0.37$ & 122 & 0.70 & 2017.5 & q & 0.74 & 120.0 & 119.7 & $0.00$ & $0.0$ & 0.3 \\
-  HU 445AB  & 8.6 & 83.2 & $-0.87$ & 27 & 0.57 & 2017.7 & q & 94.63 & 119.7 & 124.7 & $-0.04$ & $+1.5$ & 5.9 \\
-  A 2700    & 9.4 & 30.1 & $+0.14$ & 37 & 0.97 & 2016.3 & q & 10.74 & 138.3 & 132.3 & $+0.04$ & $+0.3$ & 6.0 \\
-  A 883AB   & 7.5 & 81.3 & $+0.84$ & 52 & 0.45 & 2017.5 & q & 0.79 & 132.9 & 136.2 & $-0.02$ & $-0.8$ & 3.8 \\
-  HU 1335   & 8.1 & 43.8 & $+1.21$ & 89 & 0.62 & 2017.1 & q & 21.85 & 157.1 & 154.4 & $+0.02$ & $+0.1$ & 2.8 \\
-  BU 367AB  & 8.2 & 104.0 & $+0.69$ & 117 & 0.57 & 2017.5 & q & 0.63 & 162.9 & 163.1 & $0.00$ & $+0.6$ & 1.7 \\
-  A 431AB   & 8.0 & 53.3 & $+0.11$ & 49 & 0.88 & 2016.9 & l & 0.11 & 163.3 & 166.8 & $-0.02$ & $-0.4$ & 3.7 \\
-  A 570AB   & 6.3 & 29.9 & $+0.47$ & 128 & 0.73 & 2018.2 & q & 11.45 & 169.8 & 170.1 & $0.00$ & $+0.2$ & 0.7 \\
-  HDS2445   & 8.3 & 44.4 & $+1.39$ & 137 & 0.33 & 2018.1 & q & 0.68 & 180.1 & 180.0 & $0.00$ & $0.0$ & 0.1 \\
-  A 1789    & 9.1 & 143.4 & $+0.25$ & 55 & 0.94 & 2017.1 & l & 0.02 & 191.1 & 192.9 & $-0.01$ & $+0.1$ & 1.8 \\
+  A 2244AB  & 7.8 & 44.8 & $+0.22$ & 67 & 0.83 & 2017.1 & q & 3.19 & 69.4 & 69.6 & $0.00$ & $+1.4$ & 1.7 \\
+  A 730     & 6.4 & 90.4 & $+0.69$ & 78 & 0.54 & 2017.4 & l & 0.37 & 63.4 & 71.8 & $-0.12$ & $-4.1$ & 9.6 \\
+  B 1870    & 8.3 & 111.3 & $+0.20$ & 60 & 0.64 & 2017.4 & l & 0.16 & 88.8 & 88.3 & $+0.01$ & $0.0$ & 0.5 \\
+  HU 1320   & 7.6 & 64.2 & $-0.11$ & 105 & 0.90 & 2017.5 & q & 6.81 & 87.0 & 106.4 & $-0.18$ & $+10.4$ & 26.0 \\
+  FIN 348   & 6.0 & 41.7 & $+0.37$ & 122 & 0.71 & 2017.5 & q & 0.88 & 120.0 & 119.7 & $0.00$ & $0.0$ & 0.2 \\
+  HU 445AB  & 8.6 & 83.2 & $-0.87$ & 27 & 0.57 & 2017.7 & q & 108.56 & 119.5 & 124.7 & $-0.04$ & $+1.7$ & 6.4 \\
+  A 2700    & 9.4 & 30.1 & $+0.14$ & 32 & 0.96 & 2016.6 & q & 9.36 & 132.7 & 130.1 & $+0.02$ & $0.0$ & 2.7 \\
+  A 883AB   & 7.5 & 81.3 & $+0.84$ & 52 & 0.45 & 2017.5 & l & 0.39 & 128.3 & 136.2 & $-0.06$ & $-0.1$ & 8.0 \\
+  HU 1335   & 8.1 & 43.8 & $+1.21$ & 89 & 0.62 & 2017.1 & q & 23.52 & 157.4 & 154.4 & $+0.02$ & $0.0$ & 3.0 \\
+  BU 367AB  & 8.2 & 104.0 & $+0.69$ & 117 & 0.57 & 2017.5 & q & 1.10 & 163.2 & 163.1 & $0.00$ & $+0.6$ & 1.7 \\
+  A 431AB   & 8.0 & 53.3 & $+0.11$ & 44 & 0.88 & 2017.2 & l & 0.10 & 164.3 & 167.1 & $-0.02$ & $-0.7$ & 3.4 \\
+  A 570AB   & 6.3 & 29.9 & $+0.47$ & 125 & 0.73 & 2018.3 & q & 10.29 & 170.4 & 171.1 & $0.00$ & $+0.1$ & 0.7 \\
+  HDS2445   & 8.3 & 44.4 & $+1.39$ & 136 & 0.33 & 2018.1 & q & 0.79 & 179.0 & 179.4 & $0.00$ & $-0.4$ & 1.2 \\
+  A 1789    & 9.1 & 143.4 & $+0.25$ & 51 & 0.94 & 2017.3 & l & 0.01 & 191.5 & 193.1 & $-0.01$ & $+0.1$ & 1.6 \\
   \hline
   \end{tabular}
   \tablefoot{$\Delta V = V_2 - V_1$ from ORB6. Model chosen from the data (Sect.~\ref{sec:tref}): q = with
@@ -793,7 +796,8 @@ Most targets are fainter than $G = 11.5$. At $G = 11$--13 we used the faint libr
 as injection hosts for the grid of Sect.~\ref{sec:inject} (Fig.~\ref{fig:faint}, left). The method works there.
 Companions with $f \ge 0.3$ are found from 60\mas{} on, as at the bright end, those with $f = 0.1$ also from 60\mas,
 $f = 0.05$ from 90\mas{} and $f = 0.03$ from 130\mas. These faint companions come
-out a few mas too close, by up to 18\mas{} for $f \le 0.05$.
+out a few mas too close, by 7--15\mas{} for $f \le 0.05$ at 60--130\mas; at 180\mas{} the default seeds put those
+with $f = 0.03$ some 50\mas{} too close (Sect.~\ref{sec:seeds}).
 
 Since faint companions are within reach here, we tested them with a larger grid: companions with $f = 0.03$--0.1 at
 40--180\mas, injected into 120 in-sample nulls with $G = 11$--13 (Sect.~\ref{sec:disc_nulls}), 24 in each of five bins
@@ -829,10 +833,10 @@ as nulls, this count is not an independent false-alarm test.
 
 For real red pairs we took 15 ORB6 orbits with $V_1 = 10.5$--13.5 and $\rho = 40$--200\mas, mostly M and K dwarfs
 redder than any template. All are detected. The six with $P > 30$\,yr agree with ORB6 as well as the bright
-calibration pairs ($\Delta\rho/\rho = -1.4 \pm 1.5$\,\%; Fig.~\ref{fig:faint}, right). The nine with $P = 6$--20\,yr
+calibration pairs ($\Delta\rho/\rho = -1.7 \pm 1.5$\,\%; Fig.~\ref{fig:faint}, right). The nine with $P = 6$--20\,yr
 deviate by up to 15\,\%, but for six of them the published orbit fits the images better than our acceleration model:
 the data are fine, the model is not. Such short periods are common among nearby M dwarfs and need the Keplerian model;
-blind Keplerian fits recover the tracks of six of the nine to 14\mas{} or better (Appendix~\ref{app:kepler}).
+blind Keplerian fits recover the tracks of seven of the nine to 14\mas{} or better (Appendix~\ref{app:kepler}).
 
 \begin{figure*}
   \centering
@@ -1422,7 +1426,7 @@ We discuss the main caveats of the method and of the results, the tests we ran t
 \subsection{How accurate is the calibration?}
 \label{sec:disc_calib}
 
-Two independent calibrations agree. Against 13 ORB6 orbits the separations come out $0.8$\,\% too small with 2.9\,\% rms,
+Two independent calibrations agree. Against 13 ORB6 orbits the separations come out $1.6$\,\% too small with 3.6\,\% rms,
 against 67 \gdr{} resolved pairs $0.5$\,\% too small with a robust scatter of 1\,\%. We quote plain rather than robust
 statistics for ORB6, because median-based ones hid the failures of a first calibration run (Appendix~\ref{app:calib1}).
 Both samples show the same weakness: faint companions come out too close, by a few per cent at $\Delta G \ge 2$. The
@@ -2033,20 +2037,20 @@ outside the window. We now optimise in unbounded variables ($e$ and $f$ through 
 the best point ever evaluated. With this, all fits end at or below their seed.
 
 The fitted tracks agree with ORB6 over the \gaia{} window even where the elements do not. For A~570AB
-($P_\mathrm{ORB6} = 30$\,yr) the track agrees to 0.7--2.2\mas, with $i = 166$\degr{} against 152\degr{} and
-$a = 191$\mas{} against 202\mas, but $P = 24$\,yr. For HU~1335 ($P = 44$\,yr) the track agrees to 1.5--5.1\mas{} with a
-fitted $P = 15$\,yr. For HU~445AB the fit recovers the time of periastron (2016.76), $i$ (63 against 69\degr) and
-$\Omega$ (161 against 154\degr) and lowers the image $\chi^2$ from 2523 (quadratic) to 1814, with $P = 16$\,yr and
-$e = 0.36$ instead of 83\,yr and 0.84. For A~2700 the track agrees to 4--6\mas{} where most data are (2015--2017) but
-drifts to 50\mas{} at the sparsely sampled end.
+($P_\mathrm{ORB6} = 30$\,yr) the track agrees to 0.9--2.5\mas, with $i = 132$\degr{} against 152\degr{} and
+$a = 181$\mas{} against 202\mas, but $P = 17$\,yr. For HU~1335 ($P = 44$\,yr) the track agrees to 2.3--3.7\mas{} with a
+fitted $P = 16$\,yr. For HU~445AB the fit recovers the time of periastron (2016.58 against 2016.75), $i$ (69 against
+69\degr) and $\Omega$ (158 against 154\degr) and lowers the image $\chi^2$ from 2238 (quadratic) to 1218, with
+$P = 18$\,yr and $e = 0.55$ instead of 83\,yr and 0.84. For A~2700 the track agrees to 3--9\mas{} where most data are
+(2015--2017) but drifts to 45\mas{} at the sparsely sampled end. For orbits whose arc shows no curvature, the fit
+stays at its seed and the elements mean nothing.
 
 Of the nine red ORB6 pairs with $P = 6$--20\,yr (Sect.~\ref{sec:faint}), blind Keplerian fits seeded from the
-acceleration model recover six: their tracks agree with ORB6 to $\le 14$\mas{} ($\le 6$\mas{} for JNN~67, HDS~99 and
-HDS~3208), and five periods agree to 1--21\,\% (JNN~67: 8.4 against 8.6\,yr, BEU~1: 5.85 against 5.92\,yr). For
-JNN~139 the period is not determined (19.5 against 11.0\,yr), although the track is offset by a nearly constant
-8--11\mas. Two fail in the search, where the published orbit fits the images better than the solution found (HDS~184,
-and the near-twin YMG~3, whose components swap easily). For JNN~57 the fit is better than the published orbit but
-departs from it by up to 47\mas.
+acceleration model recover seven: their tracks agree with ORB6 to $\le 14$\mas{} ($\le 6$\mas{} for JNN~67 and HDS~99),
+and six periods agree to 0.5--11\,\% (JNN~67: 8.56 against 8.60\,yr, BEU~1: 6.05 against 5.92\,yr, the near-twin
+YMG~3: 6.02 against 5.93\,yr). For JNN~139 the period is not determined (24.6 against 11.0\,yr), although the track is
+offset by only 5--10\mas. One fails in the search, where the published orbit fits the images better than the
+solution found (HDS~184). For JNN~57 the fit is better than the published orbit but departs from it by up to 45\mas.
 
 \subsection{Pooled faint templates}
 \label{app:faintpool}
