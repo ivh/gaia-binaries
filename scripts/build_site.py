@@ -63,7 +63,7 @@ CLASSES = [("pair", "pair (ρ ≥ 40 mas)"), ("near_floor", "pair near floor (ρ
            ("suspect", "suspect (see flag)")]
 MODELS = ["lin", "quad"]
 PLOTLY = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@3.7.0/plotly.min.js"
-DET = dict(f_faint=0.1, quad=0.5, near_floor=40.0, boot=5.0, floor=1.9, faint_close=60.0, faint_wide=150.0,
+DET = dict(f_faint=0.1, quad=0.5, near_floor=40.0, boot=3.6, floor=1.3, faint_close=60.0, faint_wide=150.0,
            faint_wide_f=0.06, q_det=Q_DET)
 QM = qvalue.load(Q_MAP)
 

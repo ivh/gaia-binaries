@@ -16,8 +16,8 @@ Rules (paper Sects. tref, disc_nulls, errors):
 - suspect (flag column, overrides the class): single-star chi2 missing (detection cannot be judged); for detections,
   rho > 600 mas or |mu_rel| > 100 mas/yr (runaway fits); 'red' (BP-RP > 3) or 'lpv' (DR4 long-period variable) with rho < 60 mas and
   f > 0.4, where such stars give false close near-equal pairs many times more often than other targets;
-- errors: formal x 5 (median bootstrap/formal ratio of the calibration, 5.2) and, for positions, a floor of
-  1.9 mas per axis in quadrature. The full run has no bootstraps, so these are recipe errors, not measured ones.
+- errors: formal x 3.6 (median bootstrap/formal ratio of the calibration) and, for positions, a floor of
+  1.3 mas per axis in quadrature; NaN where the formal error is (Hessian not positive definite). The full run has no bootstraps, so these are recipe errors, not measured ones.
 
 With --wide, the wide-seed refits (joint_fit --wide) replace the default fits for the sources of the rule list
 (column wide: which models came from them). Unprefixed parameters are those of the chosen model; lin_* and quad_* hold both fits (with recipe errors), so that
@@ -46,7 +46,7 @@ THR_QUAD, THR_DET, THR_DET_FAINT, F_FAINT = 0.5, 3.0, 5.0, 0.1  # fixed rule, us
 THR_TABLE = Path("selections/det_threshold.ecsv")  # per G and f regime, scripts/det_threshold.py
 Q_MAP = Path("data/catalogue/qmap.npz")  # scripts/qvalue.py
 Q_DET = 0.03  # global FDR of the detections ~0.9 % (2-fold null cross-validation), as the old threshold rule's 1.0 %
-BOOT_FACTOR, FLOOR = 5.0, 1.9
+BOOT_FACTOR, FLOOR = 3.6, 1.3  # ORB6 calibration with the final code (calib_v7, boot_summary.py)
 RHO_MAX, MU_MAX = 600.0, 100.0  # runaway fits: beyond the seed range / window half-width, or > 0.5" of motion in DR4
 NEAR_FLOOR_RHO = 40.0   # below ~40 mas field-coherent LSF width changes can fake pairs (Sect. disc_scanlaw)
 RED_BPRP = 3.0          # redder targets (mostly LPVs and other cool giants) fake close near-equal pairs ...

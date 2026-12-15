@@ -124,7 +124,7 @@ fig.tight_layout(); fig.savefig(OUT / "detection_classes.pdf", dpi=300)
 s = Table.read(D / "calib_v7_chosen" / "calib_summary.ecsv")
 b = Table.read(D / "calib_v7_chosen" / "boot_summary.ecsv")
 eb = {" ".join(n.split()): float(x) for n, x in zip(b["name"], b["e_boot"])}
-SYS = 1.9
+SYS = 1.3  # mas per axis (boot_summary.py on calib_v7)
 fig, ax = plt.subplots(1, 2, figsize=(TW, 2.5))
 YMAX = 13
 for r in s:

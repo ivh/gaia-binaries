@@ -700,7 +700,7 @@ instead of ORB6 ephemerides.}
   \includegraphics[width=\textwidth]{figs/calib_errors.pdf}
   \caption{Calibration against ORB6 orbits with data after 2018 (model chosen from the data). Left: offset of the
   fitted relative position from ORB6 at the mean data epoch, with error bars from the bootstrap plus a
-  1.9\mas{} per-axis floor (Sect.~\ref{sec:errors}); HU~1320, which disagrees with its ORB6 orbit, is off scale.
+  1.3\mas{} per-axis floor (Sect.~\ref{sec:errors}); HU~1320, which disagrees with its ORB6 orbit, is off scale.
   Right: relative separation error.}
   \label{fig:calib}
 \end{figure*}
@@ -779,15 +779,16 @@ NSS orbit as a start, it does.
 \subsection{Uncertainties}
 \label{sec:errors}
 
-The formal errors from the Hessian of $\chi^2$, 0.1--0.6\mas{} in position, are about ten times smaller than the
+The formal errors from the Hessian of $\chi^2$, 0.1--0.4\mas{} in position, are about ten times smaller than the
 deviations from ORB6. That is expected: the residuals are dominated by LSF errors that are correlated between windows
-and transits, while the fit treats the samples as independent. A bootstrap over transits gives errors larger by a
-median factor of five, 0.3--4.6\mas{} in position for the calibration pairs. These are still too small against ORB6,
-because a bootstrap over transits cannot see errors shared by all transits, such as those of the common LSF library. A
-floor of 1.9\mas{} per axis, added in quadrature, makes the ORB6 deviations consistent with their errors; it also
-absorbs the errors of the orbits and is itself uncertain (1.4--2.9\mas). We adopt
-$\sigma^2 = \sigma_\mathrm{boot}^2 + (1.9\,\mathrm{mas})^2$ per coordinate. The full run has no bootstraps, so the
-catalogue uses five times the formal error in place of $\sigma_\mathrm{boot}$.
+and transits, while the fit treats the samples as independent. For about one fit in ten the Hessian is not positive
+definite, and the formal errors are not defined; the catalogue leaves them, and the errors derived from them, empty. A
+bootstrap over transits gives errors larger by a median factor of 3.6, 0.2--4.8\mas{} in position for the calibration
+pairs. These are still too small against ORB6, because a bootstrap over transits cannot see errors shared by all
+transits, such as those of the common LSF library. A floor of 1.3\mas{} per axis, added in quadrature, makes the ORB6
+deviations consistent with their errors; it also absorbs the errors of the orbits and is itself uncertain
+(0.5--2.5\mas). We adopt $\sigma^2 = \sigma_\mathrm{boot}^2 + (1.3\,\mathrm{mas})^2$ per coordinate. The full run has no
+bootstraps, so the catalogue uses 3.6 times the formal error in place of $\sigma_\mathrm{boot}$.
 
 \subsection{Fainter and redder targets}
 \label{sec:faint}
@@ -1478,7 +1479,7 @@ target and adds another empirical layer, we use it only as a check: candidates n
 
 The formal errors are about ten times too small, and a bootstrap over transits still underestimates the deviations from
 the reference orbits by a factor of two (Sect.~\ref{sec:errors}). That is what errors dominated by a shared LSF model
-rather than by noise look like. The floor of 1.9\mas{} per coordinate that closes the gap rests on 13 pairs and includes
+rather than by noise look like. The floor of 1.3\mas{} per coordinate that closes the gap rests on 13 pairs and includes
 the orbit errors; the \gdr{} resolved pairs, with a median offset of 1.7\mas, suggest that it is about right. Because
 the systematic terms of the noise model are calibrated on template residuals, the targets come out at
 $\chi^2/\mathrm{dof} = 0.2$--0.8, and absolute $\Delta\chi^2$ values have no probabilistic meaning; only a detection
