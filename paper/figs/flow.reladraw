@@ -10,26 +10,27 @@ node method "Method" (inside top, align: center)  layout: column
 node method.data  "DR4 AF epoch-image windows / [dim]G < 13: 2-D, 18 × 12 samples[/dim]"
 node method.tmpl  "Template single stars / [dim]54 bright (G < 11), 64 faint (G 11–13)[/dim]"
 node method.lsf   "Empirical LSF + noise model / [dim]per CCD; gate, time, colour terms[/dim]"
-node method.fit   "Joint pair fit of all windows / [dim]ρ, PA, f, motion (+ acceleration)[/dim]"
-node method.det   "Detection / [dim]Δχ² per window > 3 (> 5 if f < 0.1)[/dim]"
+node method.fit   "Joint pair fit of all windows / [dim]ρ, PA, f, motion (+ acceleration); wide seeds if f < 0.1[/dim]"
+node method.det   "Detection: q-value / [dim]false-discovery rate at G, ρ, f and Δχ²; q < 0.03[/dim]"
 
 // ------------------------------------------------------------------ validation
 node valid "Validation" (inside top, align: center)  right of method  top even with method  layout: column
-node valid.nulls  "Nulls: 48 NSS-orbit stars, 6 RUWE ≈ 1, hosts / [dim]→ detection threshold[/dim]"  style: test
-node valid.inj    "Blind injections: 6 bright + 8 faint hosts / [dim]→ completeness, floor ~25 mas[/dim]"  style: test
-node valid.orb6   "ORB6 orbits: 14 bright + 15 red pairs / [dim]→ accuracy (Δρ/ρ 2.9 %), error floor 1.9 mas[/dim]"  style: test
-node valid.photo  "Photocentre test: epoch astrometry / [dim]→ bound pairs, mass ratio q[/dim]"  style: test
+node valid.nulls  "In-sample nulls: 33 000 targets with tiny NSS orbits / [dim]→ detection rule, false alarms[/dim]"  style: test
+node valid.inj    "Blind injections into templates and nulls / [dim]→ completeness, floor ~25–40 mas[/dim]"  style: test
+node valid.orb6   "29 ORB6 orbits, 71 DR4 resolved pairs / [dim]→ accuracy 1–3 % in ρ, error floor 1.9 mas[/dim]"  style: test
+node valid.photo  "DR4 photocentre orbits and accelerations / [dim]→ bound pairs, mass ratios, dynamical masses[/dim]"  style: test
 node valid.cti    "Template residuals: CTI, visit-to-visit width / [dim]→ origin of the floor[/dim]"  style: test
+node valid.ctrl   "1 % random control, no cuts: 7.3 × 10⁴ / [dim]→ completeness of the target selection[/dim]"  style: test
 
 // ------------------------------------------------------------------ application
 node apply "Application" (inside top, align: center)  right of valid  top even with valid  layout: column
 node apply.pilot  "Pilot: 26 stars (12 new, 8 WDS, 6 nulls) / [dim]→ 5 new pairs, 71–132 mas[/dim]"  style: app
-node apply.full   "Full run (pending)" (inside top, align: center)  layout: column
+node apply.full   "Full run" (inside top, align: center)  layout: column
 node apply.full.all    "G < 13: 7.3 × 10⁶"  style: app
 node apply.full.ruwe   "RUWE > 1.4, no multi-peak: 1.07 × 10⁶"  style: app
-node apply.full.hamp   "IPD amplitude above 90 % of single stars / [dim]at the same latitude and G: 3.5 × 10⁵ (1.2 TB)[/dim]"  style: app
-node apply.full.ctrl   "+ 1 % random control, no cuts: 7 × 10⁴"  style: app
-node apply.full.cat    "Fit → catalogue / [dim]10⁴–10⁵ pairs expected[/dim]"  style: app
+node apply.full.hamp   "IPD amplitude above 90 % of single stars / [dim]at the same latitude and G: 3.5 × 10⁵ targets[/dim]"  style: app
+node apply.full.fit    "Fit: 1.1 × 10⁴ core-hours / [dim]357 GB of epoch images[/dim]"  style: app
+node apply.full.cat    "Catalogue: 1.9 × 10⁵ pairs / [dim]> 99 % new[/dim]"  style: app
 
 // ------------------------------------------------------------------ flow
 edge method.data -> method.tmpl  from: bottom  to: top
@@ -38,8 +39,8 @@ edge method.lsf  -> method.fit   from: bottom  to: top
 edge method.fit  -> method.det   from: bottom  to: top
 edge apply.full.all  -> apply.full.ruwe  from: bottom  to: top
 edge apply.full.ruwe -> apply.full.hamp  from: bottom  to: top
-edge apply.full.hamp -> apply.full.ctrl  from: bottom  to: top
-edge apply.full.ctrl -> apply.full.cat   from: bottom  to: top
+edge apply.full.hamp -> apply.full.fit   from: bottom  to: top
+edge apply.full.fit  -> apply.full.cat   from: bottom  to: top
 
 // short arrows between the columns, near their tops: invisible anchors on the frames
 node m_out "" inside method top-right (gap: none)  fill: none  border: none
