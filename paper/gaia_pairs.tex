@@ -967,54 +967,175 @@ nulls are detected.
 \subsection{The catalogue}
 \label{sec:catalogue}
 
-Of the $3.5\times10^5$ targets, $1.9\times10^5$ (54\,\%) are detected (Fig.~\ref{fig:classes_tree}).
-\todo{Figures from scripts/results\_figs.py and results\_gallery.py; numbers in results\_numbers.json (preliminary values
-from the 2026-12-14 12:16 build, before the wide-seed refits). (1) rho\_f.pdf: detections in the $\rho$--$f$ plane, targets
-and control, warning regions marked. (2) Known vs new: 1477 detections have a WDS pair closer than 0.3\arcsec{} within
-5\arcsec, i.e.\ more than 99\,\% are new. (3) sky.pdf: detected fraction on the sky in ecliptic coordinates (stripes
-of the scanning law; 10--90\,\% of cells at 40--74\,\%) and PA relative to ecliptic north: at $|\beta| < 45\degr$ PAs
-near the ecliptic east--west direction are over-represented by up to 20--36\,\% (max/min), flat at $|\beta| > 45\degr$;
-a scanning-law imprint on completeness. (4) det\_frac.pdf: detected fraction rises with $A_\mathrm{h}$/cut from
-7\,\% to 91\,\%, drops to 39\,\% above 130 transits, 47--64\,\% over $G$. (5) gallery.pdf: residual maps of typical
-detections across the $\rho$--$f$ plane (run on boom).}
+Of the 353\,823 fitted targets, 192\,706 (54\,\%) are detected: 182\,405 pairs at $\rho \ge 40$\mas{} and 10\,301 near
+the floor (Fig.~\ref{fig:classes_tree}). They fill the $\rho$--$f$ plane within the limits found by the injections
+(Fig.~\ref{fig:rho_f}): near-equal pairs from 40\mas{} on, $f = 0.1$ from about 60\mas, and companions down to
+$f \approx 0.02$ beyond 100\mas. Figure~\ref{fig:gallery} shows the residual maps of typical detections. Almost all
+pairs are new: 1481 detections (0.8\,\%) have a WDS pair closer than 0.3\arcsec{} within 5\arcsec{} \citep{Mason2001}.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/rho_f.pdf}
+  \caption{Detections in the separation--flux-ratio plane (chosen model, $\rho$ at the mean epoch). Left: targets.
+  Right: the unselected 1\,\% control sample. Dashed: the 40\mas{} floor; orange: the region of the \emph{faint\_close}
+  warning.}
+  \label{fig:rho_f}
+\end{figure*}
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/gallery.pdf}
+  \caption{Residual maps of six typical detections (the median $q$ of their cell), data minus best single star and
+  data minus best pair model, per window sorted by scan angle and rebinned to 5\degr{} $\times$ 20\mas. Left column:
+  faint companions ($f = 0.05$--0.12); right: bright ones ($f = 0.5$--0.95); rows: $\rho \approx 55$, 95 and 160\mas.
+  Residuals in units of the window flux.}
+  \label{fig:gallery}
+\end{figure*}
+
+Completeness varies over the sky and with the data (Figs.~\ref{fig:sky} and \ref{fig:det_frac}). The detected
+fraction of sky cells ranges from 40 to 75\,\% (10th to 90th percentile), in stripes that follow the scanning law. It
+rises steeply with the harmonic amplitude, from 7\,\% just above the selection cut to 91\,\% above ten times the cut,
+drops to 39\,\% for targets with more than 130 transits, and changes little with $G$. The position angles carry an
+imprint of the scanning law too: within 20\degr{} of the ecliptic, companions near the ecliptic east--west direction
+are 36\,\% more frequent than in the least populated direction, at 20--45\degr{} 21\,\%, and beyond 45\degr{} the
+distribution is flat. Distributions of position angle must therefore be corrected with injections at the same
+ecliptic latitude.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/sky.pdf}
+  \caption{Left: detected fraction of the targets on the sky, in ecliptic coordinates. Right: distribution of the
+  position angle, counted from ecliptic north, for detections at $\rho \ge 60$\mas{} with $f \ge 0.1$, in three ranges
+  of ecliptic latitude, relative to the mean.}
+  \label{fig:sky}
+\end{figure*}
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/det_frac.pdf}
+  \caption{Detected fraction of the targets against the harmonic amplitude relative to the selection cut, the number of
+  transits and $G$, with the distributions of the targets in grey.}
+  \label{fig:det_frac}
+\end{figure*}
 
 \subsection{Physical consistency of the whole sample}
 \label{sec:consistency}
 
-\todo{consistency.pdf. (a) Height above the main sequence against $f$ for K dwarfs with $\varpi/\sigma > 20$ (ridge from
-RUWE\,$<1.1$ control stars): $\Delta M_G$ from $-0.19$ ($f < 0.05$) to $-0.66$ ($f > 0.8$), predicted difference
-$-0.66$, measured $-0.47$; undetected targets at $-0.30$. (b) Relative tangential velocity against the escape speed
-at the projected separation for 3\,M$_\odot$: 12.5\,\% of the pairs above it by more than $2\sigma$, 26\,\% at
-$f < 0.1$, 2\,\% at $f > 0.6$, 1.6\,\% at $\varpi > 5$\mas: the linear motion of faint companions is not physical.
-(c) Acceleration direction for quad pairs: 60\,\% within 30\degr{} of $-\vec\rho$ for $>5\sigma$ (17\,\% by chance),
-20\,\% beyond 90\degr; median minimum mass (Eq.~\ref{eq:mmin}) 2.4\,M$_\odot$ for these, 24\,M$_\odot$ for all quad pairs.}
+Three tests check the catalogue against physics rather than against reference pairs (Fig.~\ref{fig:consistency}).
+
+\paragraph{Brightness.} An unresolved companion makes a pair brighter than its primary by $2.5\log(1+f)$. For K dwarfs
+with $\varpi/\sigma_\varpi > 20$, the detections lie above the main-sequence ridge of single control stars by 0.19\,mag
+at $f < 0.05$ and by 0.66\,mag at $f \approx 0.9$. The difference, 0.47\,mag, is two thirds of the 0.66\,mag expected.
+The undetected targets lie 0.30\,mag above the ridge, so the zero point is shifted, presumably by companions we do not
+detect and by the selection on RUWE, but the rise with $f$ is clear, and the fit never sees the photometry. Over a
+broader range of colours the test fails, because evolution spreads the sequence.
+
+\paragraph{Relative motion.} The linear relative motion of faint companions is not physical. Taking the escape speed
+at the projected separation for 3\,M$_\odot$ as a generous bound, 68\,\% of the pairs with $f < 0.1$ move faster, 27\,\%
+by more than $2\sigma$; at $f > 0.6$ it is 11\,\% and 2\,\%, and for pairs closer than 200\,pc 1\,\% by more than
+$2\sigma$. For faint companions the motion terms absorb LSF errors that change with time. Their relative motions should
+not be used; the positions at the mean epoch, which Sects.~\ref{sec:faint} and \ref{sec:res_nss} test, are not
+affected.
+
+\paragraph{Acceleration.} Gravity makes the relative acceleration point from the companion to the primary, along
+$-\vec\rho$. Of the 2899 quadratic pairs with an acceleration above $5\sigma$, 62\,\% point within 30\degr{} of
+$-\vec\rho$, against 17\,\% for random directions, and 18\,\% point away by more than 90\degr. Their minimum total mass
+(Eq.~\ref{eq:mmin}) has a median of 1.9\,M$_\odot$, plausible for two stars; over all 4305 quadratic pairs it is
+4.2\,M$_\odot$, so most accelerations below $5\sigma$ are not gravitational.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/consistency.pdf}
+  \caption{Physical consistency. Left: height above the main sequence against $f$ for K dwarfs with
+  $\varpi/\sigma_\varpi > 20$ (ridge from single control stars), detected targets and control detections; dashed: the
+  expectation $2.5\log(1+f)$, dotted: the median of the undetected targets. Middle: fraction of pairs whose relative
+  tangential velocity exceeds a multiple of the escape speed at the projected separation for 3\,M$_\odot$, by $f$.
+  Right: angle between the fitted relative acceleration and $-\vec\rho$ for all quadratic pairs and those above
+  $5\sigma$.}
+  \label{fig:consistency}
+\end{figure*}
 
 \subsection{Separations and flux ratios}
 \label{sec:dist}
 
+The detected pairs lie at the peak of the separation distribution of solar-type binaries
+\citep{DuquennoyMayor1991,Raghavan2010}: for $\varpi/\sigma_\varpi > 5$ the projected separations have a median of
+51\,au, and 90\,\% lie at 11--211\,au (Fig.~\ref{fig:separations}). The control sample reaches wider, to 420\,au,
+because the multi-peak cut removes bright wide companions from the targets. The flux ratio depends on separation:
+the share of $f > 0.6$ among detections at $\rho \ge 60$\mas{} falls from 23\,\% below 20\,au to 6\,\% at 100--300\,au.
+
 The control sample confirms the expected bias of a selection on RUWE: a near-equal pair barely moves its
-photocentre, so twins hide at low RUWE. Among control detections at
-$\rho \ge 60$\mas, 49\,\% have $f > 0.6$ and 19\,\% $f > 0.9$ at RUWE\,$< 1.1$, against 9--22\,\% and 1--7\,\% at
-RUWE\,$> 1.4$.
-\todo{separations.pdf, cmd.pdf. Projected separation (detections with $\varpi/\sigma > 5$): median 50\,au, 5--95\,\%
-11--196\,au (control 67\,au, 11--325\,au). Share of $f > 0.6$ ($\rho \ge 60$\mas) falls from 23\,\% at $< 20$\,au to
-6\,\% at 100--300\,au (partly the multi-peak cut, which removes bright wide companions). Twins among target detections:
-0.6\,\% at RUWE 1.4--2, 5\,\% at 2--4, 22\,\% above, against 24, 9 and 22\,\% in the control: the multi-peak cut
-removes them (only 7\,\% of control twins at RUWE 1.4--4, $\rho \ge 60$\mas{} have \texttt{ipd\_frac\_multi\_peak}\,$\le 2$,
-against 37\,\% of the other pairs). CMD: detected fraction per cell, 56\,\% for dwarfs, 54\,\% at $M_G < 2.5$.}
+photocentre, so twins hide at low RUWE. Among control detections at $\rho \ge 60$\mas, 49\,\% have $f > 0.6$ and
+19\,\% $f > 0.9$ at RUWE\,$< 1.1$, against 9--22\,\% and 1--7\,\% at RUWE\,$> 1.4$. Among the targets the twins are
+rarer still at moderate RUWE, 0.6\,\% at RUWE 1.4--2 and 5\,\% at 2--4, against 22 and 9\,\% in the control. The cause
+is the multi-peak cut, not the harmonic amplitude: of the control twins at RUWE 1.4--4 and $\rho \ge 60$\mas{} only
+7\,\% have \texttt{ipd\_frac\_multi\_peak}\,$\le 2$, against 36\,\% of the other pairs. Twin fractions must come from the
+control sample.
+
+The detected fraction hardly depends on the type of star (Fig.~\ref{fig:cmd}): 57\,\% for dwarfs and 54\,\% for stars
+with $M_G < 2.5$.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/separations.pdf}
+  \caption{Left: projected separations of the detections with $\varpi/\sigma_\varpi > 5$, targets and control sample
+  (scaled by 100). Middle: flux ratios at $\rho \ge 60$\mas{} in ranges of projected separation. Right: share of
+  near-equal pairs ($f > 0.6$) among the detections at $\rho \ge 60$\mas{} against RUWE, targets and control.}
+  \label{fig:separations}
+\end{figure*}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\columnwidth]{figs/cmd.pdf}
+  \caption{Detected fraction of the targets in the colour--magnitude diagram (no extinction correction); contours:
+  density of the targets.}
+  \label{fig:cmd}
+\end{figure}
 
 \subsection{Pairs with \gdr{} non-single-star solutions}
 \label{sec:res_nss}
 
-\todo{Table tab\_nss\_types.tex (Orbital 0.9\,\% are in-sample nulls by construction; OrbitalAlternative 17\,\%, SB1 51\,\%,
-SB2 59\,\%, eclipsing 55\,\%, no NSS orbit 63\,\%). Cross-match with nss\_acceleration\_astro still missing
-(fetch\_inputs.py). triples.pdf: 9362 detected pairs have a \gdr{} resolved companion, median separation ratio 31
-(12--67); targets with one are detected less often than others.}
-Targets with a spectroscopic or eclipsing orbit of equally small separation behave
-quite differently: half of them are detected, as many as among all targets, with the same $\rho$ and $f$. Their inner
-orbits cannot explain the high RUWE and $A_\mathrm{h}$, so something else must, most plausibly a third star, which
-close binaries often have \todo{cite Tokovinin et al. 2006 (tertiaries of close spectroscopic binaries); add via ADS
-from the laptop}. An astrometric orbit, in contrast, explains the RUWE of its host by itself.
+\paragraph{Orbits.} The detected fraction depends strongly on the type of NSS solution (Table~\ref{tab:nss_types}).
+Astrometric orbits are hardly ever detected: those with $a(1+e) < 10$\mas{} are the in-sample nulls, and the remaining
+\emph{OrbitalAlternative} solutions reach 17\,\%. Targets with a spectroscopic or eclipsing orbit of equally small
+separation behave quite differently: 52--59\,\% of them are detected, as many as among all targets, with the same
+$\rho$ and $f$. Their inner orbits cannot explain the high RUWE and $A_\mathrm{h}$, so something else must, most
+plausibly a third star, which close binaries often have \todo{cite Tokovinin et al. 2006 (tertiaries of close
+spectroscopic binaries); add via ADS from the laptop}. An astrometric orbit, in contrast, explains the RUWE of its host
+by itself.
+
+\input{figs/tab_nss_types.tex}
+
+\paragraph{Photocentre accelerations.} An unresolved companion pulls the photocentre towards itself
+(Eq.~\ref{eq:photo}, $k < 0$), so the photocentre acceleration of \gdr{} should point along $+\vec\rho$ of our fitted
+companion. 26\,866 targets have an acceleration solution (\texttt{nss\_acceleration\_astro}), almost all of type
+JerkColour; only 11\,\% of them are detected, presumably because, as for the orbits, DPAC accepted such solutions
+mostly for undistorted images \citep[App.~B]{Arenou2026}. For the 2319 detected pairs among them the direction test
+works (Fig.~\ref{fig:nss_acc}): for accelerations above $5\sigma$, 70--75\,\% of the pairs with $f < 0.6$ point within
+30\degr{} of $+\vec\rho$, against 17\,\% by chance, and above $20\sigma$ 88--97\,\%. For near-equal pairs the agreement
+is weaker (60\,\% above $5\sigma$), as expected, since there $k = \beta - B$ approaches zero. For the 74 quadratic pairs
+among them the photocentre acceleration is opposite to the relative one (median cosine $-0.9$). These tests confirm
+the position angles of the fitted companions independently of the images, for faint companions as well.
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\columnwidth]{figs/nss_acc.pdf}
+  \caption{Angle between the \gdr{} photocentre acceleration (\texttt{nss\_acceleration\_astro}) and the fitted relative
+  position $\vec\rho$ for detected pairs, for accelerations above 5 and $20\sigma$. An unresolved companion pulls the
+  photocentre towards itself (angle 0).}
+  \label{fig:nss_acc}
+\end{figure}
+
+\paragraph{Triples.} 9402 detected pairs (35\,\% of the targets with one) also have a companion that \gdr{} resolves,
+typically 30 times farther out (10--67 for 90\,\%; Fig.~\ref{fig:triples}): candidate hierarchical triples.
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\columnwidth]{figs/triples.pdf}
+  \caption{Ratio of the separation of the nearest \gdr{} resolved companion to the image separation $\rho$, for
+  detected pairs with such a companion.}
+  \label{fig:triples}
+\end{figure}
 
 \subsection{Mass ratios and dynamical masses from photocentre orbits}
 \label{sec:res_masses}

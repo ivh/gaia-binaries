@@ -2,11 +2,11 @@
 
     uv run scripts/results_figs.py [--cat data/catalogue/fullrun.parquet] [--ctl data/catalogue/control.parquet]
 
-Local files only (run after finalize.py). Writes paper/figs/{rho_f,sky,det_frac,consistency,separations,cmd,triples}.pdf,
+Local files only (run after finalize.py). Writes paper/figs/{rho_f,sky,det_frac,consistency,separations,cmd,triples,nss_acc}.pdf,
 paper/figs/tab_nss_types.tex and the numbers as JSON next to the catalogue (results_numbers.json). Only the columns
 `detected` and `cls` define a detection, so the script does not depend on the detection rule.
 Inputs besides the catalogues: data/wds/wdsnewerweb*.txt (WDS, precise coordinates), data/xmatch/resolved_pair.parquet
-(DR4 nss_resolved_pair rows of the targets, column `target`).
+(DR4 nss_resolved_pair rows of the targets, column `target`), data/xmatch/nss_acceleration.parquet (nss_acceleration_astro).
 """
 import argparse
 import glob
@@ -25,7 +25,7 @@ from astropy.coordinates import SkyCoord
 from matplotlib.ticker import FixedLocator, NullLocator, ScalarFormatter
 
 sys.path.insert(0, str(Path(__file__).parent))
-from ingest import FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F, F_FAINT, NEAR_FLOOR_RHO  # noqa: E402
+from ingest import FAINT_CLOSE, F_FAINT, NEAR_FLOOR_RHO  # noqa: E402
 
 OUT = Path("paper/figs")
 TW, CW = 6.69, 3.46
@@ -63,14 +63,13 @@ def fig_rho_f(t, c):
         fig.colorbar(im, ax=ax, label="detections per cell", pad=0.01)
         ax.axvline(NEAR_FLOOR_RHO, color="C3", lw=0.8, ls="--")
         ax.add_patch(plt.Rectangle((25, 0.01), FAINT_CLOSE - 25, F_FAINT - 0.01, fill=False, ec="C1", lw=1))
-        ax.add_patch(plt.Rectangle((FAINT_WIDE, 0.01), 600 - FAINT_WIDE, FAINT_WIDE_F - 0.01, fill=False, ec="C1", lw=1))
         ax.set_xscale("log"); ax.set_yscale("log"); ax.set_xlim(25, 600); ax.set_ylim(0.01, 1)
         ax.xaxis.set_major_locator(FixedLocator([30, 60, 100, 200, 400])); ax.xaxis.set_minor_locator(NullLocator())
         ax.xaxis.set_major_formatter(ScalarFormatter())
         ax.set_xlabel("$\\rho$ [mas]"); ax.set_title(f"{lab}: {len(x):,} detections".replace(",", " "), fontsize=7.5)
     axs[0].set_ylabel("flux ratio $f$")
     axs[0].text(NEAR_FLOOR_RHO * 0.97, 0.7, "near floor", color="C3", fontsize=6, ha="right", rotation=90)
-    axs[0].text(27, 0.11, "faint_close", color="C1", fontsize=6); axs[0].text(FAINT_WIDE * 1.05, 0.065, "faint_wide", color="C1", fontsize=6)
+    axs[0].text(27, 0.11, "faint_close", color="C1", fontsize=6)
     save(fig, "rho_f")
     NUM["n_fitted"] = len(t); NUM["n_detected"] = int(t["detected"].sum())
     NUM["n_pair"] = int((t["cls"] == "pair").sum()); NUM["n_near_floor"] = int((t["cls"] == "near_floor").sum())
@@ -271,7 +270,8 @@ def fig_separations(t, c):
             cen.append(np.median(x["ruwe"][m])); fr.append(100 * k); er.append(100 * np.sqrt(k * (1 - k) / m.sum()))
             NUM["twins_vs_ruwe"].setdefault(lab, {})[f"{lo}-{hi:g}"] = dict(n=int(m.sum()), f06=round(float(k), 3))
         ax[2].errorbar(cen, fr, yerr=er, fmt=mk + "-", color=col, ms=3, lw=1, capsize=1.5, label=lab)
-    ax[2].set_xscale("log"); ax[2].set_xlabel("RUWE"); ax[2].set_ylabel("$f > 0.6$ among detections [%]")
+    ax[2].set_xscale("log"); ax[2].xaxis.set_major_locator(FixedLocator([1, 1.5, 2, 3, 5, 10]))
+    ax[2].xaxis.set_minor_locator(NullLocator()); ax[2].xaxis.set_major_formatter(ScalarFormatter()); ax[2].set_xlabel("RUWE"); ax[2].set_ylabel("$f > 0.6$ among detections [%]")
     ax[2].legend(fontsize=6); ax[2].set_title("$\\rho \\geq 60$ mas", fontsize=7.5)
     save(fig, "separations")
 
@@ -300,7 +300,7 @@ NSS_GROUPS = [("Orbital", ["Orbital"]), ("OrbitalAlternative", ["OrbitalAlternat
               ("Eclipsing (incl. spectroscopic)", ["EclipsingBinary", "EclipsingSpectroSB1", "EclipsingSpectroSB2"])]
 
 
-def tab_nss(t):
+def tab_nss(t, acc_path=None):
     rows = []
     for name, types in NSS_GROUPS:
         m = t["nss_type"].isin(types)
@@ -309,7 +309,10 @@ def tab_nss(t):
     m = t["nss_type"].notna() & ~t["nss_type"].isin(known)
     rows.append(("other", int(m.sum()), int((m & t["detected"]).sum())))
     m = t["nss_type"].isna()
-    rows.append(("no NSS orbit", int(m.sum()), int((m & t["detected"]).sum())))
+    rows.append(("no two-body orbit", int(m.sum()), int((m & t["detected"]).sum())))
+    if acc_path and Path(acc_path).exists():  # nss_acceleration_astro: a separate table, overlaps the rows above
+        m = t["source_id"].isin(pd.read_parquet(acc_path, columns=["source_id"])["source_id"])
+        rows.append(("acceleration solution", int(m.sum()), int((m & t["detected"]).sum())))
     NUM["nss_types"] = {r[0]: dict(n=r[1], det=r[2]) for r in rows}
     lines = ["\\begin{table}", "  \\caption{Detected fraction of the targets by \\gdr{} NSS orbital solution type.}",
              "  \\label{tab:nss_types}", "  \\centering", "  \\begin{tabular}{lrrr}", "  \\hline\\hline",
@@ -317,7 +320,8 @@ def tab_nss(t):
     for name, n, k in rows:
         lines.append(f"  {name} & {n} & {k} & {100 * k / max(n, 1):.1f} \\\\")
     lines += ["  \\hline", "  \\end{tabular}",
-              "  \\tablefoot{Orbital and AstroSpectroSB1 hosts with $a(1+e) < 10$\\mas{} are the in-sample nulls.}", "\\end{table}"]
+              "  \\tablefoot{Orbital and AstroSpectroSB1 hosts with $a(1+e) < 10$\\mas{} are the in-sample nulls. Acceleration "
+              "solutions (\\texttt{nss\\_acceleration\\_astro}, all but five of type JerkColour) are counted separately.}", "\\end{table}"]
     (OUT / "tab_nss_types.tex").write_text("\n".join(lines) + "\n")
 
 
@@ -366,12 +370,49 @@ def fig_triples(t, path):
     save(fig, "triples")
 
 
+# ---------------------------------------------------------------- DR4 photocentre accelerations (nss_acceleration_astro)
+def fig_nss_acc(t, path):
+    """An unresolved companion pulls the photocentre towards itself (k = beta - B < 0, Eq. photo): the DR4 photocentre
+    acceleration should point along +rho of the fitted companion, and opposite to the relative acceleration."""
+    if not Path(path).exists():
+        print(f"no {path}, skipping accelerations")
+        return
+    a = pd.read_parquet(path).sort_values("significance", ascending=False).drop_duplicates("source_id")
+    x = t.merge(a.drop(columns=[c for c in ("parallax", "parallax_error", "pmra", "pmdec") if c in a]), on="source_id")
+    d = x[x["cls"] == "pair"].copy()
+    ar, ad = d["acceleration_ra"], d["acceleration_dec"]
+    d["sig"] = np.hypot(ar / d["acceleration_ra_error"], ad / d["acceleration_dec_error"])
+    d["ang"] = np.degrees(np.arccos(np.clip((ar * d["dra"] + ad * d["ddec"]) / np.hypot(ar, ad) / np.hypot(d["dra"], d["ddec"]), -1, 1)))
+    res = dict(targets=len(x), targets_detected=int(x["detected"].sum()), types=x["solution_type"].value_counts().to_dict(), pairs=len(d))
+    for s0 in (5, 20):
+        for lo, hi in ((0, 0.1), (0.1, 0.3), (0.3, 0.6), (0.6, 1.01)):
+            m = (d["sig"] > s0) & (d["f"] >= lo) & (d["f"] < hi)
+            res[f"sig>{s0}_f{lo}-{hi}"] = dict(n=int(m.sum()), within30=round(float((d["ang"][m] < 30).mean()), 3),
+                                              toward=round(float((d["ang"][m] < 90).mean()), 3))
+    q = d[d["model"] == "quad"]
+    cq = (q["acceleration_ra"] * q["acc_ra"] + q["acceleration_dec"] * q["acc_dec"]) / np.hypot(q["acceleration_ra"], q["acceleration_dec"]) / np.hypot(q["acc_ra"], q["acc_dec"])
+    res["quad"] = dict(n=len(q), antiparallel=round(float((cq < 0).mean()), 3), median_cos=round(float(np.median(cq)), 2))
+    NUM["nss_acc"] = res
+    fig, ax = plt.subplots(figsize=(CW, 2.3))
+    bins = np.linspace(0, 180, 19)
+    for s0, col in ((5, "C0"), (20, "C1")):
+        m = d["sig"] > s0
+        ax.hist(d["ang"][m], bins=bins, histtype="step", lw=1.4, color=col, density=True,
+                label=f"$|a_\\mathrm{{phot}}|/\\sigma > {s0}$ ({m.sum()})")
+    ax.plot([0, 180], [1 / 180, 1 / 180], "k:", lw=1, label="random")
+    ax.set_xlim(0, 180); ax.set_xticks([0, 30, 60, 90, 120, 150, 180])
+    ax.set_xlabel("angle between DR4 $\\vec a_\\mathrm{phot}$ and $\\vec\\rho$ [deg]"); ax.set_ylabel("density")
+    ax.legend(fontsize=6.5)
+    save(fig, "nss_acc")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cat", default="data/catalogue/fullrun.parquet")
     ap.add_argument("--ctl", default="data/catalogue/control.parquet")
     ap.add_argument("--wds", default="data/wds/wdsnewerweb*.txt")
     ap.add_argument("--resolved", default="data/xmatch/resolved_pair.parquet")
+    ap.add_argument("--acc", default="data/xmatch/nss_acceleration.parquet")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     t, c = load(a.cat), load(a.ctl)
@@ -381,9 +422,10 @@ def main():
     fig_consistency(t, c)
     fig_separations(t, c)
     fig_cmd(t)
-    tab_nss(t)
+    tab_nss(t, a.acc)
     wds_known(t, a.wds)
     fig_triples(t, a.resolved)
+    fig_nss_acc(t, a.acc)
     out = Path(a.cat).with_name("results_numbers.json")
     out.write_text(json.dumps(NUM, indent=1))
     print(json.dumps(NUM, indent=1))

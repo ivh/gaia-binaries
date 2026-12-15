@@ -9,7 +9,7 @@ Steps (output):
   targets      ESA TAP, all_source_astrometry         data/targets/targets.ecsv          (target_list.py query, build)
   control      ESA TAP, gaia_source + astrometry      data/targets/control_list.ecsv     (target_list.py control, control_stats.py prepare)
   lpv          ESA TAP, vari_long_period_variable     data/xmatch/lpv.parquet            (fetch_lpv.py)
-  nss          ESA TAP, nss_two_body_orbit etc.       data/xmatch/nss_orbit.parquet, data/xmatch_control/ (xmatch_nss.py)
+  nss          ESA TAP, nss_two_body_orbit etc.       data/xmatch/nss_orbit.parquet, nss_acceleration.parquet, data/xmatch_control/ (xmatch_nss.py)
   colours      ESA/ARI TAP, gaia_source bp_rp         data/colours.ecsv                  (fill_colours.py; the fits need it)
   astrometry   ESA/ARI TAP, gaia_source               data/astrometry.parquet            (fill_astrometry.py)
   images       DZA mirror, EpochImage                 data/fullrun/images, data/fullrun_control/images (full_run.py fetch; ~0.6 TB)

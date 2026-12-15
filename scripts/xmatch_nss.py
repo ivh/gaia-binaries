@@ -3,7 +3,7 @@ run once per list (scripts/fetch_inputs.py); everything downstream reads the fil
 
 uv run scripts/xmatch_nss.py data/targets/targets.ecsv data/xmatch
 Writes resolved_pair.parquet (target as primary or secondary, with G of both), resolved_pair_orbit.parquet,
-nss_orbit.parquet. Chunks of 40k ids keep results under the anonymous 50k-row cap.
+nss_orbit.parquet, nss_acceleration.parquet (nss_acceleration_astro: accelerations and jerks of the photocentre). Chunks of 40k ids keep results under the anonymous 50k-row cap.
 """
 import hashlib
 import sys
@@ -37,6 +37,12 @@ QUERIES = {
         o.a_thiele_innes, o.b_thiele_innes, o.f_thiele_innes, o.g_thiele_innes, o.semi_amplitude_primary,
         o.semi_amplitude_secondary, o.flags
         FROM tap_upload.ids AS u JOIN gaiadr4.nss_two_body_orbit AS o ON o.source_id = u.source_id""",
+    "nss_acceleration": """SELECT a.source_id, a.solution_type, a.significance, a.efficiency, a.flags, a.blended,
+        a.parallax, a.parallax_error, a.pmra, a.pmra_error, a.pmdec, a.pmdec_error,
+        a.acceleration_ra, a.acceleration_ra_error, a.acceleration_dec, a.acceleration_dec_error,
+        a.derivative_acceleration_ra, a.derivative_acceleration_ra_error,
+        a.derivative_acceleration_dec, a.derivative_acceleration_dec_error, a.acceleration_rho, a.ruwe
+        FROM tap_upload.ids AS u JOIN gaiadr4.nss_acceleration_astro AS a ON a.source_id = u.source_id""",
 }
 
 
