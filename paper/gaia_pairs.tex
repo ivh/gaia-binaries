@@ -475,8 +475,8 @@ false-discovery rate for a cut $d\geq t$ and assign the fit a score $q$,
 where $S_\mathrm{n}(t)$ and $S_\mathrm{t}(t)$ count nulls and targets above the cut,
 weighted by a Gaussian kernel centred on the fit. The normalisations $N_\mathrm{n}$ and
 $N_\mathrm{t}$ count all nulls and targets at that magnitude. Thus $q$ is the lowest
-estimated false-discovery rate among the cuts that admit this fit.
-\todo{Check ADS reference for Storey (2003) on the $q$-value.}
+estimated false-discovery rate among the cuts that admit this fit, a local version of the
+$q$-value of \citet{Storey2003}.
 
 We treat the libraries separately. The kernel widths are 0.11\,dex in $\rho$, 0.15\,dex
 in $f$ and 0.45\,mag in $G$. For the bright library we widen the magnitude kernel to
@@ -639,9 +639,8 @@ One pair, HU~1320, disagrees by 26\mas{} (Table~\ref{tab:calib}). Forcing the co
 to follow the published orbit increases $\chi^2$ by 62\,000. A Keplerian fit to the
 images still misses the published track by 18--32\mas. The visual orbit
 \citep{Docobo2024} places periastron in 2020.5, in a gap between measurements in 2014
-and 2023.6. We cannot settle the discrepancy and exclude this pair from the following
-statistics.
-\todo{Check the 2023.6 measure and individual INT4 measures.}
+and 2023.6. We found no published position for the latter date, which could show which track is right. We cannot
+settle the discrepancy and exclude this pair from the following statistics.
 
 For the other 13 pairs the median position difference is 1.7\mas{}
 (Fig.~\ref{fig:calib}). The fractional separation difference averages $-1.6$\,\%
@@ -1151,8 +1150,8 @@ Yet we detect companions to 52--58\,\% of the targets with such spectroscopic
 or eclipsing orbits. This is quite different from the low rate for astrometric
 orbits of the same size (Table~\ref{tab:nss_types}). An astrometric orbit can
 itself explain a large RUWE. In the other two groups a wider third star could
-account for both the RUWE and the change in image shape.
-\todo{Check the reference to Tokovinin et al. (2006) on tertiary companions.}
+account for both the RUWE and the change in image shape. Such companions are common. \citet{Tokovinin2006} found
+one in 63\,\% of solar-type spectroscopic binaries with periods of 1--30\,d.
 
 \input{figs/tab_nss_types.tex}
 
@@ -1374,7 +1373,7 @@ changes to the analysis.
 \label{sec:ai}
 
 The project began in a discussion between the author and Claude Opus 5.5
-(Anthropic, \todo{cite model card}) about what could be done with the newly released
+\citep{OpusCard2026} about what could be done with the newly released
 \gdr{}.
 After reading the initial set of papers by the Gaia consortium, the agent
 made several reasonable suggestions, with this project coming out at the top.
@@ -1399,7 +1398,7 @@ Separate sessions with Claude, prompted antagonistically, were used to look
 for errors in the analysis, and to check both that what is claimed above is
 in fact what is executed in code, and that the numbers quoted here come directly
 from the analysis scripts.
-In addition, OpenAI Codex with Astra 6.3 \todo{cite astra model card} also reviewed
+In addition, OpenAI Codex with Astra 6.3 \citep{AstraCard2026} also reviewed
 the methods, code and saved results and edited the manuscript. Several minor issues
 were found and addressed this way.
 
@@ -1410,10 +1409,10 @@ pointed out above, and takes responsibility for the contents of the paper.
 
 \begin{acknowledgements}
 This work has made use of data from the European Space Agency (ESA) mission \gaia{}
-(\url{https://www.cosmos.esa.int/gaia}), processed by the \gaia{} Data Processing and Analysis Consortium
+\citep{GaiaMission2016} (\url{https://www.cosmos.esa.int/gaia}), processed by the \gaia{} Data Processing and Analysis Consortium
 (DPAC, \url{https://www.cosmos.esa.int/web/gaia/dpac/consortium}). Funding for the DPAC has been provided by
 national institutions, in particular the institutions participating in the \gaia{} Multilateral Agreement.
-\todo{also cite the \gaia{} mission paper (Gaia Collaboration 2016), as ESA asks for DR4.} We thank the Deutsches
+We thank the Deutsches
 Zentrum f\"ur Astrophysik (DZA) for its mirror of \gdr{} (\url{https://gaia.dzastro.de/}), from which we obtained the
 epoch images and epoch astrometry. Particular thanks to Thomas Nordlander for providing the computational resources,
 and to Oleg Kochukhov, Ulrike Heiter and Andreas Korn for early feedback.
@@ -1796,12 +1795,8 @@ photocentre scale $k$ by unconstrained least squares. This can give formally
 good fits with $|k|>1$, which are impossible in the two-star model of
 Eq.~(\ref{eq:photo}). For 929455872320756736, for example, the 32\,yr fit
 gives $k=-1.40$ at $\Delta\chi^2=17$ relative to the grid minimum.
-We therefore withhold mass ranges from these profiles.
-\todo{Check convergence and physical bounds before tabulating the completed
-profiles. Compare the near-sky-plane solutions for 412879539795591552 with
-the radial velocities.}
-% The v4 profiles in 37c24b8 are obsolete. Fill tab:profile from the new
-% *_Pprofile.ecsv files, comparing the ranges at Delta chi^2 < 25 and < 100.
+In three of the five stars $\chi^2$ also jumps by hundreds between neighbouring periods, so that some of the fits have
+not reached the best solution. We therefore give no masses or mass ratios from these profiles.
 
 \subsection{Epoch radial velocities}
 \label{sec:rv}
