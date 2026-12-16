@@ -245,7 +245,7 @@ async function render() {
       const g = M.completeness[state.comp];
       for (const [lev, dash] of [[0.5, "solid"], [0.9, "dash"]]) {
         const c = contour(g, lev);
-        traces.push({ type: "scatter", mode: "lines+markers", x: c.xs, y: c.ys, name: `${lev * 100}% of injections detected (${state.comp === "bright" ? "G < 11" : state.comp === "faint" ? "G 11–13" : "G 11–13, f ≤ 0.1 grid"})`,
+        traces.push({ type: "scattergl", mode: "lines+markers", x: c.xs, y: c.ys, name: `${lev * 100}% of injections detected (${state.comp === "bright" ? "G < 11" : state.comp === "faint" ? "G 11–13" : "G 11–13, f ≤ 0.1 grid"})`,
           line: { color: css("--text-primary"), width: 2, dash, shape: "linear" }, marker: { size: 6, color: css("--text-primary") }, hoverinfo: "skip" });
       }
     }
