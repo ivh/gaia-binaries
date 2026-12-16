@@ -107,7 +107,7 @@ $\rho$ or $f$, and the NSS processing filters out sources with such signatures \
   the best-fitting single star, for each transit. The curve is the prediction for the ORB6 orbit and $V$ magnitudes, with
   no parameter adjusted to these data. The grey band covers the change of the separation from 84 to 94\mas{} during the
   observations. The arrow marks a transit at 4130\,mas$^2$, the only one taken with the longer exposures of gates 9 and
-  10. Its flat-topped profiles suggest saturation, and we leave it out of (b).}
+  10. It is saturated (Sect.~\ref{sec:epochimages}), and we leave it out of (b).}
   \label{fig:concept}
 \end{figure*}
 
@@ -160,11 +160,18 @@ Fainter stars have windows without across-scan resolution, which we do not use.
 AF1 has different AC binning, and the sky-mapper AL errors are underestimated
 \citep{Hernandez2026}. We omit both.
 
-We reject windows with a peak within two samples of an edge and those with a flagged
-gate (identifier $\geq64$). Gates shorten the exposure for bright stars. About 2\,\% of
-the windows have flagged gates and markedly distorted profiles. We also omit observations
+We reject windows with a peak within two samples of an edge. Gates shorten the exposure for bright stars.
+We also reject the 2\,\% of windows that DR4 marks as taken with another gate than planned on board, which have
+markedly distorted profiles. And we omit observations
 before the first decontamination on 2014 September 23 (revolution 1317). The broader LSF
 at these early epochs can mimic a companion or an acceleration (Appendix~\ref{app:revmin}).
+
+Two rarer kinds of window remain that no LSF describes. In 0.5\,\% of them the gate changed during the exposure,
+most often near a bright neighbour. Another 0.1\,\% are saturated. For all gates the flux of a window follows from $G$ and the
+exposure time with a single zero point, until about $3\times10^6$ electrons are expected. Beyond this, flux is missing and
+the core of the profile is flat, like that of a close pair. We exclude stars with more than 5\,\% of such windows, 1.7\,\% of the targets
+and 1.4\,\% of the control sample. They include every star brighter than $G=4.9$, which saturates even at the shortest
+exposure. At lower shares these windows make no measurable difference (Appendix~\ref{app:windows}).
 
 We recover the time from the transit identifier, taking on-board mission time (OBMT)
 revolution 1078.3795 to be 2014 July 25 at 10:30\,UTC and counting four revolutions per
@@ -500,7 +507,8 @@ Table~\ref{tab:thr} gives the effect of changing the cut.
 
 \paragraph{Flags.}
 We exclude suspect fits from the detection count (Fig.~\ref{fig:classes_tree}). These
-include fits lacking a single-star $\chi^2$ and detections with $\rho>600\mas$ or
+include all fits to stars with more than 5\,\% of saturated or mixed-gate windows (\emph{bad\_windows},
+Sect.~\ref{sec:epochimages}), which we also leave out of the nulls. They include fits lacking a single-star $\chi^2$ and detections with $\rho>600\mas$ or
 relative motion above 100\masyr. We also exclude close, bright companions
 ($\rho<60\mas$, $f>0.4$) of very red stars ($G_\mathrm{BP}-G_\mathrm{RP}>3$) and
 DR4 long-period variables (Sect.~\ref{sec:disc_nulls}).
@@ -791,6 +799,11 @@ $\sigma_\mathrm{pos}^2=(3.6\,\sigma_\mathrm{formal})^2+(1.3\mas)^2$.
 Applying the same multiplier to flux ratios, motions and accelerations is an
 extrapolation.
 
+No error of this kind covers a fit that settles in another minimum. Faint companions are the most exposed. When we removed
+1--5\,\% of the windows at random from 120 detections, 14 of 52 pairs with $f<0.1$ moved by more than 3\mas, against 2 of 67
+brighter ones. Three of them moved by 39--96\mas. A missing formal error is a warning here. It occurs for 17 of the 52 faint
+pairs, among them seven of the 14 that moved and the two that moved farthest, both with $f<0.02$.
+
 In the small test samples about one fit in ten has a Hessian that is not positive
 definite. The current code leaves undefined errors blank. Most catalogue fits predate
 that check and may carry unflagged errors, particularly for the motion and flux ratio.
@@ -1021,6 +1034,8 @@ at 35.6\mas{} and none at or above 40\mas.
 
 \subsection{The catalogue}
 \label{sec:catalogue}
+\todo{All counts from here on, Figs.~\ref{fig:classes_tree} and \ref{fig:rho_f} and Tables~\ref{tab:thr} and \ref{tab:nss_types} predate the
+exclusion of stars with bad windows. Update after the final rebuild.}
 
 We fitted 353\,823 of the 353\,837 targets. Of the 189\,806 detections (54\,\%), 179\,510
 fall in the main sample and 10\,296 below 40\mas{} (Fig.~\ref{fig:classes_tree}).
@@ -1624,6 +1639,20 @@ light from outside. We first set the limit at 200\mas, where the share of fits w
 to 3\,\%. Residual maps of randomly chosen pairs at 200--250\mas{} looked as good as those of closer ones. The
 poor fits turned out to be a small group that the two warnings of Sect.~\ref{sec:detect} identify, so we moved the limit to
 250\mas{} and added the warning \emph{poor\_fit}.
+
+\subsection{Saturated and mixed-gate windows}
+\label{app:windows}
+
+The outlying transit of B~1870 in Fig.~\ref{fig:concept} made us look for saturation. We then found that our cut on the gates
+caught only one of their four flags. Windows in which the gate changed had been fitted with the LSF of a single gate.
+
+We repeated the fits of 47 stars without saturated and mixed-gate windows. In 18 pairs with more than 5\,\% of such windows,
+most of them near a bright star, the median reduced $\chi^2$ fell from about 2.5 to 0.6. Of these pairs 15 moved by more than 3\mas{} or
+were no longer detected. They make up 1\,\% of the detections, so we excluded such stars and did not repeat the full run.
+
+Below 5\,\% the windows do no harm. We fitted 120 detections with 1--5\,\% of affected windows again, once without these and once without as
+many good windows chosen at random. More than 3\mas{} separated the new position from the old one for 16 of 117 pairs in the first case and for
+16 of 119 in the second. Neither separations nor flux ratios changed systematically.
 
 \subsection{Transits before the first decontamination}
 \label{app:revmin}
