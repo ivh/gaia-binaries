@@ -163,7 +163,9 @@
 - Decided (Tom, 2026-12-16): no refit. Stars with > 5 % affected windows (5971 targets, 988 control) are excluded: flag bad_windows, class
   suspect, also out of the nulls and the q map (qvalue.BAD_MAX, ingest.apply_gates, column bad_frac). Counts: XMATCH/gates.parquet
   (= saturation.py count; on boom copy data/catalogue/gates_{targets,control}.parquet to data/xmatch{,_control}/gates.parquet first).
-- Open: does 1-5 % matter (34k detections)? `saturation.py test selections/gate_test.ecsv data/fullrun data/gate_test -j 40` on boom. If the
-  2-5 % stars move by more than the random variant, lower BAD_MAX to 0.02 or refit those.
-- After that and the Hessians: finalize.py --control (rebuild the q map, so not --keep-thresholds), figures, site, all paper numbers; paper
+- 1-5 % does not matter (data/gate_test, 120 detections, 2026-12-16): without the bad windows 16 of 117 move > 3 mas, without as many random
+  good ones 16 of 119; > 1 sigma 7 and 6; lost 3 and 1; no systematic change of rho (p = 0.39) or f (ratio 0.9996). BAD_MAX = 0.05 stays.
+  Side result for the paper: 14 of 52 pairs with f < 0.1 move > 3 mas when 1-5 % random windows are dropped (2 of 67 brighter ones); mostly
+  within the catalogue errors, but 1-2 % jump to another minimum by > 30 mas, which the errors do not cover.
+- After the Hessians: finalize.py --control (rebuild the q map, so not --keep-thresholds), figures, site, all paper numbers; paper
   text on the cut, the gates (Sect. epochimages says only ids >= 64 are dropped), poor_fit and the 250 mas limit.
