@@ -10,14 +10,14 @@ const NBIN_MINI = 48;
 // ------------------------------------------------------------------ state <-> URL hash
 const state = {
   tab: "plane", x: "g", y: "dchi2_win", c: "cls", lx: false, ly: true, h: "rho", hlx: true, hly: false,
-  cmdy: "abs_g", comp: "bright", cls: [0, 1, 2, 3], models: [0, 1], samples: [0], plot: false,
+  cmdy: "abs_g", comp: "bright", cls: [0, 1, 2, 3], models: [0, 1], samples: [0],
   filters: [...DEFAULT_FILTERS], ranges: {}, sort: "dchi2_win", dir: -1,
 };
 
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   for (const k of ["tab", "x", "y", "c", "h", "cmdy", "comp", "sort"]) if (p.has(k)) state[k] = p.get(k);
-  for (const k of ["lx", "ly", "hlx", "hly", "plot"]) if (p.has(k)) state[k] = p.get(k) === "1";
+  for (const k of ["lx", "ly", "hlx", "hly"]) if (p.has(k)) state[k] = p.get(k) === "1";
   if (p.has("dir")) state.dir = +p.get("dir");
   if (p.has("cls")) state.cls = p.get("cls").split(",").filter(Boolean).map(Number);
   if (p.has("mod")) state.models = p.get("mod").split(",").filter(Boolean).map(Number);
@@ -33,7 +33,7 @@ function readHash() {
 function writeHash() {
   const p = new URLSearchParams();
   for (const k of ["tab", "x", "y", "c", "h", "cmdy", "comp", "sort"]) p.set(k, state[k]);
-  for (const k of ["lx", "ly", "hlx", "hly", "plot"]) p.set(k, state[k] ? "1" : "0");
+  for (const k of ["lx", "ly", "hlx", "hly"]) p.set(k, state[k] ? "1" : "0");
   p.set("dir", state.dir); p.set("cls", state.cls.join(",")); p.set("mod", state.models.join(",")); p.set("smp", state.samples.join(","));
   p.set("fl", state.filters.join(","));
   const r = Object.entries(state.ranges).filter(([, v]) => v[0] !== null || v[1] !== null)
@@ -75,7 +75,6 @@ async function computeSelection() {
   const out = new Int32Array(N); let n = 0;
   outer: for (let i = 0; i < N; i++) {
     if (!cls[base.cls[i]] || !mod[base.model[i]] || !(base.sample[i] & smp)) continue;
-    if (state.plot && !base.has_plot[i]) continue;
     for (let k = 0; k < rc.length; k++) {
       const v = vals[k][i], [a, b] = rc[k][1];
       if (!(v === v)) continue outer;            // NaN fails any active range
@@ -107,8 +106,6 @@ function buildChecks() {
   [["linear motion", N - nq], ["with acceleration", nq]].forEach(([l, n], k) => checkbox(md,
     `${l} <span class="n">${n.toLocaleString()}</span>`, state.models.includes(k),
     on => { state.models = on ? [...state.models, k] : state.models.filter(x => x !== k); update(); }));
-  const po = document.getElementById("plotonly");
-  po.checked = state.plot; po.onchange = e => { state.plot = e.target.checked; update(); };
   const add = document.getElementById("addfilter");
   add.innerHTML = `<option value="">+ add range filter…</option>` +
     M.columns.filter(c => !state.filters.includes(c.name)).map(c => `<option value="${c.name}">${esc(axisTitle(M, c.name))}</option>`).join("");
@@ -420,7 +417,7 @@ document.getElementById("csv").onclick = async () => {
 };
 document.getElementById("share").onclick = () => navigator.clipboard.writeText(location.href);
 document.getElementById("reset").onclick = () => {
-  state.ranges = {}; state.filters = [...DEFAULT_FILTERS]; state.cls = [0, 1, 2, 3]; state.models = [0, 1]; state.samples = [0]; state.plot = false;
+  state.ranges = {}; state.filters = [...DEFAULT_FILTERS]; state.cls = [0, 1, 2, 3]; state.models = [0, 1]; state.samples = [0];
   buildChecks(); buildFilters(); update();
 };
 
