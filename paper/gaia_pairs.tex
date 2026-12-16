@@ -1373,9 +1373,8 @@ credit and the CC BY-NC 3.0 IGO licence.
 
 The repository distinguishes fetching the inputs, fitting the images and
 building the tables and figures from saved fits. Only the first step requires
-archive access. The version history starts on 2026 December 6. For December 4--6
-the release includes edited session logs with the original prompts and replies
-and summaries of the tool calls. Appendix~\ref{app:history} records the principal
+archive access. The version history starts on 2026 December 6. The repository also holds
+the edited logs of all sessions with the AI agents, from December 4 on (Sect.~\ref{sec:ai}). Appendix~\ref{app:history} records the principal
 changes to the analysis.
 \todo{Check the end-to-end reproduction script on a random subset.}
 %--------------------------------------------------------------------
@@ -1409,12 +1408,18 @@ for errors in the analysis, and to check both that what is claimed above is
 in fact what is executed in code, and that the numbers quoted here come directly
 from the analysis scripts.
 In addition, OpenAI Codex with Astra 6.3 \citep{AstraCard2026} also reviewed
-the methods, code and saved results and edited the manuscript. Several minor issues
-were found and addressed this way.
+the methods, code and saved results and edited the manuscript.
 
-All session logs, edited only for readability, are included in the code repository that is part of the release.
+These reviews found serious errors, among them a fitter that sometimes kept the worse of two solutions, which required
+about 47\,700 new fits (Appendix~\ref{app:converge}), and an overstated orbit test. They did not find all. An incomplete rejection of
+unusable windows passed every review and came to light only when we drew a new figure (Appendix~\ref{app:windows}). Several
+other problems were first noticed by the author in the plots.
 
-The author has no reason to further doubt the validity of the results presented, within the limitations
+The logs of all sessions are included in the code repository that is part of the release. Prompts and replies are unedited,
+tool calls are condensed, and names of third parties are removed.
+
+The author works on instrumentation and data reduction, not on binary stars, and judged the work by its plots, tests and
+plausibility, not by checking the code line by line. The author has no reason to further doubt the validity of the results presented, within the limitations
 pointed out above, and takes responsibility for the contents of the paper.
 
 \begin{acknowledgements}
