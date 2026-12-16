@@ -15,14 +15,18 @@
 </header>
 <main>
 <h1>Download</h1>
-<p style="max-width:52em">The full table, one row per processed target (fitted, failed or awaiting a fit), all columns
+<h2>Catalogue</h2>
+<p style="max-width:52em">The full table, one row per target, detected or not, all columns
 described under <a href="about.html">Method &amp; columns</a>. For a subset, select it in the
 <a href="explore.html">explorer</a> and use <i>CSV of selection</i>.</p>
-<div class="card" style="max-width:40em; padding:0"><table class="data" id="dl"></table></div>
+<div class="card" style="width:fit-content; max-width:100%; overflow-x:auto; padding:0"><table class="data" id="dl"></table></div>
 <p class="small muted" style="max-width:52em">The SQLite file holds one table, <code>pairs</code>, indexed on <code>source_id</code>, e.g.
 <code>sqlite3 gaia_pairs.sqlite "select source_id, rho, pa, f from pairs where cls = 'pair' order by dchi2_win desc limit 20"</code>.
 The paper's catalogue will also go to CDS/VizieR.</p>
-<p class="small muted">Code: <a href="https://github.com/ivh/gaia-binaries">github.com/ivh/gaia-binaries</a></p>
+<h2>Code</h2>
+<p style="max-width:52em">Everything behind this catalogue is in one repository: the pair fit, the line spread functions, the detection rule, the paper, this
+website and the logs of the work. The README shows how to fit a star yourself in about two minutes.</p>
+<p><a class="big primary" style="display:inline-block" href="https://github.com/ivh/gaia-binaries">github.com/ivh/gaia-binaries</a></p>
 </main>
 <script type="module">
 import { meta, initTheme } from "./js/common.js";
@@ -31,7 +35,7 @@ const M = await meta();
 const what = { "gaia_pairs.parquet": "Parquet (pandas, astropy, TOPCAT)", "gaia_pairs.csv.gz": "CSV, gzipped", "gaia_pairs.sqlite": "SQLite",
   "gaia_pairs_control.parquet": "control sample (1 % random, no selection), Parquet", "gaia_pairs_control.csv.gz": "control sample, CSV, gzipped" };
 document.getElementById("dl").innerHTML = `<thead><tr><th class="l">file</th><th class="l">format</th><th>size</th></tr></thead><tbody>` +
-  Object.entries(M.downloads).map(([f, s]) => `<tr><td class="l mono"><a href="download/${f}" download>${f}</a></td><td class="l">${what[f] || ""}</td><td>${(s / 1e6).toFixed(1)} MB</td></tr>`).join("") + "</tbody>";
+  Object.entries(M.downloads).sort(([a], [b]) => Object.keys(what).indexOf(a) - Object.keys(what).indexOf(b)).map(([f, s]) => `<tr><td class="l mono"><a href="download/${f}" download>${f}</a></td><td class="l">${what[f] || ""}</td><td>${(s / 1e6).toFixed(1)} MB</td></tr>`).join("") + "</tbody>";
 </script>
 </body>
 </html>
