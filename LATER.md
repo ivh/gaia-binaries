@@ -168,7 +168,7 @@
   Side result for the paper: 14 of 52 pairs with f < 0.1 move > 3 mas when 1-5 % random windows are dropped (2 of 67 brighter ones); of the 14,
   7 have no formal error (Hessian not positive definite; 17 of the 52), 4 move > 1 sigma, 3 less. Three move by 39-96 mas. An undefined error
   is thus a useful warning (the sigma counts above skip these pairs).
-- Redraw the residual maps with `results_gallery.py --redraw` (same 15 stars): the caption of fig:breakdown explains its top right star
+- Redraw the residual maps with `results_gallery.py --redraw` (same 18 stars): the caption of fig:breakdown explains its top right star
   (4040125037923627520, gain 1.7, needs 3.5; recheck both numbers with the new q map).
 - After the Hessians: finalize.py --control (rebuild the q map, so not --keep-thresholds), figures, site, all paper numbers; paper
   text on the cut, the gates (Sect. epochimages says only ids >= 64 are dropped), poor_fit and the 250 mas limit.

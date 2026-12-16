@@ -4,10 +4,10 @@
                                       [--redraw] [--out paper/figs/gallery.pdf]
 
 Needs the epoch images and fit files of the full run (ROOT/images/<tile>/<sid>.parquet, ROOT/fits/<model>/<sid>_joint.ecsv),
-i.e. runs where the full run lives. Without --ids it picks one source per cell (rho near 55, 95, 160 mas; faint f 0.05-0.12
-and bright f 0.5-0.95): clean detections (no flag or warning) with typical data (N_tr 50-110, G 10-12.8), the one whose
+i.e. runs where the full run lives. Without --ids it picks one source per cell (rho near 55, 95, 160 mas; f 0.05-0.12, 0.2-0.35
+and 0.5-0.95): clean detections (no flag or warning) with typical data (N_tr 50-110, G 10-12.8), the one whose
 q-value is closest to the median of its cell (log q; ties, e.g. at the q floor, broken by dchi2/window), so the panels
-show typical, not best, cases. --ids takes six source_ids in the order faint/bright for rho = 55, 95, 160. The chosen ids go to OUT with .txt.
+show typical, not best, cases. --ids takes nine source_ids, by rho (55, 95, 160) and f (faint to bright). The chosen ids go to OUT with .txt.
 A second figure (--breakdown-out) shows where the method breaks down: rows near-equal (f >= 0.6, rho 40-150), faint
 (f < 0.1, rho 60-200) and near the floor (rho < 40, f >= 0.1); columns strong (q < 1e-3), marginal (0.01 <= q < 0.03)
 and not detected (q >= 0.1, class null), each the typical source of its cell with the same quality cuts.
@@ -28,11 +28,13 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).parent))
 from pair_residuals import maps  # noqa: E402
 from site_plots import LIBRARIES  # noqa: E402
+from qvalue import bad_windows  # noqa: E402
 
 TW = 6.69
 plt.rcParams.update({"font.size": 7, "axes.labelsize": 7, "xtick.labelsize": 6, "ytick.labelsize": 6})
 RHOS = (55, 95, 160)
-FS = ((0.05, 0.12), (0.5, 0.95))
+FS = ((0.05, 0.12), (0.2, 0.35), (0.5, 0.95))
+FNAMES = ("faint companion", "intermediate", "bright companion")
 
 
 
@@ -43,7 +45,7 @@ def fits_dir(row):
 def quality(cat):
     """clean fits with typical data: no flag, 50-110 transits, 10 <= G <= 12.8"""
     c = cat[(cat["status"] == "ok") & (cat["flag"].fillna("") == "")
-            & cat["n_tr"].between(50, 110) & cat["g"].between(10, 12.8)].copy()
+            & cat["n_tr"].between(50, 110) & cat["g"].between(10, 12.8) & ~bad_windows(cat)].copy()
     c["lq"] = np.log10(c["q"].clip(lower=1e-6))
     return c
 
@@ -153,7 +155,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cat", default="data/catalogue/fullrun.parquet")
     ap.add_argument("--root", default="data/fullrun")
-    ap.add_argument("--ids", type=int, nargs=6)
+    ap.add_argument("--ids", type=int, nargs=len(RHOS) * len(FS))
     ap.add_argument("--out", default="paper/figs/gallery.pdf")
     ap.add_argument("--breakdown-out", default="paper/figs/gallery_breakdown.pdf")
     ap.add_argument("--redraw", action="store_true", help="keep the sources listed next to the figures (.txt) instead of picking again")
@@ -162,7 +164,8 @@ def main():
     cat = pd.read_parquet(a.cat)
     listed = lambda f: [int(x) for x in Path(f).with_suffix(".txt").read_text().split()]
     ids = a.ids or (listed(a.out) if a.redraw else pick(cat, root))
-    draw(cat.set_index("source_id").loc[ids].reset_index(), root, 2, a.out)
+    draw(cat.set_index("source_id").loc[ids].reset_index(), root, len(FS), a.out,
+         col_titles=FNAMES, row_titles=[f"$\\rho \\approx$ {r} mas" for r in RHOS])
     Path(a.out).with_suffix(".txt").write_text("\n".join(str(i) for i in ids) + "\n")
     print(f"wrote {a.out}")
     bids = listed(a.breakdown_out) if a.redraw else pick_breakdown(cat, root)
