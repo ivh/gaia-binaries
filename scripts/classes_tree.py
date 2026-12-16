@@ -100,7 +100,7 @@ box(X, 17, 22, 6.5, f"pair\n{fmt('pair')}", bold=True, size=8.5)
 ax.plot([X + 11, 62], [17, 17], color=INK, lw=0.8, ls=":")
 ax.plot([9, 9, 77, 77], [18.6, 8.8, 8.8, 9.6], color=INK, lw=0.8, ls=":")
 box(77, 17, 32, 15.5, f"warnings (class unchanged)\nDR4 secondary  {fmt('sec')}\n"
-    f"near_neighbour: DR4 companion within {NEAR_NEIGHBOUR / 1000:.1f}$''$  {fmt('nn')}\n"
+    f"near_neighbour: $< {NEAR_NEIGHBOUR / 1000:.1f}''$  {fmt('nn')}\n"
     f"poor_fit: reduced $\\chi^2 > {POOR_FIT:.0f}$  {fmt('poor')}\n"
     f"red / lpv (other detections)  {fmt('rl')}\n"
     f"faint_close: $f < {F_FAINT}$, $\\rho < {FAINT_CLOSE:.0f}$ mas  {fmt('fc')}\n"
