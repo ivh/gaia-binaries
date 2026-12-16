@@ -41,6 +41,19 @@ export async function sourceRow(sid) {
   return Object.fromEntries(sh.cols.map((c, i) => [c, row[i]]));
 }
 
+// source_id of a random star: "pair" (main sample of the targets) or "any" fitted star, control sample included
+export async function randomSource(kind) {
+  const m = await meta();
+  const [cls, sample] = await Promise.all([loadCol("cls"), loadCol("sample")]);
+  const pair = m.classes.findIndex(c => c.id === "pair");
+  let k;
+  do k = Math.floor(Math.random() * cls.length); while (kind === "pair" && !(cls[k] === pair && (sample[k] & 1)));
+  // eight bytes are enough; servers without range support send the whole column
+  const r = await fetch("data/col/source_id.i64", { headers: { Range: `bytes=${8 * k}-${8 * k + 7}` } });
+  if (!r.ok) throw new Error(`source_id: ${r.status}`);
+  return new BigInt64Array(await r.arrayBuffer())[r.status === 206 ? 0 : k].toString();
+}
+
 export function fmt(v, nd = 2) {
   if (v === null || v === undefined || (typeof v === "number" && !isFinite(v))) return "–";
   if (typeof v !== "number") return String(v);

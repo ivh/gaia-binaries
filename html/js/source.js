@@ -1,4 +1,4 @@
-import { meta, sourceRow, fmt, colInfo, esc, initTheme, classColour } from "./common.js";
+import { meta, sourceRow, fmt, colInfo, esc, initTheme, classColour, randomSource } from "./common.js";
 
 const M = await meta();
 const sid = new URLSearchParams(location.search).get("id") || "";
@@ -14,7 +14,14 @@ document.getElementById("go").onsubmit = e => {
 // prev / next within the explorer's sorted selection
 const nav = JSON.parse(sessionStorage.getItem("pairs_nav") || "null");
 const navDiv = document.getElementById("nav");
-if (nav && nav.ids.includes(sid)) {
+const random = new URLSearchParams(location.search).get("random");
+if (random) {
+  const what = random === "pair" ? "pair" : "star";
+  navDiv.innerHTML = `<a href="index.html">← start page</a><span><button class="btn" id="again">another random ${what}</button></span>`;
+  document.getElementById("again").onclick = async () => {
+    location.href = `source.html?id=${await randomSource(random)}&random=${what === "pair" ? "pair" : "any"}`;
+  };
+} else if (nav && nav.ids.includes(sid)) {
   const k = nav.ids.indexOf(sid);
   const link = (j, t) => j >= 0 && j < nav.ids.length ? `<a href="source.html?id=${nav.ids[j]}">${t}</a>` : `<span class="muted">${t}</span>`;
   navDiv.innerHTML = `<a href="${esc(nav.back)}">← back to selection</a>

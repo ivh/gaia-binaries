@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gaia DR4 close pairs from epoch images</title>
+<title>Close pairs in Gaia DR4 epoch images</title>
+<meta name="description" content="Close binaries at 40–250 mas measured in the Gaia DR4 epoch images, with the data and fits of every star.">
 <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
@@ -13,51 +14,66 @@
   <span class="spacer"></span>
   <button class="theme" title="toggle light/dark">◐</button>
 </header>
-<main>
-  <h1>Close binaries resolved in Gaia DR4 epoch images</h1>
-  <p style="max-width:52em">For every bright (G &lt; 13) Gaia DR4 source with an elevated RUWE and an image-shape signal
-  (IPD harmonic amplitude), we fitted the individual along-scan window samples of all AF transits with an
-  empirical line-spread function, as a single star and as a pair with relative motion. This catalogue lists the
-  fitted separation, position angle, flux ratio and motion for every source, with the detection strength
-  Δχ²/N<sub>win</sub>. Source pages show residual maps where available.</p>
+<main class="home">
+  <h1>Stars that Gaia sees as one, but are two</h1>
+  <p class="lead">A close pair looks broader when <i>Gaia</i> scans along the line joining the two stars than when it scans across it. We used
+  this in the epoch images of <i>Gaia</i> DR4 to measure <b id="npair">…</b> candidate pairs at 40–250 mas, most of them too close
+  for DR4 to separate.</p>
 
-  <div class="tiles" id="tiles"></div>
-
-  <div class="card" style="max-width:52em">
-    <h2 style="margin-top:0">Start here</h2>
-    <ul>
-      <li><a href="explore.html#tab=plane&cls=0,1">All detected pairs in the separation–flux-ratio plane</a>, with the injection completeness contours</li>
-      <li><a href="explore.html#tab=plane&cls=0&sort=dchi2_win&dir=-1">Detected pairs with residual maps</a> (sorted by detection strength; use ← → on the source pages)</li>
-      <li><a href="explore.html#tab=cmd&cls=0,1&cmdy=abs_g">Colour–magnitude diagram of the detections</a></li>
-      <li><a href="explore.html#tab=hist&h=dchi2_win&hlx=1">Distribution of the detection strength</a>, all fitted sources against the selection</li>
-    </ul>
-    <p class="small muted">Look up a source: <code>source.html?id=&lt;Gaia DR4 source_id&gt;</code>, or use the box on any source page.</p>
+  <div class="actions">
+    <button class="big primary" id="randpair">Show me a random pair</button>
+    <a class="big" href="explore.html">Explore the catalogue</a>
+    <form id="go"><input id="goid" class="mono" placeholder="Gaia DR4 source_id" size="22" inputmode="numeric" aria-label="Gaia DR4 source_id"><button class="big">Look up</button></form>
   </div>
+  <p class="small muted" id="note">Chance picks the star, not us. You can also draw from <a href="#" id="randany">all fitted stars</a>, detected or not.</p>
 
-  <h2>Caveats</h2>
-  <ul style="max-width:52em" class="small">
-    <li>Detections below about 40 mas sit near the floor set by field-coherent visit-to-visit changes of the image width; they are flagged as <i>near floor</i>.</li>
-    <li>Errors follow a recipe calibrated on 13 ORB6 pairs (formal × 3.6, plus 1.3 mas per axis for positions), not per-source bootstraps.</li>
-    <li>Faint companions (f &lt; 0.1) were refitted with seeds out to the window edge (column <span class="mono">wide</span>); brighter companions beyond ~250 mas can still alias into closer pairs.</li>
-    <li>Strongly curved orbits (fast periastron passages) are not described by the linear or quadratic motion model; ρ then depends on the model.</li>
-    <li>Completeness was measured on template-like hosts and on in-sample nulls at G 9–13; it does not transfer to very red or crowded targets.</li>
-    <li>The relative motion of faint companions (f &lt; 0.1) is not physical: use their positions at tref, not μ<sub>rel</sub>.</li>
-    <li>A 1 % random control sample, fitted without any selection, can be shown in the explorer; it measures what the target selection misses.</li>
+  <figure>
+    <img src="img/concept.png" width="1406" height="494" alt="B 1870: two stars on the sky with scans along and across the pair; the image profiles in both directions; image width against scan direction with the prediction from the orbit">
+    <figcaption>B 1870, a known binary of 88 mas that DR4 lists as a single star. Scans along the pair (orange) are broader than scans
+    across it (blue), as the published orbit predicts (black curve).</figcaption>
+  </figure>
+
+  <h2>What a detection looks like</h2>
+  <figure>
+    <a href="source.html?id=5482810698654924160"><img src="img/example.webp" width="1320" height="660" alt="Residual maps of Gaia DR4 5482810698654924160 for the best single star and the best pair"></a>
+    <figcaption>A typical pair, with a companion at 104 mas, a fifth as bright as the main star. Each row is one image, sorted by scan angle. Left: what the best
+    single star leaves unexplained. The companion shows on one side and changes sides as the scan direction turns. Right: the same images after
+    adding the second star. Every star in the catalogue has this plot, detected or not.</figcaption>
+  </figure>
+
+  <h2>Before you use it</h2>
+  <ul>
+    <li>We expect about 3 % of the detections to be false, more of them below 60 mas. Look at the plot and the warnings before you rely on a single star.</li>
+    <li>Below 40 mas (<i>near floor</i>) changes of the image width with time can look like a pair.</li>
+    <li>For faint companions (f &lt; 0.1) use the position, not the relative motion.</li>
+    <li>The target list misses many pairs of equal brightness. For statistics use the random control sample.</li>
   </ul>
+  <p>More in <a href="about.html">Method &amp; columns</a>. The whole table is under <a href="download.html">Download</a>. Code, fits and images
+  will be released with the paper, so that anyone can repeat the fits.</p>
   <p class="small muted" id="built"></p>
 </main>
 <script type="module">
-import { meta, initTheme } from "./js/common.js";
+import { meta, initTheme, randomSource } from "./js/common.js";
 initTheme();
+const go = async (kind, el) => {
+  const label = el.textContent;
+  el.textContent = "drawing a star…";
+  try { location.href = `source.html?id=${await randomSource(kind)}&random=${kind}`; }
+  catch (e) { el.textContent = "could not load the star list"; console.error(e); return; }
+  setTimeout(() => { el.textContent = label; }, 1500);   // for the way back
+};
+document.getElementById("randpair").onclick = e => go("pair", e.target);
+document.getElementById("randany").onclick = e => { e.preventDefault(); go("any", e.target); };
+document.getElementById("go").onsubmit = e => {
+  e.preventDefault();
+  const v = document.getElementById("goid").value.trim().replace(/^Gaia DR4\s*/i, "");
+  if (/^\d+$/.test(v)) location.href = `source.html?id=${v}`;
+};
 const M = await meta();
-const n = k => M.classes.find(c => c.id === k).n;
-const tile = (v, l) => `<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`;
-document.getElementById("tiles").innerHTML =
-  tile(M.n_targets.toLocaleString(), "targets (G < 13, RUWE > 1.4, high IPD amplitude)") +
-  tile(M.n_targets_ok.toLocaleString(), `fitted (${(M.n_targets - M.n_targets_ok).toLocaleString()} fits failed)`) +
-  tile(n("pair").toLocaleString(), "pairs detected, 40 ≤ ρ ≤ 250 mas") +
-  tile(n("near_floor").toLocaleString(), "detections near the floor, ρ < 40 mas");
-document.getElementById("built").textContent = `Built ${M.built} from fit code ${M.code_version}.`;
+const n = k => M.classes.find(c => c.id === k).n.toLocaleString("en").replaceAll(",", " ");
+document.getElementById("npair").textContent = n("pair");
+document.getElementById("built").textContent = `${M.n_targets_ok.toLocaleString("en").replaceAll(",", " ")} stars fitted, ${n("pair")} pairs, ` +
+  `${n("near_floor")} more near the floor. Built ${M.built} from code ${M.code_version}.`;
 </script>
 </body>
 </html>

@@ -67,6 +67,7 @@ unrelated to measurement uncertainties. The two paper modes also compare the con
 
 ## Licence and credit
 
+The code is under the MIT licence (`LICENSE` in the code archive).
 The Gaia data, and the parts of this archive derived directly from them (epoch images, cross-matches), are distributed
 under the CC BY-NC 3.0 IGO licence of ESA; credit "ESA/Gaia/DPAC". The epoch images were obtained through the Gaia DR4
 mirror of the Deutsches Zentrum fuer Astrophysik (https://gaia.dzastro.de/). The WDS and ORB6 copies are those of the

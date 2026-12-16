@@ -78,7 +78,7 @@ Data and fits are not in the repository (`data/` is ignored) but in the release.
 
 ## Credit and licence
 
-The *Gaia* data, and everything here derived directly from them, are © ESA/*Gaia*/DPAC, CC BY-NC 3.0 IGO. We obtained the images through the DR4 mirror of the
+The code is under the [MIT licence](LICENSE). The *Gaia* data, and everything here derived directly from them, are © ESA/*Gaia*/DPAC, CC BY-NC 3.0 IGO. We obtained the images through the DR4 mirror of the
 [Deutsches Zentrum für Astrophysik](https://gaia.dzastro.de/). Please cite the paper if you use the catalogue, the LSF libraries or the code.
 
 Questions, and especially errors: thomas.marquart@astro.uu.se
