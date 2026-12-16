@@ -5,8 +5,8 @@ Done items are removed; see git history (last long version: 8eda1f5).
 ## Before publication, in this order
 (Steps 1-3, the final catalogue, all paper numbers and the site data, were done on 2026-12-16. Final build: 178,775 pairs + 10,066 near the floor.)
 
-4. Image mirror: `data/fullrun/images/` and `data/fullrun_control/images/` (the latter with `--no-links`: 3548 links to the former) from boom to `images/` next to the
-   website, 423 161 files, 423 GB. `reproduce.py --fetch` uses it first, then DZA. Never rsync the site with `--delete` (plots and images live only there).
+4. Image mirror: `data/fullrun/images/` and `data/fullrun_control/images/` (the latter with `--no-links`: 3548 links to the former) as `html/images/` on the
+   web server, 423 161 files, 423 GB: hard links from its copy of the project (`cp -al data/fullrun/images html/images; cp -aln data/fullrun_control/images/. html/images/`). `reproduce.py --fetch` uses it first, then DZA. Never rsync the site with `--delete` (plots and images live only there).
 5. Release: `make_release.py --server` was run on boom on 2026-12-16 (its three files stay valid while the fits do not change); after any commit run
    `make_release.py --local` on the laptop again. Then test as a stranger, in an empty directory with only the archive: `reproduce.py --sample 100 --seed 1 --fetch`
    (from our mirror) and `--paper`. Neither has been run to the end with real refits. Then remove the last `\todo`; DOI, CDS; make the GitHub repository public.
