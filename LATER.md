@@ -170,5 +170,7 @@
   is thus a useful warning (the sigma counts above skip these pairs).
 - Redraw the residual maps with `results_gallery.py --redraw` (same 18 stars): the caption of fig:breakdown explains its top right star
   (4040125037923627520, gain 1.7, needs 3.5; recheck both numbers with the new q map).
+- Before release: the paper now advertises reproduce.py (Sect. release, Sect. ai), but no mode has been run with real refits or on the final
+  archive. Run `--sample 100 --seed 1 --fetch` on a clean machine and `--paper` in full, then remove the todo. Add this session to docs/sessions.
 - After the Hessians: finalize.py --control (rebuild the q map, so not --keep-thresholds), figures, site, all paper numbers; paper
   text on the cut, the gates (Sect. epochimages says only ids >= 64 are dropped), poor_fit and the 250 mas limit.
