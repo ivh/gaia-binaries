@@ -31,3 +31,23 @@ class CatalogueRangeTest(unittest.TestCase):
         self.assertEqual(cat.cls.tolist(), ["near_floor", "pair", "pair", "outside_range", "null", "suspect", "pair"])
         self.assertEqual(cat.detected.tolist(), [True, True, True, False, False, False, True])
         self.assertEqual(cat.warn.tolist(), ["dr4_secondary", "red,dr4_secondary", "poor_fit", "poor_fit,dr4_secondary", "dr4_secondary", "", ""])
+
+    def test_bad_windows(self):
+        n = 5
+        cat = pd.DataFrame(dict(source_id=range(n), status="ok", rho=[80., 30., 80., 80., 300.], q=[.01, .01, .5, .01, .01],
+                                cls=["pair", "near_floor", "null", "suspect", "outside_range"], detected=[True, True, False, False, False],
+                                flag=["", "", "", "lpv", ""], warn="", model="lin", chi2_lin=30., chi2_quad=30., dof=100))
+        before = cat.copy()
+        with tempfile.TemporaryDirectory() as root:
+            def counts(bad):
+                pd.DataFrame(dict(source_id=range(n), n_win=100, n_bad=bad)).to_parquet(Path(root) / "gates.parquet")
+                ingest.apply_gates(cat, root)
+                ingest.apply_range(cat, root)
+            for _ in range(2):
+                counts([6] * n)
+                self.assertEqual(cat.cls.tolist(), ["suspect"] * n)
+                self.assertFalse(cat.detected.any())
+                self.assertEqual(cat.flag.tolist(), ["bad_windows"] * 3 + ["lpv,bad_windows", "bad_windows"])
+            counts([5] * n)
+        for c in ("cls", "detected", "flag", "warn"):
+            self.assertEqual(cat[c].tolist(), before[c].tolist())

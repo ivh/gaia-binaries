@@ -13,19 +13,21 @@ import pandas as pd
 from matplotlib.patches import FancyBboxPatch, Polygon
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
+from qvalue import BAD_MAX  # noqa: E402
 from ingest import FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F, F_FAINT, MU_MAX, NEAR_FLOOR_RHO, PAIR_MAX, POOR_FIT, Q_DET, RED_BPRP, RED_FAKE_F, RED_FAKE_RHO, RHO_MAX, THR_QUAD  # noqa: E402
 
 d = pd.read_parquet(sys.argv[1])
 ok = d[d["status"] == "ok"]
 flag = ok["flag"].fillna("")
-nosingle = flag.str.contains("no_single")
-runaway = flag.str.contains("rho>|mu_rel") & ~nosingle
-redlpv = flag.str.contains("red|lpv") & ~nosingle & ~runaway
+badwin = flag.str.contains("bad_windows")
+nosingle = flag.str.contains("no_single") & ~badwin
+runaway = flag.str.contains("rho>|mu_rel") & ~nosingle & ~badwin
+redlpv = flag.str.contains("red|lpv") & ~nosingle & ~runaway & ~badwin
 clean = ok[flag == ""]
 det = clean[clean["detected"]]
-n = dict(all=len(d), unfit=int((d["status"] != "ok").sum()), ok=len(ok), quad=int((ok["model"] == "quad").sum()),
+n = dict(bad=int(badwin.sum()), all=len(d), unfit=int((d["status"] != "ok").sum()), ok=len(ok), quad=int((ok["model"] == "quad").sum()),
          nosingle=int(nosingle.sum()), runaway=int(runaway.sum()), redlpv=int(redlpv.sum()),
-         null=int((ok["cls"] == "null").sum()), above=int((ok["cls"] != "null").sum() - nosingle.sum()),
+         null=int((ok["cls"] == "null").sum()), above=int((ok["cls"] != "null").sum() - nosingle.sum() - badwin.sum()),
          det=len(det), outside=int((ok.cls == "outside_range").sum()), nf=int((det["rho"] < NEAR_FLOOR_RHO).sum()), pair=int((det.cls == "pair").sum()),
          fc=int(det["warn"].str.contains("faint_close").sum()), fw=int(det["warn"].str.contains("faint_wide").sum()),
          sec=int(det["warn"].str.contains("dr4_secondary").sum()), poor=int(det["warn"].str.contains("poor_fit").sum()),
@@ -33,8 +35,8 @@ n = dict(all=len(d), unfit=int((d["status"] != "ok").sum()), ok=len(ok), quad=in
 fmt = lambda k: f"{n[k]:,}".replace(",", " ")
 
 INK, CLS, DEC, WARN = "#222", "#dbe9f7", "#f4f4f4", "#fbe3c6"
-fig, ax = plt.subplots(figsize=(7.2, 8.0))
-ax.set_xlim(0, 100); ax.set_ylim(2, 116); ax.axis("off")
+fig, ax = plt.subplots(figsize=(7.2, 8.8))
+ax.set_xlim(0, 100); ax.set_ylim(2, 128); ax.axis("off")
 
 
 def box(x, y, w, h, s, fc=CLS, size=7.5, bold=False):
@@ -55,16 +57,19 @@ def arrow(x1, y1, x2, y2, s=None, side="right", dy=0):
 
 
 X = 38  # main column
-box(X, 111, 62, 7, "target: $G < 13$, RUWE $> 1.4$, multi-peak $\\leq 2$ %, $A_h$ above the single-star p90\n"
+box(X, 123, 62, 7, "target: $G < 13$, RUWE $> 1.4$, multi-peak $\\leq 2$ %, $A_h$ above the single-star p90\n"
     f"{fmt('all')} sources", fc="white")
-arrow(X, 107.3, X, 103.6)
-diamond(X, 100, 30, 7, "epoch images\nfetched and fitted?")
-arrow(X + 15, 100, 80, 100, "no", dy=1.3)
-box(88, 100, 18, 6, f"unfitted / failed\n{fmt('unfit')}", fc="white", size=7)
-arrow(X, 96.5, X, 92.6, "yes")
-box(X, 89, 46, 7, f"fit with linear motion and with acceleration ({fmt('ok')})\n"
+arrow(X, 119.3, X, 115.6)
+diamond(X, 112, 30, 7, "epoch images\nfetched and fitted?")
+arrow(X + 15, 112, 80, 112, "no", dy=1.3)
+box(88, 112, 18, 6, f"unfitted / failed\n{fmt('unfit')}", fc="white", size=7)
+arrow(X, 108.5, X, 104.6, "yes")
+box(X, 101, 46, 7, f"fit with linear motion and with acceleration ({fmt('ok')})\n"
     f"acceleration kept if $\\chi^2$ drops by $> {THR_QUAD}$ per window ({fmt('quad')})", fc="white", size=7)
-arrow(X, 85.3, X, 81.1)
+arrow(X, 97.3, X, 93.6)
+diamond(X, 89.5, 38, 8, f"more than {100 * BAD_MAX:.0f} % of windows\nsaturated or mixed-gate?", size=6.8)
+arrow(X + 19, 89.5, 80, 89.5, "yes", dy=1.3)
+arrow(X, 85.5, X, 81.1, "no")
 diamond(X, 77.5, 30, 7, "single-star $\\chi^2$\nmissing?", size=6.8)
 arrow(X + 15, 77.5, 80, 77.5, "yes", dy=1.3)
 arrow(X, 74, X, 69.6, "no")
@@ -79,8 +84,8 @@ arrow(X + 19, 53, 80, 53, "yes", dy=1.3)
 arrow(X, 49, X, 44.6, "no")
 diamond(X, 40.5, 40, 8.5, f"$G_{{BP}}-G_{{RP}} > {RED_BPRP:.0f}$ or DR4 LPV,\nwith $\\rho < {RED_FAKE_RHO:.0f}$ mas and $f > {RED_FAKE_F}$?", size=6.6)
 arrow(X + 20, 40.5, 80, 40.5, "yes", dy=1.3)
-box(88, 59, 18, 41, f"no single $\\chi^2$\n{fmt('nosingle')}\n\n\n\n\nrunaway\n{fmt('runaway')}\n\n\n\n\nred / lpv\n{fmt('redlpv')}", size=7)
-ax.text(88, 81.3, "suspect", ha="center", fontsize=7.5, weight="bold")
+box(88, 65, 18, 53, f"bad windows\n{fmt('bad')}\n\n\n\nno single $\\chi^2$\n{fmt('nosingle')}\n\n\n\n\nrunaway\n{fmt('runaway')}\n\n\n\n\nred / lpv\n{fmt('redlpv')}", size=7)
+ax.text(88, 93.3, "suspect", ha="center", fontsize=7.5, weight="bold")
 arrow(X, 36.25, X, 32.1, f"no ({n['det'] + n['outside']:,})".replace(",", " "))
 diamond(X, 28.5, 26, 7, "separation")
 arrow(X + 13, 28.5, 66, 28.5)

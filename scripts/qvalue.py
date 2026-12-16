@@ -32,8 +32,14 @@ T_GRID = np.geomspace(0.05, 500.0, 81)
 # kernel sigmas in bins (G, log rho, log f), scaled by --smooth. The bright library has ~30x fewer nulls per G bin
 # and a null distribution that hardly changes with G (old thresholds 8.3 at G 5-9, 8.2 at 9-11): smooth G over 1 mag.
 SIGMA = {"bright": (4.0, 2.25, 3.0), "faint": (1.8, 2.25, 3.0)}
+BAD_MAX = 0.05  # stars with a larger share of saturated or mixed-gate windows (column bad_frac) are not judged at all
 PSEUDO = 0.5  # nulls added at the kernel peak (times the G-wide null tail fraction, see build_map)
 G_FLOOR = 5.0  # brighter targets use the first G bin
+
+
+def bad_windows(cat):
+    """stars excluded for their windows (scripts/saturation.py count); none where the catalogue lacks the counts"""
+    return (cat["bad_frac"].astype(float) > BAD_MAX).to_numpy(bool) if "bad_frac" in cat else np.zeros(len(cat), bool)
 
 
 def null_mask(cat):
@@ -42,7 +48,7 @@ def null_mask(cat):
     scratch). Fits without a single-star chi2 drop out through dchi2_win; red/lpv warnings are set for all such stars."""
     return ((cat["status"] == "ok") & cat["nss_type"].isin(["Orbital", "AstroSpectroSB1"])
             & (cat["nss_rmax"].astype(float) < RMAX)
-            & ~cat["warn"].fillna("").str.contains("red|lpv") & cat["dchi2_win"].notna()).to_numpy(bool)
+            & ~cat["warn"].fillna("").str.contains("red|lpv") & cat["dchi2_win"].notna()).to_numpy(bool) & ~bad_windows(cat)
 
 
 def coords(g, rho, f):
@@ -85,7 +91,7 @@ def lookup(qmap, ge, g, lr, lf, d):
 
 
 def make(cat, smooth=1.0, null=None):
-    ok = ((cat["status"] == "ok") & cat["dchi2_win"].notna()).to_numpy(bool)
+    ok = ((cat["status"] == "ok") & cat["dchi2_win"].notna()).to_numpy(bool) & ~bad_windows(cat)
     null = null_mask(cat) if null is None else null
     g, lr, lf = coords(cat["g"], cat["rho"], cat["f"])
     d = cat["dchi2_win"].to_numpy(float)

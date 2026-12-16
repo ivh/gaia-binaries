@@ -13,7 +13,8 @@ Rules (paper Sects. tref, disc_nulls, errors):
 - detected: q < Q_DET, rho <= PAIR_MAX (250 mas) and not suspect. q: local false-discovery q-value at the fitted (G, rho, f) and dchi2/window, from the
   in-sample NSS nulls (scripts/qvalue.py, map in data/catalogue/qmap.npz). Without the map: dchi2/window > thr_det (per G
   bin and f >= / < 0.1 from selections/det_threshold.ecsv, or > 3 / > 5 without it); thr_det is kept as a column;
-- suspect (flag column, overrides the class): single-star chi2 missing (detection cannot be judged); for detections,
+- suspect (flag column, overrides the class): 'bad_windows' (more than 5 % of the windows saturated or with mixed gates, column
+  bad_frac from XMATCH/gates.parquet = scripts/saturation.py count) and single-star chi2 missing (detection cannot be judged); for detections,
   rho > 600 mas or |mu_rel| > 100 mas/yr (runaway fits); 'red' (BP-RP > 3) or 'lpv' (DR4 long-period variable) with rho < 60 mas and
   f > 0.4, where such stars give false close near-equal pairs many times more often than other targets;
 - errors: formal x 3.6 (median bootstrap/formal ratio of the calibration) and, for positions, a floor of
@@ -211,6 +212,28 @@ def build(list_path, root, wide=None):
     return cat
 
 
+def apply_gates(cat, xmatch):
+    """Exclude stars with too many saturated or mixed-gate windows, detected or not. Can be repeated on a finished catalogue:
+    the flag is taken off first and the class restored from q and rho."""
+    path = Path(xmatch) / "gates.parquet"
+    if not path.exists():
+        print(f"no {path}: stars with bad windows are not excluded")
+        return
+    n = pd.read_parquet(path, columns=["source_id", "n_bad", "n_win"]).set_index("source_id")
+    cat["bad_frac"] = cat["source_id"].map(n["n_bad"] / n["n_win"])
+    flag = cat["flag"].fillna("")
+    had = flag.str.contains("bad_windows")
+    flag = flag.str.replace(",?bad_windows", "", regex=True)
+    free = had & (flag == "")
+    det = cat["q"] < Q_DET
+    cat.loc[free, "cls"] = np.select([det & (cat["rho"] >= NEAR_FLOOR_RHO), det], ["pair", "near_floor"], "null")[free]
+    cat.loc[free, "detected"] = det[free]
+    bad = (cat["status"] == "ok") & qvalue.bad_windows(cat)
+    cat["flag"] = flag.where(~bad, (flag + ",bad_windows").str.lstrip(","))
+    cat.loc[bad, "cls"] = "suspect"
+    cat.loc[bad, "detected"] = False
+
+
 def add_warning(cat, mask, name):
     warn = cat["warn"].fillna("")
     add = mask.fillna(False).astype(bool) & ~warn.str.contains(name)
@@ -220,13 +243,15 @@ def add_warning(cat, mask, name):
 def apply_range(cat, xmatch):
     """Separation limit and the warnings that go with it. Uses catalogue columns only and can be repeated on a finished
     catalogue, also after a change of PAIR_MAX (scripts/reclass.py)."""
+    path = Path(xmatch) / "resolved_pair.parquet"
+    redo = {"poor_fit"} | ({"dr4_secondary"} if path.exists() else set())   # set again below, always in the same order
+    cat["warn"] = [",".join(w for w in x.split(",") if w not in redo) for x in cat["warn"].fillna("")]
     accepted = cat["cls"].isin(["pair", "outside_range"])
     outside = accepted & (cat["rho"] > PAIR_MAX)
     cat.loc[accepted, "cls"] = np.where(outside[accepted], "outside_range", "pair")
     cat.loc[accepted, "detected"] = ~outside[accepted]
     chi2 = cat["chi2_lin"].where(cat["model"] != "quad", cat["chi2_quad"]).astype(float)
     add_warning(cat, (accepted | (cat["cls"] == "near_floor")) & (chi2 / cat["dof"].astype(float) > POOR_FIT), "poor_fit")
-    path = Path(xmatch) / "resolved_pair.parquet"
     if path.exists():
         rp = pd.read_parquet(path, columns=["target", "source_id_secondary"])
         secondary = rp.loc[rp.target == rp.source_id_secondary, "target"]
@@ -276,6 +301,7 @@ def add_caches(cat, xmatch="data/xmatch"):
         m = m.fillna(False).to_numpy(bool)
         warn = warn.where(~m, (warn + "," + name).str.lstrip(","))
     cat["warn"] = warn
+    apply_gates(cat, xmatch)
     apply_range(cat, xmatch)
     nss = Path(xmatch) / "nss_orbit.parquet"
     if nss.exists():

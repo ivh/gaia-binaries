@@ -51,7 +51,8 @@ not, so you can apply a stricter or looser cut on q, or a criterion of your own 
 <i>no detection</i> and the downloads retain the separate class.</p>
 <p>Detections with ρ &lt; <span class="r" data-k="near_floor"></span> mas
 are classed <i>near floor</i>: field-coherent visit-to-visit changes of the image width produce false pairs of 20–30 mas.
-Classed <i>suspect</i>, and not counted as detections, are fits without a single-star χ² (no detection can be judged), detections
+Classed <i>suspect</i>, and not counted as detections, are all stars with more than <span class="r" data-k="bad_max"></span> % of their windows saturated or
+taken with several gates (flag <i>bad_windows</i>; neither a detection nor a non-detection can be trusted), fits without a single-star χ² (no detection can be judged), detections
 with ρ &gt; 600 mas or |μ<sub>rel</sub>| &gt; 100 mas/yr (runaway fits, far beyond bound orbital motion), and detections of very red stars
 (BP−RP &gt; 3) or DR4 long-period variables with ρ &lt; 60 mas and f &gt; 0.4, where such stars give false close near-equal pairs many
 times more often than other targets. A non-detection with runaway values is simply <i>no detection</i>: its pair parameters are unconstrained.</p>
@@ -89,7 +90,8 @@ const extra = [
   ["source_id", "", "Gaia DR4 source_id"], ["tile", "", "DZA HEALPix tile of the epoch images"],
   ["library", "", "template library: bright (G < 11) or faint"], ["status", "", "ok / failed / unfitted / unfetched"],
   ["cls", "", "pair, near_floor, outside_range, null, suspect, failed, unfitted"],
-  ["flag", "", "why a fit is suspect: no_single_chi2 (single-star χ² missing), rho>600 (beyond the seed range), mu_rel>100 (mas/yr; runaway motion), red (BP−RP > 3) or lpv (DR4 long-period variable) with ρ < 60 mas and f > 0.4"],
+  ["flag", "", "why a fit is suspect: bad_windows (more than 5 % of the windows saturated or with mixed gates, see bad_frac), no_single_chi2 (single-star χ² missing), rho>600 (beyond the seed range), mu_rel>100 (mas/yr; runaway motion), red (BP−RP > 3) or lpv (DR4 long-period variable) with ρ < 60 mas and f > 0.4"],
+  ["bad_frac", "", "share of the windows that are saturated or affected by a gate change"],
   ["detected", "", "detection rule passed (q < q_det) with ρ ≤ 250 mas and not suspect"],
   ["warn", "", "comma-separated warnings, class unchanged: dr4_secondary, poor_fit, red, lpv, faint_close, faint_wide (see Method)"],
   ["nss_type, nss_period", "d", "most significant DR4 nss_two_body_orbit solution of the target and its period"],

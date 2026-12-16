@@ -158,7 +158,12 @@
   are > 5 % of the windows, moves 15 of 18 such pairs by > 3 mas (up to 300) and removes 5 detections. 36 of 41 poor_fit pairs of
   the data/ac8 sample have > 5 % such windows, 1 of 64 ordinary pairs. Below 2 % of the windows: almost no effect.
 - Templates: see saturation.py; the cached LSF libraries stay as they are, so only affected sources need a refit.
-- Saturated windows (expected flux > 3e6 e-) are harmless: <= 2 mas in all but one unstable fit. Not worth a cut.
-- To do: `saturation.py count` on boom (targets + control); after the Hessian run: drop gates & 0xB0 in read_windows, refit the
-  affected sources (targets, control, nulls alike), rebuild the q map, catalogue, figures, paper numbers; recheck the poor_fit
-  warning, the 250 mas limit (reduced chi2 argument) and the dr4_secondary statistics.
+- Saturated windows (expected flux > 3e6 e-): harmless at <= 3 % of the windows (all the local test has), but 146 targets have > 20 %, mostly
+  100 % (G < 4.9 saturates even in the shortest gate).
+- Decided (Tom, 2026-12-16): no refit. Stars with > 5 % affected windows (5971 targets, 988 control) are excluded: flag bad_windows, class
+  suspect, also out of the nulls and the q map (qvalue.BAD_MAX, ingest.apply_gates, column bad_frac). Counts: XMATCH/gates.parquet
+  (= saturation.py count; on boom copy data/catalogue/gates_{targets,control}.parquet to data/xmatch{,_control}/gates.parquet first).
+- Open: does 1-5 % matter (34k detections)? `saturation.py test selections/gate_test.ecsv data/fullrun data/gate_test -j 40` on boom. If the
+  2-5 % stars move by more than the random variant, lower BAD_MAX to 0.02 or refit those.
+- After that and the Hessians: finalize.py --control (rebuild the q map, so not --keep-thresholds), figures, site, all paper numbers; paper
+  text on the cut, the gates (Sect. epochimages says only ids >= 64 are dropped), poor_fit and the 250 mas limit.
