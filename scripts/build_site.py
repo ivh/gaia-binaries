@@ -44,7 +44,7 @@ COLUMNS = [
     ("dG", "ΔG", "mag", "−2.5 log10 f", 2),
     ("sep_au", "ρ/ϖ", "au", "projected separation ρ / parallax", 1),
     ("dchi2_win", "Δχ²/N_win", "", "(χ² single − χ² pair) / number of windows: detection strength", 2),
-    ("q", "q", "", f"local false-discovery q-value at this G, ρ, f and Δχ²/N_win (from in-sample nulls); detected if q < {Q_DET}", 4),
+    ("q", "q", "", f"local false-discovery q-value at this G, ρ, f and Δχ²/N_win (from in-sample nulls); q threshold < {Q_DET}", 4),
     ("thr_det", "old threshold", "", "previous rule: threshold on Δχ²/N_win for this G and fitted f (0.5 % false alarms among in-sample nulls)", 2),
     ("quad_gain_win", "quad gain", "", "(χ² lin − χ² quad) / N_win; quad chosen if > 0.5", 2),
     ("mirror_dchi2_win", "mirror Δχ²/N_win", "", "χ² penalty of the opposite orientation per window", 2),
@@ -59,7 +59,7 @@ COLUMNS = [
     ("ra", "RA", "deg", "", 4),
     ("dec", "Dec", "deg", "", 4),
 ]
-CLASSES = [("pair", "pair (ρ ≥ 40 mas)"), ("near_floor", "pair near floor (ρ < 40 mas)"), ("null", "no detection"),
+CLASSES = [("pair", "pair (40 ≤ ρ ≤ 200 mas)"), ("near_floor", "pair near floor (ρ < 40 mas)"), ("null", "no detection"),
            ("suspect", "suspect (see flag)")]
 MODELS = ["lin", "quad"]
 PLOTLY = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@3.7.0/plotly.min.js"
@@ -135,6 +135,8 @@ def main():
     for name, *_ in COLUMNS:
         ok[name].to_numpy(np.float32, na_value=np.nan).tofile(data / "col" / f"{name}.f32")
     codes = {c: k for k, (c, _) in enumerate(CLASSES)}
+    # Group excluded fits with non-detections in the explorer only.
+    codes["outside_range"] = codes["null"]
     ok["cls"].map(codes).to_numpy(np.uint8).tofile(data / "col" / "cls.u8")
     ok["model"].map({m: k for k, m in enumerate(MODELS)}).to_numpy(np.uint8).tofile(data / "col" / "model.u8")
     ok["has_plot"].to_numpy(np.uint8).tofile(data / "col" / "has_plot.u8")
@@ -160,7 +162,7 @@ def main():
     meta = dict(
         built=datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC"), code_version=a.code_version,
         n_targets=len(cat), n_ok=len(ok), n_targets_ok=len(tok), status=cat["status"].value_counts().to_dict(),
-        classes=[dict(id=c, label=l, n=int((tok["cls"] == c).sum())) for c, l in CLASSES],
+        classes=[dict(id=c, label=l, n=int((tok["cls"].map(codes) == codes[c]).sum())) for c, l in CLASSES],
         samples=[dict(id="targets", label="targets", n=int(((ok["sample"] & 1) == 1).sum()),
                       ndet=int(ok["detected"][(ok["sample"] & 1) == 1].sum())),
                  dict(id="control", label="control sample (1 %, no selection)", n=int(((ok["sample"] & 2) == 2).sum()),

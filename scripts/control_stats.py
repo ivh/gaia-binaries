@@ -74,6 +74,8 @@ def analyse(cat_path, out=None):
     det = d["detected"].astype(bool)
     lines = [f"# Control sample: {len(d)} fitted sources ({cat_path})", ""]
 
+    main = d[d.cls == "pair"]
+    lines += [f"40–200 mas: {len(main)} pairs, {main.passes.sum()} pass selection ({pct(main.passes.mean())} %).", ""]
     lines += ["## Detection rate against RUWE", "", "| RUWE | N | detected % | of which pass selection % | twins (f > 0.6) among detections % | suspect % |",
               "|---|---|---|---|---|---|"]
     for b, x in d.groupby("ruwe_bin", observed=True):

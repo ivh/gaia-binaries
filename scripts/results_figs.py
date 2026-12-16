@@ -25,7 +25,7 @@ from astropy.coordinates import SkyCoord
 from matplotlib.ticker import FixedLocator, NullLocator, ScalarFormatter
 
 sys.path.insert(0, str(Path(__file__).parent))
-from ingest import FAINT_CLOSE, F_FAINT, NEAR_FLOOR_RHO  # noqa: E402
+from ingest import FAINT_CLOSE, F_FAINT, NEAR_FLOOR_RHO, PAIR_MAX  # noqa: E402
 
 OUT = Path("paper/figs")
 TW, CW = 6.69, 3.46
@@ -55,7 +55,7 @@ def save(fig, name):
 # ---------------------------------------------------------------- rho-f plane of the detections
 def fig_rho_f(t, c):
     fig, axs = plt.subplots(1, 2, figsize=(TW, 2.6), sharey=True)
-    xb = np.geomspace(25, 600, 50); yb = np.geomspace(0.01, 1.0, 45)
+    xb = np.geomspace(25, PAIR_MAX, 40); yb = np.geomspace(0.01, 1.0, 45)
     for ax, d, lab in ((axs[0], t, "targets"), (axs[1], c, "control sample (1 %, no selection)")):
         x = d[d["detected"]]
         h, _, _ = np.histogram2d(x["rho"], x["f"].clip(0.01, 0.999), bins=[xb, yb])
@@ -63,8 +63,8 @@ def fig_rho_f(t, c):
         fig.colorbar(im, ax=ax, label="detections per cell", pad=0.01)
         ax.axvline(NEAR_FLOOR_RHO, color="C3", lw=0.8, ls="--")
         ax.add_patch(plt.Rectangle((25, 0.01), FAINT_CLOSE - 25, F_FAINT - 0.01, fill=False, ec="C1", lw=1))
-        ax.set_xscale("log"); ax.set_yscale("log"); ax.set_xlim(25, 600); ax.set_ylim(0.01, 1)
-        ax.xaxis.set_major_locator(FixedLocator([30, 60, 100, 200, 400])); ax.xaxis.set_minor_locator(NullLocator())
+        ax.set_xscale("log"); ax.set_yscale("log"); ax.set_xlim(25, PAIR_MAX); ax.set_ylim(0.01, 1)
+        ax.xaxis.set_major_locator(FixedLocator([30, 40, 60, 100, 150, 200])); ax.xaxis.set_minor_locator(NullLocator())
         ax.xaxis.set_major_formatter(ScalarFormatter())
         ax.set_xlabel("$\\rho$ [mas]"); ax.set_title(f"{lab}: {len(x):,} detections".replace(",", " "), fontsize=7.5)
     axs[0].set_ylabel("flux ratio $f$")
@@ -72,6 +72,10 @@ def fig_rho_f(t, c):
     axs[0].text(27, 0.11, "faint_close", color="C1", fontsize=6)
     save(fig, "rho_f")
     NUM["n_fitted"] = len(t); NUM["n_detected"] = int(t["detected"].sum())
+    for prefix, d in (("", t), ("ctl_", c)):
+        NUM[prefix + "n_outside"] = int((d.cls == "outside_range").sum())
+        NUM[prefix + "n_secondary_pair"] = int(((d.cls == "pair") & d.warn.str.contains("dr4_secondary")).sum())
+    NUM["ctl_pair"] = int((c.cls == "pair").sum())
     NUM["n_pair"] = int((t["cls"] == "pair").sum()); NUM["n_near_floor"] = int((t["cls"] == "near_floor").sum())
     NUM["ctl_fitted"] = len(c); NUM["ctl_detected"] = int(c["detected"].sum())
 

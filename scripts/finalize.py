@@ -56,10 +56,10 @@ def main():
     def ingest(lst, root, out, xm):
         w = [] if a.no_wide or not Path(WIDE[root]).exists() else ["--wide", "fits_wide", WIDE[root]]
         uv("ingest.py", lst, root, out, "--xmatch", xm, *w)
-    inputs = ["data/targets/targets.ecsv", "data/xmatch/nss_orbit.parquet", "data/xmatch/lpv.parquet", "data/colours.ecsv",
+    inputs = ["data/targets/targets.ecsv", "data/xmatch/resolved_pair.parquet", "data/xmatch/nss_orbit.parquet", "data/xmatch/lpv.parquet", "data/colours.ecsv",
               "data/astrometry.parquet", "data/fullrun/fits"]
     if a.control:
-        inputs += ["data/targets/control_list.ecsv", "data/xmatch_control/nss_orbit.parquet", "data/fullrun_control/fits"]
+        inputs += ["data/targets/control_list.ecsv", "data/xmatch_control/resolved_pair.parquet", "data/xmatch_control/nss_orbit.parquet", "data/fullrun_control/fits"]
     missing = [p for p in inputs if not Path(p).exists()]
     if missing:
         sys.exit("missing local inputs (run scripts/fetch_inputs.py or use the released files): " + ", ".join(missing))

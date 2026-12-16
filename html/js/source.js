@@ -54,6 +54,7 @@ function render(r) {
     unfetched: "Not processed." }[r.status];
   const head = `<h1><span class="mono">Gaia DR4 ${sid}</span></h1>
     <p>${cls >= 0 && r.status === "ok" ? `<span class="badge"><span class="dot" style="background:${classColour(cls)}"></span>${esc(M.classes[cls].label)}</span>` : ""}
+    ${r.cls === "outside_range" ? '<span class="badge">no detection (ρ &gt; 200 mas)</span>' : ""}
     ${statusText ? `<span class="badge">${statusText}</span>` : ""}
     ${r.sample === 2 ? `<span class="badge">control sample only (not a target)</span>` : r.sample === 3 ? `<span class="badge">target, also in the control sample</span>` : ""}
     ${r.ra !== null && r.ra !== undefined ? `&nbsp; <span class="mono small">RA ${fmt(r.ra, 5)}°, Dec ${fmt(r.dec, 5)}° (J2017.5)</span>` : ""}</p>`;
@@ -88,7 +89,7 @@ function render(r) {
       <tr><td>model</td><td>${quad ? "with acceleration" : "linear motion"} <span class="muted">(acceleration lowers χ² by ${fmt(r.quad_gain_win, 2)} per window;
         preferred if &gt; ${M.rules.quad})</span></td></tr>
       <tr><td>Δχ²/N_win</td><td><b>${fmt(r.dchi2_win, 2)}</b></td></tr>
-      <tr><td>q-value</td><td><b>${r.q === null ? "–" : r.q < 1e-4 ? "&lt; 0.0001" : fmt(r.q, 4)}</b> &nbsp;<span class="muted">(detected if &lt; ${M.rules.q_det}; false-discovery rate at this G, ρ, f and Δχ²/N_win)</span></td></tr>
+      <tr><td>q-value</td><td><b>${r.q === null ? "–" : r.q < 1e-4 ? "&lt; 0.0001" : fmt(r.q, 4)}</b> &nbsp;<span class="muted">(q cut &lt; ${M.rules.q_det}; false-discovery rate at this G, ρ, f and Δχ²/N_win)</span></td></tr>
       <tr><td>mirror Δχ²/N_win</td><td>${fmt(r.mirror_dchi2_win, 2)} <span class="muted">(opposite orientation, components swapped)</span></td></tr>
       <tr><td>χ² single / lin / quad</td><td>${fmt(r.chi2_single, 0)} / ${fmt(r.chi2_lin, 0)} / ${fmt(r.chi2_quad, 0)} &nbsp;<span class="muted">dof ${r.dof}</span></td></tr>
       <tr><td>data</td><td>${r.n_win} AF windows in ${r.n_tr} transits</td></tr></table>
@@ -97,6 +98,7 @@ function render(r) {
       <p class="note">Errors: formal × ${M.rules.boot}${" "}and a ${M.rules.floor} mas per-axis floor in quadrature for positions (recipe from the
       calibration, no per-source bootstrap). ${r.cls === "near_floor" ? "<b>Below 40 mas</b> field-coherent LSF width changes can produce false pairs; check before use." : ""}
       ${r.cls === "suspect" ? `<b>Suspect</b> (${esc(r.flag)}): ${/red|lpv/.test(r.flag) ? "close near-equal solution of a very red star or long-period variable; such stars give false pairs of this kind many times more often than other targets, so the detection is not credible." : "probably a runaway solution, parameters not meaningful."}` : ""}
+      ${r.cls === "outside_range" ? "<b>Outside the catalogue range.</b> This fit passes the q cut but exceeds 200 mas. We retain the measurements for inspection and exclude it from detections." : ""}
       ${r.cls === "null" ? "Not detected: the pair parameters are those of the best (insignificant) pair model." : ""}</p>
       ${warnNote(r)}`;
   }
@@ -194,8 +196,9 @@ function warnNote(r) {
   if (!r.warn) return "";
   // inside the function: the page renders at top level before a module-level const would be initialised
   const WARN = {
-    red: "Very red star (BP−RP > 3): outside the colour range of the templates; this detection is outside the region of their false pairs (ρ < 60 mas, f > 0.4).",
-    lpv: "DR4 long-period variable: this detection is outside the region of their false pairs (ρ < 60 mas, f > 0.4).",
+    dr4_secondary: "This star is the secondary of a resolved DR4 pair. Light from the brighter neighbour may bias the fit.",
+    red: "Very red star (BP−RP > 3): outside the colour range of the templates; this fit is outside the region of their false pairs (ρ < 60 mas, f > 0.4).",
+    lpv: "DR4 long-period variable: this fit is outside the region of their false pairs (ρ < 60 mas, f > 0.4).",
     faint_close: () => `Faint companion (f < ${M.rules.f_faint}) closer than ${M.rules.faint_close} mas: in injections such fits are often misplaced; treat the position as unreliable.`,
     faint_wide: () => `Faint companion (f < ${M.rules.faint_wide_f}) beyond ${M.rules.faint_wide} mas: in injections ρ comes out too small (fits near 115 mas for 180 mas injected).`,
   };

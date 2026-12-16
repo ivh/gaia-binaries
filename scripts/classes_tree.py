@@ -26,7 +26,7 @@ det = clean[clean["detected"]]
 n = dict(all=len(d), unfit=int((d["status"] != "ok").sum()), ok=len(ok), quad=int((ok["model"] == "quad").sum()),
          nosingle=int(nosingle.sum()), runaway=int(runaway.sum()), redlpv=int(redlpv.sum()),
          null=int((ok["cls"] == "null").sum()), above=int((ok["cls"] != "null").sum() - nosingle.sum()),
-         det=len(det), nf=int((det["rho"] < NEAR_FLOOR_RHO).sum()), pair=int((det["rho"] >= NEAR_FLOOR_RHO).sum()),
+         det=len(det), outside=int((ok.cls == "outside_range").sum()), nf=int((det["rho"] < NEAR_FLOOR_RHO).sum()), pair=int((det.cls == "pair").sum()),
          fc=int(det["warn"].str.contains("faint_close").sum()), fw=int(det["warn"].str.contains("faint_wide").sum()),
          rl=int(det["warn"].str.contains("red|lpv").sum()))
 fmt = lambda k: f"{n[k]:,}".replace(",", " ")
@@ -80,22 +80,24 @@ diamond(X, 40.5, 40, 8.5, f"$G_{{BP}}-G_{{RP}} > {RED_BPRP:.0f}$ or DR4 LPV,\nwi
 arrow(X + 20, 40.5, 80, 40.5, "yes", dy=1.3)
 box(88, 59, 18, 41, f"no single $\\chi^2$\n{fmt('nosingle')}\n\n\n\n\nrunaway\n{fmt('runaway')}\n\n\n\n\nred / lpv\n{fmt('redlpv')}", size=7)
 ax.text(88, 81.3, "suspect", ha="center", fontsize=7.5, weight="bold")
-arrow(X, 36.25, X, 32.1, f"no ({fmt('det')})")
-diamond(X, 28.5, 26, 7, f"$\\rho < {NEAR_FLOOR_RHO:.0f}$ mas?")
+arrow(X, 36.25, X, 32.1, f"no ({n['det'] + n['outside']:,})")
+diamond(X, 28.5, 26, 7, "separation")
+arrow(X + 13, 28.5, 66, 28.5, ">200 mas", dy=1.3)
+box(79, 29, 25, 6, f"outside range\n{fmt('outside')}", bold=True)
 ax.plot([X - 13, 9], [28.5, 28.5], color=INK, lw=0.8)
-ax.text(X - 15, 29.8, "yes", fontsize=6.8, ha="right", style="italic")
+ax.text(X - 15, 29.8, "<40 mas", fontsize=6.8, ha="right", style="italic")
 arrow(9, 28.5, 9, 25.4)
 box(9, 22, 14, 6, f"near floor\n{fmt('nf')}", bold=True)
-arrow(X, 25, X, 20.6, "no")
+arrow(X, 25, X, 20.6, "40–200 mas")
 box(X, 17, 22, 6.5, f"pair\n{fmt('pair')}", bold=True, size=8.5)
 ax.plot([X + 11, 62], [17, 17], color=INK, lw=0.8, ls=":")
 ax.plot([9, 9, 77, 77], [18.6, 8.8, 8.8, 9.6], color=INK, lw=0.8, ls=":")
-box(77, 17, 30, 14.5, f"warnings (class unchanged):\n\n"
+box(77, 17, 30, 14.5, f"warnings (class unchanged)\nDR4 secondary at any separation\n"
     f"red / lpv (other detections)  {fmt('rl')}\n"
     f"faint_close: $f < {F_FAINT}$, $\\rho < {FAINT_CLOSE:.0f}$ mas  {fmt('fc')}\n"
     f"faint_wide: $f < {FAINT_WIDE_F}$, $\\rho > {FAINT_WIDE:.0f}$ mas  {fmt('fw')}", fc=WARN, size=6.6)
 ax.text(2, 4.5, "Classes: blue boxes. Counts from the catalogue of " + str(pd.Timestamp.now().date()) +
-        "; suspect fits do not count as detections.", fontsize=6.3, color="#555")
+        ". Only pair and near floor count as detections.", fontsize=6.3, color="#555")
 fig.tight_layout()
 for ext in ("pdf", "svg"):
     fig.savefig(f"{sys.argv[2]}.{ext}", dpi=170)

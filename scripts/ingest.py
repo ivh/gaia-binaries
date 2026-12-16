@@ -10,7 +10,7 @@ data/xmatch/lpv.parquet (scripts/fetch_lpv.py), data/xmatch/nss_orbit.parquet (s
 
 Rules (paper Sects. tref, disc_nulls, errors):
 - model: quadratic if it lowers chi2 by more than 0.5 per window, else linear;
-- detected: q < Q_DET and not suspect. q: local false-discovery q-value at the fitted (G, rho, f) and dchi2/window, from the
+- detected: q < Q_DET, rho <= 200 mas and not suspect. q: local false-discovery q-value at the fitted (G, rho, f) and dchi2/window, from the
   in-sample NSS nulls (scripts/qvalue.py, map in data/catalogue/qmap.npz). Without the map: dchi2/window > thr_det (per G
   bin and f >= / < 0.1 from selections/det_threshold.ecsv, or > 3 / > 5 without it); thr_det is kept as a column;
 - suspect (flag column, overrides the class): single-star chi2 missing (detection cannot be judged); for detections,
@@ -25,7 +25,8 @@ users can apply their own model choice. Kepler checks of the quadratic fit (a pr
 points from the companion to the primary and is at most G M / rho^2): quad_acc_angle (deg between a and -r),
 quad_acc_tan_sig (tangential component / its error), quad_mdyn_min (M_sun needed for |a| at r = rho, from the
 parallax). lq_dpos: distance between the lin and quad positions at tref.
-warn (does not change the class): 'red' / 'lpv' (all such targets), 'faint_close' (detected,
+outside_range: otherwise accepted fits above 200 mas, retained but not counted as detections.
+warn (does not change the class): 'dr4_secondary' (secondary in any DR4 resolved pair), 'red' / 'lpv' (all such targets), 'faint_close' (detected,
 f < 0.1, rho < 60 mas: position unreliable) and 'faint_wide' (f < 0.06, rho > 150 mas: rho probably too small; only for fits without wide seeds,
 which place such companions correctly, data/epoch_image/inject_faint_wide). nss_type / nss_rmax: most
 significant nss_two_body_orbit solution and its predicted maximum relative separation a(1+e) [mas] for 1.5 M_sun.
@@ -48,6 +49,7 @@ Q_MAP = Path("data/catalogue/qmap.npz")  # scripts/qvalue.py
 Q_DET = 0.03  # global FDR of the detections ~0.9 % (2-fold null cross-validation), as the old threshold rule's 1.0 %
 BOOT_FACTOR, FLOOR = 3.6, 1.3  # ORB6 calibration with the final code (calib_v7, boot_summary.py)
 RHO_MAX, MU_MAX = 600.0, 100.0  # runaway fits: beyond the seed range / window half-width, or > 0.5" of motion in DR4
+PAIR_MAX = 200.0
 NEAR_FLOOR_RHO = 40.0   # below ~40 mas field-coherent LSF width changes can fake pairs (Sect. disc_scanlaw)
 RED_BPRP = 3.0          # redder targets (mostly LPVs and other cool giants) fake close near-equal pairs ...
 RED_FAKE_RHO, RED_FAKE_F = 60.0, 0.4  # ... in this region only
@@ -55,7 +57,7 @@ NSS_MTOT = 1.5
 FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F = 60.0, 150.0, 0.06
 G_FAINT_LIB = 11.0      # full_run.LIBRARIES split
 STATUS = ["ok", "failed", "unfitted", "unfetched"]
-CLASSES = ["pair", "near_floor", "null", "suspect", "failed", "unfitted"]
+CLASSES = ["pair", "outside_range", "near_floor", "null", "suspect", "failed", "unfitted"]
 
 
 def read_fit(path):
@@ -207,6 +209,19 @@ def build(list_path, root, wide=None):
     return cat
 
 
+def apply_range(cat, xmatch):
+    outside = (cat["cls"] == "pair") & (cat["rho"] > PAIR_MAX)
+    cat.loc[outside, "cls"] = "outside_range"
+    cat.loc[outside, "detected"] = False
+    path = Path(xmatch) / "resolved_pair.parquet"
+    if path.exists():
+        rp = pd.read_parquet(path, columns=["target", "source_id_secondary"])
+        secondary = rp.loc[rp.target == rp.source_id_secondary, "target"]
+        warn = cat["warn"].fillna("")
+        add = cat.source_id.isin(secondary) & ~warn.str.contains("dr4_secondary")
+        cat.loc[add, "warn"] = (warn[add] + ",dr4_secondary").str.lstrip(",")
+
+
 def add_caches(cat, xmatch="data/xmatch"):
     col = Path("data/colours.ecsv")
     if col.exists():
@@ -250,6 +265,7 @@ def add_caches(cat, xmatch="data/xmatch"):
         m = m.fillna(False).to_numpy(bool)
         warn = warn.where(~m, (warn + "," + name).str.lstrip(","))
     cat["warn"] = warn
+    apply_range(cat, xmatch)
     nss = Path(xmatch) / "nss_orbit.parquet"
     if nss.exists():
         o = pd.read_parquet(nss, columns=["source_id", "solution_type", "period", "eccentricity", "significance"])

@@ -49,9 +49,9 @@ def main():
         uv("scripts/control_stats.py", "prepare")
     if need("lpv", "data/xmatch/lpv.parquet"):
         uv("scripts/fetch_lpv.py")
-    if need("nss", "data/xmatch/nss_orbit.parquet"):
+    if need("nss", "data/xmatch/nss_orbit.parquet", "data/xmatch/resolved_pair.parquet"):
         uv("scripts/xmatch_nss.py", T, "data/xmatch")
-    if a.control and need("nss", "data/xmatch_control/nss_orbit.parquet"):
+    if a.control and need("nss", "data/xmatch_control/nss_orbit.parquet", "data/xmatch_control/resolved_pair.parquet"):
         uv("scripts/xmatch_nss.py", C, "data/xmatch_control")
     lists = [T] + ([C] if a.control else [])
     # both only query sources missing from their cache, so a complete cache costs nothing

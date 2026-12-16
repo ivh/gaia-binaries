@@ -22,12 +22,13 @@ from ingest import Q_DET, Q_MAP  # noqa: E402
 D = "data/epoch_image/nss_orbit_test"
 cat = sys.argv[1] if len(sys.argv) > 1 else "data/catalogue/fullrun.parquet"
 r = vstack([Table.read(f) for f in glob.glob(f"{D}/[0-9]*.ecsv")]).to_pandas()
-d = pd.read_parquet(cat, columns=["source_id", "detected", "g", "rho", "abs_g", "hamp_rel"])
+d = pd.read_parquet(cat, columns=["source_id", "cls", "detected", "g", "rho", "abs_g", "hamp_rel"])
 o = pd.read_parquet("data/xmatch/nss_orbit.parquet")
 o = o[o.solution_type.isin(["Orbital", "AstroSpectroSB1", "OrbitalAlternative"])]
 o = o.sort_values("significance", ascending=False).drop_duplicates("source_id")[["source_id", "solution_type", "parallax"]]
 r = r.merge(d, on="source_id").merge(o, on="source_id")
-r["det"] = r.detected.astype(bool)
+# The orbit validation predates the catalogue separation cut and includes two wider fits.
+r["det"] = r.detected.astype(bool) | (r.cls == "outside_range")
 # centroid response of the blend (scripts/nss_beta_eff.py): B = beta_eff - k; q_beta keeps the light-fraction value
 be = Path(D) / "beta_eff.ecsv"
 r["q_beta"] = r.q

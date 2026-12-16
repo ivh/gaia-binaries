@@ -4,6 +4,11 @@ Release for *Close pairs in Gaia DR4 epoch images. Relative astrometry and flux 
 The paper source is in `paper/gaia_pairs.tex` at revision `{REV}`.
 [Website, explorer and image mirror](https://www.astro.uu.se/gaia-dr4-binaries/)
 
+Use `cls == "pair"` for the main sample (40–200 mas inclusive). `detected` also includes
+`near_floor` below 40 mas. Otherwise qualifying fits above 200 mas have
+`cls == "outside_range"` and `detected == False`. The warning `dr4_secondary` marks
+a secondary in a DR4 resolved pair at any separation. Light from the primary may bias the fit.
+
 ## Contents
 
 | file | what |
