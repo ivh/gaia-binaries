@@ -1,0 +1,84 @@
+# Close pairs in Gaia DR4 epoch images
+
+Many stars that *Gaia* lists as single are pairs, too close for its catalogue to separate. But a pair leaves a trace: its image is broader when
+*Gaia* scans along the line joining the two stars than when it scans across it. This project uses the epoch images published with *Gaia* DR4 to
+measure such pairs at 40–250 mas: separation, position angle, flux ratio and relative motion.
+
+![B 1870, an 88-mas binary that DR4 lists as a single star](docs/images/concept.png)
+
+*B 1870, a known 88-mas binary that DR4 lists as one star. Scans along the pair (orange) are broader than scans across it (blue), as its published
+orbit predicts.*
+
+- **Browse the catalogue:** https://www.astro.uu.se/gaia-dr4-binaries/ shows the data and both fits for every star we fitted, detected or not.
+- **Read the paper:** [`paper/gaia_pairs.tex`](paper/gaia_pairs.tex) (draft, December 2026).
+- **Check it yourself:** see below. We made that easy on purpose.
+
+## How it was made
+
+An AI agent (Claude Opus 5.5, in Claude Code) developed most of the method and did the analysis under the direction of Thomas Marquart; a second one
+(OpenAI Codex) reviewed it. The paper says who did what, which serious errors were found and how. All sessions are in
+[`docs/sessions/`](docs/sessions/sessions.md), prompts and replies unedited. You do not have to trust any of us:
+
+![Residuals of nine typical detections](docs/images/gallery.png)
+
+*Nine typical detections. Left of each pair of maps: what a single star leaves unexplained. Right: the same data after adding a second star.*
+
+## Try it on one star
+
+You only need [uv](https://docs.astral.sh/uv/) and this repository. This downloads the images of B 1870 from the
+DZA mirror (under 5 MB), fits them and draws the residual maps, in about two minutes:
+
+    uv sync --locked
+    export GAIA_RELEASE_LSF=lsf
+    uv run scripts/dza.py EpochImage try 5947703426287548288
+    uv run scripts/joint_fit.py try/5947703426287548288.parquet data/epoch_image/templates_all --noplot
+    uv run scripts/pair_residuals.py try/5947703426287548288.parquet data/epoch_image/templates_all
+
+Expect ρ = 88.8 mas and PA = 206.9° at 2017.44; the published orbit gives 88.3 mas. The maps are in `try/5947703426287548288_pairresid.png`.
+
+For another star with G < 13, change the DR4 `source_id`. For G ≥ 11 replace `templates_all` by `templates_faint_all` (the name only selects the LSF
+file). `--quad` adds an acceleration, `--wide` searches out to the edge of the window. The fitter always returns a best pair, also for a single star:
+whether it is a detection is decided by `scripts/qvalue.py`.
+
+## Reproduce the results
+
+With the release archive next to the code:
+
+    uv run --locked scripts/reproduce.py --sample 100 --seed 1 --fetch   # refit 100 random stars, compare with the catalogue
+    uv run --locked scripts/reproduce.py --paper                         # rebuild catalogues, figures and paper from the saved fits
+    uv run --locked scripts/reproduce.py --all --images DIR              # refit everything (about 11 000 core-hours)
+
+Choose your own number and seed. Each run lists every difference from the published catalogue. Details:
+[`scripts/release_README.md`](scripts/release_README.md).
+
+## Use the data
+
+- **Catalogue:** use `cls == "pair"` for the main sample. Look at `warn` (`poor_fit`, `dr4_secondary`, `faint_close` …) and at the residual maps before
+  relying on a single star. A missing error means that the fit is not well determined. Do not trust the relative motions of faint companions.
+- **Statistics:** the target list misses many near-equal pairs. Use the random control sample, and read the sections on completeness first.
+- **LSF libraries:** `scripts/lsf_release.py` reads them with numpy and astropy alone. They work for any star with G < 13 until the calibrated LSF is
+  published with DR5.
+
+## What is where
+
+| | |
+|---|---|
+| `scripts/` | all code; every script explains its use at the top |
+| `scripts/dza.py`, `lsf.py`, `joint_fit.py`, `qvalue.py`, `ingest.py` | the core: image access, LSF, pair fit, detection rule, catalogue |
+| `lsf/` | the two empirical LSF libraries (G < 11 and G ≥ 11), as in the release |
+| `selections/` | the exact star lists behind every test, and how they were chosen |
+| `paper/` | text and figures |
+| `html/` | the website |
+| `docs/sessions/` | logs of the sessions with the AI agents |
+| `tests/` | `uv run python -m unittest discover -s tests` |
+| `CLAUDE.md` | working notes for the agent: the method in brief, the pipeline, and a reference on *Gaia* DR4 data access with its pitfalls |
+| `LATER.md` | open points |
+
+Data and fits are not in the repository (`data/` is ignored) but in the release.
+
+## Credit and licence
+
+The *Gaia* data, and everything here derived directly from them, are © ESA/*Gaia*/DPAC, CC BY-NC 3.0 IGO. We obtained the images through the DR4 mirror of the
+[Deutsches Zentrum für Astrophysik](https://gaia.dzastro.de/). Please cite the paper if you use the catalogue, the LSF libraries or the code.
+
+Questions, and especially errors: thomas.marquart@astro.uu.se
