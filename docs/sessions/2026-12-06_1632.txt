@@ -105,6 +105,15 @@ estimate?
     on ARI (40 chunks of 50k random_index, ~40 s each, ~27 min in total).
   - Tested the count script on the first chunks (693 rows).
 
+
+##############################################################################
+### PROMPT 03b  (sent while the agent was still working)
+##############################################################################
+
+> once you are done pls update the numbers in the paper, also the expectations
+> for the full run. (i'll show this to some colleagues who actually work on
+> binaries and gaia tomorrow)
+
 --- Claude (done Sunday 5:58 PM) ---
 The script works on the partial sample (693 rows). It already shows one thing
 worth saying now: **CPU time is the bottleneck, not DZA traffic.** RUWE > 1.4
@@ -1520,6 +1529,17 @@ Keplerian fits?
   - A question about charge-transfer inefficiency (CTI) came up while this
     ran (the message itself is not in the log); Claude checked what the
     epoch-image columns offer.
+
+
+##############################################################################
+### PROMPT 25b  (sent while the agent was still working)
+##############################################################################
+
+> oh, and one colleague mentioned this, but I think you already took CTI into
+> account: The Time-Delayed Integration (TDI) mode of reading out Gaia's CCDs
+> leads to Charge-Transfer Inefficiencies (CTI). CTI leads to charge pileup and
+> could affect the profiles you/Claude investigate. I am not an expert on this,
+> but this may need to be looked at.
 
 --- Claude (done Monday 4:32 PM) ---
 **CTI is partly covered, but not tested directly.** The essential physics:

@@ -77,7 +77,7 @@ server.
 
 Ready:
 - Machine: 344 cores and 1 TB RAM, almost idle (load about 0.3). One other
-  user, thomasn, is logged in, so it's shared. /home has 7.7 TB free, against
+  user, [name left out], is logged in, so it's shared. /home has 7.7 TB free, against
   roughly 1.5 TB for the targets plus the control sample.
 - Template libraries: none of the symlinks are broken (templates_all has 56
   files, templates_faint_all 64), and both *_lsf.pkl caches are there.
@@ -140,6 +140,13 @@ sync, the colour check and the 2-tile fetch and fit timing test?
     script that wakes Claude when a fetcher or the fitter dies, a tile fails,
     >20 fits fail, or after N hours. Committed the code changes, added a
     server-setup note to CLAUDE.md.
+
+
+##############################################################################
+### PROMPT 04b  (sent while the agent was still working)
+##############################################################################
+
+> i'm off-screen for a while. pls try to get things underway and monitor
 
 --- Claude (done Wednesday 11:22 AM) ---
 The full run is going on the server: three fetchers and the fitter, all in
@@ -2444,6 +2451,13 @@ Both runs are complete, and the site shows the full target catalogue.
 
 
 ##############################################################################
+### PROMPT 41b  (sent while the agent was still working)
+##############################################################################
+
+> btw, the harness shows 2 shells still running, pls kill or explain
+
+
+##############################################################################
 ### PROMPT 42
 ##############################################################################
 
@@ -2461,3 +2475,352 @@ won't stop it again. The LSF cache for templates_loo6 was rebuilt at 06:36.
 The fits are producing correct results (the first null host gives ρ = 88.6
 mas). I'll get a notification when both runs are done and will then compare
 default and --wide.
+
+[In between, condensed]
+  - Corrected an earlier remark: the first injection result quoted at rho =
+    88.6 mas came from the injection job `_00` (rho = 90 mas, f = 0.1), not
+    from a null host, so it was a correct recovery. The nulls are the `_20`
+    jobs.
+  - Compared default and `--wide` seeds on the 504 injection fits per run with
+    inject_eval.py. Everything up to 250 mas matched exactly (chi2 gain 0.00).
+  - Committed `joint_fit --wide` as c963261.
+  - Extended `scripts/full_run.py` with `--models`, `--fits`, `--extra` (and
+    fixed its `status` to honour them), committed as 3a7640e.
+  - Built the refit list from the catalogue (pair, near_floor, suspect):
+    179,408 sources. The first attempt rebuilt a set per row and was too slow;
+    it was stopped and rewritten. The `pkill` used to stop it also killed its
+    own shell (exit 144), a mistake repeated from earlier in the session.
+  - Started the wide lin refit of those 179,408 sources in tmux with 99
+    processes and NUMPY_MADVISE_HUGEPAGE=0.
+
+--- Claude (done Monday 6:53 AM) ---
+The refit is running: 179 408 lin fits with `--wide`, 99 processes, all with
+`NUMPY_MADVISE_HUGEPAGE=0`. Over the full run, lin fits took 30–60 s; with
+`--wide` they take about 45 % longer. So I expect **roughly 25–30 hours**,
+done around Tuesday midday.
+
+**Where things stand:**
+- **`joint_fit.py --wide`** (committed `c963261`): extra seeds out to 550 mas.
+  The normal seeds stay exactly as before, so a wide fit can only find the
+  same or a better solution.
+- **Injection test** (`data/epoch_image/inject_wide_{std,wide}`): the default
+  seeds misplace 6/6 companions at 350 mas with f = 0.1, and 11/24 at 500 mas,
+  mostly as false pairs at 90–180 mas. With `--wide`, all 24 at 350 mas and
+  all 24 at 500 mas are found. Everything up to 250 mas and the nulls are
+  unchanged.
+- **`full_run.py`** (committed `3a7640e`): `--models`, `--fits` and `--extra`,
+  for refits like this one.
+- **Fixed on the way:** `templates_loo6` consisted of absolute links to your
+  laptop; it now has relative links.
+
+**What follows once the refit is done:**
+1. Compare per source: where does `--wide` find a clearly lower χ²? That is
+   the alias rate in the catalogue.
+2. Refit the quad with `--wide` for those sources.
+3. Paper: the section on companions beyond the search range needs updating.
+   The finding at 350 mas with f = 0.1 is new, and the todo can then be
+   resolved with real numbers. The catalogue and site then need the wide fits
+   as well.
+
+Since my `pkill` killed its own shell twice: I'll stop processes only by PID
+from now on.
+
+
+##############################################################################
+### PROMPT 43
+##############################################################################
+
+> pls remind me why we need the refit?
+
+--- Claude (done Monday 7:00 AM) ---
+Because the fit's search can miss companions near the edge of the windows and
+turn them into false close pairs.
+
+**The mechanism:** the epoch-image windows extend to ±530 mas, but the default
+seeds only search out to 250 mas. A companion at 300–550 mas is in the data
+but outside the search. The fit then ends in a wrong local minimum, usually a
+"pair" at 90–180 mas with the wrong separation, angle and flux ratio. Often
+that wrong solution passes the detection threshold, because the extra light in
+the windows makes a pair model clearly better than a single star.
+
+**Why the target selection doesn't catch them:** we require
+`ipd_frac_multi_peak ≤ 2`, which removes most wide pairs, but not faint
+companions whose second peak the onboard image processing doesn't see. That's
+exactly the case that aliases most often: in the injection test, all six
+companions at 350 mas with f = 0.1 ended up in the wrong place.
+
+**What's at stake:**
+1. **Purity of the catalogue:** an aliased source is a real companion, but at
+   the wrong place. Separation, angle and flux ratio are wrong.
+2. **Statistics:** aliases push wide companions into the 40–200 mas range, the
+   core of our census. That would skew the separation distribution and the
+   pair fraction.
+3. **The paper promises it:** the todo at `gaia_pairs.tex:440` announces
+   exactly this refit.
+
+**Honestly, though:** we don't yet know how many aliases there are in the
+catalogue. It could be 0.1 % or 5 %. I should have measured that on a random
+subsample first, instead of starting 25–30 hours of CPU right away. A random 5
+000 of the detections would take about 1 hour at -j 100 and give the alias
+rate to about ±0.3 %. If it turns out to be tiny, an estimate plus a sentence
+in the paper would do. If it's noticeable, the full refit is worth it. In both
+cases it gives the paper a number.
+
+Should I stop the full refit and first refit a random 5 000 of the detections
+with --wide, then decide whether the full refit is worth it?
+
+
+##############################################################################
+### PROMPT 44
+##############################################################################
+
+> yes, do the 5000 subset first
+
+[In between, condensed]
+  - Stopped the full refit with Ctrl-C in tmux, removed 102 interrupt markers
+    (1,350 fits were already done), and drew a random 5,000-source subset of
+    the detections (4,955 fits to run).
+  - Wrote `scripts/wide_compare.py` (per-source chi2 gain of wide over old lin
+    fit, and whether the position jumps to another minimum). Started the
+    subset run in tmux `widefit`.
+
+--- Claude (done Monday 7:02 AM) ---
+The subset is running in tmux `widefit`. The comparison script
+`scripts/wide_compare.py` is ready. Per source, it measures the χ² gain of the
+wide over the old lin fit, and whether the position jumps to a different
+minimum. That gives the alias rate with its binomial error, plus the
+separations and flux ratios before and after. Results in about 45 minutes.
+
+[In between, condensed]
+  - Ran wide_compare on the 5k subset: 4,618 identical (92.4 %), 206 moved to
+    a better minimum (4.12 %), none worse.
+  - The moved sources had median old f 0.04 and 99 % had f < 0.1. Median rho
+    went 121 -> 175 mas, and the gain was typically 0.3-1 chi2 per window.
+    Only 23 of the 206 ended beyond 250 mas.
+  - This changed the plan: the full refit looked unnecessary and a refit of f
+    < 0.1 detections only (about a third of the cost) was recommended.
+
+--- Claude (done Monday 7:53 AM) ---
+The answer from the 5 000-source subset is clear, and partly different from
+what I expected.
+
+**Result:** 206 of 5 000 sources (**4.1 ± 0.3 %**) end in a different, better
+minimum with `--wide`. 92.4 % are bit-identical, and none got worse (as
+expected by construction).
+
+**Almost entirely faint companions:**
+
+| fitted f (old) | fraction that moves |
+|---|---|
+| < 0.03 | 20.5 % |
+| 0.03–0.06 | 13.6 % |
+| 0.06–0.1 | 5.6 % |
+| 0.1–0.3 | 0.6 % |
+| > 0.3 | 0.1 % |
+
+99 % of the sources that move have f < 0.1, and they are concentrated at G >
+11 (4–5 % moved, against < 1 % for brighter stars).
+
+**Mostly not companions beyond 250 mas.** Only 23 of the 206 land beyond 250
+mas. For most, the solution moves outwards but stays inside: median ρ goes
+from 121 to 175 mas. The extra starting points simply find a better minimum
+for faint companions, whose position the data barely pin down. That matches
+the `faint_wide` warnings already in the catalogue. The χ² gain is mostly
+modest, 0.3–1 per window, against a median detection strength of 1.8. So the
+detections themselves stand; what's unreliable is where the faint companion
+sits.
+
+**What this means:**
+- For **f ≥ 0.1** (about two-thirds of the detections), at most 0.6 % move. A
+  full refit isn't worth it; one sentence with that number in the paper is
+  enough.
+- For **f < 0.1** (about 59 000 detections), 13 % on average move to another
+  position. A refit is worthwhile there.
+
+**My recommendation:** refit only the f < 0.1 detections with `--wide`: about
+59 000 lin fits, roughly 9 hours at -j 100, about a third of the full refit.
+Then replace their positions in the catalogue, and revise the paper section
+with the numbers from this test. The new finding that the default seeds also
+fail at 350 mas with f = 0.1 goes in as well.
+
+Should I refit the roughly 59 000 detections with fitted f < 0.1 using --wide
+on boom, at -j 100 for about 9 hours?
+
+
+##############################################################################
+### PROMPT 45
+##############################################################################
+
+> ok, do it. -j 150 pls
+
+[In between, condensed]
+  - Built the list of detections with lin f < 0.1 (58,034 sources, 56,035 fits
+    still to run) and started the refit at -j 150 (152 processes).
+  - Committed `wide_compare.py` as d1d0668.
+
+--- Claude (done Monday 7:59 AM) ---
+The refit is running in tmux `widefit` with 152 fit processes. The comparison
+script is committed (`d1d0668`). When the refit finishes, I'll:
+
+1. run the comparison on all 58 034 sources: how many move, where to, and
+   whether any detections disappear or change class;
+2. take the wide positions into the catalogue for those sources. `ingest.py`
+   needs a small option for that, so that it reads the lin fits from
+   `fits_wide`;
+3. update the paper section: the injection test, the 4.1 % from the subset,
+   the faint-only result, and the resolved todo.
+
+
+##############################################################################
+### PROMPT 46
+##############################################################################
+
+> just let the refits finish, then stop. in another session we revised the
+> detection criteria meanwhile, so we need to discuss first how to proceed here.
+
+--- Claude (done Monday 12:22 PM) ---
+Understood. I'll let the refits finish and then stop: no comparison across the
+whole set, no change to `ingest.py`, the catalogue or the paper. When they're
+done I'll only report that they're complete and how many failed, and wait for
+your direction.
+
+For our discussion afterwards, here's the state:
+- **New fits:** in `data/fullrun/fits_wide/lin/`, from `joint_fit.py --wide`
+  (`c963261`). They cover the 58 034 detections with lin f < 0.1, plus the 5
+  000-source random subset and 1 350 sources from the stopped full refit.
+- **Comparison on the 5 000:** 4.1 ± 0.3 % move to a better minimum, almost
+  all of them with f < 0.1. `scripts/wide_compare.py`, saved in
+  `data/fullrun/wide_compare_5k.ecsv`.
+- **The selection** was made with the old detection classes from
+  `data/catalogue/fullrun.parquet`: pair, near_floor and suspect. If your new
+  criteria count different sources as detections, we can make up the
+  difference in a short second refit.
+
+
+##############################################################################
+### PROMPT 47
+##############################################################################
+
+> eta for the fits?
+
+[In between, condensed]
+  - Measured progress at 12:38: 30,598 of 58,034 done, 27,436 left, rate 2.2
+    fits/s over both the last 10 and 30 minutes, about 70 s per faint `--wide`
+    fit under load. Estimated finish about 16:10.
+
+--- Claude (done Monday 12:39 PM) ---
+**About 16:10 today.**
+
+- **Remaining:** 27 436 of 58 034 sources; 30 598 are done, none failed.
+- **Rate:** 2.2 fits/s at -j 150, steady over the last 10 and 30 minutes.
+  That's 27 436 / 2.2 ≈ 3.5 hours.
+
+It's slower than my 6–8-hour estimate at the start suggested. Per fit, faint
+sources with `--wide` take about 70 s at this load. The finish time may still
+shift by about half an hour, depending on how heavy the remaining tiles are.
+
+
+##############################################################################
+### PROMPT 48
+##############################################################################
+
+> updated eta pls
+
+[In between, condensed]
+  - At 16:07: 9,387 left, rate dropped to 1.2-1.3 fits/s (heavier tiles).
+    Revised estimate 18:00-18:30.
+
+--- Claude (done Monday 4:07 PM) ---
+**About 18:00–18:30 today.** It has got slower than at midday.
+
+- **Remaining:** 9 387 of 58 034 sources; 48 647 done, none failed.
+- **Rate:** 1.3 fits/s over the last 30 minutes, 1.2 over the last 10 (it was
+  2.2 at midday). The fitter is on heavier tiles again. 9 387 / 1.3 ≈ 2 hours.
+- **The tail:** at the very end fewer than 150 fits run in parallel, and the
+  slowest ones drag it out a bit, hence up to 18:30.
+
+[In between, condensed]
+  - The refit finished at 17:35: 58,034 of 58,034 have a wide fit, 0 failed.
+    By agreement (the detection rule had been revised in another session) no
+    comparison, ingest or paper change was done.
+  - Total of 62,340 wide fits in `data/fullrun/fits_wide/lin/` because the
+    subset and the stopped refit overlap.
+
+--- Claude (done Monday 5:35 PM) ---
+The refits finished at 17:35: **all 58 034 sources have a wide fit, none
+failed.** As agreed, I've stopped here: no evaluation, no change to the
+catalogue, `ingest.py` or the paper.
+
+**What's there**
+
+| | sources |
+|---|---|
+| total in `data/fullrun/fits_wide/lin/` | 62 340 |
+| detections with lin f < 0.1 | 58 034 |
+| random subset (`refit_wide_5k.ecsv`), not covered by the above | about 3 000 |
+| from the stopped full refit | about 1 300 |
+
+These overlap: 2 000 sources of the f < 0.1 list already had their wide fit
+from the earlier runs.
+
+**State of the code:** `joint_fit.py --wide` (`c963261`), `full_run.py
+--models/--fits/--extra` (`3a7640e`) and `scripts/wide_compare.py`
+(`d1d0668`), all committed. Nothing is running any more apart from the web
+server (tmux `site`).
+
+Ready to discuss how this fits with the new q-value detection rule.
+
+
+##############################################################################
+### PROMPT 49
+##############################################################################
+
+> great thx! what were your remaining points from above?
+
+--- Claude (done Monday 5:42 PM) ---
+Here are the open points from my side, the most important first.
+
+**From the wide refit**
+1. **Consistency with the q-value rule (the most important point).** The new
+   rule calibrates its false-discovery rate on in-sample nulls at (G, log ρ,
+   log f), and those were fitted with the default seeds. If the targets get
+   wide fits but the nulls don't, target and null distributions no longer
+   match. That's especially true at f < 0.1, exactly where the positions move.
+   So the nulls (at least those with f < 0.1) need the wide refit too, before
+   the q-map is rebuilt.
+2. **The selection used the old classes.** The refit list (58 034) was built
+   with the old rule. The q-value rule detects 191 245 instead of 177 374, so
+   roughly 14 000 new detections, some with f < 0.1, have no wide fit yet. A
+   short follow-up refit would close the gap.
+3. **Only the lin model was refitted.** For sources with f < 0.1 where the
+   quad model is chosen, a wide quad fit is missing. That's probably few
+   sources, but I haven't counted them.
+4. **The control sample** has the same problem with its f < 0.1 detections.
+   For the control statistics (twins vs RUWE, selection completeness), it
+   should be fitted the same way as the targets.
+5. **Evaluation and adoption:** run `wide_compare.py` on all 58 034 (how many
+   move, class changes under the q-value rule). Then an `ingest.py` option
+   that takes the wide lin fits, followed by the catalogue, the site and new
+   residual maps for the sources that moved.
+6. **Paper, the section on companions outside the search range (todo l.
+   440).** The default seeds also fail at 350 mas with f = 0.1 (6/6), not only
+   at 500 mas as the paper says now. Plus the 4.1 % from the subset, the
+   finding that only faint companions are affected, and that only 23 of 206
+   move beyond 250 mas. Then the todo can be resolved.
+
+**Smaller leftovers from earlier**
+7. **32 failed fits** (26 of them with 1-D windows despite G < 13): the list
+   is in `LATER.md`, nobody has looked at them yet.
+8. **Clean-up on boom:** the old fits `fits_v4` (2.5 GB) and plots `plots_v4`
+   (12 GB) can go once you don't need the before/after comparison any more.
+   About 1 000 broken absolute symlinks to your laptop also remain under
+   `data/epoch_image`.
+9. **Control sample on the site:** my question from Saturday is still open,
+   unless you've settled it in the other session.
+10. **`LATER.md`:** the note on speeding up the fitter before any future full
+    refit is in there. `--wide` makes each fit about 45 % more expensive,
+    which makes that note more relevant.
+
+I'd tackle 1 and 2 together: one more refit of the nulls and the new
+detections with f < 0.1, then rebuild the q-map. How much that is depends on
+your new criteria.

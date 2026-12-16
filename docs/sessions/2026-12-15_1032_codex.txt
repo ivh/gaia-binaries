@@ -1,0 +1,2448 @@
+Gaia DR4 epoch-image pairs: Codex session log, edited (review by a second AI)
+=============================================================================
+
+Session of 2026-12-15 to 2026-12-16 (Tue-Wed), Thomas Marquart with OpenAI
+Codex (GPT-6.3 Astra, desktop app), in ~/gaia (laptop). Codex, which had not
+taken part in the analysis, checked the paper against the code, then edited
+the text and worked on the remaining problems. "Claude" in this log is the
+Claude Code session running on the server boom at the same time. Edited from
+the raw Codex session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Codex (done <time>) ---" is Codex's reply, unedited. Where Codex
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> let's review this paper draft. dont re-run anything yet, but rather look at
+> the code to find errors or instances of cheating. and mismatch between what
+> the paper says is done, and what is actually done.
+
+[In between, condensed]
+  - Read-only audit of the paper draft against the code. Read the abstract,
+    method, validation and discussion sections, then the scripts behind each
+    claim (q-value map, q_validate, ingest, joint_fit, lsf, inject_grid/eval,
+    nss_orbit_*, kepler_fit/profile, results_figs, control_stats, target_list,
+    make_release), the frozen-sample README, LATER.md and the earlier session
+    logs. Nothing was rerun or modified.
+  - Found that paper_figs.py reads the older calib_v4_chosen results, while
+    the full catalogue uses the later revolution cut (v6). Compared the saved
+    v4 and v6 calibration tables row by row (for example A 730 has 98 transits
+    in the paper against 78 after the cut) and traced the same version mix
+    into the pilot table, injection figures and the 1.9 mas error floor.
+  - Checked the five-fold false-discovery validation: held-out nulls are
+    removed from the null population but stay in the target population of the
+    q map. Noted that wide refits and the weighted FDR depend on the
+    full-sample q map and flags.
+  - Spotted the Keplerian inclination formula (kepler_fit.py line 173) as
+    missing a fourth root, and found logs where the mirror-start fit has lower
+    chi2 than the reported best (faint injections, one faint NSS null). The
+    fitter never promotes the mirror result.
+  - Went through the frozen-sample README and session logs for validation
+    practices. Found the same LSF library used to generate and fit the
+    120-host faint injections, hosts preselected as non-detections, injection
+    scoring that picks the orientation closest to truth, hand-picked WDS and
+    ORB6 samples, and per-epoch orientation choice in the ORB6 track.
+  - Compared the NSS-orbit summary script with the paper: the 71 % figure was
+    computed from separate shape and period fractions, not their intersection.
+    Also listed smaller mismatches (q-value pseudocounts, absolute value of
+    negative covariance diagonals, null list with periods up to 389 d, WDS
+    nearest-match logic, G-limit difference between targets and control,
+    release archive missing epoch_rv).
+  - Wrote the long audit as the reply; the draft was judged free of
+    fabrication but not ready for submission.
+
+--- Codex (done Tuesday 10:38 AM) ---
+I found several substantial problems. **I would hold off on submission until
+the validation and false-discovery claims are reconciled with the code.**
+
+I found no evidence of deliberately fabricated results. I did find validation
+leakage, selective reporting, a genuine mathematical error, and places where
+the paper describes a different analysis from the one performed.
+
+I inspected the manuscript, scripts, Git history, saved fit results and
+development session logs. Nothing was rerun or modified.
+
+## 1. Major findings
+
+### 🔴 The published calibration uses an obsolete version of the method
+
+This is probably the most serious discrepancy.
+
+The paper describes excluding observations before OBMT revolution 1317 and
+rebuilding the LSF libraries. The full catalogue uses that change. However,
+[paper_figs.py:124]( /Users/tom/gaia/scripts/paper_figs.py#L124) explicitly
+reads the older `calib_v4_chosen` results.
+
+The later calibration results exist locally. The development notes even
+document the difference.
+
+| Bright ORB6 calibration | Paper / v4 | After cut / v6 |
+|---|---:|---:|
+| Mean separation bias | −0.8% | −1.6% |
+| Separation scatter | 2.9% | 3.6% |
+| PA scatter | 1.57° | 1.32° |
+| A 730 separation error | −8% | −12% |
+| A 883AB separation error | −2% | −6% |
+
+I checked the individual saved results for
+[v4](/Users/tom/gaia/data/epoch_image/calib_v4_chosen/calib_summary.ecsv#L27)
+and
+[v6](/Users/tom/gaia/data/epoch_image/calib_v6_chosen/calib_summary.ecsv#L27).
+A 730, for example, has 98 transits in the paper and 78 after the cut.
+
+The [development
+record](/Users/tom/gaia/docs/sessions/2026-12-10_1725.txt#L243) explicitly
+acknowledges that the calibration numbers will change.
+
+This also affects the provenance of the **1.9 mas uncertainty floor**, the
+pilot results, the bright and faint injection figures, and the red ORB6
+calibration. The plotting script still references v4 throughout.
+
+This looks like an unfinished migration between pipeline versions.
+Unfortunately, the older separation accuracy is better, which makes the
+discrepancy particularly problematic.
+
+### 🔴 The five-fold false-discovery validation leaks information
+
+[Paper, lines 853–858](/Users/tom/gaia/paper/gaia_pairs.tex#L853) describes
+nulls left out of the map.
+
+In [q_validate.py:52–55](/Users/tom/gaia/scripts/q_validate.py#L52), the
+held-out nulls are excluded from the **null population** used to construct the
+map. However, [qvalue.py:87–95](/Users/tom/gaia/scripts/qvalue.py#L87) still
+includes those same objects in the target population.
+
+Consequently, a held-out null contributes to the denominator of its own
+estimated false-discovery rate. This can lower its own q-value, particularly
+in sparsely populated regions.
+
+There are two further dependencies.
+
+- Wide-seed refits were selected using the previously constructed full-sample
+  q-map. That selection is held fixed across validation folds.
+- The weighted validation uses the existing catalogue's suspect flags, which
+  themselves depend on the full-sample detection decision.
+
+The direction and size of the combined bias need investigation. The quoted
+five-fold test does not independently validate the complete detection
+procedure.
+
+### 🔴 The claimed upper limit of 3% is unjustified
+
+This is a separate issue from the leakage.
+
+The paper assumes that counting every target as a potential null makes the FDR
+an upper limit. That requires the selected NSS nulls to represent the
+false-pair behaviour of the remaining targets.
+
+The code's own [qvalue.py
+documentation](/Users/tom/gaia/scripts/qvalue.py#L12) acknowledges that the
+nulls have cleaner images and that this biases the estimate in the opposite
+direction.
+
+Furthermore, the paper reports:
+
+| FDR estimate | Bright | Faint |
+|---|---:|---:|
+| Unweighted | 1.5% | 0.9% |
+| Weighted by harmonic amplitude | 6.6% | 2.2% |
+
+The weighted overall estimate of 2.9% is already extremely close to the
+headline limit. There is no uncertainty interval establishing that the true
+value is below 3%.
+
+I would describe this as **an estimated contamination of approximately 3%,
+conditional on the adopted null population and weighting**. The abstract
+currently promises more than the validation establishes.
+
+### 🔴 The Keplerian inclination calculation is mathematically wrong
+
+[kepler_fit.py:173](/Users/tom/gaia/scripts/kepler_fit.py#L173) calculates
+
+```python
+inc = 2 * np.arctan(np.sqrt(
+    ((A-G)**2 + (B+F)**2) /
+    ((A+G)**2 + (B-F)**2)
+))
+```
+
+With the Thiele–Innes convention used in this code, the ratio inside the
+square root is \(\tan^4(i/2)\). It needs a fourth root.
+
+For example, a true inclination of 60° would be reported as 36.9°.
+
+An alternative expression using quantities already calculated in the script is
+
+```python
+inc = np.arccos(np.clip(v / a**2, -1, 1))
+```
+
+This affects the reported Keplerian elements and the inclination comparisons
+in the [appendix](/Users/tom/gaia/paper/gaia_pairs.tex#L2014). The fitted
+image tracks and semi-major axes are calculated separately, so this particular
+bug should leave those intact.
+
+There is also a quadrant bookkeeping issue when reducing \(\Omega\) modulo
+180° without consistently transforming \(\omega\).
+
+### 🔴 The fitter sometimes knowingly retains a worse solution
+
+In [joint_fit.py:360–370](/Users/tom/gaia/scripts/joint_fit.py#L360), the best
+solution is selected first. A constrained fit started from the mirror solution
+is then performed, but its result is never promoted to the winning solution,
+even when it has a lower χ².
+
+I found actual examples in the saved logs.
+
+| Fit | Reported best χ² | Mirror χ² |
+|---|---:|---:|
+| [Faint injection](/Users/tom/gaia/data/epoch_image/faint_inject_v4/quad/inj_1766403607987299456_24.log#L15) | 7321 | 7230 |
+| [Faint injection](/Users/tom/gaia/data/epoch_image/faint_inject_v4/lin/inj_1766403607987299456_06.log#L12) | 4199 | 4113 |
+| [Faint NSS null](/Users/tom/gaia/data/epoch_image/faint_nulls_v6_quad/286013318330369024.log#L10) | 5792 | 5785 |
+
+The first example also reaches the optimiser's 200-evaluation limit. The
+fitter never checks the optimiser's success status before accepting a result.
+
+This contradicts the paper's statement that it reports the best solution. It
+could affect fitted parameters, model choice and detection statistics. The
+frequency in the final catalogue remains unknown.
+
+## 2. Validation practices that could be considered cheating
+
+These deserve explicit treatment even if all of them arose innocently during
+development.
+
+| Issue | What actually happens |
+|---|---|
+| **Injection hosts preselected to pass the null test** | [nss_hosts.py:17](/Users/tom/gaia/scripts/nss_hosts.py#L17) requires `cls == "null"` and no warnings. The quoted false-alarm performance on uninjected hosts is therefore conditional on a previous non-detection. |
+| **Identical injected and fitted LSF** | The [session record](/Users/tom/gaia/docs/sessions/2026-12-12_0658.txt#L463) confirms that the 120-host faint grid used the same library to generate and recover companions because the alternative library had broken links. This removes one source of model mismatch. The paper should disclose it. |
+| **Detection rule tuned on its validation grid** | The [appendix](/Users/tom/gaia/paper/gaia_pairs.tex#L1941) explains that the q-value floor was changed because it missed specific bright injections. Those injections are subsequently quoted as evidence of completeness. They are development data. |
+| **Truth used to resolve orientation** | [inject_eval.py:35–41](/Users/tom/gaia/scripts/inject_eval.py#L35) selects whichever orientation is closer to the injected truth when calculating position, PA and motion errors. A companion recovered 180° backwards can receive a perfect score. |
+| **ORB6 orientation chosen separately at each epoch** | [kepler_fit.py:207](/Users/tom/gaia/scripts/kepler_fit.py#L207) takes the smaller distance to the positive or negative ORB6 position independently at each of seven epochs. A physical orbit should have one consistent component identification across the entire track. |
+| **Manual selection of successful-looking samples is insufficiently documented in the paper** | The [frozen-sample README](/Users/tom/gaia/selections/README.md#L13) records that eight of ten WDS controls and sixteen of 133 ORB6 candidates were chosen by hand. The paper reports eight of eight WDS detections without describing those exclusions. |
+
+I would particularly distinguish orientation-independent recovery, which is
+scientifically useful, from recovering the actual position angle of the
+fainter component. Both should be reported.
+
+## 3. The NSS-orbit result is oversold
+
+The abstract says that the method reproduces the orbits of 283 pairs.
+
+The actual procedure in
+[nss_orbit_fit.py:68–96](/Users/tom/gaia/scripts/nss_orbit_fit.py#L68) is:
+
+1. Take the published NSS orbit.
+2. Fit its scale and flux ratio.
+3. Initialise a free Keplerian optimisation at that scaled published orbit.
+4. Measure agreement with the starting orbit.
+
+This is a useful consistency test. Calling the resulting orbital measurements
+independent is misleading, especially given the acknowledged difficulty of
+finding these orbits blindly.
+
+There is also a concrete discrepancy in the statistics.
+
+[The paper](/Users/tom/gaia/paper/gaia_pairs.tex#L762) states that 71% recover
+both the orbital shape **and** the period within 10%.
+
+[nss_orbit_summary.py:49–54](/Users/tom/gaia/scripts/nss_orbit_summary.py#L49)
+calculates those two fractions separately:
+
+```python
+np.mean(y.ti_corr.abs() > 0.9)
+np.mean(y.dP.abs() < 0.1)
+```
+
+It does not calculate their intersection. It also uses a further selected
+subset requiring a physical sign and a successful NSS-shape detection.
+
+The claimed joint success rate is therefore unsupported by the supplied
+summary code. The abstract should distinguish the 283 detections, the 271
+systems used for masses and the number genuinely recovering both orbital
+criteria.
+
+## 4. Other consequential discrepancies
+
+| Finding | Evidence |
+|---|---|
+| **The q-value equation differs from its implementation.** The code adds a pseudocount everywhere, floors the target denominator, discretises the threshold and clips coordinates. The paper describes a floor on the null count where nulls are absent. | [qvalue.py:61–83](/Users/tom/gaia/scripts/qvalue.py#L61) |
+| **Invalid uncertainty estimates can look valid.** The code takes the absolute value of negative covariance diagonals before calculating standard errors. Its Hessian also uses the cold profiler, while the reported best χ² uses the better of warm and cold profiling. | [joint_fit.py:372–384](/Users/tom/gaia/scripts/joint_fit.py#L372) |
+| **The 52–59% spectroscopic/eclipsing detection rates do not establish triples with tiny inner orbits.** The table groups all systems by solution type, without applying the small-separation condition asserted in the text. | [results_figs.py:303–315](/Users/tom/gaia/scripts/results_figs.py#L303), [paper:1103](/Users/tom/gaia/paper/gaia_pairs.tex#L1103) |
+| **The WDS novelty count can miss known pairs.** The code finds the nearest catalogue entry first and then checks its separation. A different close binary entry within the search radius is ignored. | [results_figs.py:346–352](/Users/tom/gaia/scripts/results_figs.py#L346) |
+| **The target and control magnitude limits differ.** Targets use `raw_g_mean_mag`, while the control sample is drawn using `phot_g_mean_mag`. The control completeness calculation does not explicitly reapply the target magnitude cut. | [target_list.py:43](/Users/tom/gaia/scripts/target_list.py#L43), [control_stats.py:72](/Users/tom/gaia/scripts/control_stats.py#L72) |
+| **The 24 preliminary nulls do not all have periods below one year.** Three have periods of 378–389 days, and several have expected semi-major axes above 10 mas. | [Frozen null list](/Users/tom/gaia/selections/nss_nulls.ecsv#L62), [paper:848](/Users/tom/gaia/paper/gaia_pairs.tex#L848) |
+| **The 2σ escape-speed test is approximate.** It uses an average component error and ignores parallax uncertainty and covariance. The sample includes quadratic fits despite the text referring to linear motion. | [results_figs.py:196–201](/Users/tom/gaia/scripts/results_figs.py#L196) |
+| **The period-profile mass ratios lack a reproducible calculation.** The table claims corrected \(\beta_\mathrm{eff}\), but the profile script only saves \(k\), flux ratio and mass. I found no script deriving the quoted corrected ranges. | [kepler_profile.py:66–77](/Users/tom/gaia/scripts/kepler_profile.py#L66) |
+| **The release is incomplete relative to the description.** The archive builder omits `data/epoch_rv`, exports a Git snapshot without history, and does not create SQLite catalogues. I also found no script producing the radial-velocity analysis table. | [make_release.py:68–111](/Users/tom/gaia/scripts/make_release.py#L68) |
+
+The pilot figure caption also still quotes 67 mas for a star whose table gives
+73.1 mas.
+
+## 5. What looks sound
+
+There are several reassuring findings.
+
+- The main joint fitter genuinely derives its starting solutions from the
+  image data. ORB6 information is read after optimisation.
+- The current linear-versus-quadratic model selection uses only the measured
+  χ² improvement.
+- The earlier practice of starting injections at the truth and choosing
+  acceleration from known periods is openly documented in the appendix and has
+  been replaced in the main fitter.
+- HU 1320's exclusion is disclosed, with a substantive investigation of the
+  disagreement.
+- The catalogue count of 192,689 is consistent with the committed
+  classification figure and NSS table.
+- The code retains negative results and failed-fit information. The
+  development history is unusually helpful for auditing the work.
+
+## My recommendation
+
+I would prioritise the following before another large run.
+
+1. **Establish which pipeline version produced every published number.** The
+   calibration discrepancy alone warrants this.
+2. **Fix the inclination, mirror-selection and covariance bugs.**
+3. **Redesign the FDR validation** with genuinely held-out sources and
+   independently applied classification rules.
+4. **Separate development injections from independent validation**, and report
+   quadrant failures explicitly.
+5. **Reconcile the NSS statistics and weaken claims of independent orbital
+   recovery.**
+6. **Make every numerical table reproducible from a named script and frozen
+   inputs.**
+
+The central scientific result may well survive all of these corrections. My
+biggest concern is that the current manuscript gives considerably stronger
+assurances about accuracy, completeness and contamination than the
+implementation supports.
+
+The local `catalogue_final` build also predates the latest q-map and
+wide-refit changes, so I have not independently verified the final
+catalogue-wide numerical rates. No fits, statistical analyses or
+figure-generation scripts were executed, and the working tree remains
+unchanged.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> oops, we might have had outdated catalogs here. I resynced from the server
+> where the bulk of work was done. you finding still hold?
+
+[In between, condensed]
+  - After a resync from the server, checked the new files against the draft:
+    build info, q_validate.json, control_stats, results_numbers and the
+    release archive with its checksums. The headline counts (192,689
+    detections, control numbers) matched the paper.
+  - Read archived calibration tables inside validation.tar.zst: the v4 results
+    (paper numbers) are what the release contains, so the calibration finding
+    stood. Some tar extractions failed with exit status 70 and were redone
+    through other commands.
+  - Counted from the released catalogue CSV: 436 detections with negative
+    mirror_dchi2_win (170 below -0.01 per window, 87 below -0.1), for example
+    source 349264992461595136, so the mirror bug affects released rows.
+  - Recounted the NSS-orbit test from the archived summary table with awk: of
+    283 detections, 157 pass both the shape (|ti_corr| > 0.9) and period (|dP|
+    < 0.1) criteria, and 151 of the 271 "good" pairs. The paper's 71 % is the
+    shape test alone.
+  - Rechecked the false-discovery arithmetic in q_validate.json (1,992 + 3,532
+    of 192,689 = 2.87 %; pooling the libraries gives 2.39 %). Softened the
+    earlier leakage finding to a qualified one.
+
+--- Codex (done Tuesday 10:44 AM) ---
+**Yes, most of the substantive findings still hold.** The resync resolves some
+numerical discrepancies, but it also lets me confirm two problems more
+conclusively than before.
+
+I verified that the resynced target and control catalogues, validation archive
+and summary statistics match the server release checksums. I inspected the
+saved results without rerunning any fits or analysis scripts.
+
+## What still holds
+
+| Finding | Verdict after resync |
+|---|---|
+| Outdated ORB6 calibration in the paper | 🔴 Confirmed |
+| Overstated NSS orbit recovery | 🔴 Confirmed, and worse than previously established |
+| Incorrect Keplerian inclination formula | 🔴 Confirmed |
+| Better mirror solutions discarded | 🔴 Confirmed in the released catalogue |
+| False-discovery rate below 3% | 🟠 Estimate supported, upper bound unproven |
+| Incomplete separation of validation and training data | 🟠 Still applies, with qualifications |
+| Injection hosts preselected as clean nulls | 🟠 Still applies |
+| Headline catalogue counts | 🟢 Verified |
+
+### 1. The NSS recovery claim is demonstrably wrong
+
+The [paper, lines 762–766](/Users/tom/gaia/paper/gaia_pairs.tex#L762) claims
+that 71% recover **both** the orbital shape and period.
+
+I checked the individual saved results inside the server's validation archive.
+
+| Criterion | Passing |
+|---|---:|
+| Shape agreement among the 271 consistent pairs | 193 (71.2%) |
+| Period agreement among those pairs | 196 (72.3%) |
+| Both criteria among those pairs | 151 (55.7%) |
+| Both criteria among all 283 detections | 157 (55.5%) |
+
+The [summary script](/Users/tom/gaia/scripts/nss_orbit_summary.py#L49) reports
+the two percentages separately. The manuscript combines them incorrectly.
+
+**The claimed 71% should be approximately 56%.** The independent-recovery
+language also remains too strong given the NSS initialization.
+
+### 2. The outdated calibration is in the server release itself
+
+The archived calibration results are indeed v4. The [figure-generation
+code](/Users/tom/gaia/scripts/paper_figs.py#L124) explicitly loads them.
+
+| Bright ORB6 calibration | Paper / v4 | v6 with final transit cut |
+|---|---:|---:|
+| Separation bias | −0.8% | −1.6% |
+| Separation RMS | 2.9% | 3.6% |
+| PA RMS | 1.57° | 1.32° |
+
+See the [recorded validation
+comparison](/Users/tom/gaia/docs/sessions/2026-12-10_1725.txt#L243).
+
+This discrepancy survives the resync.
+
+### 3. The mirror-solution bug affects actual detections
+
+I found **436 released detections** with negative `mirror_dchi2_win`. Of
+these, 170 favour the mirror by more than 0.01 per window and 87 by more than
+0.1.
+
+For example, source `349264992461595136` has a mirror solution better by
+approximately 434 in total χ², yet the original solution is retained as a
+detected pair.
+
+The [fitter](/Users/tom/gaia/scripts/joint_fit.py#L360) still computes the
+mirror solution after selecting the winner and never promotes it.
+
+The [inclination conversion bug](/Users/tom/gaia/scripts/kepler_fit.py#L173)
+also remains unchanged.
+
+## What I would revise from my earlier assessment
+
+**The 2.9% false-discovery estimate is legitimate arithmetic.** The [resynced
+validation results](/Users/tom/gaia/data/catalogue/q_validate.json#L101) give:
+
+- Bright library — 1,992 estimated false detections.
+- Faint library — 3,532.
+- Combined — 5,524 / 192,689 = **2.87%**.
+
+Pooling the libraries before weighting gives 2.39%, which explains the
+apparent discrepancy. The paper should specify the stratification and qualify
+the claimed upper bound.
+
+I would also soften my earlier characterization of validation leakage. The
+held-out null labels are excluded, although the sources remain in the target
+distribution. That can be defensible for a fixed catalogue. It does limit the
+interpretation of the validation as fully independent.
+
+The [final catalogue counts](/Users/tom/gaia/data/catalogue/finalize.log#L29)
+and [control-sample completeness
+figures](/Users/tom/gaia/data/catalogue/control_stats.md#L14) agree with the
+manuscript.
+
+## Overall assessment
+
+I see no convincing evidence of deliberate cheating or fabricated catalogue
+results. I do see genuine implementation errors, validation choices that
+deserve clearer disclosure, and at least one materially incorrect scientific
+claim.
+
+**I would prioritize the NSS recovery percentage, calibration consistency and
+mirror-solution handling before submission.** Those findings now have direct
+support from the server release itself.
+
+No files changed and no fits rerun.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> ok thx. pls write your findings into an md file
+
+[In between, condensed]
+  - Wrote the review into docs/paper-review-2026-12-15.md (untracked new
+    file), updated with the resync results and with evidence lines and
+    suggested fixes per finding.
+  - Re-read the relevant paper passages and scripts while writing. A script
+    then checked all 48 relative links and line anchors in the file.
+
+--- Codex (done Tuesday 11:17 AM) ---
+Saved the findings in
+[docs/paper-review-2026-12-15.md](/Users/tom/gaia/docs/paper-review-2026-12-15.md).
+
+It includes the confirmed bugs, manuscript discrepancies, validation concerns,
+supporting evidence, and recommended corrections, updated after the server
+resync.
+
+All 48 references checked. No analyses rerun or existing files modified.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> besides those points, what's you overall assessment of the method and the
+> results? likely convincing to experts in the field, or meh
+
+[In between, condensed]
+  - Re-read the introduction, the second-moment signal equation, the
+    calibration, false-alarm, relative-motion and scanning-law sections to
+    judge the science separately from the audit.
+  - Worked out that the leading-order broadening amplitude scales as rho^2
+    f/(1+f)^2, so a 40 mas near-equal pair and a 69.6 mas f = 0.1 pair give
+    the same second moment. This became the main scientific concern in the
+    reply (rho and f degeneracy, to be shown with likelihood surfaces).
+
+--- Codex (done Tuesday 11:22 AM) ---
+My honest take: **this is a genuinely exciting methods paper with a
+potentially very impactful catalogue.** I would be surprised if experts
+working on Gaia binaries found it *meh*. I would also expect a demanding
+referee report.
+
+The central achievement is considerably more convincing to me than some of the
+subsequent scientific claims.
+
+## My assessment
+
+| Aspect | Assessment |
+|---|---|
+| Scientific importance | 9/10 |
+| Originality of the method | 8/10 |
+| Evidence that the method works | 8/10 |
+| Evidence for the quoted precision | 6/10 |
+| Catalogue reliability across the full parameter space | 6/10 |
+| Readiness for population-level science | 5/10 |
+| Potential impact after further validation | 9/10 |
+
+These are subjective judgements based on the draft and implementation.
+
+## What I find genuinely impressive
+
+**1. Reconstructing the LSF empirically.** This is probably the most important
+technical contribution. Jointly fitting multiple scan angles is a fairly
+natural idea. Getting it to work on real Gaia windows, without the official
+calibrated LSF, while accounting for gate, CCD, colour and temporal
+variations, is a substantial achievement.
+
+**2. The physical consistency checks.** I particularly like the [photocentre
+acceleration comparison](/Users/tom/gaia/paper/gaia_pairs.tex#L1112). The fact
+that the fitted companions point in the direction predicted by astrometric
+accelerations, with agreement improving with acceleration significance and
+weakening for near-equal pairs as physically expected, is compelling.
+
+That is exactly the kind of result that would make me believe there is real
+astrophysics in the catalogue.
+
+**3. The scale.** Going from a demonstration on a handful of known binaries to
+approximately 193,000 detections, with a random control sample, is a major
+contribution in itself.
+
+**4. The willingness to investigate failures.** The discussion of the early
+decontamination epoch, the scanning law, the failed short-period orbit
+searches and the unphysical relative motions gives me considerably more
+confidence in the authors' understanding of the instrument.
+
+## Where I think experts will push hardest
+
+### 1. Can you really measure separation and flux ratio independently?
+
+This is my biggest scientific concern, beyond the previous audit.
+
+Your own [second-moment equation](/Users/tom/gaia/paper/gaia_pairs.tex#L300)
+gives the leading-order signal amplitude as
+
+\[
+A \propto \rho^2\frac{f}{(1+f)^2}.
+\]
+
+Consider these two binaries.
+
+| Separation | Flux ratio | Broadening amplitude |
+|---|---:|---:|
+| 40 mas | 1.0 | 400 mas² |
+| 69.6 mas | 0.1 | 400 mas² |
+
+They produce essentially identical leading-order broadening as a function of
+scan angle.
+
+The full profile contains additional information that can break this
+degeneracy. But how much survives the empirical LSF uncertainties?
+
+I would really want to see two-dimensional likelihood surfaces in \((\rho,f)\)
+for representative real sources, including difficult cases. Show me where the
+data constrain both quantities and where there is a long degeneracy.
+
+This matters enormously for the mass-ratio science.
+
+### 2. The calibration is strongest where the method is least interesting
+
+The resolved Gaia comparison at 160–250 mas is excellent. But the exciting
+scientific territory is **40–100 mas**, particularly for unequal-brightness
+companions.
+
+The ORB6 comparison reaches into that territory, but involves a small,
+deliberately selected sample with relatively bright companions.
+
+The catalogue's most novel region is consequently the region with the least
+external validation. Injections help, but they cannot fully establish that the
+real instrument behaves like the forward model.
+
+### 3. The scanning-law imprint worries me
+
+The [36% position-angle anisotropy near the
+ecliptic](/Users/tom/gaia/paper/gaia_pairs.tex#L1001) is substantial.
+
+It could be entirely attributable to orientation-dependent completeness. But
+the paper also establishes that temporal LSF variations can imitate companions
+with preferred position angles.
+
+I would want stronger evidence separating those effects. A Gaia instrument
+specialist is likely to focus heavily on this.
+
+### 4. The unphysical velocities deserve more attention
+
+The finding that [68% of faint companions exceed the adopted escape
+speed](/Users/tom/gaia/paper/gaia_pairs.tex#L1034) is quite alarming.
+
+The explanation that motion terms absorb time-dependent LSF errors is
+plausible. However, the assertion that the reference-epoch positions are
+unaffected needs demonstration.
+
+If a nuisance parameter absorbs systematics, its covariance with the
+parameters of scientific interest matters.
+
+## The three things that would most increase my confidence
+
+If this were my paper, I would prioritize these over adding further science
+applications.
+
+**1. A genuinely external, blind validation sample.** Ideally a few hundred
+binaries with contemporaneous speckle or AO measurements spanning 30–150 mas,
+including unequal-brightness pairs. Freeze the pipeline before comparing.
+Include every failure.
+
+**2. Held-out transit prediction.** Fit a source using part of its transit
+history and predict the actual pixel profiles of withheld transits. Compare
+the predictive performance of the single-star and binary models, with careful
+splitting by observing epoch and scan geometry.
+
+This would be a particularly elegant demonstration that the method has
+recovered something physical.
+
+**3. A map of parameter reliability.** Show where detection, separation, flux
+ratio, orientation and relative motion are each trustworthy. These are five
+different questions, and they deserve different quality criteria.
+
+## How I would position the paper
+
+I think the draft is trying to establish too many things simultaneously.
+
+There is already a very strong paper in the following claim:
+
+> Gaia DR4 epoch images contain recoverable relative astrometry and photometry
+of binaries substantially below the catalogue resolution limit. An empirical
+instrument model makes these measurements possible at survey scale.
+
+That is a significant result. The orbital dynamics, dynamical masses, triples,
+twin statistics, metallicity dependence and planet-host implications could
+easily support subsequent papers.
+
+I would make the first paper exceptionally convincing on the measurement
+itself.
+
+## Bottom line
+
+If I were refereeing this, my recommendation would probably be **major
+revision, with strong encouragement to publish**.
+
+I am already persuaded that the method works and that a substantial fraction
+of the catalogue represents real binaries. I am less persuaded that the paper
+has established exactly how accurately all their physical properties are
+recovered, or how reliable the weakest detections are.
+
+The distinction matters because the former is already a potentially important
+contribution to Gaia science. The latter is what will determine whether other
+researchers confidently build their own science on top of it.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> good thx. this will be a difficult sell though, since it's 95% Claude Opus
+> 5.5, and the rest just me approving an nudging in he right direction.
+
+[In between, condensed]
+  - Read the paper's code-availability and AI-use passages (and grepped for
+    Claude, Opus, language model) to see how the draft describes the AI role
+    before replying.
+
+--- Codex (done Tuesday 11:28 AM) ---
+Yes, I think that will be a genuine hurdle. And having read your [Use of AI
+section](/Users/tom/gaia/paper/gaia_pairs.tex#L1668), I appreciate how
+unusually candid you're being about it.
+
+It doesn't fundamentally change my assessment of the scientific potential. It
+does change the standard of verification I would recommend before submission.
+
+The uncomfortable question a referee might ask is:
+
+> If the same AI developed the method, implemented it, designed the
+validation, interpreted the results and wrote the paper, who was independently
+checking whether the whole thing made sense?
+
+That's a legitimate concern. The discrepancies we found illustrate precisely
+how internally consistent-looking results can survive that workflow.
+
+### What I would do in your position
+
+- **Keep the disclosure.** Including the development history and session logs
+  is unusually good scientific transparency.
+- **Personally take ownership of the central mathematical argument.** You
+  should be able to defend the forward model, parameter degeneracies, noise
+  assumptions and detection statistics at a blackboard.
+- **Bring in a binary-star expert.** Ideally someone given the freedom to
+  challenge the conclusions and design independent validation.
+- **Independently verify a small subset.** Even a much simpler implementation
+  recovering the main results for 20–50 real systems would carry considerable
+  weight.
+
+Your instrumentation background is particularly relevant here. Empirical
+profile reconstruction, detector systematics, undersampling and extracting
+weak signals from imperfect instrument models are very much instrumentation
+problems.
+
+### One thing I would change in the disclosure
+
+This passage worries me:
+
+> Whether the methods are adequate for the binary-star science is a judgement
+that also rests on the referee and on the colleagues who read the manuscript.
+
+I would remove that. It risks sounding like you're asking the referee to
+assume responsibility for scientific validation. You should be able to take
+responsibility for the claims you submit, however extensively AI was involved.
+
+### There's also a genuinely interesting second story here
+
+If this holds up, an astronomer from a neighbouring specialty, directing an AI
+agent, developed an empirical instrument calibration, implemented a novel
+analysis pipeline and processed hundreds of thousands of stars within days of
+a major data release.
+
+That's remarkable in its own right. It could warrant a separate account of how
+the research was conducted, including the failures, human interventions and
+subsequent independent verification.
+
+**My advice would be to resist the temptation to publish at the speed at which
+the research was generated.** You've potentially compressed months of
+exploratory work into a week. Spending several weeks trying to break the
+result would still leave you with an extraordinarily fast project.
+
+And honestly, I would be quite interested to see whether it survives that
+scrutiny.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> while I see the point in all that, and even agree, there is another me that
+> says: this was easy with/for current AI, done one week after DR4 release.
+> Anyone can ask you or Claude to do this. This is a side project and I dont
+> want to work on binaries much. I'd rather be max transparent with data, code
+> and AI use, repo with version history and session logs, allow reproduction of
+> numbers at the press of a button, and have the validation and test cases do
+> the convincing, rather than my expertise that I dont have. the residual plots
+> at the explorer website are *very* convincing. And I'd rather hand off the
+> scaince than can be done with the cataloge to others.
+
+--- Codex (done Tuesday 11:33 AM) ---
+Actually, I think that's a perfectly defensible position. You're proposing a
+different kind of scientific contribution from the one I was implicitly
+optimizing for.
+
+You're essentially saying:
+
+> Here is a measurement technique, a catalogue, the underlying observations,
+every line of code, and a record of how it was developed. Here are the
+validation experiments and the known failure modes. Judge the work on that
+evidence.
+
+I like that proposition.
+
+And I think there is a reasonable case that **your marginal contribution to
+astronomy is greater by releasing this infrastructure now than by spending the
+next six months becoming a binary-star expert.**
+
+If the method is useful, there are people considerably better equipped to
+exploit it scientifically.
+
+## I would lean into three things
+
+### 1. Make the paper explicitly an instrumentation and data-release paper
+
+Your expertise is relevant to the central contribution. You're extracting
+information from an imperfectly calibrated instrument.
+
+I'd substantially shorten the speculative astrophysics and foreground:
+
+- What information is present in Gaia epoch images.
+- How to extract it without the official LSF.
+- How accurately it can be extracted.
+- Where the method fails.
+- How others can use, reproduce and improve it.
+
+Leave the binary population science to subsequent papers, potentially by
+entirely different groups.
+
+### 2. Make the explorer part of the scientific argument
+
+I think this is potentially an underrated strength of the project.
+
+Imagine a sceptical referee being able to:
+
+- Pick an arbitrary catalogue entry.
+- Inspect the observations and single-star residuals.
+- See the predicted companion trajectory overlaid.
+- Inspect the residuals after fitting the pair.
+- Compare against a randomly selected null.
+- Download the observations and reproduce the fit locally.
+
+I'd particularly emphasize **randomly selected examples**, including weak
+detections and failures. Give the sceptic control over which evidence they
+inspect.
+
+A convincing residual plot for a hand-picked star is a demonstration. The
+ability to inspect 190,000 of them is a different proposition altogether.
+
+### 3. Treat reproducibility as a first-class deliverable
+
+Ideally three levels:
+
+| Command | Purpose |
+|---|---|
+| `make paper` | Reproduce every published number, table and figure from archived fit results. |
+| `make verify` | Refit a representative sample from raw observations and compare against archived results. |
+| `make catalogue` | Reproduce the entire processing chain, given sufficient computing resources. |
+
+Especially the first two. Very few readers will undertake a 14,000-core-hour
+reproduction.
+
+## On the AI aspect
+
+I also wouldn't underestimate the significance of your observation that anyone
+could now do this.
+
+If that is true, the scientific community is going to have to get
+substantially better at evaluating contributions through inspectable evidence.
+Author reputation and the apparent amount of labour involved become
+increasingly poor proxies for quality.
+
+Your project could be an interesting early example of that transition.
+
+My one remaining reservation is that reproducibility can reproduce a
+systematic mistake perfectly. The known bugs and unsupported claims still need
+fixing, and the validation needs to challenge the assumptions built into the
+implementation.
+
+But beyond that, I wouldn't insist on recruiting a binary-star expert or
+undertaking a major independent observing campaign before publication.
+
+**Make a narrower claim, support it exceptionally well, release everything,
+and invite people to break it.**
+
+Given what you've said about your interests and the nature of the project, I
+think that's a better strategy than the one I initially suggested.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> can you use browser to go to the site and see yourself?
+
+[In between, condensed]
+  - Opened the public explorer site in a browser tool. The first attempt was
+    aborted by the user after a few calls and restarted. Used the AX tree,
+    page text and screenshots to read source pages and residual maps.
+  - Looked at six consecutive catalogue entries without choosing by plot
+    quality, plus a 34 mas near-floor detection, a control-sample
+    non-detection, the earlier mirror-case source, and a non-target (which the
+    site reports as not in the list).
+  - The explorer page showed an empty table. The browser log gave "column
+    sample: 404"; the cause was traced to build_site.py writing sample.u8
+    while common.js does not list sample as a byte column.
+  - No file was changed.
+
+--- Codex (done Tuesday 11:39 AM) ---
+Yes. I've now looked at the actual residual maps on the [live
+website](https://www.astro.uu.se/gaia-dr4-binaries/), and **they are
+substantially more convincing than I had appreciated from reading the paper.**
+
+I deliberately took the first six classified pairs in catalogue order, without
+selecting on detection strength or inspecting the plots beforehand.
+
+| Source | Separation | Flux ratio | My visual assessment |
+|---|---:|---:|---|
+| [94283122143872](https://www.astro.uu.se/gaia-dr4-binaries/source.html?id=94283122143872) | 92.5 mas | 0.94 | Extremely convincing |
+| [378511173542144](https://www.astro.uu.se/gaia-dr4-binaries/source.html?id=378511173542144) | 71.6 mas | 0.13 | Convincing |
+| [564397358129664](https://www.astro.uu.se/gaia-dr4-binaries/source.html?id=564397358129664) | 191.7 mas | 0.15 | Spectacular |
+| [725471515913344](https://www.astro.uu.se/gaia-dr4-binaries/source.html?id=725471515913344) | 44.3 mas | 0.53 | Surprisingly convincing |
+| [810344365334016](https://www.astro.uu.se/gaia-dr4-binaries/source.html?id=810344365334016) | 103.0 mas | 0.25 | Extremely convincing |
+| [881327289147904](https://www.astro.uu.se/gaia-dr4-binaries/source.html?id=881327289147904) | 48.6 mas | 0.90 | Extremely convincing |
+
+The 44 and 49 mas examples particularly impressed me, given the instrumental
+resolution.
+
+I also looked at:
+
+- A [34 mas near-floor
+  detection](https://www.astro.uu.se/gaia-dr4-binaries/source.html?id=311608467497984).
+  There is clearly a structured signal being removed, although the
+  instrumental explanation remains plausible.
+- A [control-sample
+  non-detection](https://www.astro.uu.se/gaia-dr4-binaries/source.html?id=311952064880256).
+  Essentially identical residual maps, as expected.
+- The [problematic mirror
+  case](https://www.astro.uu.se/gaia-dr4-binaries/source.html?id=349264992461595136)
+  from my earlier review. This one genuinely looks much less convincing.
+
+## What changes my assessment
+
+The striking thing is how much spatially coherent structure disappears when
+fitting the pair model. The signal changes with scan angle, reverses sides
+where expected, and largely vanishes after subtraction.
+
+And these were simply the first six pairs.
+
+That's powerful evidence for the central method. It still leaves questions
+about parameter degeneracies, systematic errors and catalogue-wide
+contamination, but I understand much better now why you're comfortable letting
+the data speak for themselves.
+
+**I would put a full-page montage of consecutive catalogue entries in the
+paper.** State the selection explicitly. Include nulls and marginal
+detections. Let readers pick another consecutive sequence themselves on the
+website.
+
+That might be one of the most persuasive figures in the entire manuscript.
+
+## One actual website bug
+
+The interactive
+[explorer](https://www.astro.uu.se/gaia-dr4-binaries/explore.html) currently
+fails to load for me, although the individual source pages work beautifully.
+
+The browser reports `Error: column sample: 404`. I found the likely cause:
+
+- [build_site.py:141](/Users/tom/gaia/scripts/build_site.py#L141) writes
+  `sample.u8`.
+- [common.js:11](/Users/tom/gaia/html/js/common.js#L11) omits `sample` from
+  the byte-column definitions, so the browser requests `sample.f32`.
+
+Adding `sample: "u8"` to `KIND` should fix it.
+
+I haven't modified anything.
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> yes, Fig 13 shows 6 examples, but we might need more
+
+[In between, condensed]
+  - Read scripts/results_gallery.py and the Fig. 13 caption to see how the six
+    panels were chosen: one source per cell of rho and f at the median q,
+    restricted to clean detections with 50-110 transits and 10 <= G <= 12.8.
+
+--- Codex (done Tuesday 11:43 AM) ---
+I checked [the script generating Fig.
+13](/Users/tom/gaia/scripts/results_gallery.py). The selection is actually
+quite good already. Choosing median-q examples across six separation and
+flux-ratio cells is defensible.
+
+There is one qualification worth adding to the caption. The script also
+requires clean detections without warnings, 50–110 transits and \(10 \le G \le
+12.8\).
+
+I'd keep Fig. 13 and add a complementary figure.
+
+### Fig. 14 — Where the method breaks down
+
+| | Strong detection | Marginal detection | Non-detection |
+|---|---|---|---|
+| Near-equal companions | | | |
+| Faint companions | | | |
+| Near the resolution floor | | | |
+
+Show the residual maps in exactly the same format, with an explicit,
+deterministic selection rule.
+
+### Appendix — An uncurated gallery
+
+Perhaps 24–36 detections selected by a fixed random seed, with no exclusions
+beyond successful fitting and detection. Include warnings, pathological
+solutions and ugly residuals. Provide clickable source IDs.
+
+### Website — A random gallery button
+
+This is where I'd invest the most effort. A button that generates a fresh
+gallery of, say, 12 randomly selected sources from the current explorer
+selection, with a reproducible URL.
+
+Let readers ask themselves:
+
+- What does a random 45–55 mas detection look like?
+- What about the weakest 5% of detections?
+- What about red stars?
+- What do the rejected candidates look like?
+
+**The most persuasive demonstration of confidence in the catalogue would be
+giving the sceptic complete control over which examples they see.**
+
+Given your philosophy of maximum transparency, I'd make that a prominent
+feature of both the website and the paper.
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> good idea fig 14. the website has that almost, in the "open 10 tabs" button.
+
+--- Codex (done Tuesday 11:44 AM) ---
+Yes, the “open 10 tabs” button is almost there. I'd just add **“open 10
+random”** alongside it, sampling uniformly from the current selection. That
+would be a particularly useful tool for referees.
+
+For Fig. 14, I'd make the central question **“What does the detection
+threshold look like in the actual data?”**
+
+| | Secure | Just accepted | Just rejected |
+|---|---|---|---|
+| Close, near-equal | \(q<0.001\) | \(0.02<q<0.03\) | \(0.03<q<0.04\) |
+| Wider, faint | Same | Same | Same |
+| Near floor | Same | Same | Same |
+
+Select deterministically within each cell, match magnitude and transit count
+where possible, and use identical colour scales within each row.
+
+I'd be particularly interested in whether the accepted and rejected examples
+look qualitatively different. I suspect there will be a fairly continuous
+transition, which is itself worth showing.
+
+A figure that openly illustrates how ambiguous the boundary is would do a lot
+for the credibility of the paper. Especially alongside Fig. 13, which
+establishes how convincing the typical detections are.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> some of your points above were carried out, some are still running. I updated
+> local repo and data, pls take a look if you agree with what's done so far
+
+[In between, condensed]
+  - Compared the updated repo (13 new commits up to 32666b0) with the review:
+    diffed paper, joint_fit, kepler_fit, ingest and the new mirror_refit and
+    hessian_refresh scripts, and read LATER.md.
+  - Checked saved v7 calibration, pilot and Kepler outputs. Found that the
+    paper's ORB6 numbers and A 730 / HU 1320 cases matched v7, but all five
+    pilot table rows, the abstract's 1-3 % separation accuracy, the NSS 71 %
+    statement and the website about page were still old.
+  - Rendered pages 16-17 of the PDF to look at Figs. 13 and 14.
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> to carify, still running means remote, not here.
+
+[In between, condensed]
+  - After the user clarified that jobs "still running" were on the remote
+    server, treated local files as a snapshot.
+  - Went deeper into the uncertainty handling: joint_fit's check of covariance
+    diagonals (not positive definiteness), ingest applying the 3.6 x formal
+    factor to motion, acceleration and flux ratio as well as position, and
+    three invalid formal errors among 14 calibration fits.
+  - Compared the fixed-period profile chi2 values in kep_v7 with the free
+    Keplerian fits for three pilot sources (for example 3480 vs 3275 for
+    1246037121434919552). The fixed-period grid beat the free fit each time,
+    so the free optimiser misses minima.
+  - Noted that finalize.py does not regenerate the galleries or run
+    q_validate, and that site_plots skips existing plots.
+
+--- Codex (done Tuesday 2:39 PM) ---
+**Yes, I agree with most of what has been done.** The paper is materially
+stronger now. I've reviewed all 13 new commits through `32666b0`, inspected
+the updated manuscript and figures, and checked a selection of the saved v7
+results.
+
+I haven't rerun anything or accessed the remote server.
+
+## 1. Assessment of the changes
+
+| Change | Verdict |
+|---|---|
+| Adopt better mirror solutions | ✅ Correct fix |
+| Require opposite final orientation for mirror comparison | ✅ Correct |
+| Keplerian inclination and angle conventions | ✅ Correct |
+| One orientation per orbit when comparing against ORB6 | ✅ Correct |
+| Recompute calibration with final transit selection | ✅ Verified against v7 outputs |
+| Revised injection tests and disclosure of tuning | ✅ Much better |
+| Revised false-discovery discussion | ✅ Substantial improvement |
+| Five-fold validation clarification | ✅ Correct |
+| Random ten sources in explorer | ✅ Correct implementation |
+| New Fig. 14 | ✅ Keep it |
+| Revised uncertainty prescription | 🟡 Reasonable, with reservations |
+| Deferred Hessian corrections | 🟠 Still concerning |
+| NSS orbit recovery claim | 🔴 Still incorrect in this snapshot |
+
+## 2. Fig. 14 is good
+
+I've inspected both figures on pages 16–17 of the updated manuscript.
+:codex-file-citation{path="/Users/tom/gaia/paper/gaia_pairs.pdf"
+purpose="source"}
+
+I particularly like the top row of Fig. 14. Even the rejected source has a
+recognisable structure in the single-star residuals. That illustrates nicely
+how difficult the classification becomes.
+
+The [selection code](/Users/tom/gaia/scripts/results_gallery.py#L43) is
+defensible and deterministic.
+
+Three small suggestions:
+
+- Use a common colour scale within each row. Currently each source gets its
+  own 98th-percentile scale, making weak signals look comparatively stronger.
+- Consider a fourth column for candidates with \(0.03 \le q < 0.1\), perhaps
+  in the appendix. The current non-detections are considerably beyond the
+  threshold.
+- I'd call it **“Residual maps across the detection threshold”**. “Where the
+  method breaks down” implies knowledge of which sources are actually
+  binaries.
+
+I think these two figures together are sufficient for the main paper.
+
+## 3. The calibration is much more credible now
+
+The revised measurements agree with the saved v7 results I checked, including
+the problematic A 730 and HU 1320 cases.
+
+The [updated Keplerian solution for HU
+445AB](/Users/tom/gaia/data/epoch_image/kep_v7/3409003748582200064.kep.log) is
+particularly encouraging.
+
+| Parameter | Image fit | ORB6 |
+|---|---:|---:|
+| Inclination | 69.0° | 69.0° |
+| Node | 158.0° | 154.1° |
+| Periastron epoch | 2016.58 | 2016.75 |
+| Period | 18.0 yr | 83.2 yr |
+
+This is a beautiful illustration of both the power and limitations of
+short-arc fitting. I'd retain it even if you significantly shorten the orbital
+discussion.
+
+## 4. One new concern about the period profiles
+
+I agree with the continuation sweeps introduced in
+[kepler_profile.py](/Users/tom/gaia/scripts/kepler_profile.py#L70). The
+intermediate logs already demonstrate their usefulness.
+
+However, I found something important in the locally available results.
+Fixed-period fits sometimes beat the nominally free Keplerian fit by a
+substantial margin.
+
+| Source | Best free-fit χ² | Better fixed-period χ² |
+|---|---:|---:|
+| [1246037121434919552](/Users/tom/gaia/data/epoch_image/kep_v7/1246037121434919552.profile.log) | 3480 | 3275 |
+| [1670777776049708416](/Users/tom/gaia/data/epoch_image/kep_v7/1670777776049708416.profile.log) | 4198 | 4029 |
+| [4437544958802101376](/Users/tom/gaia/data/epoch_image/kep_v7/4437544958802101376.profile.log) | 2503 | 2437 |
+
+These are intermediate results from the snapshot, so the remote work may
+already address this.
+
+The implication is straightforward. **The free optimiser is still missing
+better solutions.**
+
+I'd feed the best profile solutions back into the free optimiser. The final
+free-fit objective should be at least as good as every fixed-period solution.
+
+Given your intention to hand off the astrophysics, I'd also be comfortable
+substantially reducing the mass and orbital claims if this becomes a time
+sink.
+
+## 5. The Hessian issue deserves another look
+
+I agree with the new 3.6 multiplier and 1.3 mas floor as an empirical
+prescription for positions. I have two reservations.
+
+**First**, the [current correction](/Users/tom/gaia/scripts/joint_fit.py#L390)
+checks whether individual covariance diagonal elements are positive. An
+indefinite covariance matrix can have entirely positive diagonal elements. I'd
+explicitly check positive definiteness using Cholesky decomposition or
+eigenvalues.
+
+**Second**, the 3.6 multiplier is calibrated on position errors. [Ingest
+applies it](/Users/tom/gaia/scripts/ingest.py#L96) to motion, acceleration and
+flux ratio as well. That extrapolation should be disclosed.
+
+The [saved bootstrap
+calibration](/Users/tom/gaia/data/epoch_image/calib_v7_chosen/boot_summary.ecsv)
+already has three invalid formal position errors among the fourteen chosen
+fits.
+
+I understand deferring 1,600 core-hours of computation. But I'd be reluctant
+to publish unflagged uncertainty estimates known to have this problem,
+especially when the paper makes quantitative claims using \(2\sigma\) and
+\(5\sigma\) cuts.
+
+## 6. Remaining inconsistencies
+
+Some of these may simply be awaiting the remote results.
+
+- **NSS recovery:** [lines 768–771](/Users/tom/gaia/paper/gaia_pairs.tex#L768)
+  still say 71% recover both shape and period. The previously established
+  figure is 55.5% for all detections.
+- **Abstract:** still quotes 1–3% separation accuracy despite the updated 3.6%
+  ORB6 scatter.
+- **Pilot table:** all five rows at [lines
+  1239–1243](/Users/tom/gaia/paper/gaia_pairs.tex#L1239) differ from the [v7
+  summary](/Users/tom/gaia/data/epoch_image/pilot_v7_chosen/pilot_summary.ecsv#L138).
+  For example, the first source now has 70.2 mas and Δχ²/window of 110.6,
+  versus 71.4 and 88.7 in the manuscript.
+- **Website:** [about.html](/Users/tom/gaia/html/about.html#L68) still quotes
+  the old ORB6 statistics.
+  [build_site.py](/Users/tom/gaia/scripts/build_site.py#L41) still describes
+  the old uncertainty prescription in its column metadata.
+- **False alarms:** [line 1547](/Users/tom/gaia/paper/gaia_pairs.tex#L1547)
+  still asserts below 3%. The revised discussion elsewhere is more
+  appropriately qualified.
+
+## 7. One important reproducibility improvement
+
+The [finalization script](/Users/tom/gaia/scripts/finalize.py#L61) still
+doesn't regenerate the galleries, run `q_validate.py`, or automatically
+populate the numerical manuscript tables.
+
+Also, [site_plots.py](/Users/tom/gaia/scripts/site_plots.py#L32) skips
+existing plots by default. Make sure ordinary mirror-refitted sources have
+their residual maps replaced too.
+
+This is increasingly where I'd concentrate effort. It will prevent the
+manuscript, website and catalogue from gradually diverging again.
+
+---
+
+**Overall, I'm pleased with the direction.** The corrections have survived
+contact with the actual data without undermining the central result. The
+revised calibration is a little less flattering in separation, the Keplerian
+validation is better, and the limitations are considerably more transparent.
+
+I'd prioritize finishing the consistency checks and uncertainty handling over
+expanding the scientific scope. The core measurement technique is already
+interesting enough.
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> besides the open points, what do you make of the writing? I asked Claude to
+> think like an old fart astronomer that rather makes simple clear points than a
+> gradstudent who wants to cram everything in. It helped somewhat, but Claude is
+> Claude. Before I re-read it myself, pls take a stab at it yourself, with the
+> angle from above. Feel free to edit, throw out unnecessary things etc. But
+> read the whole thing first to have the full picture.
+
+[In between, condensed]
+  - Read the complete manuscript (every section, caption, table and appendix,
+    plus the flow figure text and the style note in CLAUDE.md) before editing,
+    as requested.
+  - Loaded the file into the code-execution workspace to make edits by line
+    range. The first edit plan: build the text around the measurement, move
+    the pilot to an appendix.
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> pls edit in the local dir and commit as you see fit.
+
+[In between, condensed]
+  - Rewrote the manuscript in place by line-range replacements: new title and
+    abstract, an introduction opening with a 20 au pair at 200 pc, shorter
+    method, validation and discussion, pilot moved to Appendix B, and a
+    shorter AI section.
+  - Separated three questions in the text (detection reliability, measurement
+    accuracy, selection completeness). Corrected the short-orbit passage: 71 %
+    is "fixed NSS orbit beats quadratic"; with free elements 157 of 283 keep
+    period and shape. Fixed the control-null rounding ("0.0 %" hid one
+    detection) and updated pilot rows from saved fits.
+  - Dropped several figures (classes, triples, cmd), moved others, and rebuilt
+    repeatedly with latexmk, rendering pages to check float placement. A first
+    build failed on a hyperref option clash, fixed with \hypersetup. A
+    calibration table that ran into the margin was fixed with a smaller column
+    separation.
+  - Word count fell from about 21,800 to 11,700. The result is 20 pages.
+  - The first commit failed because the sandbox could not create
+    .git/index.lock; it succeeded when rerun with escalated permission as
+    b4b3280.
+
+--- Codex (done Tuesday 5:41 PM) ---
+Done. Committed locally as `b4b3280`. The working tree is clean.
+
+[Revised manuscript](/Users/tom/gaia/paper/gaia_pairs.pdf) · [LaTeX
+source](/Users/tom/gaia/paper/gaia_pairs.tex)
+
+**I cut about 46% of the draft.** It now runs to 20 pages, including
+appendices.
+
+My main editorial decisions were to
+
+- Start with a concrete binary at 200 pc and explain what Gaia actually sees.
+- Let the measurements and residual plots carry the argument.
+- Separate detection reliability, measurement accuracy and sample
+  completeness.
+- Move the pilot study into Appendix B and remove the speculative individual
+  mass estimates.
+- Cut the long shopping list of possible scientific applications.
+- Keep the development history and make the AI disclosure shorter and more
+  direct, including my contribution.
+
+I also corrected some numerical claims against the saved results. No science
+was rerun. The outstanding scientific questions remain open.
+
+**My assessment:** The original draft was quite knowledgeable but compulsively
+comprehensive. It kept trying to convince the reader of the importance of a
+result they had already understood. I think the shorter version sounds
+considerably more confident.
+
+I'd particularly like your judgement on the introduction, discussion and AI
+disclosure. Those are where I took the greatest editorial liberties.
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> Thx, I'll read it. Sure, the AI section I will rewrite myself, it would get
+> too meta otherwise
+
+--- Codex (done Tuesday 5:46 PM) ---
+Fair enough. An AI-written account of how much of the paper was written by AI
+does have a certain charm, though.
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> a point I will try to make but dont yet know how is that this proj is well
+> suited for AI bc it is high effort but technical (not complicated physics or
+> modelling) and thus more verifiable and less trust in author or AI needed than
+> otherwise. am I on the wrong trac kwith this?
+
+--- Codex (done Tuesday 5:54 PM) ---
+I think you're very much on the right track. In fact, I think this is one of
+the more interesting aspects of the project.
+
+There is an asymmetry between **the effort required to produce a result and
+the effort required to establish confidence in it**. Your project has a
+particularly favourable asymmetry.
+
+- The underlying physical principle can be explained on a blackboard in five
+  minutes.
+- The implementation involves a considerable amount of fairly conventional
+  numerical work, data handling and instrumental calibration.
+- Nature conveniently provides calibration sources with independently measured
+  properties.
+- The signal is directly visible in the observations.
+- Several predictions can be tested against measurements that the fitting
+  procedure never saw.
+- Almost everything can be reproduced from public data.
+
+Contrast that with, say, an AI-developed stellar evolution model. Even with
+perfect reproducibility, assessing whether its physical assumptions,
+approximations and numerical compromises are reasonable requires considerable
+specialist knowledge. A plausible-looking result can be wrong in very subtle
+ways.
+
+Your case is different. An experienced astronomer can inspect a dozen residual
+maps, understand the measurement, examine the calibration against visual
+binaries, and form a reasonably informed opinion without reading thousands of
+lines of Python.
+
+I would, however, be careful about calling the work technically simple. The
+empirical LSF calibration, correlated errors, detection statistics and
+selection effects are genuinely nontrivial. And the argument becomes
+progressively weaker as you move from detecting companions to measuring their
+motions, deriving dynamical masses and interpreting populations.
+
+Interestingly, **that is another argument for keeping this a catalogue
+paper.** You're publishing the part of the work that is most amenable to
+direct verification.
+
+If I were trying to express your thought in the paper, I'd probably write
+something along these lines:
+
+> This project lends itself particularly well to this mode of working. The
+physical principle is simple, the implementation laborious, and the result
+unusually accessible to independent verification. Known binaries provide
+external calibrators, and in many cases the signal can be recognised by eye in
+the residuals of the single-star fit. The reader can therefore judge much of
+the evidence for the measurements without having to assess the competence of
+either the author or the software agent.
+
+That last sentence is perhaps a little cheeky. But I rather like it.
+
+There is also a broader point here that I find quite compelling. **The amount
+of human labour invested in a scientific result has never been a good measure
+of its validity.** AI just makes the distinction unusually conspicuous.
+
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> ok. nice, put it in the paper, last sentence included, lol. should we move the
+> AI section much further up, maybe even in the introd ?
+
+[In between, condensed]
+  - Added one sentence about AI use at the end of the introduction (pointing
+    to the AI section) and the user-approved paragraph on why the project
+    suits AI work, including the "cheeky" last sentence, to the AI section.
+  - Rebuilt, checked pages 1 and 17 as images, and committed as dbeb1ea.
+
+--- Codex (done Tuesday 5:59 PM) ---
+Done, committed as `dbeb1ea`. Last sentence included verbatim.
+
+I went for a compromise. The introduction now ends with:
+
+> An AI agent developed most of the method and carried out the analysis under
+the author’s direction (Sect. 9).
+
+The full disclosure and our new paragraph remain in Section 9, with explicit
+references to the residual galleries.
+
+I think this strikes the right balance. Readers know from page one how the
+work was done, but by the time you make the argument about verifiability,
+they've already seen the evidence for themselves.
+
+[Updated PDF](/Users/tom/gaia/paper/gaia_pairs.pdf)
+
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+> can you make global notes, that are also seen by local codex cli sessions?
+
+[In between, condensed]
+  - Checked for Codex instruction files: ~/.codex/AGENTS.md exists and is
+    empty, none in the repo. Looked up the OpenAI documentation page on
+    AGENTS.md scopes.
+
+--- Codex (done Tuesday 6:06 PM) ---
+Yes. Your global [~/.codex/AGENTS.md](/Users/tom/.codex/AGENTS.md) already
+exists and is empty.
+
+I can put persistent instructions there that apply to future Codex sessions,
+including local CLI sessions across all repositories. [Official
+documentation](https://developers.openai.com/codex/guides/agents-md/)
+
+We can also keep project-specific notes in `/Users/tom/gaia/AGENTS.md`.
+
+What would you like me to remember globally?
+
+
+##############################################################################
+### PROMPT 18
+##############################################################################
+
+> it's too early to tell since you are a new model, and I mostly use Claude, but
+> I feel like you're prone to flattering users. I like to be called out when I'm
+> full of bs, and some friendly antagonistic discussion is a proven way to get
+> to the core of things. do I have sth like this in my global CLAUDE.md ?
+> anything other interesting there worth copying over?
+
+[In between, condensed]
+  - Read the global Claude CLAUDE.md and compared its guidance on pushback
+    with what Codex needs. Checked PEP 723 and PEP 732 on python.org,
+    confirming the CLAUDE.md line "pep 732 header" was a typo for PEP 723.
+
+--- Codex (done Tuesday 6:09 PM) ---
+Yes, quite explicitly. Your [global CLAUDE.md](/Users/tom/.claude/CLAUDE.md)
+says:
+
+> Treat as expert peer — skip astronomy basics, but give the quantitative
+walk-through (tables + interpretation).
+>
+> Wants honest negative results stated plainly, and be told when he is wrong
+or seems to hold false assumptions.
+
+I'd strengthen that for Codex. Something like:
+
+> Treat Thomas as an expert peer. He enjoys friendly intellectual sparring.
+Challenge his assumptions, point out weak arguments and tell him plainly when
+he's wrong. Don't manufacture agreement, soften negative findings or praise
+ideas out of politeness. If challenged, reconsider your reasoning, but don't
+capitulate without good reason. Be equally critical of your own suggestions.
+Don't be contrarian for sport either. The objective is to get to the bottom of
+things.
+
+Incidentally, a case in point from this conversation. When you suggested the
+project was particularly well suited to AI, I opened with *“I think you're
+very much on the right track.”* A more useful opening would have been to
+challenge whether **verifying individual detections and verifying the
+statistical properties of an entire catalogue are equally easy**. They clearly
+aren't. I eventually made that distinction, but buried it under enthusiasm.
+
+### Other things I'd copy over
+
+| Preference | Recommendation |
+|---|---|
+| Your professional background and expertise | Copy |
+| Quantitative explanations, skip basics | Copy |
+| No unsolicited summary documents | Copy |
+| `plan.md` for handoffs, `LATER.md` for deferred work | Copy |
+| Commit only when requested or clearly intended, concise messages | Copy |
+| Never push or tag without explicit instructions | Copy |
+| Never access remote machines without explicit instructions, even read-only | Definitely copy |
+| Always use `uv`, including `uv run --with` | Copy |
+| Sparse code comments explaining why | Copy |
+| GNU vs BSD sed on your Mac | Copy |
+| Bare URLs in terminal sessions | Adapt for CLI only |
+| ESO Jira read-only by default | Copy |
+
+I'd leave the detailed EDPS recipes, GitLab configuration, SlitDec history and
+credential locations out of the global instructions. They're better suited to
+project-specific instructions.
+
+One amusing detail. Your Claude instructions insist on PEP 732 headers for
+standalone Python scripts. You mean [PEP
+723](https://peps.python.org/pep-0723/). PEP 732 establishes the Python
+Documentation Editorial Board.
+
+I haven't changed either file yet.
+
+
+##############################################################################
+### PROMPT 19
+##############################################################################
+
+> ok, make it so. yes also fix the typo 723
+
+[In between, condensed]
+  - Wrote the agreed preferences into ~/.codex/AGENTS.md (including an
+    explicit request to challenge the user) and changed the one typo in
+    ~/.claude/CLAUDE.md. Verified by comparing hashes that the Claude file
+    differed only in that line and that the Codex file matched the intended
+    text.
+
+--- Codex (done Tuesday 6:12 PM) ---
+Done and verified.
+
+- [Global Codex instructions](/Users/tom/.codex/AGENTS.md) now contain the
+  agreed preferences, including explicit encouragement to challenge you.
+- [Global Claude instructions](/Users/tom/.claude/CLAUDE.md) corrected to PEP
+  723. Everything else is unchanged.
+
+Codex has already picked up the new instructions in this session. Future local
+CLI sessions will inherit them too.
+
+
+##############################################################################
+### PROMPT 20
+##############################################################################
+
+> global codex instr are not read by chat sessions in the desktop app, I guess?
+
+[In between, condensed]
+  - Searched the OpenAI docs on the Codex desktop app settings and AGENTS.md.
+    The app's Personalization settings expose AGENTS.md, so desktop chats
+    share the global file; open sessions may not refresh automatically.
+
+--- Codex (done Tuesday 6:12 PM) ---
+**Codex desktop chats do read them.** I received your new global instructions
+in this very conversation immediately after writing them.
+
+- **Codex desktop app** — yes, shared with the CLI on the same machine.
+- **Codex CLI** — yes.
+- **Ordinary ChatGPT conversations** — separate custom instructions.
+
+The desktop app even exposes `AGENTS.md` under Settings → Personalization.
+[Official documentation](https://developers.openai.com/codex/app/settings/)
+
+I wouldn't assume that every already-open session automatically refreshes,
+though.
+
+
+##############################################################################
+### PROMPT 21
+##############################################################################
+
+> ok, thx. Claude is almost done on boom, pasting msg below. I just pulled and
+> ofc got conflicts with your edits. pls resolve.
+
+[In between, condensed]
+  - Inspected the state after the user's git pull: an interactive rebase of
+    the two Codex commits (b4b3280 and dbeb1ea) onto 37c24b8 was stopped on a
+    conflict in paper/gaia_pairs.tex. No resolution yet in this gap; it
+    continued in the next prompt, which pasted Claude's wrap-up from the
+    server.
+
+
+##############################################################################
+### PROMPT 22
+##############################################################################
+
+> claude on boom: Everything is wrapped up except the pilot period profiles.
+> They are still in their first pass and will finish on their own on boom in
+> tmux window \`prof7b\`, probably in 1–2 hours.\
+> \
+> \*\*State at the end\*\* (code 37c24b8, nothing pushed):\
+> \- \*\*Catalogue:\*\* 190,170 detections (54 %) in the targets, 4,637 in the
+> control sample. Built with the mirror fix, the wide refits and the new error
+> recipe (3.6 × formal ⊕ 1.3 mas).\
+> \- \*\*Site:\*\* current at d190d63. It has the control sample (as an explorer
+> option), q in the sidebar, and all 423,129 residual plots; the explorer bug is
+> fixed.\
+> \- \*\*Paper:\*\*\
+> &#x20; \- All numbers from the final catalogue and from the six validation
+> sets rerun with the final code (\`\*\_v7\_\*\`).\
+> &#x20; \- The review points are fixed, except the Hessian recomputation, which
+> is in LATER.md with a caveat in the paper.\
+> &#x20; \- Figs. 13/14 are final.\
+> &#x20; \- It compiles cleanly.\
+> &#x20; \- Three things are open: the profile table and its paragraph
+> (\`\todo\`), the citations, and Fig. flow (to render on the laptop).\
+> \- \*\*Release archive:\*\* rebuilt from 37c24b8, 2.4 GB.\
+> \
+> \*\*After the git pull, copy to the laptop:\*\*\
+> \`\`\`\
+> cd \~/gaia && git pull --ff-only ssh://boom/home/tom/gaia main\
+> for d in catalogue release epoch_image xmatch xmatch_control targets; do\
+> &#x20; rsync -a --info=progress2 boom:/home/tom/gaia/data/$d/ \~/gaia/data/$d/\
+> done\
+> \`\`\`\
+> Once the profiles are done (check with \`grep -c sweep
+> data/epoch_image/kep_v7/\*.profile.log\`), rerun the \`epoch_image\` line;
+> only \`kep_v7/\` will have changed.\
+> \
+> \*\*Off boom, to the new server rather than the laptop:\*\*\
+> \- \*\*Epoch images:\*\* \`data/fullrun\*/images\` (423 GB).\
+> \- \*\*The site:\*\* \`html/\` (32 GB).\
+> \- \*\*The raw fit directories:\*\* \`data/fullrun\*/fits\*\`, if you want
+> them besides the archive.\
+> \- \*\*The superseded fits:\*\* \`data/fullrun\*/premirror/\`, the 47,700 fits
+> before the mirror fix, if you want to keep them for the record.
+
+[In between, condensed]
+  - Compared the three conflict stages of the paper (base, Claude's side,
+    Codex's side) and the incoming figures and tables. Confirmed that the
+    incoming build has 190,170 target and 4,637 control detections, while the
+    laptop's catalogue still had the older counts.
+  - Identified which numbers had to come from Claude's side (final counts,
+    table rows such as the injection and threshold tables, mirror-fix
+    description, wide refits, error recipe) and which structure from the
+    shortened draft. Started writing a merge script by reading specific lines
+    from each side.
+
+
+##############################################################################
+### PROMPT 23
+##############################################################################
+
+> run the suggested rsync ("laptop" is here) after the pull completes, then look
+> if anything new is against your expectstions.
+
+[In between, condensed]
+  - Resolved the conflict by taking the shortened manuscript as base and
+    replacing counts, table rows and method text with the incoming versions
+    (179,874 pairs plus 10,296 near-floor, 190,170 detections, mirror-fix
+    paragraph, 47,700 refitted fits). Rebuilt the PDF, then staged and
+    continued the rebase (a5e8952, 748f639). The branch then showed ahead 8,
+    behind 2.
+  - Ran the requested rsync of six data directories from the server
+    (catalogue, release, epoch_image, xmatch, xmatch_control, targets). The
+    release archive checksums all passed.
+  - Checked the new catalogue against the paper: 2,570 detections lost against
+    the previous build, 2,462 of them with f < 0.02; 190,119 retained with
+    only 117 changing rho by more than 1 mas; 108 changed quadrant. All 3,548
+    sources in both the target and control runs have identical fits.
+  - Found that one of 5,457 control nulls is detected at 35.6 mas (paper said
+    none) and fixed the text; fixed a wrong "rms" wording for the 3.6 %
+    scatter.
+  - Read the finished pilot profiles (four of five): some allow a physically
+    impossible photocentre scale (k = -1.40 at 32 yr), the fixed-period grid
+    beat the free fit in all four, and one profile jumped erratically. Added a
+    note to Appendix B and withheld the profile masses.
+  - Needed an escalated uv cache location (sandbox blocked the default cache
+    lock) to read parquet files. Committed 00273e2 (nothing pushed).
+
+--- Codex (done Tuesday 6:47 PM) ---
+Rebase resolved, all six directories synced from boom, manuscript updated and
+compiled. Committed locally as `00273e2`. Nothing pushed.
+
+[Updated paper — 21 pages](/Users/tom/gaia/paper/gaia_pairs.pdf)
+
+## The catalogue looks reassuring
+
+| Check | Result |
+|---|---:|
+| Target detections | 190,170 |
+| Control detections | 4,637 |
+| Estimated false-discovery rate | 2.81% |
+| NSS orbit shape and period recovered | 157/283 |
+| Archive checksums | All passed |
+| Sources fitted in both target and control runs | 3,548, identical results |
+
+The mirror fix is particularly reassuring. Of the 2,570 lost detections,
+**2,462 had flux ratios below 0.02**. Among the 190,119 retained detections,
+only 117 changed separation by more than 1 mas.
+
+I corrected two smaller discrepancies in the manuscript, including one control
+null detection that disappeared through rounding.
+
+## The pilot orbits worry me
+
+Four of five period profiles have completed. The results are sufficiently
+problematic that I'd seriously consider dropping the period-based mass
+estimates altogether.
+
+- For 929455872320756736, the 32-year solution gives a physically impossible
+  photocentre scale of \(k=-1.40\), yet lies only 17 in χ² above the minimum.
+- For 4437544958802101376, successive grid points give Δχ² of 6, 801, 171 and
+  0. The continuation fix hasn't produced a convincing profile.
+- For all four completed systems, the fixed-period search found a better
+  minimum than the free-period optimiser.
+
+I've flagged this in Appendix B and withheld the profile masses.
+
+## Two housekeeping issues
+
+- The release archive predates the merged manuscript and completed profiles.
+  It also appears to omit the five pilot RV input files. It needs refreshing
+  before publication.
+- Your pull rebased two commits already present on `origin/main`. The local
+  tree is clean, but the branches have diverged. I haven't altered the remote.
+
+**Overall, my confidence in the catalogue has increased. My confidence in
+extracting individual dynamical masses from short arcs has decreased.**
+Fortunately, the former is the point of the paper.
+
+
+##############################################################################
+### PROMPT 24
+##############################################################################
+
+> ok, lets get back to that when the last ist done. in the meantime, what's next ?
+
+[In between, condensed]
+  - Reviewed LATER.md, open \todo items, hessian_refresh.py, finalize.py and
+    release README to decide on priorities. Noted the 1,600 core-hour cost of
+    the Hessian refresh and that its validity check tests only diagonal
+    elements.
+
+--- Codex (done Tuesday 7:09 PM) ---
+I'd concentrate on getting the catalogue ready for independent scrutiny. In
+priority order:
+
+### 1. Fix the uncertainties
+
+I think deferring the Hessian issue is a mistake. You're distributing a
+catalogue with potentially meaningless error bars that look perfectly
+respectable. That's precisely the sort of thing that undermines confidence in
+an AI-generated analysis.
+
+The existing refresh script estimates 1,600 core-hours for everything, roughly
+12 hours on 140 cores. I'd do it.
+
+One further issue I noticed just now:
+[hessian_refresh.py](/Users/tom/gaia/scripts/hessian_refresh.py) checks for
+negative diagonal elements of the covariance matrix. **Positive diagonal
+elements do not guarantee positive definiteness.** I'd fix that before
+launching it.
+
+### 2. Establish reproducibility from scratch
+
+This is central to your publication strategy. I'd implement three levels:
+
+| Command | Purpose |
+|---|---|
+| `reproduce --paper` | Rebuild catalogue, figures and paper from archived fits |
+| `reproduce --sample 100` | Randomly select 100 sources, refit their images and compare against published results |
+| `reproduce --all` | Reproduce the entire analysis |
+
+Ideally, the second produces a little report showing agreement and
+discrepancies, including residual maps. A sceptical referee should be able to
+run it over lunch.
+
+### 3. Investigate the faintest companions
+
+There are 7,079 detections with $f<0.02$, beyond the tested injection range.
+And that's where nearly all the detections lost through the mirror correction
+came from.
+
+I'd either validate that regime specifically or flag the entire region as
+exploratory.
+
+### 4. Finish the paper and release
+
+- Resolve outstanding citations and HU 1320.
+- Check every quoted number against the final data products.
+- Finish the website migration and epoch-image mirror.
+- Rebuild the release archive, including the missing RV inputs.
+- Get a couple of astronomers to try to break it.
+
+### 5. Stop
+
+I'd resist adding more binary science, more orbital models, more applications
+or an extension to fainter stars. There is already plenty here for a
+substantial methods paper.
+
+**My suggestion for right now:** let's tackle the Hessian code review and the
+reproduction infrastructure. Those are independent of the pilot profiles and
+directly strengthen your central argument about verifiability.
+
+
+##############################################################################
+### PROMPT 25
+##############################################################################
+
+> 1, ok, pls fix the script and I ask C on boom to start this. yes on 2, that
+> was the idea anyway, feel free to go ahead an prepare this. on 3: I had a quck
+> look at that range, seems fine, borderline sure but as expected. but what
+> seems off is the disctinct group of rho > 400mas. bad fits visibly real pairs,
+> garbage data fit as detections. is this the "wide" refit, pls remind me of the
+> reason and difference there?
+
+[In between, condensed]
+  - Checked which of the 163 target detections above 400 mas used the wide
+    refit: 159 did (controls: 292 of 414). The archived default fits had only
+    10 of them above 400 mas and 110 below 200 mas, so the extended seed
+    search had moved them.
+  - Hessian fix: new scripts/fit_errors.py (shared `formal_errors`, all errors
+    NaN if the Hessian is not positive definite) used by joint_fit.py and
+    hessian_refresh.py. The refresh became resumable and writes atomically.
+    tests/test_fit_errors.py passed. Committed locally as 6ba7512.
+  - DR4 cross-match of the >400 mas detections: 133 of 163 have a resolved
+    neighbour, all farther than 1.2 arcsec; in 126 the target is the
+    secondary. Median reduced chi2 about 4.9 against 0.31 for the 40-200 mas
+    detections. The paper's "candidate triples" wording was flagged as
+    doubtful. Controls looked different (median reduced chi2 0.86).
+  - Reproduction: new scripts/reproduce.py with modes --paper, --sample N
+    --seed S and --all, working in separate output dirs and verifying release
+    checksums. Supporting changes: offline mode for colours and use of the
+    released FITS LSF libraries in lsf.py, finalize.py without git, ingest.py
+    tolerating a sample with only failed fits, rewritten release_README.md,
+    tests/test_reproduce.py.
+  - Checks without any science refit: dry runs of all three modes passed. A
+    100-source sample reproduced the 60 published detections with no column
+    differences. 21 control rows rebuilt from 63 archived fit files matched
+    the release in every column. The released LSF FITS agreed with the cached
+    libraries to about 1e-16. One bug found and fixed on the way (NaN position
+    angles in the comparison). Committed locally as fa48efd.
+
+--- Codex (done Tuesday 7:44 PM) ---
+## 3. The wide fits
+
+**Yes, and I think you've spotted a genuine problem.**
+
+The original search had starting points extending to 250 mas. In injection
+tests it sometimes placed a faint companion at 350 mas near 100 mas instead.
+The wide refit was introduced to catch precisely those false close pairs.
+
+It uses the same images, LSF, physical model and optimiser. It adds a transit
+scan extending to ±550 mas and starting positions at 250, 350, 450 and 530
+mas. The trigger was a preliminary fit with \(f<0.1\) and \(q<0.3\).
+
+I compared the final catalogue with the archived default fits.
+
+- 163 target detections have \(\rho>400\) mas.
+- 159 use the wide refit.
+- Only 10 were already above 400 mas in the default fits.
+- 110 were previously below 200 mas.
+
+So far, the extended search is doing its job. **What worries me is what it's
+actually fitting.**
+
+| Target detections | 40–200 mas | 300–400 mas | >400 mas |
+|---|---:|---:|---:|
+| Number | 176,871 | 81 | 163 |
+| Median reduced \(\chi^2\) | 0.31 | 5.00 | 4.92 |
+| DR4 resolved neighbour | 5.0% | 63% | 82% |
+| Target is the fainter component of a resolved pair | 0.7% | 57% | 77% |
+
+Of those 163 targets, **126 have a brighter resolved neighbour**, typically
+4.3 magnitudes brighter, at a median separation of about 2 arcsec for the
+resolved matches.
+
+My suspicion is that we're fitting contamination from the other star entering
+the window at favourable scan angles. A two-component model can improve the
+fit considerably even when it completely misrepresents the geometry. The \(q\)
+calibration doesn't protect us against that particular failure mode.
+
+The control sample is quite different. Of its 414 detections above 400 mas,
+136 agree with a DR4 resolved companion to within 20 mas in position, allowing
+for the quadrant ambiguity. Its median reduced \(\chi^2\) is 0.86.
+
+**I'd retain the wide search, flag the contaminated population and investigate
+whether this extends into the nominal 40–200 mas sample.** That last question
+matters considerably more for the paper. I'd also revisit the paragraph
+calling the 9,271 detections with resolved neighbours candidate hierarchical
+triples.
+
+I haven't changed the classification or manuscript on this evidence alone.
+
+## 1. Hessian refresh
+
+Fixed in local commit `6ba7512`. The refresh and joint fitter now share the
+same positive-definiteness check. Invalid Hessians invalidate all formal
+errors. The refresh is resumable and writes files atomically.
+
+After transferring the commit and backing up the fit directories, Claude can
+run on boom:
+
+```bash
+uv run scripts/hessian_refresh.py data/targets/targets.ecsv data/fullrun -j 140
+uv run scripts/hessian_refresh.py data/targets/control_list.ecsv data/fullrun_control -j 140
+```
+
+Both include the wide fits.
+
+## 2. Reproduction
+
+Implemented in local commit `fa48efd`.
+
+```bash
+uv run scripts/reproduce.py --paper
+uv run scripts/reproduce.py --sample 100 --seed 1
+uv run scripts/reproduce.py --all
+```
+
+The sample mode produces a residual gallery and a column-by-column comparison
+against the published catalogue. All modes work in separate output directories
+and verify release checksums.
+
+[Script](/Users/tom/gaia/scripts/reproduce.py) · [Release
+instructions](/Users/tom/gaia/scripts/release_README.md)
+
+Six automated tests passed. I also reconstructed 21 control rows from 63
+archived fits with zero discrepancies across all columns. The actual
+end-to-end refit remains to be tested against the refreshed release.
+
+Neither commit has been pushed. I haven't accessed boom or rerun any science
+fits.
+
+
+##############################################################################
+### PROMPT 26
+##############################################################################
+
+> pls push to branch "laptop" on boom
+
+[In between, condensed]
+  - Compared local HEAD with boom's `laptop` branch, then pushed fa48efd
+    without force (747811e..fa48efd) and verified the remote tip. No access to
+    boom beyond git.
+
+--- Codex (done Tuesday 7:54 PM) ---
+Pushed and verified `fa48efd` on boom’s `laptop` branch. Both changes are
+included.
+
+Claude can now run `git merge --ff-only laptop`.
+
+
+##############################################################################
+### PROMPT 27
+##############################################################################
+
+> thx. so how do we diagnose 3 ?
+
+[In between, condensed]
+  - Resumed the next morning (06:02) after an overnight gap. Looked for an
+    independent test of contamination and found that the fit sums the 18x12
+    windows across scan, discarding the across-scan (AC) information.
+  - Only 90 of the 179,874 selected sources had images locally, with four
+    detections at 277-373 mas that have much brighter DR4 neighbours (none
+    above 400 mas). In all four the excess light moves between the two AC
+    edges as the scan angle rotates.
+  - Wrote scripts/ac_edges.py (edge-light fraction and signed asymmetry per
+    transit; no refitting). Fixed an array-concatenation error in a first
+    test. Checked the AC sign convention on the 760 mas resolved pair
+    142034778935338752: excess on the predicted side in 36 of 36 usable
+    transits.
+  - Four suspects: brighter edge faces the known neighbour in 161 of 172
+    transits. In 103 transits where fitted companion and neighbour predict
+    opposite sides, 98 favoured the neighbour. Median edge flux 17-25 %
+    against 3.6 % for 71 DR4 calibration pairs.
+  - Table of 40-200 mas detections by neighbour status (reduced chi2 > 2: 0.16
+    % without neighbour, 31.5 % when the target is the fainter component).
+    Corrected an earlier figure: secondaries are 0.38 % of that range, not 0.7
+    % (an integer-to-float conversion in the join had distorted the earlier
+    count). Figure data/ac_check_final/diagnosis.png.
+  - Selection for boom: 10,409 target and 2,717 control sources.
+
+--- Codex (done Wednesday 6:07 AM) ---
+**We have a rather nice diagnostic already in the data.** The fitting
+procedure throws away the across-scan information when summing the 18 × 12
+windows. We can use that information to check the fits independently.
+
+I tried this on the locally available images. There are four suspicious
+detections at 277–373 mas with much brighter resolved neighbours.
+Unfortunately, none of the >400 mas cases are available locally.
+
+![Across-scan contamination
+diagnostic](/Users/tom/gaia/data/ac_check_final/diagnosis.png)
+
+The left panel shows the fraction of light in the outer two AC columns on
+either side. The right panel shows the asymmetry between those edges against
+the predicted AC position of the known neighbour.
+
+| | Median edge flux |
+|---|---:|
+| 71 DR4 calibration pairs | 3.6% |
+| 86 other local detections | 3.3% |
+| Four suspicious detections | 17–25% |
+
+And here's the particularly interesting bit.
+
+- In **161 of 172 transits**, the brighter edge faces the known neighbour.
+- In the 103 transits where the fitted companion and the known neighbour
+  predict excess light on opposite sides, **98 favour the known neighbour**.
+
+I independently checked the AC sign convention against the 760 mas resolved
+pair in the paper.
+
+That's pretty convincing evidence of contamination in these four. Whether
+there's also a genuine close companion remains open.
+
+### Does it affect the main sample?
+
+Yes, potentially.
+
+| Detections at 40–200 mas | N | Reduced χ² > 2 |
+|---|---:|---:|
+| No DR4 resolved neighbour | 168,024 | 0.16% |
+| Target is the brighter component | 8,173 | 0.33% |
+| Target is the fainter component | 674 | 31.5% |
+| …by more than 3 mag | 113 | 69.0% |
+
+A correction to my previous answer. The fraction of targets in this range that
+are secondaries is 0.38%, not 0.7%. An integer-to-floating-point conversion
+during the catalogue join affected my earlier count.
+
+### What I'd do next
+
+**1. Run the AC diagnostic on boom.** I've prepared
+[ac_edges.py](/Users/tom/gaia/scripts/ac_edges.py), which reads the images
+without fitting anything. It selects 10,409 targets and 2,717 controls,
+including wide detections and comparison samples.
+
+```bash
+uv run scripts/ac_edges.py data/fullrun/images data/catalogue/ac_edges
+
+uv run scripts/ac_edges.py data/fullrun_control/images data/catalogue/ac_edges_control --control
+```
+
+**2. Perform a decisive experiment.** Refit a few hundred suspicious sources
+using only the central eight AC columns, alongside matched clean detections
+and known binaries. Derive corresponding truncated LSFs from the template
+stars. If the suspicious companions disappear while genuine binaries survive,
+we have a compelling demonstration of the failure mechanism.
+
+**3. Introduce a contamination warning** based on the AC measurements,
+calibrated against those experiments. It could also catch contamination from
+neighbours missing from the DR4 resolved-pair table. I'd resist an arbitrary
+separation cut.
+
+This could actually make a good validation figure in the paper. We have an
+independent dimension of the observations that the fitting algorithm has never
+seen.
+
+The diagnostic script is local and uncommitted. No fits were rerun, and I
+haven't accessed boom.
+
+
+##############################################################################
+### PROMPT 28
+##############################################################################
+
+> ok. commit adn push branch laptop again pls
+
+[In between, condensed]
+  - Committed scripts/ac_edges.py as e5dcb5a and pushed it to boom's `laptop`
+    branch (fa48efd..e5dcb5a), verified the remote tip.
+
+--- Codex (done Wednesday 6:19 AM) ---
+Committed and pushed `e5dcb5a` to `laptop` on boom. Verified the remote
+commit. Local working tree is clean.
+
+
+##############################################################################
+### PROMPT 29
+##############################################################################
+
+> ac_edges.py finished on boom. pls fetch the files yourself via ssh. but pls
+> dont log i and run commands yourself.
+
+[In between, condensed]
+  - Fetched the four ac_edges CSVs (targets 10,409 sources, 858,057 transits;
+    controls 2,717 sources, 231,258 transits) over SFTP only, as requested,
+    with no remote shell or commands. Checked row counts locally.
+
+--- Codex (done Wednesday 6:34 AM) ---
+Fetched all four CSVs via SFTP, without opening a remote shell or executing
+commands on boom. Verified the files locally.
+
+| Sample | Sources | Transits |
+|---|---:|---:|
+| [Targets](/Users/tom/gaia/data/catalogue/ac_edges) | 10,409 | 858,057 |
+| [Control](/Users/tom/gaia/data/catalogue/ac_edges_control) | 2,717 | 231,258 |
+
+**The contamination hypothesis looks very strong.** Among the 126 detections
+above 400 mas with a brighter resolved neighbour:
+
+- All 126 have a positive median AC asymmetry towards that neighbour.
+- 89.7% of transits have excess light towards it.
+- When the fitted companion and known neighbour predict opposite sides, 86.0%
+  favour the known neighbour.
+
+The effect is considerably weaker in the 40–200 mas sample. That deserves a
+closer look next.
+
+
+##############################################################################
+### PROMPT 30
+##############################################################################
+
+> ok, on to your step 2 then. pls select and fetch the data for the few hundred
+> and run the fits here.
+
+[In between, condensed]
+  - Experiment design: refit all 163 target detections above 400 mas plus
+    matched comparison groups (DR4-confirmed wide pairs, wide detections
+    matched in flux ratio and separation, close pairs with and without a
+    brighter neighbour), 387 sources in total, each with the full 12 AC
+    columns and with the central 8. Same catalogue model and epoch in both, so
+    a stability test of the catalogue solution rather than a blind search.
+  - Code: `ac_trim` option in lsf.read_windows, ac8_library.py (separate
+    empirical libraries and noise calibration for the cropped extraction),
+    ac8_select.py (frozen selection written once), ac8_refit.py,
+    ac8_coverage.py, ac8_results.py. Selection images (350 MB) downloaded from
+    boom over SFTP.
+  - Problems: the library build crashed on windows with empty central columns
+    (now skipped); 23 of 212,055 windows had blank centres, and both fits use
+    the same 212,032 remaining windows. Noise terms changed noticeably with
+    the crop, so flux ratios and positions were compared rather than only
+    chi2.
+  - First pass: 7 sources hit the iteration limit and 10 had a pair fit worse
+    than a single star. Added a fixed-trajectory flux profile (ac8_flux.py), a
+    retry mode with lower starting flux and more iterations, a refit starting
+    from single-star centroids, and a direct minimiser (ac8_direct.py). Two
+    sources (4251931728075007488, 5799649856280987136) stayed inconsistent
+    until the single-star window centres were traced as the cause (different
+    minima for different start centres); the direct minimisation resolved
+    them.
+  - Interim result: wide targets with a brighter neighbour kept a median 73 %
+    of their flux ratio when cropped, matched wide controls 100 %,
+    DR4-confirmed pairs 94 %.
+
+
+##############################################################################
+### PROMPT 31
+##############################################################################
+
+> plots looks promising, a general consid though: I'd rather flag / exclude the
+> wide pairs altogether than add a convoluted half-working fix. the focus of the
+> catal is < 120 mas after all
+
+[In between, condensed]
+  - User asked to flag or exclude wide pairs rather than add a complicated
+    fix; the focus of the catalogue is below 120 mas. Counted the cost of
+    cutting at 120, 150, 180, 200, 250, 300 and 400 mas among the 190,170
+    detections: 19.6 %, 8.0 %, 3.4 %, 1.6 %, 0.19 %, 0.13 % and 0.09 %.
+  - Final integrity check of the AC8 results (387 unique sources, all valid
+    pair fits, 212,032 windows used). Median f8/f12 by group: 0.72 for wide
+    targets (120 of 163 differ by more than 20 %), 1.02 for wide controls,
+    0.96 for DR4-confirmed pairs, 0.98 for close groups. Recommendation was to
+    cut at 200 mas, not 120, since reduced chi2 degrades from 200 mas on.
+  - Experimental scripts left uncommitted at this point.
+
+--- Codex (done Wednesday 7:00 AM) ---
+I'd keep the wide search, flag the wide solutions, and leave the fitting
+machinery alone. The AC experiment has done its job.
+
+**All 387 sources have now been fitted locally**, with both apertures and
+independently calibrated LSFs. All fits converged after retries.
+
+![AC aperture experiment](/Users/tom/gaia/data/ac8/aperture_test.png)
+
+| Sample | N | Median \(f_8/f_{12}\) | Median position change |
+|---|---:|---:|---:|
+| Wide targets | 163 | 0.72 | 17.2 mas |
+| Matched wide controls | 48 | 1.02 | 26.4 mas |
+| DR4-confirmed wide pairs | 48 | 0.96 | 3.4 mas |
+| Close pairs with brighter neighbour | 64 | 0.98 | 4.1 mas |
+| Matched close comparisons | 64 | 0.98 | 2.4 mas |
+
+The wide targets systematically lose flux when cropped. The matched controls
+also have unstable positions, which suggests that measuring faint wide
+companions is generally difficult. The close sample looks considerably
+healthier, although it has a troublesome tail.
+
+### Where to draw the line?
+
+| Separation | Detections | Fraction with reduced χ² > 2 |
+|---|---:|---:|
+| 40–120 mas | 142,666 | 0.28% |
+| 120–200 mas | 34,205 | 0.34% |
+| 200–250 mas | 2,639 | 2.8% |
+| 250–300 mas | 120 | 36.7% |
+| 300–400 mas | 81 | 79.0% |
+| 400–600 mas | 163 | 82.8% |
+
+I'd push back on cutting at 120 mas. The deterioration really sets in beyond
+200 mas, and we'd sacrifice 34,205 apparently quite respectable detections.
+
+My recommendation would be:
+
+- **40–200 mas** — main catalogue, consistent with the paper's subtitle.
+- **Above 200 mas** — retain the measurements, flag them as outside the
+  validated range, exclude from headline statistics.
+- **Any separation** — warn when the target is the secondary of a DR4 resolved
+  pair.
+- Keep the extended seed search. It prevents wide contaminants masquerading as
+  close pairs.
+
+That costs just 1.58% of current detections. No new correction scheme
+required.
+
+[Individual results](/Users/tom/gaia/data/ac8/results.csv) ·
+[Summary](/Users/tom/gaia/data/ac8/summary.csv) · [Matched
+comparisons](/Users/tom/gaia/data/ac8/contrasts.csv)
+
+The experiment used local refits around the catalogue solutions, including
+their mirrors. Seventeen sources required additional optimisation, two of them
+direct minimisation. I haven't changed the catalogue, paper or detection
+criteria. The experimental scripts remain uncommitted.
+
+
+##############################################################################
+### PROMPT 32
+##############################################################################
+
+> recomm sounds right, pls make it so.
+
+[In between, condensed]
+  - Surveyed where the class definitions and counts occur (ingest.py,
+    classes_tree.py, build_site.py, the explorer HTML/JS, paper,
+    results_figs.py, control_stats.py) to apply the 40-200 mas definition. No
+    edits yet in this gap.
+
+
+##############################################################################
+### PROMPT 33
+##############################################################################
+
+> that would also make the >200mas no longer show as detections on the webapp,
+> right?
+
+[In between, condensed]
+  - Confirmed to the user that fits above 200 mas would stop counting as
+    detections in the web app. Searched ingest.py, build_site.py,
+    classes_tree.py, results_figs.py, control_stats.py and the HTML/JS for the
+    places that depend on `detected` and the class list.
+
+
+##############################################################################
+### PROMPT 34
+##############################################################################
+
+> no sep filter needed, already too many checkboxes in upper left.
+
+[In between, condensed]
+  - Followed the user's wish for no extra filter: wide fits appear under "no
+    detection" in the explorer, with an `outside_range` class and warning in
+    the catalogue and downloads. ingest.py got PAIR_MAX = 200 and a new class;
+    build_site.py maps `outside_range` to the null colour; about.html,
+    index.html and source.js text updated.
+  - Backed up the previous catalogues in data/catalogue/pre_range,
+    re-ingested. Targets: 176,871 pair, 10,296 near_floor, 3,003
+    outside_range; control: 2,717 pair, 210 near_floor, 1,710 outside_range.
+    Verified that q and rho were unchanged and that none of the 423,129 fits
+    shows as a detection above 200 mas. DR4-secondary warning now applies at
+    every separation; 126 of the 163 wide fits carry it.
+  - Paper and figures updated (counts, target-selection recovery of control
+    pairs 41 % to 65 %, classes tree, results_figs range 25-200 mas, NSS-orbit
+    sample footnote since two of its objects are wide). fetch_inputs.py now
+    fetches the resolved-pair table. Added tests/test_catalogue_range.py
+    (seven tests pass). The paper's false-discovery sentence now says 2.8 %
+    before the cut, with no separate estimate for the restricted sample. Paper
+    recompiled.
+
+--- Codex (done Wednesday 7:13 AM) ---
+Done locally. No additional checkboxes.
+
+| Classification | Targets | Control |
+|---|---:|---:|
+| Main catalogue, 40–200 mas | 176,871 | 2,717 |
+| Near floor, <40 mas | 10,296 | 210 |
+| Excluded, >200 mas | 3,003 | 1,710 |
+
+Wider fits remain accessible under **no detection**, with an explanation on
+the source page. DR4 secondaries carry a warning at every separation.
+
+I updated the [paper](​/Users/tom/gaia/paper/gaia_pairs.pdf), figures,
+catalogue and explorer. All seven tests pass, and I verified that none of the
+423,129 fitted sources appears as a detection above 200 mas.
+
+The old 41% selection recovery becomes **65%** for the main sample. The
+false-discovery estimate still needs recalibration for the restricted sample.
+
+Nothing committed, pushed or deployed. The release archive remains unchanged.
+
+
+##############################################################################
+### PROMPT 35
+##############################################################################
+
+> nice, thx. commit and rebase on boom/main pls
+
+[In between, condensed]
+  - Two local commits: 641cd95 (AC8 experiment scripts and lsf.py trim option)
+    and e4a74aa (200 mas limit and DR4 secondary flags). `git fetch boom main`
+    showed boom/main had moved (37c24b8..c4f1f70 with a web explorer commit);
+    rebased cleanly onto it, JS syntax checks and the seven tests passed.
+
+--- Codex (done Wednesday 7:15 AM) ---
+Committed and rebased cleanly onto `boom/main` (`c4f1f70`).
+
+- `641cd95` — AC8 diagnostic refits
+- `e4a74aa` — 200 mas catalogue limit and DR4 secondary warnings
+
+All seven tests pass. Working tree clean, two commits ahead of `boom/main`.
+Nothing pushed.
+
+
+##############################################################################
+### PROMPT 36
+##############################################################################
+
+> ingesting/building the webapp can only be done on boom?
+
+[In between, condensed]
+  - Checked what each build step needs. Fit archives exist locally (498 MB
+    compressed) so ingest, q-values, paper and the site can be built on the
+    laptop; only residual plots need the 423 GB of images. The site build
+    counted local plots (94 against 423,129 on boom) and would have hidden
+    most maps.
+
+--- Codex (done Wednesday 7:17 AM) ---
+No, we can do almost everything here.
+
+| Step | Laptop |
+|---|---|
+| Ingest from saved fits | Yes, after unpacking the two local fit archives (498 MB compressed) |
+| Recalculate q-values | Yes |
+| Build catalogue and paper | Yes |
+| Build webapp and downloads | Yes, already done |
+| Regenerate all residual plots | No, requires the 423 GB of epoch images |
+
+The only complication is that `build_site.py` checks which residual plots
+exist locally. We have 94 here, versus 423,129 on boom. Consequently,
+deploying the locally built webapp would hide most residual plots even if they
+existed on the server.
+
+I'd decouple that check using a plot manifest. Then we could build everything
+here except the residual plots themselves, which don't need regenerating for
+classification changes anyway.
+
+
+##############################################################################
+### PROMPT 37
+##############################################################################
+
+> or just remain agnostic of the resid plot altogether, let the source page show
+> it when available? (they all have one now anyway)
+
+[In between, condensed]
+  - Removed the build-time plot inventory: `has_plot` column, map checkmarks
+    in the explorer and the homepage map count are gone. The source page now
+    loads plots/<sid>.webp at view time and shows the section only if the
+    image loads. Tested in node with an existing and a missing image, rebuilt
+    the site locally (423,129 fitted sources). Left uncommitted.
+
+--- Codex (done Wednesday 7:20 AM) ---
+Implemented. The source page now requests the residual map directly and
+displays it only if it loads successfully.
+
+Removed the build-time plot inventory, explorer checkmarks and homepage plot
+count. No manifest needed.
+
+Rebuilt locally and verified both available and missing images. The webapp can
+now be built entirely on the laptop, independently of the residual maps.
+
+Changes are uncommitted.
+
+
+##############################################################################
+### PROMPT 38
+##############################################################################
+
+> looks good, I can no longer easily find a bad one among the fits marked as
+> detections. we'll wait for the hessians and then finsih up.
+
+--- Codex (done Wednesday 7:35 AM) ---
+Sounds sensible. Once the Hessians are done, we can check the changes in
+reported uncertainties, recalculate the restricted-sample FDR, and do a final
+consistency pass before release.
+
+The webapp changes are still uncommitted.
+
+
+##############################################################################
+### PROMPT 39
+##############################################################################
+
+> commit pls. and do so without asking when you see fit.
+
+[In between, condensed]
+  - Syntax-checked the three JS files and committed the five webapp files as
+    e735f2a. Took the user's instruction as standing permission for local
+    commits; pushing and tagging still require an explicit request.
+
+--- Codex (done Wednesday 7:36 AM) ---
+Committed as `e735f2a`. Working tree clean.
+
+I’ll commit autonomously when appropriate from now on. Pushes and tags still
+require your explicit request.

@@ -765,6 +765,8 @@ Sources:
 ### PROMPT 14
 ##############################################################################
 
+> I think I'm sympathetic to the idea of open transparent review. are there
+> other platforms/journals that are already more establshed?
 
 [In between, condensed]
   - Web search on SciPost Astronomy / contributed reports.

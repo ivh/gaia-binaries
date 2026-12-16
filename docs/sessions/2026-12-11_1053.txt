@@ -1,7 +1,7 @@
 Gaia DR4 epoch-image pairs: Claude Code session log, edited (website tweaks)
 =========================================================================
 
-Session of 2026-12-11 to 2026-12-14 (Fri-Mon), Thomas Marquart with Claude
+Session of 2026-12-11 to 2026-12-16 (Fri-Wed), Thomas Marquart with Claude
 Code (Opus 5.5), on the server boom (~/gaia). Small fixes to the static
 website (source pages, explorer, front-page banner). Edited from the raw
 Claude Code session log (not included).
@@ -286,3 +286,69 @@ It's committed as `872742f` with only the `html/` files. Sync
 
 `scripts/joint_fit.py` has uncommitted changes that aren't mine, so I left it
 alone.
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> pls add another button besides the "open first 10 as tabs" for add “open 10
+> random” alongside it, sampling uniformly from the current selection.
+
+[In between, condensed]
+  - Checked how `opentabs` and its tab-position state work in
+    `html/js/explore.js`, then added an "open 10 random" button (`randtabs`)
+    in `html/explore.html` and `explore.js`, drawing from the whole current
+    selection.
+  - Tested in headless Chromium (playwright) against the local copy: one click
+    opened 10 tabs with 10 distinct source ids.
+  - Committed as 0268b68.
+
+--- Claude (done Tuesday 11:54 AM) ---
+I added an "open 10 random" button next to "open 1–10 in tabs". Each click
+opens 10 different sources drawn uniformly from the whole current selection,
+not just the 200 rows the table shows. Every click is a new draw, so a source
+can come up again on a later click.
+
+In the opened tabs, ‹ previous / next › step through those 10 random sources
+rather than the sorted table.
+
+I tested it in headless Chromium on boom's local copy: one click opened 10
+tabs with 10 different source ids, and the ‹ › list in the new tabs had those
+10 entries. The pop-up permission you already gave the site covers this button
+too.
+
+It's committed as `0268b68`. Sync `html/explore.html` and
+`html/js/explore.js`.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> thx! sidebar again, pls remove checkbox for "only with resid map" (they all
+> have it now) and move the "reset all" button from the bottom to the same row
+> as the headline "Ranges"
+
+[In between, condensed]
+  - Removed the "only sources with a residual map" checkbox and its `plot`
+    state and URL parameter. Moved "reset all" onto the "Ranges" heading row.
+    The front-page link in `html/index.html` no longer sets `plot=1`.
+  - Checked the layout in a headless-browser screenshot (reset works),
+    committed as c4f1f70.
+
+--- Claude (done Wednesday 7:13 AM) ---
+I removed the "only sources with a residual map" checkbox, and "reset all" now
+sits on the "Ranges" headline row, right-aligned. The "+ add range filter…"
+dropdown stays at the bottom on its own. In a headless Chromium screenshot of
+boom's local copy the sidebar looks right, and reset still works.
+
+The checkbox's filter logic and its `plot` URL parameter are gone too. Old
+links that still contain `plot=1` just ignore it. The front-page link
+"Detected pairs with residual maps" no longer sets it.
+
+It's committed as `c4f1f70`. Sync `html/explore.html`, `html/js/explore.js`
+and `html/index.html`.
+
+The table's "map" column is now a ✓ on every row, since all sources have a
+map. Should I remove that column too?

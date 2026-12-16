@@ -416,6 +416,14 @@ the plausibility numbers, and both sets of columns in the catalogue now?
     commit, 2dc7721), so fetched boom's main and rebased the three local
     commits onto it (now 21ad705, 8435a88, 53e7b0f).
 
+
+##############################################################################
+### PROMPT 07b  (sent while the agent was still working)
+##############################################################################
+
+> once you're done, should we let other-you already start the re-fits on boom?
+> no need the old fits continue, I presume?
+
 --- Claude (done Thursday 6:31 PM) ---
 Yes, stop the old fitter and start the refit now. There's no point continuing
 the old fits: every source needs a refit anyway, because the cut changes both

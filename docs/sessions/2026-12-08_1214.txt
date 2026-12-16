@@ -1,10 +1,12 @@
 Gaia DR4 epoch-image pairs: literature re-check, Claude Code session log, edited
 ==================================================================================
 
-Session of 2026-12-08 (Tue), Thomas Marquart with Claude Code (Opus 5.5), in
-~/gaia. A second, more thorough literature check for competing or announced
-work on sub-resolution pairs from the DR4 epoch images, then working the
-findings into the paper. Edited from the raw Claude Code session log (not
+Session of 2026-12-08 (Tue), continued 2026-12-14 (Mon), Thomas Marquart with
+Claude Code (Opus 5.5), in ~/gaia. A second, more thorough literature check
+for competing or announced work on sub-resolution pairs from the DR4 epoch
+images, then working the findings into the paper. The continuation (from
+PROMPT 03) checks the references of the paper against Zotero and against what
+the cited papers say. Edited from the raw Claude Code session log (not
 included).
 
 How to read this:
@@ -221,3 +223,362 @@ Two wording choices to check:
 as 2025, the arXiv date) are in Astronomy/Binary stars. Rowell+2026 is in
 Astronomy/Gaia DR4 with the extra tag gaia-dr4. All four carry the tag
 gaia-pairs.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> hi again, lots has been done in the meantime. pls look at the paper and its
+> references again, check that all are in my zotero. then check that each is
+> used correctly, in the sense that the paper actually says/does what we say to
+> does. possibly had this to sonnet subagents.
+
+[In between, condensed]
+  - Compared cited keys in the paper with the bib: 47 used, 47 in the bib,
+    none missing or unused. Listed the entries with DOI/arXiv id/title.
+  - Checked each entry in Zotero. Fuzzy title search gave false hits (one
+    Tokovinin 2018 item kept matching), so the doubtful ones were re-searched
+    with targeted queries. 46 of 47 found, all tagged gaia-pairs; Docobo2024
+    absent. Six older items had no PDF.
+  - Extracted the citation contexts per reference and the Zotero full texts of
+    the cited papers.
+  - Launched five Sonnet agents in parallel, each checking a group of
+    references against the full text (two DPAC DR4 groups, Gaia/method papers,
+    binary statistics, catalogue/method papers).
+
+--- Claude (done Monday 7:34 AM) ---
+The Zotero check is done. 46 of the 47 references are there, all tagged
+`gaia-pairs`. The exception is Docobo2024, the IAU circular, which isn't in
+ADS and has no ID that Zotero's add can use. Six older items have metadata but
+no PDF: Hartkopf2001, Mason2001, Powell1964, DuquennoyMayor1991, Lindegren1997
+and GolubPereyra2003. The "Find Full Text" button in Zotero should fetch them
+through your proxy.
+
+Five Sonnet agents are now checking every citation against the cited paper's
+full text. They're split into DPAC DR4 papers (two groups), Gaia/method
+papers, binary statistics, and catalogues/methods. I'll report once they're
+all back.
+
+--- Claude (done Monday 7:35 AM) ---
+The second DR4 group is back: one substantive problem and a few minor
+imprecisions. The substantive one is in a sentence I wrote last week, line
+1317, which says "DPAC lists [this] among the possibilities for DR5".
+Harrison+ only say per-transit orbit fits "merit consideration for DR5", and
+the 120 mas figure comes from Dsilva2026, not from them. I'll wait for the
+other four agents and then report everything together.
+
+[In between, condensed]
+  - Two agent groups reported back. Catalogue/method group: ORB6 is cited
+    through the superseded Fifth-catalogue paper, and the Hipparcos 0.1 arcsec
+    claim could not be verified in Lindegren1997.
+  - First DR4 group claimed "DR5 not before end of 2030" was missing from
+    Content & Properties. Checked in the Zotero full text: the sentence is
+    there ("expected not before the end of 2030"), so a false negative.
+
+--- Claude (done Monday 7:36 AM) ---
+The first DR4 group is back. Its "end of 2030 not found" is a false negative:
+Content & Properties does say "expected not before the end of 2030" (checked
+in the Zotero full text). Its other two findings stand:
+- Fabricius2026 is cited for "22.8 M pairs down to 0.16″", but that paper
+  contains neither number.
+- The "0.24 mas" pair-error figure is our own number, not Dsilva's.
+
+Still waiting on the Gaia/method and binary-statistics groups.
+
+[In between, condensed]
+  - The binary-statistics and Gaia/method groups reported back (reports are
+    summarised in the final reply).
+  - Tried to verify in the CDS catalogue that HIP 69214 has a significant
+    proper-motion anomaly in Kervella 2022. The VizieR page was unavailable,
+    and an astroquery attempt failed on a find_catalogs call that returned
+    None. Left open.
+
+--- Claude (done Monday 7:37 AM) ---
+I checked the Zotero holdings and every citation against the cited paper's
+full text. Most citations are correct. Two are wrong attributions, two are
+numbers of ours that a citation makes look like the cited paper's, and two
+sentences I wrote last week overstate what the source says. I haven't edited
+the paper yet.
+
+## Zotero
+- 46 of the 47 references are there, all tagged `gaia-pairs`.
+- **Missing:** Docobo2024, the IAU Double Star Information Circular 213. It
+  isn't in ADS and has no identifier the Zotero script can add from. I can
+  attach the circular's PDF as a manual item if you want it there.
+- **No PDF (metadata only):** Hartkopf2001, Mason2001, Powell1964,
+  DuquennoyMayor1991, Lindegren1997, GolubPereyra2003. "Find Full Text" in
+  Zotero should fetch them through your proxy.
+
+## Wrong: fix these
+1. **Fabricius2026, l.68** ("22.8 M pairs down to 0.16″"
+   \citep{Fabricius2026,Dsilva2026}). The DR4 catalogue-validation paper
+   contains neither number; it only says separation completeness improved over
+   DR3. Cite Dsilva2026 alone for the 22.8 M pairs at 120 mas–4″. The 160 mas
+   is our own measurement. Hernandez2026 Sect. 4.4 is the right source for
+   "many more neighbours at 0.15–0.6″, minimum 0.12″".
+2. **Harrison2026, l.1317** (my sentence from last week): "relative astrometry
+   below 120 mas … which DPAC lists among the possibilities for DR5". Harrison
+   et al. only say that per-transit orbit fits for nearly resolved binaries
+   "merit consideration for DR5". That is a suggestion by the authors, not a
+   DPAC list, and the 120 mas comes from Dsilva.
+3. **Dsilva2026, l.515**, "position errors of typically 0.24 mas": this is our
+   median of the table's uncertainties. Dsilva's only "0.24 mas" is an
+   unrelated parallax-offset statistic. Label it "(this work)".
+4. **DucheneKraus2013, l.63**, "large samples with measured flux ratios and a
+   known selection function are missing": not in the paper. It actually
+   praises Raghavan2010 as the most complete well-defined sample. The related
+   claim at l.62, that these are speckle/AO surveys of a few hundred stars, is
+   also wrong:
+   - Raghavan2010 combines RV, interferometry, speckle/AO and common proper
+     motion for 454 stars.
+   - Tokovinin2014a/b cover 4847 stars with per-target completeness.
+
+   The honest point is: small samples, or compilations across techniques with
+   no measured flux ratios at 10–100 au.
+
+## Imprecise: tighten the wording
+- **Shahaf2026, l.97 and l.1124:**
+  - The 0.1 mas is one case (75 mas, f=0.2, G=16, Gaussian LSF known exactly),
+    not a precision over 50–150 mas.
+  - The "~5 mag" comes from a different simulation, with a Rowell-shaped LSF:
+    3–7 mag over 40–150 mas for G=14–18.
+  - The noise is independent Gaussian with photon, read and background terms,
+    not "white".
+  - The "tens of mas" bias comes from a colour error of 0.007 µm⁻¹ and applies
+    to faint companions at the detection limit: 21–26 mas at G=14, 11–14 mas
+    at G=16.
+  - In their footnote they expect a calibrated LSF "with Gaia DR4", not DR5.
+    Our sentence at l.1344 about DR5 is fine, because it does not attribute
+    that to them.
+- **Arenou2026:**
+  - l.87, "NSS rejects exactly these sources": it filters on proxy cuts
+    (harmonic amplitude, multi-peak, scan-angle photometry), which are strict
+    only for P<1 yr. Say "filters out sources with such signatures".
+  - l.71, "accelerations for periods of decades": "decades" isn't stated; say
+    "periods well beyond the baseline".
+  - l.677: "only for sources passing strict image-quality cuts", not
+    "undistorted images".
+  - l.944: the `spurious_signal` statement doesn't come from Arenou; make sure
+    the \citep doesn't seem to cover it.
+- **Tokovinin2010, l.1209:** the 12 % is the fraction of components of *wide*
+  (>150 au) binaries with a 5–100 au subsystem, from 61 stars. It is not a
+  general fraction.
+- **Twin excess, l.1193 (ElBadry2019, MoeDiStefano2017):** the excess is at
+  q>0.95, i.e. f≳0.8 by our own mapping. It is not "the upper half". Our
+  control numbers (f>0.6, f>0.9) are fine.
+- **ElBadryRix2019, l.1201:** the anticorrelation persists to ~100–200 au and
+  is gone beyond ~250 au. The "10 au" end comes from Moe2019.
+- **TokovininMoe2020, l.1202:** the disc/core boundary inference is El-Badry &
+  Rix's; Tokovinin & Moe put equal contributions near 50 au.
+- **MoeKratter2018, l.1211:** it is about compact triples (inner a ≲ 0.1 au);
+  a weak fit for 10–100 au inner pairs. Tokovinin2018 (outer/inner ratios
+  3–300) is the better citation.
+- **Kraus2016 / MoeKratter2021, l.1220:** say "partially suppress". At 24–60
+  au Moe & Kratter find only marginal suppression.
+- **AnBrandt2026, l.901:** "validate a small subset" (11 of 13 testable
+  pairs), not "confirm DR3 acceleration solutions".
+- **Minor:**
+  - Fabricius2021: completeness drops below 1.5–2″, severely below 0.7″.
+  - Holl2023: it flags scan-angle-dependent signals, not blends as such.
+  - Hernandez2026 l.152: "strongly recommended not to use", rather than "known
+    to be".
+
+## Needs a source decision or a data check
+- **ORB6, cited as Hartkopf2001 (l.77, l.1446):** that paper is the *Fifth*
+  orbit catalogue. ORB6 has no journal paper; its web page names Matson,
+  Williams, Hartkopf & Mason. I'd add a hand-made @MISC "not in ADS" entry
+  with the URL and our download date, like Docobo2024, and keep Hartkopf2001
+  as the series reference. WDS (Mason2001) and SB9 are cited conventionally,
+  but both could do with an access date.
+- **Lindegren1997, l.84** ("Hipparcos solved pairs down to 0.1″"): the
+  abstract doesn't say this and the full text isn't available. It is probably
+  true, but the better source is the Hipparcos Catalogue Vol. 1 (ESA SP-1200).
+- **Kervella2022, l.845** ("HIP 69214 has a significant proper-motion
+  anomaly"): the paper doesn't print this star, so it has to be checked in the
+  CDS catalogue. VizieR was down when I tried; I'll retry.
+
+Everything else checked out: about 35 claims, including all the remaining DR4
+papers and the binary-statistics citations.
+
+Shall I apply these fixes to the paper, add the ORB6 @MISC entry, and retry
+the Kervella check?
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> yes pls, good finds. do I need to do the zotero "find full text" thing or can
+> you trigger that yourself?
+
+[In between, condensed]
+  - Printed the passages to change and applied the fixes in one script:
+    misattributions, tightened Shahaf/Arenou/El-Badry & Rix/Tokovinin wording,
+    ORB6 as its own @MISC entry (not in ADS), MoeKratter2018 replaced by
+    Tokovinin2018. Rebuilt cleanly with 47 references.
+  - Retried Kervella through the Harvard VizieR mirror (the CDS TAP returned
+    nothing): HIP 69214 has a significant PMa (S/N 6.4), so the paper sentence
+    stands.
+  - Checked how the Zotero script attaches PDFs, then tried to fetch the
+    scanned old papers via the ADS gateway. All requests returned a
+    human-verification page.
+  - Committed as 4d07516 (not pushed).
+
+--- Claude (done Monday 7:45 AM) ---
+I've applied all the citation fixes and committed them (`4d07516`, not
+pushed); the paper builds cleanly. On your question: you'll need to do "Find
+Full Text" yourself for the six papers without a PDF. That button only exists
+in the Zotero app, and when I tried fetching the scans directly, ADS put them
+behind a human-verification page:
+- Hartkopf 2001, Mason 2001, Duquennoy & Mayor 1991 and Lindegren 1997 should
+  come through.
+- Powell 1964 and Golub & Pereyra 2003 are paywalled and need your Uppsala
+  proxy.
+
+**Fixes in the paper:**
+- **Wrong citations corrected:**
+  - Fabricius2026 now backs only "much more complete at small separations",
+    together with Hernandez2026. The 22.8 M pairs come from Dsilva2026 alone.
+  - The DR5 sentences now say that Harrison et al. *suggest* a per-transit
+    analysis for DR5, and that the source-environment team plans a version
+    more sensitive at small separations. Nothing is presented as a DPAC list
+    any more.
+  - The 0.24 mas is labelled as our median from the resolved-pair table.
+  - Duchêne & Kraus no longer back "samples with a known selection function
+    are missing". The intro now describes Raghavan and Tokovinin 2014
+    correctly: they combine several techniques and cover a few hundred to a
+    few thousand stars. Duchêne & Kraus remain only as "see the discussion of
+    survey biases".
+- **Wording tightened:**
+  - Shahaf et al.:
+    - 0.1 mas only for their case at 75 mas with f = 0.2 and G = 16.
+    - A contrast of 3–7 mag at 40–150 mas.
+    - Independent Gaussian noise, not white noise.
+    - A colour bias of 10–25 mas, which applies to faint companions.
+  - Arenou: "filters out sources with such signatures" and "strict
+    image-quality cuts"; accelerations cover "periods well beyond the 66-month
+    baseline".
+  - Twins: the excess at q > 0.95 corresponds to f ≳ 0.8.
+  - Metallicity: the effect persists to 100–200 au and is gone beyond 250 au.
+    The disc/core reading is credited to El-Badry & Rix.
+  - Tokovinin 2010: the 12 % refers to *wide* binaries with 5–100 au
+    subsystems.
+  - Smaller changes:
+    - An & Brandt "validate a small subset".
+    - "Partially suppress" for the planet-occurrence claim.
+    - Fabricius2021: 1.5–2″, and severe below 0.7″.
+    - The SM sentence lost its "known to be".
+- **ORB6** now has its own `@MISC` entry: Matson et al., USNO web catalogue,
+  "version downloaded 2026 December 5; not in ADS". Hartkopf2001 stays as the
+  reference for the catalogue series.
+- **Removed or replaced:**
+  - The Hipparcos "down to 0.1″" figure is gone, because Lindegren1997
+    couldn't be checked. If you want the number back, the Hipparcos Catalogue
+    Vol. 1 (ESA SP-1200) is the source to cite.
+  - MoeKratter2018 is replaced by Tokovinin2018 for the inner/outer separation
+    ratios, so it has left the bibliography. It is still in Zotero with the
+    `gaia-pairs` tag.
+
+**Checked and left as it was:** HIP 69214 does have a significant
+proper-motion anomaly in Kervella et al. 2022 (S/N 6.4 against their threshold
+of 3, flagged as binary), so that sentence is correct. One agent reported that
+"DR5 not before the end of 2030" was missing from Content & Properties; that
+was a false alarm, the sentence is there.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> zotero found a few but not all fulltexts
+
+[In between, condensed]
+  - Checked the six items without PDF after the user ran Find Full Text:
+    Hartkopf 2001, Mason 2001 and Golub & Pereyra 2003 now have PDFs; Powell
+    1964, Duquennoy & Mayor 1991 and Lindegren 1997 still do not.
+
+--- Claude (done Monday 8:28 AM) ---
+Three of the six have PDFs now (Hartkopf 2001, Mason 2001, Golub & Pereyra
+2003). Three are still missing:
+
+- **Duquennoy & Mayor 1991** and **Lindegren et al. 1997** have no DOI, which
+  is why "Find Full Text" can't find them. Both exist as ADS scans. ADS blocks
+  scripted downloads, but they open in a normal browser, and you can drag each
+  PDF onto its Zotero item:
+  - https://articles.adsabs.harvard.edu/pdf/1991A%26A...248..485D
+  - https://articles.adsabs.harvard.edu/pdf/1997A%26A...323L..53L
+- **Powell 1964** is paywalled at Oxford Academic
+  (https://doi.org/10.1093/comjnl/7.2.155) and needs your proxy. The paper
+  cites it only for "Powell's derivative-free method", which needs no
+  checking, so you can skip it.
+
+Lindegren 1997 is the one worth getting. Once it's attached I can check
+whether it supports Hipparcos resolving pairs down to ~0.1″. If it does, I'll
+put the number back into the introduction, which is stronger with it.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> DOI for Duquennoy ?
+
+[In between, condensed]
+  - Queried ADS for DOIs of Duquennoy & Mayor 1991 and Lindegren 1997. Neither
+    has one.
+
+--- Claude (done Monday 8:34 AM) ---
+Neither paper has a DOI. A&A started assigning DOIs only in the late 1990s,
+and ADS lists no DOI for either Duquennoy & Mayor 1991 or Lindegren et al.
+1997. Their only full-text sources are the ADS scans, so the browser download
+plus drag-and-drop is the only way to get them into Zotero.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> got it, see newst 3 files in ~/Downloads - pls add them to zotero and do the
+> read check
+
+[In between, condensed]
+  - Identified the three downloaded PDFs (DM91, Powell, Lindegren 1997) and
+    their page counts. The Zotero `add` script could not re-add the two
+    DOI-less items (bibcode only), and its add for Powell created a duplicate.
+  - Wrote a small throwaway script to re-create the two items with the PDF,
+    carry over collections, tags and notes, and trash the old ones. The old
+    Powell item was trashed manually.
+  - Read check: Lindegren 1997 text confirms the Hipparcos 0.1 arcsec
+    resolved-pair regime. The DM91 scan has no text layer, so its first page
+    was rendered and read as an image.
+  - Restored the Hipparcos "from 0.1 arcsec" sentence in the paper. Committed
+    as 1482013.
+
+--- Claude (done Monday 8:37 AM) ---
+All three PDFs from your Downloads are attached in Zotero, and the read check
+passed for all three.
+
+**Zotero:** Duquennoy & Mayor 1991 and Lindegren et al. 1997 have no DOI, so
+they couldn't simply be re-added. For those two, and for Powell, I made new
+copies of the items with the PDF attached, in the same collections and with
+the `gaia-pairs` tag. I moved the three old copies without PDF to the Zotero
+trash, which you can still restore from. All 47 references are now in Zotero
+with a PDF; the only exception is Docobo2024, the IAU circular, which isn't in
+Zotero at all.
+
+**Read check:**
+- **Lindegren et al. 1997** supports the Hipparcos limit I had removed. Their
+  "resolved systems" are pairs at "0.1 ≲ ϱ ≲ 10 arcsec and ΔHp ≲ 4 mag", where
+  "the detector signal could be decomposed into the contributions of the
+  different stellar components". The near-complete census starts at 0.12–0.3″,
+  depending on magnitude difference. The introduction now reads: "Hipparcos
+  decomposed its modulated detector signal into the components of pairs from
+  0.1″ on". This is committed as `1482013`, and the paper builds cleanly.
+- **Duquennoy & Mayor 1991** is cited correctly. Their period distribution is
+  "unimodal … Gaussian-type … median period of 180 yr", about 30–40 au for
+  solar-type pairs. That fits both "peaking at a few tens of au" and "this
+  range contains the peak". The scan has no text layer, so I read the abstract
+  page as an image.
+- **Powell 1964** is cited only for "Powell's derivative-free method", which
+  is what the paper describes.

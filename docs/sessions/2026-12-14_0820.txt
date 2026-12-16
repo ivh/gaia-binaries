@@ -1,0 +1,2261 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (detection criterion, refits, results)
+==================================================================================================
+
+Session of 2026-12-14 to 2026-12-15 (Mon-Tue), Thomas Marquart with Claude
+Code (Opus 5.5), on the server boom (~/gaia). The detection rule became a
+local false-discovery q-value, the wide-seed refits were adopted, the results
+and figures of the paper were worked out, the release archive was prepared,
+and the points of the paper review were fixed. Edited from the raw Claude Code
+session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> let's look in more detail at the criteria for pair detection vs not. looking
+> at example residual plots in the webapp in a small box rho=42-48 f=0.12-0.16 I
+> think the resids dont look worse on avg down to deltaX2 3 or 4 than those
+> above the thresh. take a step back and think about what other critera we could
+> choose, compared to calibrating the deltaX2 thresh better, e.g making it not a
+> step-func.
+
+[In between, condensed]
+  - Read scripts/det_threshold.py and the detection code in scripts/ingest.py,
+    then queried data/catalogue/fullrun.parquet. The box rho 42-48 mas, f
+    0.12-0.16 holds many targets, of which only a small share were detected
+    under the G-bin thresholds.
+  - Built tables of the density of the 33k in-sample nulls (NSS orbits with
+    a(1+e) < 10 mas) relative to all targets, per (rho, f) cell, separately
+    for G 9-11, 11-12 and 12-13.5. Nulls pile up at rho < 30 mas and at f <
+    0.06, and are rare at intermediate rho with f 0.1-0.2 for G > 11. At G
+    9-11 they land everywhere.
+  - Counted nulls and targets above trial cuts in the widened box rho 35-60, f
+    0.1-0.2, as an upper bound on the false-discovery rate (assuming all
+    targets are null). At G > 11 a cut of dchi2/win > 1-2 keeps up to twice as
+    many targets with 0.5-2.7 % FDR. At G 9-11 a cut of 3 gives 13 %. At rho <
+    30 and G > 11, 28 nulls pass the old threshold (FDR up to 27 %).
+  - Looked at the layout of the fit files in data/fullrun to see whether
+    per-window chi2 is stored (it is not), which limits the consistency-test
+    option proposed in the reply.
+
+--- Claude (done Monday 8:22 AM) ---
+You're right for G > 11 and not for G < 11. The underlying problem is not the
+step in G. The threshold sets the false-alarm rate per source, averaged over
+wherever the null fits happen to land. But null fits almost never land at
+intermediate ρ with moderate f. Where the fit puts the companion is the
+strongest piece of evidence we have, and the criterion currently ignores it.
+
+## Where the nulls go
+
+These are the 33k in-sample nulls (NSS orbits with a(1+e) < 10 mas). The table
+gives the ratio of null density to target density per (ρ, f) cell, at G
+12–13.5. If every target were a null, every cell would read 1.
+
+| ρ \ f | <0.06 | 0.06–0.1 | 0.1–0.15 | 0.15–0.2 | 0.2–0.4 | >0.4 |
+|---|---|---|---|---|---|---|
+| <20 | 4.6 | 3.7 | 3.9 | 3.6 | 3.8 | 3.5 |
+| 20–30 | 3.3 | 1.2 | 0.70 | 0.66 | 0.4 | 0.4–0.5 |
+| 30–40 | 2.9 | 0.49 | 0.18 | 0.12 | 0.08 | 0.02–0.04 |
+| 40–50 | 2.3 | 0.13 | **0.07** | **0.01** | 0.03 | ≤0.01 |
+| ≥60 | 0.6–1.7 | ≤0.03 | 0 | 0 | 0 | 0 |
+
+Null fits fall into two degenerate zones:
+- **ρ < 30 mas at any f:** a change in LSF width or shape, absorbed as a close
+  pair.
+- **f < 0.06 at any ρ:** wing or halo mismatch.
+
+At G 11–12 the picture is the same: 0.03 in your box. At G 9–11 it is not:
+0.26, with nulls there reaching Δχ²/window of 4–13.
+
+## What a cut on location would give
+
+Take the box ρ 35–60, f 0.1–0.2 (your box widened, to have enough nulls). The
+FDR column is an upper bound: it assumes every target is a null.
+
+| G | cut | targets above cut | nulls above cut | FDR ≤ |
+|---|---|---|---|---|
+| 11–12 | current (3.5/1.85) | 1159 | – | – |
+| 11–12 | Δχ² > 1 | 2466 | 9 | 2.7 % |
+| 11–12 | Δχ² > 2 | 1514 | 1 | 0.5 % |
+| 12–13.5 | current (1.66/2.42) | 2050 | – | – |
+| 12–13.5 | Δχ² > 1 | 4229 | 4 | 1.1 % |
+| 9–11 | Δχ² > 3 | 1209 | 9 | 13 % |
+
+At G > 11 this box could take about twice as many detections at ≤ 1–3 %
+contamination. The same test also points the other way. At G > 11, the current
+ρ < 30 detections (1047, mostly near_floor) contain 28 nulls above threshold,
+an FDR of up to 27 %. Those thresholds should go up.
+
+## Caveats
+
+- **Biased nulls.** The NSS nulls have cleaner images than the typical
+  non-pair target (crowding, variability, high hamp). This bias works against
+  the "all targets are null" assumption, so the FDR could be off either way.
+  The control sample is a second, independent check.
+- **Small counts.** The box holds only 14–20 nulls per G range, so any map of
+  null density needs heavy smoothing.
+- **Fitted positions in this box.** The injections say that at G 11–13, f ≈
+  0.1 is recovered only from ~90 mas, with ρ biased low. Some pairs fitted at
+  45 mas may really be wider. The detection is still valid, but ρ and f are
+  not.
+- **Residual plots can't settle it.** A null fit absorbs the systematic too,
+  so its residuals would also look fine at Δχ² 3. The plots only become
+  evidence because nulls in the same box are rare.
+
+## Options
+
+1. **Local-FDR threshold (my recommendation).** Replace "0.5 % FAR per G bin"
+   with a q-value per source: q = N_tgt · P_null(nearby (ρ, f), Δχ² >
+   observed) / N_tgt(nearby, Δχ² > observed). The null density would be
+   smoothed in (log ρ, log f), with Δχ² kept per library. Publish q as a
+   column and set the classes by q (say < 1 % pair, 1–10 % candidate). That
+   removes the step function, raises the bar at ρ < 30, and lowers it at
+   intermediate ρ. It only touches `det_threshold.py` and `ingest.py`, and
+   runs on local files only, no refitting.
+2. **Consistency tests.** This is independent evidence, beyond the size of the
+   Δχ² gain. Evaluate the χ² gain at the fixed best-fit parameters, split by
+   FoV (independent LSF libraries), CCD row and time halves, and as a function
+   of scan angle. For a real companion the gain follows ρ|cos(θ−PA)|; an LSF
+   systematic doesn't. The fit files don't store per-window χ², so this needs
+   a new evaluation mode in joint_fit (re-profiling x0 and F only, about 1 s
+   per source). It would run only on the marginal group, Δχ² between thr/3 and
+   thr. I'd use it to validate option 1, not as the main criterion.
+3. **Smooth thresholds in G only.** Cosmetic. The jump at G = 11 comes mostly
+   from the library split, where the noise models differ (A = 0.012 vs 0.023),
+   and it doesn't address what you saw.
+
+Should I build option 1, with the completeness check by injecting pairs at ρ ≈
+45, f ≈ 0.14 into nulls before we trust the lower bar?
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> yes, build the local-FDR q-value with the injection check
+
+[In between, condensed]
+  - Wrote scripts/qvalue.py: kernel-smoothed local FDR q = (N_t/N_n) *
+    S_null/S_target in (G, log rho, log f), with separate maps for the bright
+    and faint libraries and a floor of half a null. First results depended
+    strongly on the smoothing (q < 0.01 gave 24k to 160k detections for
+    smoothing 0.5 to 2). Added a 5-fold cross-validation of the map on
+    held-out nulls to choose smoothing and cut.
+  - Bright library needed wider kernels in G (about 30 times fewer nulls per G
+    bin). Settled on per-library kernel sigmas and q < 0.03; the out-of-fold
+    FDR at q < 0.03 is below the nominal q.
+  - Started injection runs (inject_grid.py, rho 35/45/60 mas, f 0.1/0.14/0.2)
+    into the faint in-sample nulls (120 hosts, 2400 fits) and 50 new bright
+    hosts (nss_hosts.py, 9-11 mag, 1000 fits). Mistake: the fits spawned BLAS
+    threads and the load jumped to about 800, slowing the other session's wide
+    refit. Killed them (the first pkill patterns matched the own shell, exit
+    144, so the kill had to be redone by pgrep), restarted with
+    OMP/OPENBLAS/MKL threads = 1. Load fell to about 330.
+  - Wired q into scripts/ingest.py (detected if q < Q_DET = 0.03 when
+    data/catalogue/qmap.npz exists, old G-bin rule as fallback) and
+    scripts/finalize.py. Added --qmap to scripts/inject_eval.py so injections
+    are scored with the same rule. Added a q column to scripts/build_site.py.
+  - Ran qvalue, ingest, qvalue, ingest on a scratch copy of the catalogue: the
+    null mask converged (33,326 -> 33,336 nulls), 188,391 detected against
+    177,374 with the old rule. Per-zone gains and losses computed (rho < 30
+    mas lost, 40-60 mas and f < 0.1 gained).
+  - Injections took about 1 h 20 min, slower than estimated. Scored with q <
+    0.03 and with the old rule: faint hosts at 45 mas gain strongly, bright
+    less, 35 mas slightly worse. Re-scored the earlier faint-companion grid as
+    well. Updated LATER.md and selections/README.md and committed as 95e33cc.
+    The live fullrun.parquet was left untouched.
+
+--- Claude (done Monday 9:41 AM) ---
+I've built the q-value rule and run the injection check. In your box (ρ 42–48,
+f 0.12–0.16) detections go from 164 to 805 of 1028, all at G > 11. At G 9–11
+nothing changes.
+
+**How q works.** For each target, q compares how often the in-sample nulls
+produce a fit near the same (G, ρ, f) with at least the same Δχ²/N_win,
+against how often the targets do. It assumes all targets are nulls, so it is
+an upper bound on the false-discovery rate. The map is in
+`data/catalogue/qmap.npz`; the bright and faint libraries get separate maps.
+Detection is q < 0.03.
+
+**Choice of cut.** I estimated the overall false-discovery rate by testing
+each map on nulls it was not built from (5-fold cross-validation). The true
+rate comes out at about ⅓–¼ of the nominal q.
+
+| rule | detected | false-discovery rate |
+|---|---|---|
+| current G-bin thresholds | 179.1k | 1.02 % |
+| q < 0.03 (adopted) | 190.8k | 0.90 % |
+| q < 0.04 | 198.8k | 1.08 % |
+
+On the full catalogue, q < 0.03 gives 188,391 detections against 177,374 now
+(+6 %).
+
+**Where it differs from the current rule (G > 11):**
+- **ρ < 30 mas:** 825 of 962 old detections are dropped. Up to 27 % of them
+  were false.
+- **ρ 30–60 mas:** +5,600 gained, −1,900 lost.
+- **f < 0.1:** +7,600 gained, −1,900 lost.
+- **ρ ≥ 60 mas:** almost unchanged.
+
+**Bright library: no gain.** Every smoothing and cut I tried sits on the same
+curve of detections against false-discovery rate as the current rule. At G <
+11 the nulls land anywhere in (ρ, f), so where the fit puts the companion
+carries no evidence. There are also only 2.3k nulls there, too few to show a
+false-discovery rate below about 1 %.
+
+**Injection check.** Recovered fraction, current rule → q < 0.03, at f 0.10 /
+0.14 / 0.20:
+
+| injected ρ | faint (G 11–13, 120 hosts) | bright (G 9–11, 50 hosts) |
+|---|---|---|
+| 35 mas | 12/23/31 → 4/15/24 % | 4/8/30 → 2/6/30 % |
+| 45 mas | 48/53/65 → 41/**79**/93 % | 10/24/54 → 8/34/66 % |
+| 60 mas | 90/83/99 → 97/97/100 % | 64/82/94 → 70/96/100 % |
+
+- **Accuracy:** for faint hosts, Δρ/ρ rms is 0.15, against 0.17 with the
+  current rule.
+- **Bright outlier:** the bright rms rises from 0.09 to 0.24. It is a small
+  sample, probably driven by a few misplaced fits at 35–45 mas with f = 0.1; I
+  haven't checked which.
+- **Uninjected hosts passing:** 2 of 120 faint hosts (1 before) and 0 of 50
+  bright. These hosts are themselves among the nulls the map is built from, so
+  the counts are only indicative.
+- **Earlier faint-companion grid, re-scored:** detection rises at 60–90 mas: f
+  = 0.05 at 60 mas goes from 32 to 50 %, f = 0.03 at 90 mas from 62 to 86 %.
+  At 40 mas it drops mostly the misplaced fits.
+
+**State of things.**
+- The live catalogue (`fullrun.parquet`) is unchanged. Because `qmap.npz` now
+  exists, the next ingest or finalize will use the q rule.
+- The paper, `html/about.html`, the site's completeness grid, the classes tree
+  and `nss_orbit_summary` still describe the old rule. Those are listed in
+  LATER.md.
+- Committed as 95e33cc.
+- When I started the injections they spawned BLAS threads, and load hit ~800
+  for about two minutes while your wide refit was running. I stopped them and
+  restarted single-threaded; the refit itself wasn't touched.
+
+Shall I go ahead with the paper and site rewrite for q < 0.03, with the old
+G-bin rule moved to Appendix A, then run finalize and rebuild the site?
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> yes pls, make it so. looking fwd to browse the updated site.
+
+[In between, condensed]
+  - Read the paper sections on thresholds, scripts/paper_figs.py,
+    classes_tree.py, nss_orbit_summary.py, control_stats.py and site files to
+    find everything that still used thr_det. Rewrote paper_figs.py (plots q
+    instead of dchi2/threshold) and edited classes_tree.py and
+    nss_orbit_summary.py (NSS-shape fit scored with q). Added
+    nss_orbit_summary to finalize.
+  - Started finalize.py --control. Re-scoring the bright injection grid showed
+    a regression: one host at G = 7.7 lost all companions at 180 mas with f >=
+    0.3 although dchi2/win reached about 950, because the flat floor of half a
+    null kept q high in sparse regions. Changed the floor in qvalue.py to
+    scale with the fraction of nulls at that G reaching the same dchi2; the
+    bright grid went back to 6/6.
+  - That made the running finalize use the superseded map. Killed it (again
+    the kill hit its own shell first), restored selections/det_threshold.ecsv
+    from git, froze it and removed that step from finalize, restarted finalize
+    (about 20 min).
+  - Began editing html/about.html and build_site.py (about page, completeness
+    grids); the turn was interrupted by the user at 12:09.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> sry cont
+
+[In between, condensed]
+  - Continued the site work: the explorer got the two new injection grids as
+    completeness options. Checked a load of 540 on boom: it came from another
+    user's jobs, not from this session.
+  - finalize finished: 191,245 detected (54.1 %, from 177,374), control 4,593
+    of 72,854 (6.3 %). Reran the cross-validation: bright 30.1k detections at
+    1.5 % FDR, faint 162.8k at 0.86 %. Compared with the old rule re-derived
+    per fold (like for like) and weighted by the harmonic amplitude of the
+    targets (A_h): 2.6 % for both rules, 6.5 % against 5.3 % at G < 11 from
+    about 20 nulls. Pilot: two more weak candidates pass.
+  - Edited paper/gaia_pairs.tex with several scripted replacements: abstract,
+    new "Where false pairs fall" and detection-rule text, FDR table, new
+    injection table, NSS-orbit, control and twin numbers. Computed that nulls
+    are about 45 times rarer than targets at 40-60 mas, f 0.1-0.2, G >= 11.
+    One sentence on the bright-library FDR was reworded because it did not
+    match the table. The G-bin rule, its table and the reasons for its
+    replacement went to a new Appendix A subsection.
+  - Inspected the three redrawn figures; moved a legend that covered points in
+    the injection figure. Paper compiled without undefined references.
+  - Built the site (about 3 min); it still reported the old code version, so
+    committed (95e33cc earlier, now 48f633a), rebuilt, and checked the
+    version. CLAUDE.md and LATER.md updated. fullrun_prev.parquet was
+    overwritten with the pre-change catalogue.
+
+--- Claude (done Monday 12:31 PM) ---
+The q-value rule is now in the catalogue, the paper and the site. It detects
+191,245 pairs (54.1 %, up from 177,374), at the same contamination as the old
+G-bin thresholds. The site is rebuilt and live at http://127.0.0.1:8765 (view
+it with `ssh -L 8765:127.0.0.1:8765 boom`). Everything is committed (95e33cc,
+48f633a), not pushed. The paper compiles without errors or undefined
+references.
+
+**I had to change the estimator after the injection check.** The first version
+floored the null count at half a null everywhere. In regions where few targets
+lie, that kept q high however strong the gain: in the bright injection grid,
+one host at G = 7.7 lost all its companions at 180 mas with f ≥ 0.3, despite
+Δχ²/N_win up to 950. The floor is now scaled by the fraction of nulls at that
+G that reach the same Δχ², so a gain beyond anything nulls produce at that G
+counts. With that, the bright grid is back to 6/6 at 180 mas. The cut stays at
+q < 0.03.
+
+**Contamination.** I tested both rules on nulls left out of the map (5-fold),
+with the old rule's thresholds re-derived per fold, so the comparison is like
+for like:
+
+| | detected | false (unweighted) | false (weighted by A_h, like the targets) |
+|---|---|---|---|
+| old G-bin thresholds | 175.2k | 1.08 % | 2.62 % (5.3 % at G < 11) |
+| q < 0.03 | 191.2k | 0.93 % | 2.57 % (6.5 % at G < 11) |
+
+At G < 11 the weighted false fraction is somewhat worse (6.5 % against 5.3 %).
+That estimate rests on only about 20 nulls, so it's within the noise, but the
+paper states it.
+
+**Changes in the catalogue:**
+- **ρ < 30 mas:** 1,298 detections become 646, half as many.
+- **40–60 mas:** +15 %.
+- **f < 0.1:** +18 %.
+- **Your box (ρ 42–48, f 0.12–0.16):** detections rise sharply, all at G > 11,
+  as in the first test.
+- **Pilot:** two more candidates now pass, with f = 0.02–0.03 at 86 and 157
+  mas; the paper calls them weak.
+
+**Injections at 45 mas, f = 0.14:** detected fraction 53 → 79 % at G 11–13 and
+24 → 36 % at G 9–11; at 60 mas both reach 98 %. At 35 mas it drops slightly
+(23 → 18 %), and accuracy is unchanged.
+
+**Paper:**
+- Sect. disc_nulls now has "Where false pairs fall" and "Detection rule" (the
+  q-value equation), a table of false-discovery rate against the q cut and a
+  table of the new injections.
+- Fig. thresholds is redrawn: where null fits land relative to targets, the
+  Δχ² each library needs across (ρ, f), and the false alarms against A_h.
+- The injection and class figures now plot q instead of Δχ²/threshold, and the
+  injection tables, the NSS-orbit numbers, the control sample, the twins and
+  the abstract are updated.
+- The G-bin rule, its table and the reasons it was replaced (including the
+  flat-floor failure) are in a new Appendix A subsection.
+- There is one `\todo`: a citation for the q-value (Storey 2003), which I
+  couldn't check is in ADS.
+
+**Site:**
+- Each source page shows q and the cut.
+- The about page explains the rule, with a per-library table of detections and
+  nulls detected.
+- The explorer offers the two new injection grids as completeness contours.
+- The `thr_det` column stays as "old threshold" for comparison.
+
+**Housekeeping:**
+- `det_threshold.ecsv` is frozen and no longer part of finalize.
+- `fullrun_prev.parquet` now holds the catalogue from just before this change;
+  that overwrote the older backup.
+- BUILD_INFO says "uncommitted changes", because finalize ran before the
+  commit. The catalogue does correspond to 48f633a.
+- My first restart of the injections ran with BLAS threads and briefly pushed
+  the load to ~800 next to your wide refit; I restarted them single-threaded.
+  The later load of 540 was [another user]'s jobs.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> pls do  git merge --ff-only laptop , read the changes and the new handoff.md
+
+[In between, condensed]
+  - Fast-forward merged the laptop branch (5 commits on top of 48f633a, main
+    now at 747811e). Read handoff.md, the diffs of finalize.py and
+    pair_residuals.py, and the head of the new results_figs.py and
+    results_gallery.py.
+  - Checked the wide refit (32,500 of 56,035 fits) and that the WDS files and
+    resolved_pair.parquet needed by the new scripts exist on boom. Spotted
+    that results_gallery.py still ranks by dchi2_win / thr_det.
+
+--- Claude (done Monday 1:15 PM) ---
+The merge was a clean fast-forward: main is now at 747811e (your 5 laptop
+commits on top of 48f633a). It doesn't touch `joint_fit.py`, `lsf.py` or
+`full_run.py`, so it is safe while the wide refit runs.
+
+**What came in:**
+- **Paper restructure.** The detection rule moves to Method ("Detection and
+  classification"); targets, control and in-sample nulls move to Data; false
+  alarms and selection completeness stay in Validation. The Results section is
+  new, with `\todo` skeletons, and the citation check fixed several
+  misattributions.
+- **`results_figs.py`.** It makes the catalogue-level figures, the NSS-type
+  table and `results_numbers.json`, and finalize now runs it after
+  `paper_figs` when a control catalogue exists.
+- **`results_gallery.py`.** It draws residual-map panels for six typical
+  detections and runs only on boom. It uses the new `maps()` function in
+  `pair_residuals.py`, which was refactored; you say the output is unchanged.
+
+**Where the handoff's next steps stand on boom:**
+1. **Wide refit:** still running, 32,500 of 56,035 fits done with ~300 fit
+   processes, so finalize has to wait. Your step 1 assumes it has finished.
+2. **Inputs:** `results_figs.py` needs the WDS files and
+   `data/xmatch/resolved_pair.parquet`; both are present on boom, so nothing
+   needs copying.
+3. **Gallery:** `results_gallery.py` can run now, since it only reads existing
+   fits and images. But it would show the pre-refit fits for any source the
+   refit changes.
+
+**One thing to fix:** `results_gallery.py` still picks its "typical" detection
+per cell by `dchi2_win / thr_det` (line 38), the old G-bin threshold. That
+column is now only a reference, so the ranking should use q, e.g. the source
+whose q is closest to its cell's median. The docstring says "relative to the
+threshold" too. This is a two-line change.
+
+Should I make that change to `results_gallery.py` now and run the gallery
+after the refit? The alternative is to run it now on the current fits.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> yes, fix the gallery ranking, run it after the refit
+
+[In between, condensed]
+  - Changed the gallery ranking to q (source whose log q is closest to the
+    cell median) in scripts/results_gallery.py; a dry pick returned six
+    sources. Committed as 11fdef5.
+  - Set a background watcher to run the gallery once the wide refit had
+    exited.
+
+--- Claude (done Monday 1:17 PM) ---
+The gallery now picks its typical detection per cell by q (committed as
+11fdef5). A background watcher will run it once the wide refit's last fit has
+exited; nothing has run yet. The refit stands at 32,500 of 56,035 fits.
+
+The wait may not change the result, though. The refit writes only to
+`fits_wide/` and only the linear model. The catalogue and the gallery read
+`fits/`, so as it stands the gallery picks the same six sources it would pick
+today: 5785474711842150528, 4146067961033010944, 6849857767742807040,
+69046340927124224, 6475816418915537280, 2678408508491729280.
+
+For the refit to matter, three steps have to come between it and the gallery:
+1. `wide_compare.py` to see which sources moved to a different minimum.
+2. A decision on adopting those fits into `fits/` (with a quadratic refit
+   where needed).
+3. finalize.
+
+If you adopt fits, the gallery should be rerun after finalize; it takes a few
+minutes.
+
+I'll report when the gallery has run; the PDF will be at
+`paper/figs/gallery.pdf`. Do you want me to run `wide_compare.py` right after
+the refit too, so the adoption decision has numbers behind it?
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> when we describe the new q-detection, let's make sure to note that the
+> catalogue does allow anyone to make different cuts or critera.
+
+[In between, condensed]
+  - Added the statement that the detection cut is a choice and that users can
+    apply other cuts or criteria to the catalogue: in the Method section after
+    "We detect at q < 0.03", in the release section (the q map is to be
+    shipped), and in html/about.html. Checked in explore.js that the explorer
+    can filter on q ranges. Committed as 0355965.
+
+--- Claude (done Monday 1:20 PM) ---
+I've added that note in three places (committed as 0355965). The paper
+compiles with no undefined references.
+
+- **Paper, Method ("Detection and classification"), after "We detect at q <
+  0.03":** the cut is our choice, not a property of the data. The catalogue
+  gives q, Δχ²/N_win and the fitted parameters of every target, detected or
+  not. Users can therefore apply a stricter or looser cut on q, with Table thr
+  giving the false-discovery rate of other cuts. They can also use a criterion
+  of their own, such as a threshold on Δχ²/N_win alone (pointing to the old
+  rule in Appendix A) or a region of the ρ–f plane.
+- **Paper, release section (Catalogue paragraph):** users can apply their own
+  model choice and their own detection criterion. The q-value map is included,
+  so q can be computed for other fits, such as injections. That commits us to
+  shipping `qmap.npz` with the release.
+- **Site, about page:** the same point in plain words, saying it works in the
+  explorer as well as on the downloaded table. The page is static, so it's
+  already live. In the explorer, a looser cut means showing the "no detection"
+  class as well and setting a range on q.
+
+The gallery watcher is still waiting for the wide refit.
+
+[In between, condensed]
+  - Wide refit ended (56,000 of 56,035 printed as the last progress line) and
+    the watcher ran results_gallery.py. Viewed the gallery: five of six panels
+    fine, the faint close case (rho 60 mas, f 0.07) leaves structure in a few
+    scan-angle ranges. Committed gallery.pdf as 6bf0c27. It used the pre-refit
+    fits in fits/, so it picked the same sources as the dry run.
+
+--- Claude (done Monday 5:37 PM) ---
+The wide refit finished, and the gallery ran right after:
+`paper/figs/gallery.pdf`, committed as 6bf0c27. As expected, it used the
+pre-refit fits in `fits/`, so it picked the same six sources as the dry run.
+
+In five of the six panels the pair model removes the symmetric core–flank
+pattern of the single-star fit almost completely. That holds for f = 0.09 at
+91 and 154 mas as well as for the near-equal pairs.
+
+The weakest case is the faint close one: 5785474711842150528, ρ = 60 mas, f =
+0.07. The pair model takes out most of the pattern, but structure remains in a
+few scan-angle ranges, plus isolated hot samples that look like outliers in
+single windows. It sits just above the 60 mas edge of the `faint_close`
+warning, so it isn't flagged. As a "typical" example of that cell it is
+honest; if a cleaner example is wanted, the caption should say it is a
+borderline case.
+
+The refit's last progress line reads 56,000 of 56,035; the final lines aren't
+printed, and all fit processes have exited. None of its results are in the
+catalogue yet. Shall I run `wide_compare.py` now, to see how many sources
+moved to a different minimum before deciding whether to adopt the wide fits?
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> the other session wants to do some more fits, pasting below, do you agree we
+> need this?
+>
+>
+>
+> [pasted text]
+> Here are the open points from my side, the most important first.
+>
+> **From the wide refit**
+> 1. **Consistency with the q-value rule (the most important point).** The new
+>    rule calibrates its false-discovery rate on in-sample nulls at (G, log ρ,
+>    log f), and those were fitted with the default seeds. If the targets get
+>    wide fits but the nulls don't, target and null distributions no longer
+>    match. That's especially true at f < 0.1, exactly where the positions move.
+>    So the nulls (at least those with f < 0.1) need the wide refit too, before
+>    the q-map is rebuilt.
+> 2. **The selection used the old classes.** The refit list (58 034) was built
+>    with the old rule. The q-value rule detects 191 245 instead of 177 374, so
+>    roughly 14 000 new detections, some with f < 0.1, have no wide fit yet. A
+>    short follow-up refit would close the gap.
+> 3. **Only the lin model was refitted.** For sources with f < 0.1 where the
+>    quad model is chosen, a wide quad fit is missing. That's probably few
+>    sources, but I haven't counted them.
+> 4. **The control sample** has the same problem with its f < 0.1 detections.
+>    For the control statistics (twins vs RUWE, selection completeness), it
+>    should be fitted the same way as the targets.
+> 5. **Evaluation and adoption:** run `wide_compare.py` on all 58 034 (how many
+>    move, class changes under the q-value rule). Then an `ingest.py` option
+>    that takes the wide lin fits, followed by the catalogue, the site and new
+>    residual maps for the sources that moved.
+> 6. **Paper, the section on companions outside the search range (todo l.
+>    440).** The default seeds also fail at 350 mas with f = 0.1 (6/6), not only
+>    at 500 mas as the paper says now. Plus the 4.1 % from the subset, the
+>    finding that only faint companions are affected, and that only 23 of 206
+>    move beyond 250 mas. Then the todo can be resolved.
+>
+> **Smaller leftovers from earlier**
+> 7. **32 failed fits** (26 of them with 1-D windows despite G < 13): the list
+>    is in `LATER.md`, nobody has looked at them yet.
+> 8. **Clean-up on boom:** the old fits `fits_v4` (2.5 GB) and plots `plots_v4`
+>    (12 GB) can go once you don't need the before/after comparison any more.
+>    About 1 000 broken absolute symlinks to your laptop also remain under
+>    `data/epoch_image`.
+> 9. **Control sample on the site:** my question from Saturday is still open,
+>    unless you've settled it in the other session.
+> 10. **`LATER.md`:** the note on speeding up the fitter before any future full
+>     refit is in there. `--wide` makes each fit about 45 % more expensive,
+>     which makes that note more relevant.
+>
+> I'd tackle 1 and 2 together: one more refit of the nulls and the new
+> detections with f < 0.1, then rebuild the q-map. How much that is depends on
+> your new criteria.
+> [end of pasted text]
+
+[In between, condensed]
+  - Question from the user: does the other session's list of open points
+    (second wide refit, nulls refitted, quad refits, control) hold?
+    Reconstructed how the 58,034-source refit list was made (old class
+    pair/near_floor/suspect with f < 0.1; 91 in-sample nulls in it only
+    because they met the rule).
+  - Ran wide_compare.py on all 58,034 refits (slow, reads 116k ECSV files;
+    about 13 min): 82 % identical, 11.6 % moved to a better minimum, median
+    rho 126 -> 175 mas, 605 beyond 250 mas.
+  - Computed refit sets under a q-based rule: f < 0.1 with q < 0.03/0.1/0.3
+    gives 67k/86k/98k targets, 11.7k/28.8k/40k not yet refitted. Argued
+    against refitting the nulls as a group (it would treat nulls differently
+    from targets and bias q), and for one rule on the default fit for all
+    targets.
+
+--- Claude (done Monday 6:00 PM) ---
+Mostly yes: the follow-up refit is needed, and the effect is larger than the
+other session thinks. But point 1 is argued wrongly, and following it
+literally would introduce exactly the inconsistency it worries about.
+
+**`wide_compare` on all 58,034 refitted sources:**
+- 6,720 (11.6 %) moved to a different, better minimum. The other session's
+  subset gave 4.1 %; this list holds only f < 0.1 detections, so the rate is
+  higher.
+- Their companions moved outward, with median ρ going from 126 to 175 mas; 605
+  now lie beyond 250 mas.
+- Median gain is 0.5 per window; 82 % of the fits are identical.
+
+So adopting the wide fits changes the positions of about one in nine faint
+companions, which is worth doing.
+
+**Point 1: the nulls must not be refitted as a group.** The q map stays
+consistent as long as the refit is chosen by a rule on the default fit,
+applied to every target whether or not it is a null. The 58,034 list was built
+exactly that way: "passed the old threshold with f < 0.1", and 91 in-sample
+nulls are in it because they met the rule. The other nulls weren't refitted
+for the same reason the other targets weren't. Refitting all 15,900 nulls with
+f < 0.1 but not the 140,000 other targets with f < 0.1 would treat nulls more
+harshly than targets, and q would come out too conservative. What is true is
+that the q map has to be rebuilt after adoption, as finalize does anyway.
+
+**Point 2 is the real problem: the rule used the old detection rule.**
+Restated with the current one: refit wide if the default fit has f < 0.1 and q
+< 0.3, for all targets. The margin matters, because the wide fits gain a
+median 0.5 per window. That is enough to push sources just below the cut
+across it, so a rule at q < 0.03 would miss them.
+
+| refit rule (default fit) | targets | not yet refitted | nulls among them |
+|---|---|---|---|
+| f < 0.1, q < 0.03 | 67,436 | 11,659 | 71 |
+| f < 0.1, q < 0.1 | 86,338 | 28,822 | 273 |
+| **f < 0.1, q < 0.3** | 97,736 | **40,055** | 633 |
+
+**Point 3 is right.** The model choice compares the linear fit with the
+quadratic one. A wide linear fit against a quadratic fit from the default
+seeds is not a fair comparison. Rule: refit the quadratic model wide wherever
+the wide linear fit moved, or where the quadratic model is chosen; that is
+roughly 7–9k fits.
+
+**Point 4 is right and cheap.** Apply the same rule to the control sample:
+about 2,300 linear fits. The twin and completeness statistics compare the
+control with the targets, so both must be fitted the same way.
+
+**Point 5:** the comparison is done (numbers above). What's missing is the
+ingest option that takes the wide fits.
+
+**Point 6:** this is paper text, no fits needed. The new numbers belong in it.
+
+**Points 7–10:** housekeeping, no fits. Deleting `fits_v4` and `plots_v4` is
+your call.
+
+In all: about 40k linear fits for targets, 2.3k for the control, then 7–9k
+quadratic fits. That is under the 56k of the first refit, so a similar
+overnight run on boom. After that: adopt, rebuild the q map, re-ingest, and
+rebuild the site, the residual plots of the moved sources and the gallery.
+
+Do you want me to write the list for the rule (f < 0.1, q < 0.3, targets and
+control) and start the wide linear refit on boom tonight?
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> ok good plan, make it so
+
+[In between, condensed]
+  - Wrote scripts/wide_list.py (rule: default fit f < 0.1 and q < 0.3, for
+    targets and control alike) and froze the lists
+    data/targets/refit_wide_q.ecsv (97,736) and control_wide_q.ecsv (2,850).
+    Existing wide fits from round 1 are reused, so 40,053 target fits
+    remained.
+  - Wrote data/fullrun/wide2.sh (lin for targets and control, then build a
+    quad list from the wide lin results, then wide quad fits), started it in
+    tmux window wide2 with 140 parallel fits.
+  - Added `--wide` to scripts/ingest.py (adopts the wide fits for rule
+    members, column `wide`) and to finalize (automatic when the lists exist,
+    `--no-wide` to disable). A test ingest on the partial state adopted 58,209
+    wide lin fits and gave 191,096 detections; quad was chosen less often
+    (5,498 vs 6,522) until the wide quad fits exist. CLAUDE.md updated;
+    committed as 2717929.
+
+--- Claude (done Monday 6:40 PM) ---
+The second wide refit is running on boom in tmux window `wide2`, with 140 fits
+at a time; the log is `data/fullrun/fit_wide2.log`. A first test of adopting
+the wide fits works.
+
+**The refit rule** (`scripts/wide_list.py`) decides from the default fit, the
+same way for every target, nulls included:
+- **Linear fits:** sources with f < 0.1 and q < 0.3. That is 97,736 targets,
+  of which 58k already have a wide fit from round 1, and 2,850 control
+  sources.
+- **Quadratic fits:** the members whose wide linear fit improves χ² by more
+  than 0.1 per window, or whose chosen model is quadratic.
+
+The two lists (`data/targets/refit_wide_q.ecsv` and `control_wide_q.ecsv`) are
+frozen from the default fits. They must never be regenerated from a catalogue
+that already contains wide fits; I've noted that in CLAUDE.md.
+
+**Order of the run** (`data/fullrun/wide2.sh`):
+1. 40,053 wide linear fits for the targets.
+2. The control sample's linear fits.
+3. The quadratic list, built from the new wide linear fits.
+4. The wide quadratic fits for targets and control.
+
+The quadratic count is only known after step 3, probably around 7–9k. It's
+hard to say how long this takes because of the other user's load; the 56k-fit
+first round took most of a day.
+
+**Adoption.** `ingest.py --wide` replaces the default fits of the list members
+with their wide fits and records which models came from them in a new column
+`wide`. finalize now does this automatically whenever the lists exist;
+`--no-wide` switches it off. A test on the partial state adopted 58,209 wide
+linear fits and gave 191,096 detections. With only the linear fits wide, the
+quadratic model is chosen less often (5,498 instead of 6,522); the wide
+quadratic fits of step 4 fix that.
+
+When the chain finishes, a watcher reports back. Then I'll run in turn:
+1. finalize with the control sample, which adopts the fits, rebuilds the q
+   map, re-ingests, and redoes the statistics, figures and paper.
+2. The residual plots for sources whose fit changed, and the site.
+3. The gallery.
+4. The paper section on companions outside the search range (point 6), with
+   the new numbers.
+
+Everything is committed (2717929), not pushed.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> just now getting back, why a second refit?
+
+[In between, condensed]
+  - Checked the log of the chain overnight: lin fits done, quad list built
+    (13,958 target sources, 1,243 control), 7,000 of 13,958 quad fits done.
+    Load about 160.
+  - More quad fits than the 7-9k estimated because 13,303 sources gained more
+    than 0.1 per window from the wide lin fit (about twice as many as moved
+    position).
+
+--- Claude (done Tuesday 5:49 AM) ---
+The first refit was chosen before the q-value rule existed, so it no longer
+covered the right sources. The second round closes those gaps; it is not a
+repeat.
+
+The first round (58,034 sources) took every source that passed the old G-bin
+thresholds with f < 0.1, and fitted only the linear model. Under the q-value
+rule that list falls short in four ways:
+
+1. **Detections it misses.** About 11,600 sources with f < 0.1 are detected
+   under the q-value rule but were never refitted.
+2. **Sources just below the cut.** The wide seeds lowered χ² by a median 0.5
+   per window in round 1. That is enough to lift some sources from just below
+   q = 0.03 to above it, so the rule needs a margin: q < 0.3 adds about 28,000
+   more.
+3. **No quadratic fits.** Where the wide linear fit found a better minimum,
+   comparing it with a quadratic fit from the default seeds picks the model
+   unfairly. In the test, the quadratic model was then chosen 1,000 times less
+   often.
+4. **No control sample.** Its statistics (twins against RUWE, completeness of
+   the selection) compare it with the targets, so it must be fitted the same
+   way.
+
+The adoption is worth it: in round 1, 11.6 % of the refitted sources moved to
+a better minimum, with the median companion going from 126 to 175 mas. To keep
+the q map calibrated, the choice of which sources get wide fits must be one
+rule on the default fit, applied to all targets, nulls included. So round 2
+applies the round-1 rule again, restated in terms of q: f < 0.1 and q < 0.3,
+for targets and control alike, and adds quadratic fits where they are needed.
+
+**Where it stands now:**
+- **Linear fits:** done, 40,053 for the targets and 2,850 for the control.
+- **Quadratic fits:** 7,000 of 13,958 for the targets. More were needed than
+  the 7–9k I estimated, because 13,303 sources gained more than 0.1 per
+  window, about twice as many as moved position. The control's 1,243 come
+  after that.
+- **Time left:** about 7,000 quadratic fits at a load of ~160 should take a
+  few hours. After that I run finalize with the control sample, then the site
+  and the gallery.
+
+[In between, condensed]
+  - Chain finished (WIDE2 DONE; 102,393 lin and 13,958 quad target fits, 2,850
+    and 1,243 for the control, no failures). Ran finalize --control with the
+    wide fits: 192,706 detected (54.5 %), control 4,682 (6.4 %).
+  - Wide adoption: 97,736 members, 17,144 (17.5 %) moved, median rho 123 ->
+    190 mas, 2,108 beyond 250 mas; class transitions small (2,871 null->pair,
+    1,370 pair->null).
+  - The scratch directory had been cleared overnight and with it the
+    cross-validation script; rewrote it as scripts/q_validate.py (5-fold FDR
+    table, A_h-weighted false alarms). Results: bright q < 0.03 FDR 1.51 %
+    (against 1.15 % for the G-bin rule), faint 0.86 %.
+  - Updated the paper numbers (283 NSS-orbit pairs instead of 282, detections
+    1.93e5, etc.), seeds subsection and the paragraph on companions outside
+    the search range (todo resolved; a wrong sentence on how many
+    wrong-minimum fits were reported as pairs was corrected from the data: 11
+    of 24 wrong at 500 mas, eight reported as pairs at 50-180 mas). Compiled;
+    committed as a1edada.
+  - site_plots.py and results_gallery.py now read the adopted fit (fits_wide
+    where the catalogue's `wide` column says so); site_plots got
+    `--redo-wide`. Started the redraw of residual plots for all adopted
+    sources and a new injection run (faint companions f 0.03/0.05 at 130-250
+    mas into the 120 faint nulls with wide seeds, 1,680 fits).
+
+--- Claude (done Tuesday 7:43 AM) ---
+I'll continue when the injection check reports back.
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> not done yet?
+
+[In between, condensed]
+  - Status check only: 1,377 of 1,680 injections done and 29,500 of 97,700
+    plots redrawn, both slowed by sharing the machine (load about 280).
+
+--- Claude (done Tuesday 8:07 AM) ---
+Not yet. Both jobs are running alongside each other:
+
+- **`faint_wide` injection check:** 1,377 of 1,680 fits, about 8 more minutes.
+  That's slower than I estimated, because it shares the machine with the site
+  plots.
+- **Residual plots for the site:** 29,500 of the ~97,700 sources with adopted
+  wide fits have been redrawn in 35 minutes, so roughly another 80 minutes.
+  The site rebuild and the gallery run after that, automatically.
+
+When the injection check finishes, I'll report whether the `faint_wide`
+warning still holds with wide seeds.
+
+[In between, condensed]
+  - Injection check with wide seeds finished. At 180 and 250 mas, f =
+    0.03-0.05: 96-100 % detected, 92-99 % within 30 % of the true rho at 180
+    mas; with default seeds 37 % of the f = 0.03 companions at 180 mas were
+    misplaced. At 130 mas, f = 0.03, 17 % still misplaced. 1 of 120 uninjected
+    hosts detected.
+  - Restricted the faint_wide warning to fits without wide seeds (ingest.py),
+    updated the warning paragraph, Sect. faint, the Table faintinj footnote
+    and html/about.html (new `wide` column). Committed as b79077d.
+  - Queued a chain: plots, site build, gallery, finalize --control
+    --keep-thresholds, second site build.
+
+--- Claude (done Tuesday 8:13 AM) ---
+The `faint_wide` warning (f < 0.06 beyond 150 mas) is no longer needed: with
+the wide seeds, the faint companions it was meant for are placed correctly.
+I've restricted it to fits without wide seeds, and currently no detection has
+such a fit. The catalogue doesn't show this yet; it changes in the next
+ingest, which runs automatically later today.
+
+**The check:** companions with f = 0.03 and 0.05 injected at 130, 180 and 250
+mas into the 120 faint in-sample nulls, fitted with the wide seeds.
+- **At 180 mas:** 96–100 % are detected and 92–99 % land within 30 % of the
+  true ρ, with a median offset of −1 mas. With the default seeds, 37 % of the
+  f = 0.03 companions were misplaced, typically 30 mas too close.
+- **At 250 mas:** 96–100 % are detected, ρ comes out 6–8 mas small (about 3
+  %), and only one of 237 detections is misplaced.
+- **At 130 mas, f = 0.03:** 17 % are still misplaced, as with the default
+  seeds; the warning never covered that cell.
+- **Uninjected hosts:** 1 of the 120 is detected.
+
+**Why no detection keeps the warning:** a detection with f < 0.06 beyond 150
+mas had f < 0.1 and q < 0.03 already in its default fit, so it was refitted
+with wide seeds. Only `faint_close` (f < 0.1, ρ < 60 mas) and red/lpv remain,
+which should bring the share of detections with a warning from 9 % to about 2
+%.
+
+**Paper:** the warnings paragraph and Sect. faint now say this, with the
+numbers above, and the Table faintinj footnote says those injections used the
+default seeds. The about page explains the restriction and lists the new
+`wide` column. Committed as b79077d.
+
+**Still running:**
+1. The residual plots of the ~97,700 sources whose chosen fit now comes from
+   the wide refit: 37,000 done, about 80 minutes to go.
+2. The site rebuild and the gallery, chained after the plots.
+3. finalize with the control sample, keeping the q map (the warning doesn't
+   affect it). Its ingest applies the warning change, and it recompiles the
+   paper.
+4. A second site build, then a check of the warning counts. That should
+   confirm the 2 % now in the paper.
+
+All of it runs unattended. I'll report when it's done.
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> ok nice. time to summarize the compute that went into all this?
+
+[In between, condensed]
+  - Reconstructed the compute from per-fit run times at the end of each fit
+    log (the plain `ls` of the log directories failed with "Argument list too
+    long", so find and grep were used). Sums per stage in core-hours; the
+    table is in the reply. Splits: round 1 vs round 2 of the wide refit by
+    file time (mean 86 s vs 114 s per wide lin fit against 29 s for default
+    fits).
+  - The earlier superseded version (fits_v4, 2,681 core-h) was counted
+    separately; laptop development is not logged. Site plots estimated (about
+    190 core-h), no logs.
+
+--- Claude (done Tuesday 8:16 AM) ---
+The whole project used about 14,000 core-hours on boom, roughly 590 core-days
+or 1.6 core-years. The fit-time sums come from the per-fit run times in the
+logs. Each fit runs on one thread, but boom was shared with another user's
+jobs much of the time, so these are wall times per fit and slight upper bounds
+on CPU.
+
+| Stage | Fits | Core-h |
+|---|---|---|
+| Full run, default seeds (linear + quadratic) | 707,646 | 6,703 |
+| Control sample, default seeds | 145,708 | 1,103 |
+| Wide refit round 1, linear (62k incl. the 5k test) | 62,340 | 1,495 |
+| Wide refit round 2, linear (targets) | 40,053 | 1,274 |
+| Wide refit round 2, quadratic (targets) | 13,958 | 318 |
+| Wide refits, control sample (linear + quadratic) | 4,093 | 103 |
+| Earlier full-run version (`fits_v4`, superseded) | 312,110 | 2,681 |
+| Injections and validation sets on boom | 15,085 | 206 |
+| Site residual plots, ~450k renders at ~1.5 s (estimate, no logs) | – | ~190 |
+| **Total** | | **≈ 14,000** |
+
+- **Today's session** (q-value injections, round 2 of the wide refit, the
+  `faint_wide` check, the redrawn plots) added roughly 1,900 core-hours, about
+  14 % of the total.
+- **Wide fits are expensive:** 86–114 s per linear fit on average, against 29
+  s with the default seeds. That is 3–4 times, not the +45 % in LATER.md; the
+  heavier load from the other user's jobs during the wide runs inflates this
+  somewhat. This matters for the LATER.md note on speeding up the fitter
+  before any future full refit.
+- **Not included:**
+  - All development on the laptop (pilot, calibrations, LSF libraries, early
+    injections), which was never logged.
+  - Catalogue builds (finalize takes ~25 min, single-threaded, a dozen times
+    or so).
+  - The current site chain.
+  - The data transfer: about 1.2 TB fetched from the DZA mirror, leaving 357
+    GB of epoch images.
+- **The superseded version (`fits_v4`)** cost 2,681 core-hours, about a fifth
+  of the total. Deleting `fits_v4` and `plots_v4` (point 8 of the other
+  session's list) frees 14.5 GB but loses the before/after comparison. That's
+  your call.
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> do we have subsection of methods about orchestration/execution of everything
+> already? or where in the paper should these numbers go?
+
+[In between, condensed]
+  - Searched the paper for existing compute statements: the paragraph "The
+    run" in Data and the Implementation subsection in Method, both out of date
+    (laptop figure of 2-10 s per fit, no wide refits or control).
+
+--- Claude (done Tuesday 8:18 AM) ---
+No, there is no dedicated subsection. Compute appears in two places at the
+moment, and both are out of date:
+
+- **Data, Sect. "Targets, control sample and in-sample nulls", paragraph "The
+  run"** (l. 256): fetch volume (1.2 TB, 357 GB kept), "71 h on 100 server
+  cores, at most ~300 core-days", "a laptop core takes 10 s per source", plus
+  Table fullrun with the planning estimates per selection. The measured
+  default run (6,703 core-h = 279 core-days) is consistent with "at most
+  ~300". The paragraph doesn't mention the wide refits (~3,200 core-h) or the
+  control sample.
+- **Method, Sect. "Implementation"** (l. 529): only the per-fit cost, "2–10 s
+  (median 5 s) per model on one core". That figure is from the laptop. On boom
+  the logs show a mean of 29 s per default linear fit and 86–114 s per wide
+  fit, inflated by the shared load. The median from an idle machine is still
+  the right figure for the method, but the wide fits need a sentence of their
+  own.
+
+My suggestion, following the paper's rule that the main text gives the current
+method and superseded work goes to Appendix A:
+
+1. **Method, "Implementation" → "Implementation and execution"**:
+   - Move "The run" paragraph here from Data. Execution is not data selection,
+     and Table fullrun can stay in Data, where it sizes the selection.
+   - Add the measured budget of the final products in two or three sentences:
+     default fits of targets and control (7,800 core-h), wide refits (3,200
+     core-h), injections and validation (~200 core-h), about 11,000 core-h or
+     1.3 core-years in all.
+   - Add one sentence that wide fits cost 3–4 times a default fit. That is why
+     they are used only where they matter.
+2. **Appendix A, a sentence or two in the history:** the superseded full-run
+   version (`fits_v4`, 2,681 core-h) and the unlogged laptop development, so
+   that the total of ~14,000 core-h is on record.
+3. **Use of AI:** no compute numbers needed there. The agent's own cost is a
+   different kind of number, and you may or may not want it in the paper.
+
+Should I make that restructure (rename "Implementation", move "The run", add
+the budget and the Appendix A sentences)?
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> exactly my thoughts, make it so
+
+[In between, condensed]
+  - Checked what fits_v4 was (a first full-run pass before the REVMIN cut,
+    from an older session log) so Appendix A describes it correctly.
+  - Restructured the paper: "The run" became "Size of the run" in Data; Method
+    "Implementation" became "Implementation and execution" with an Execution
+    paragraph and a compute table (about 11,200 core-h); two sentences in the
+    Appendix A subsection on early transits for the superseded pass (2,700
+    core-h, about 14,000 core-h in all). Compiled without undefined
+    references; committed as c28ae3d.
+
+--- Claude (done Tuesday 8:20 AM) ---
+The restructure is done and committed (c28ae3d); the paper compiles with no
+undefined references.
+
+- **Data, "Size of the run"** (renamed from "The run"): only the sizing
+  remains. Table fullrun stays, with the point that the data volume, not CPU
+  time, sets the limit, and a pointer to Sect. impl.
+- **Method, "Implementation and execution"** (renamed from "Implementation"):
+  the per-fit cost, now marked as measured on an idle core, plus a new
+  "Execution" paragraph. It covers:
+  - fetching from the DZA mirror (1.2 TB of traffic, 357 GB kept);
+  - 100–150 single-thread fits at a time on a shared server, 71 h of wall time
+    for the default fits;
+  - a 29 s average per fit under load;
+  - wide fits costing 3–4 times as much, hence used only where they matter.
+- **New Table compute** (in that subsection):
+
+  | Stage | Fits | Core-h |
+  |---|---|---|
+  | Targets, default seeds (both models) | 707,646 | 6,700 |
+  | Control sample, default seeds | 145,708 | 1,100 |
+  | Wide-seed refits, targets | 116,351 | 3,090 |
+  | Wide-seed refits, control sample | 4,093 | 100 |
+  | Injections and validation samples | 15,085 | 210 |
+  | **Total** | | **11,200** |
+
+  The footnote says these are per-fit run times on a shared machine, so upper
+  limits on CPU. It also says the 4,955-fit test subset is included and that
+  site plots (~190 core-h) and catalogue builds are not.
+- **Appendix A, "Transits before the first decontamination"**: two added
+  sentences. The first pass (312,000 fits) cost 2,700 core-hours, which brings
+  the project's server total to about 14,000 core-hours. Development on the
+  laptop before the server runs is not counted.
+
+The site chain is slower than estimated: 49,300 of the ~97,700 residual plots
+are redrawn, so about two more hours. The site rebuild, gallery, finalize and
+second site build follow automatically.
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> ok, what's next meanwhile?
+
+--- Claude (done Tuesday 8:22 AM) ---
+While the site chain runs (about two hours), these are the open items, in the
+order I'd tackle them:
+
+1. **Write the Results section** (handoff step 3). Its subsections are still
+   `\todo` skeletons with numbers from Sunday's 12:16 build, before the wide
+   refits. The finalize from this morning already rewrote
+   `results_numbers.json` and the Results figures with the wide fits adopted.
+   Only the warning counts will still change, in the run after the site chain.
+   This is the largest piece of paper work left and is no longer blocked.
+2. **Cross-match with `nss_acceleration_astro`** (handoff step 4). It is
+   small: one query through `fetch_inputs.py`, then a column at ingest. The
+   Results section on NSS solutions wants it, so it's best done before or
+   alongside item 1.
+3. **Small `\todo`s in the paper:**
+   - Look up the citation for the q-value (Storey 2003) in ADS; if ADS doesn't
+     index it, it would need a hand-made entry like Docobo2024, under the
+     exception you agreed for sources ADS doesn't index.
+   - Look up the citation for the Opus 5.5 system card.
+   - Update Fig. flow: its caption `\todo` asks for the in-sample nulls, the
+     DR4 resolved pairs and the full run in place of the expected yield.
+4. **Leftovers from the other session:**
+   - The 14 failed fits (their list said 32): not yet looked at.
+   - The fitter-speed note in LATER.md: wide fits at 3–4 times the cost make
+     it more relevant.
+5. **Decisions that are yours:**
+   - Delete `fits_v4` and `plots_v4` on boom (14.5 GB, loses the before/after
+     comparison)?
+   - Show the control sample on the site? The other session asked on Saturday,
+     and it's still open.
+   - Use q for a "candidate" class, e.g. 0.03 ≤ q < 0.1? That is about 19,000
+     more targets with their own false-discovery rate.
+
+My suggestion: items 2 and 1 now, in that order, with the small `\todo`s on
+the side.
+
+Shall I start with the `nss_acceleration_astro` cross-match and then the
+Results text?
+
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> yes, do the nss_acceleration_astro xmatch, then Results
+
+[In between, condensed]
+  - Followed the pattern of scripts/xmatch_nss.py and fetch_inputs.py and
+    added a fourth query for gaiadr4.nss_acceleration_astro (column names read
+    from TAP first). Ran it for targets and control in chunks of 40k (about 20
+    min, one chunk needed a retry): 26,866 targets and 4,829 control stars
+    have an acceleration solution, almost all JerkColour.
+  - Analysed the angle between the DR4 photocentre acceleration and the fitted
+    companion direction for 2,319 detected pairs, by f bin and significance.
+    Only 11 % of acceleration hosts are detected (against 54 % of all
+    targets). Added fig_nss_acc and an acceleration row (and "no two-body
+    orbit" label) to the NSS table in scripts/results_figs.py; shortened a
+    cut-off axis label.
+  - Rendered and viewed all Results figures. Fixed two: the obsolete
+    faint_wide box in rho_f.pdf and overlapping RUWE ticks in separations.pdf.
+    Recomputed one number not in the numbers file (twin survival under the
+    multi-peak cut: 7 % of control twins vs 36 % of others).
+  - Wrote the Results text from results_numbers.json (catalogue, physical
+    consistency, separations and flux ratios, NSS pairs) as a draft in the
+    scratch directory and merged it into the paper, with eight new figures.
+    Compiled without undefined references; figures land two pages after their
+    text. Committed as 98e9c3d. Site chain at 82,900 of 97,700 plots.
+
+--- Claude (done Tuesday 8:46 AM) ---
+The cross-match is in and the Results section is written (committed as
+98e9c3d). The site chain is at 82,900 of 97,700 plots; finalize and the second
+site build follow automatically. That finalize also reruns the Results figures
+and numbers, so they will match the final catalogue.
+
+**Cross-match with `nss_acceleration_astro`:** 26,866 targets and 4,829
+control stars have an acceleration solution, nearly all of type JerkColour.
+The query is part of `xmatch_nss.py`, and so of `fetch_inputs.py`.
+
+**New result: the DR4 photocentre accelerations confirm our position angles.**
+An unresolved companion pulls the photocentre towards itself, so for a real
+pair the DR4 photocentre acceleration should point at our fitted companion. Of
+the 2,319 detected pairs with an acceleration solution:
+- **Above 5σ:** 70–75 % of the pairs with f < 0.6 point within 30° of the
+  companion; random directions would give 17 %.
+- **Above 20σ:** 88–97 %.
+- **Near-equal pairs:** 60 % above 5σ. That is expected, because the
+  photocentre barely moves when the two stars are similar.
+- **74 quadratic pairs:** the photocentre acceleration is opposite to our
+  relative acceleration, median cosine −0.9.
+
+This is a test from astrometry, independent of the images, over the whole sky,
+and it holds for faint companions too. There is a new figure (`nss_acc.pdf`),
+and the acceleration hosts are a row in the NSS table. Only 11 % of them are
+detected, against 54 % of all targets. I suggest that DPAC accepted these
+solutions mostly for undistorted images, as for the orbits; the paper words
+this as "presumably".
+
+**Results section:** the `\todo` skeletons are replaced by text written from
+`results_numbers.json`, with the wide fits adopted. In order:
+- The catalogue (counts, ρ–f plane, gallery, more than 99 % new, completeness
+  over the sky and the data, scanning-law imprint on the position angles).
+- Physical consistency (brightness, relative motion, acceleration).
+- Separations and flux ratios, including the twin bias and its cause, the
+  multi-peak cut.
+- Pairs with NSS solutions (orbits, photocentre accelerations, triples).
+
+Two results are stated plainly:
+- **The relative motion of faint companions is not physical:** 68 % of the
+  pairs with f < 0.1 move faster than the escape speed, so their μ_rel should
+  not be used. Their positions are not affected.
+- **Most fitted accelerations below 5σ are not gravitational.**
+
+I fixed two figures on the way: the obsolete `faint_wide` box in `rho_f.pdf`
+and the RUWE ticks in `separations.pdf`.
+
+**Still open:**
+- The `\todo`s for the Storey (q-value) and Tokovinin 2006 citations.
+- Fig. flow.
+- The figures are placed far from their text (pages 16–20 for text on 14–15);
+  A&A typesetting will move them anyway.
+- The `\todo` on β_eff for the mass ratios in "Mass ratios and dynamical
+  masses", which predates today and which I haven't touched.
+
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+> hold off on citation work, we'll do that back on the laptop later, where
+> zotero runs. pls do the figure work
+
+[In between, condensed]
+  - Found that Fig. flow is drawn with reladraw (paper/figs/flow.reladraw),
+    not by a script, and that the renderer runs through npx on the laptop, not
+    on boom (no Node there). Read the original session log to see how it had
+    been rendered.
+  - Edited flow.reladraw to the final method (wide seeds, q < 0.03),
+    validation (in-sample nulls, injections, ORB6 and DR4 pairs, photocentre
+    orbits and accelerations, control) and application (finished full run)
+    columns, and the caption. The caption referred to a label that did not
+    exist.
+
+
+##############################################################################
+### PROMPT 18  (sent while the agent was still working)
+##############################################################################
+
+> and remind me about  β_eff pls ?
+
+[In between, condensed]
+  - Fixed the caption reference to the section on target-selection
+    completeness (sec:control), compiled the paper (no undefined references)
+    and looked up where beta_eff is implemented (scripts/photocentre.py
+    --beta-eff) to answer the queued question. The final reply states the
+    commit (35a5dc3) and that flow.pdf was not re-rendered.
+
+--- Claude (done Tuesday 8:56 AM) ---
+**Fig. flow (committed as 35a5dc3):** I've updated the source `flow.reladraw`
+and the caption, but not the rendered image. The renderer runs through npx on
+the laptop and isn't available on boom, so `flow.pdf` in the paper is still
+the old version until you re-render it there. A `\todo` in the caption marks
+this. The paper compiles with no undefined references.
+- **Method column:** wide seeds for f < 0.1; detection by q < 0.03.
+- **Validation column:** in-sample nulls → detection rule and false alarms;
+  injections into templates and nulls; 29 ORB6 orbits plus 71 DR4 resolved
+  pairs; DR4 photocentre orbits and accelerations → bound pairs, mass ratios,
+  dynamical masses; the control sample, now in Validation as in your
+  restructure.
+- **Application column:** "Full run (pending)" with "10⁴–10⁵ pairs expected"
+  becomes the finished run: 3.5 × 10⁵ targets, fit at 1.1 × 10⁴ core-hours,
+  catalogue of 1.9 × 10⁵ pairs, > 99 % new.
+
+The Results figures still sit two pages after their text; I've left that,
+since A&A typesetting will move them anyway.
+
+**β_eff, the reminder:** the photocentre test converts k = β − B into a mass
+ratio. Here β = f/(1+f) is the light fraction of the companion and B its mass
+fraction. That assumes the centroid of the blend follows the light-weighted
+centre. For a partly resolved pair it doesn't: the single-star image fit
+follows the companion less, so the effective response β_eff is smaller than β,
+most of all for faint, wide companions. With B = β_eff − k, the mass ratios
+come out lower.
+
+- **Pilot:** already corrected with `photocentre.py --beta-eff`. It models
+  each window's centroid of the blend with our LSF and regresses the centroid
+  shift on the projected separation. q dropped from 1.05 to 0.98, 0.92 to 0.77
+  and 0.64 to 0.53.
+- **The 271 NSS-orbit pairs** (Results, "Mass ratios and dynamical masses"):
+  still use plain β. The median q = 0.84 and the 1.15 offset of the dynamical
+  masses against main-sequence masses are therefore somewhat too high. That is
+  the `\todo{β_eff correction of q}` there.
+- **What it needs:** running the β_eff part of `photocentre.py` (images and
+  LSF only, no new fits) for those 271 pairs on boom, then `nss_orbit_summary`
+  with β_eff. It should take minutes per pair at most. The mass ratios will
+  drop, and the open question is whether they still follow the main-sequence
+  relation as closely as the paper now says.
+
+Do you want me to run the β_eff correction for the 271 NSS pairs now?
+
+
+##############################################################################
+### PROMPT 19
+##############################################################################
+
+> yes do it
+
+[In between, condensed]
+  - Read how photocentre.py computes beta_eff and how nss_orbit_fit.py turns k
+    into q. Wrote scripts/nss_beta_eff.py: per window it places the companion
+    on the photocentre orbit times s, builds the blend with that window's LSF,
+    fits a single star and regresses the centroid shift on the projected
+    separation. Ran it on all 449 NSS-test pairs in 26 s (beta_eff/beta median
+    0.884).
+  - nss_orbit_summary.py was changed to compute q from B = beta_eff - k (old
+    value kept as q_beta): q median 0.84 -> 0.71. Dynamical masses unchanged
+    by q, scatter factor and clean-subset offset recomputed.
+  - Rewrote the "Mass ratios and dynamical masses" paragraph and removed the
+    beta_eff `\todo` (commit 73c7791).
+  - A scripted three-way text replacement (caption, discussion, pilot
+    sentence) failed on an assertion because of a different line break, so
+    none of the fixes had been written when the first commit went in. Redone
+    with the actual text; the unsupported sentence that the pilot shows the
+    same offset was dropped (pilot: one above, two below the main-sequence
+    value). Commit ae711a3.
+
+--- Claude (done Tuesday 9:00 AM) ---
+The β_eff correction is done. It changes one conclusion in the paper:
+corrected, the mass ratios of the photocentre-orbit pairs fall about 12 %
+below a rough main-sequence relation, where before they matched it.
+
+**What I ran:** a new script, `nss_beta_eff.py`, computes β_eff for all 449
+pairs of the NSS-orbit test. For each window it places the companion on the
+photocentre orbit times s, builds the blend with that window's LSF, fits a
+single star, and regresses the centroid shift on the projected separation. It
+took 26 seconds. `nss_orbit_summary.py` now computes q from B = β_eff − k,
+keeps the old value as `q_beta`, and feeds the figure.
+
+**Results** (271 pairs):
+- **β_eff/β:** median 0.88, 0.60–0.99 for 80 % of the pairs. The correction is
+  largest for faint, wide companions, as expected.
+- **q:** median 0.84 → 0.71 (0.46–0.96).
+- **Against the main sequence:** with β the ratios followed q ≈ f^(1/4.5)
+  almost exactly (median ratio 1.01); with β_eff they lie about 12 % below it,
+  at every flux ratio:
+
+  | f | q with β | q with β_eff | main sequence |
+  |---|---|---|---|
+  | < 0.1 | 0.51 | 0.46 | 0.57 |
+  | 0.1–0.3 | 0.72 | 0.60 | 0.71 |
+  | 0.3–0.6 | 0.82 | 0.71 | 0.83 |
+  | > 0.6 | 0.96 | 0.90 | 0.94 |
+
+- **Dynamical mass against the main-sequence mass:** 1.15 → 1.22 (1.01–1.56
+  for half of them). The dynamical masses themselves don't depend on q; the
+  main-sequence masses do. The scatter is a factor of 1.8 overall and 1.4 for
+  the 80 clean pairs, whose offset is 1.19.
+
+**Paper:**
+- The "Mass ratios and dynamical masses" paragraph is rewritten with these
+  numbers. It now says the earlier agreement with the main sequence came from
+  using β. It leaves open whether the offsets in q and mass come from the data
+  or from the crude main-sequence relations; a calibrated mass–luminosity
+  relation in G would tell.
+- The `\todo` is removed, and the figure caption names β_eff.
+- Sect. disc_stats no longer claims the mass ratios agree with the main
+  sequence.
+- I removed my own sentence that the pilot shows the same offset. With β_eff
+  the pilot gives 0.98, 0.77 and 0.53 against 0.94, 0.83 and 0.58, one above
+  and two below, so three pairs say nothing either way.
+
+**Not yet in finalize:** `nss_beta_eff.py` needs the epoch images, so like the
+gallery it runs only on boom. Its output (`beta_eff.ecsv`) stays and is read
+by every later `nss_orbit_summary` run, the one in tonight's finalize
+included.
+
+Committed as 73c7791 and ae711a3. The site chain and the final finalize are
+still running in the background.
+
+[In between, condensed]
+  - Background chain finished: site build after the wide fits, then finalize
+    with control, then site rebuild. Results: 192,706 targets detected (54.5
+    %), 4,682 control detections; wide fits adopted for 97,736 lin and 13,958
+    quad.
+  - The residual-map gallery picks changed for the three faint cells (the wide
+    fits moved the cell medians); figures committed as 9749c65 after a look at
+    the rendered gallery.
+
+--- Claude (done Tuesday 9:14 AM) ---
+Everything has run through, and the site is current: it shows code version
+ae711a3, the final catalogue and all 353,823 residual plots, the ~97,700
+sources with wide fits redrawn. Figures from the final build are committed
+(9749c65).
+
+**Final build** (finalize with the control sample):
+- **Targets:** 192,706 detected (54.5 %), with the wide fits adopted (97,736
+  linear, 13,958 quadratic).
+- **Control sample:** 4,682 detected (6.4 %).
+- **Warnings:** 2.1 % of the detections (3,908 `faint_close`, 173 `red`, 120
+  `lpv`); `faint_wide` now applies to none, as the paper says.
+- **NSS pairs:** q median 0.71 with β_eff, the value now in the text.
+
+**Gallery:** the three faint-companion examples are new picks, because the
+wide fits moved the medians of their cells. The ρ = 60 mas case with leftover
+structure is gone; the cells are now 52 mas at f = 0.11, 93 mas at f = 0.08
+and 150 mas at f = 0.08. In all six, the pair model removes the single-star
+pattern. The 93 mas case keeps faint structure at the 0.5 % level, the honest
+picture of a typical faint companion at that separation.
+
+**Left for the laptop:**
+- Re-rendering Fig. flow from the updated `flow.reladraw`, with npx.
+- The citations: Storey for the q-value, Tokovinin 2006, the Opus 5.5 system
+  card.
+- Merging this branch: boom main is at 9749c65, ahead of your laptop branch.
+
+Still your decisions:
+- Delete `fits_v4` and `plots_v4`?
+- Show the control sample on the site?
+- Add a candidate class with 0.03 ≤ q < 0.1?
+
+
+##############################################################################
+### PROMPT 20
+##############################################################################
+
+> yes delete fits_v4 and plots_v4 . sure, lets show the control sample on site.
+> skip the candidate class, anyone can select them on the site, but lets make q
+> one of the params shown by default in the left sidebar
+
+[In between, condensed]
+  - Deleted data/fullrun/fits_v4 and data/catalogue/plots_v4 (14.5 GB; the rm
+    took longer than the 120 s timeout and ran in the background).
+    fullrun_v4.parquet was kept.
+  - Checked that the 3,548 sources present in both samples have identical
+    columns in target and control tables, then started residual plots for the
+    69,306 control-only stars in tmux window ctlplots (about 1,200 per minute,
+    about an hour).
+  - Site code: build_site.py takes the control catalogue and writes the union
+    with a `sample` bit column (bit 0 target, bit 1 control); explorer got a
+    sample checkbox group, the source page a badge, the download page and
+    index caveats were updated, and q was added to DEFAULT_FILTERS. Commit
+    f386c8d.
+  - A chained background job rebuilds the site after the control plots finish.
+    Paper's website paragraph updated (395c139).
+
+--- Claude (done Tuesday 9:24 AM) ---
+All three are done in the code and committed; the site shows them once the
+control plots finish, in about an hour.
+
+1. **Deleted** `fits_v4` and `plots_v4` (14.5 GB). The small catalogue from
+   that run, `fullrun_v4.parquet`, is still there.
+
+2. **Control sample on the site** (f386c8d):
+   - **Explorer:** a new checkbox group above the classes, "targets" (on by
+     default) and "control sample (1 %, no selection)", with counts. They
+     combine with the other filters, and the setting is kept in the URL.
+   - **Data:** the site holds the union of both samples, with a `sample`
+     column (bit 0 target, bit 1 control). The 3,548 stars in both keep their
+     target fits.
+   - **Source pages:** a badge saying "control sample only" or "target, also
+     in the control sample".
+   - **Downloads:** the control sample gets its own Parquet and CSV files,
+     with descriptions on the download page.
+   - **Index page and class counts:** the class counts and the "fitted" tile
+     stay those of the targets.
+   - **Index caveats:** wide seeds for faint companions; their relative motion
+     is not physical; the control sample is available.
+   - **Residual plots:** the 69,306 control-only stars need them. They are
+     running in tmux window `ctlplots` at about 1,200 per minute. A background
+     job rebuilds the site when they're done and checks the sample counts.
+
+3. **q is now in the default sidebar filters**, after Δχ²/N_win. With that, a
+   candidate selection such as 0.03 ≤ q < 0.1 is a range filter plus the "no
+   detection" class.
+
+The paper's website paragraph now mentions the control sample and selection by
+q (395c139). I'll report when the site is rebuilt.
+
+
+##############################################################################
+### PROMPT 21
+##############################################################################
+
+> have you already thoght through how we should provide / host the mirror of the
+> input data, to facilitate reproduction? anything in html/ is served as static
+> files already
+
+[In between, condensed]
+  - Measured what a mirror would contain: epoch images 357 GB (targets) + 66
+    GB (control) = 423 GB in 1,788 tiles, fits 7.7 GB, catalogues 0.7 GB,
+    inputs about 0.3 GB, html 1 GB plus 30 GB plots.
+  - Found that dza.py stores only the 11 columns the fits read, so the paper's
+    claim that the kept images are "identical to the archive product" was
+    inaccurate (AC positions, background and flags are dropped).
+
+--- Claude (done Tuesday 9:33 AM) ---
+Not fully, and the check turned up an inaccuracy in the paper.
+
+**Correction first.** The release paragraph says the epoch images we keep are
+"identical to the archive product". They aren't complete. `dza.py` fetches
+only the 11 columns the fits read: source_id, transit_id, ccd_row, g_class,
+gates, the sample counts and AL positions, scan angle and `af19_samples`. AC
+positions, background and flags are dropped. The values we have were checked
+identical to DataLink, but the release would mirror these 11 columns for 4.2 ×
+10⁵ sources, not the archive table. I'll fix that sentence unless you'd rather
+re-fetch with all columns, which costs roughly +1.6 MB per source and another
+fetch of ~1.2 TB.
+
+**What there is to host:**
+
+| part | size | needed for |
+|---|---|---|
+| epoch images, targets + control | 423 GB (1,788 tiles; median 140 MB, max 2 GB) | refitting anything |
+| fit results (default + wide, targets + control) | 7.7 GB (small text files) | catalogue rebuild without refitting |
+| catalogues, q map, results numbers | 0.7 GB | users |
+| inputs: target/control/rule lists, cross-matches, colours, astrometry, LSF libraries | ~0.3 GB | finalize from local files |
+| site (html/) | 1 GB + 30 GB plots | browsing; plots can be regenerated |
+
+**My recommendation, in three tiers:**
+
+1. **Archival, with a DOI, everything except the images:** one Zenodo record
+   of roughly 10 GB (the fits packed as one tar per directory, not 900k
+   files), plus the code snapshot. Optionally the catalogue to CDS/VizieR.
+   This is enough to rerun `finalize.py` and get every number and figure in
+   the paper.
+
+2. **The image mirror in the same layout as DZA:** one tar per HEALPix tile,
+   each holding the per-source parquet files, plus the tile → source_id range
+   CSV. Then `dza.py` reads our mirror with nothing changed but its base URL,
+   page-level range reads included, and `fetch_inputs.py --images` gets a
+   `--mirror URL` switch. Any static web server serves this, since nginx and
+   Apache honour Range headers out of the box. So if html/ is going to sit on
+   a host with ~450 GB to spare, `html/mirror/tiles/EpochImage/…` is the
+   simplest option, next to the site and under the same URL. For the long term
+   the same tars could go into about nine Zenodo records of up to 50 GB,
+   grouped by tile ranges. I'm not sure Zenodo's downloads support range
+   requests reliably; without them, page-level reads wouldn't work there, only
+   whole-tile downloads. That would need testing.
+
+3. **The site with its residual plots:** stays a static site; the plots can be
+   regenerated from tiers 1 and 2.
+
+**Before any of this goes public:**
+- **Licence and credit:** Gaia data are under ESA's licence, which as far as I
+  know is CC BY-SA 3.0 IGO; the exact terms should be checked. Credit is owed
+  to ESA/Gaia/DPAC and to the DZA mirror. A short note to DZA would be
+  courteous, since it is a mirror of their mirror.
+- **Size of the host:** where the site will be hosted, and with how much disk,
+  decides between "mirror next to the site" and "mirror on Zenodo only". I
+  don't know what you have available. Uppsala, a SND/DORIS repository, or boom
+  itself behind a public web server would be options, but I haven't checked
+  any of them, and exposing boom is your call.
+
+Where do you intend to host html/? With that I can prepare tier 1 (the archive
+tars and a README listing what is in them) and the `--mirror` switch, and fix
+the paper sentence now.
+
+
+##############################################################################
+### PROMPT 22
+##############################################################################
+
+> agree, pls fix the paper sentence and prepare tier 1. we'll move off boom
+> soon, but we have another older server that has enough disk space, webserver
+> already proxies it with url https://www.astro.uu.se/gaia-dr4-binaries/
+>
+> also yes on the license and DZA, pls check and add to the paper
+> acknowledgments to begin with.
+
+[In between, condensed]
+  - Two web-fetch subagents read the ESA Gaia licence/credits pages and the
+    DZA portal. ESA: CC BY-NC 3.0 IGO (the previous reply had said BY-SA).
+    DZA: no terms, acknowledgement or contact on the page.
+  - Fixed the paper (licence, release URL, DZA acknowledgement, epoch-image
+    sentence now says 11 columns), commit made.
+  - While planning the archive, found 4,453 broken symlinks under
+    data/epoch_image pointing at laptop paths; the two template libraries used
+    by the full run resolve fine. No pigz; zstd binary available.
+  - Wrote scripts/make_release.py (tier 1 archive) and
+    scripts/release_README.md, and started the build in tmux window `release`.
+
+
+##############################################################################
+### PROMPT 23  (sent while the agent was still working)
+##############################################################################
+
+> yes, zstd good choice
+
+[In between, condensed]
+  - The first build stopped at inputs.tar.zst: tar's zstd child returned
+    status 127. Guessed it was a PATH problem and pointed the script at
+    /opt/miniforge3/bin/zstd, which then failed with an undefined-symbol
+    error, so the conda zstd binary is broken.
+  - Switched to Python 3.15's own `compression.zstd` with tarfile (no external
+    binary); test archive of 4 files packed and read back. README gained a
+    Python one-liner for unpacking. Build restarted.
+
+
+##############################################################################
+### PROMPT 24  (sent while the agent was still working)
+##############################################################################
+
+> unrelated, in 3.9 when we write about the q choice, pls add a half sentece
+> that q up to 0.1 can be considered candidates.
+
+[In between, condensed]
+  - Added the half sentence to Sect. 3.9 saying that 0.03 <= q < 0.1 targets
+    can be considered candidates (commit 60f855c).
+
+--- Claude (done Tuesday 9:45 AM) ---
+Added in Sect. 3.9 (committed as 60f855c): "We detect at q < 0.03, and targets
+with 0.03 ≤ q < 0.1 can be considered candidates; Sect. disc_nulls tests the
+rule …".
+
+The release archive is still building, and the control plots and site rebuild
+are still running. I'll report when the archive is ready.
+
+[In between, condensed]
+  - First complete build gave validation.tar.zst at 2.16 GB; dereferencing
+    links stored shared files multiple times. Reworked tar() to store repeated
+    files as hard links (10,952 duplicates, 0.82 GB), fixed the miscounted log
+    message, rebuilt everything so SHA256SUMS matched: 2.4 GB total.
+  - Reproduction test: unpacked into an empty scratch dir (9 GB) and ran
+    finalize.py --control offline (about 13 min). It ran through but gave
+    193,532 detections instead of 192,706 and 842 differing detections.
+  - Cause: qvalue.null_mask excluded fits using flags that exist only for
+    detections, so the q map depended on build history. Made the null set
+    independent of the detection (commit 7671acb), reran finalize on boom:
+    192,689 detections; a q map built from the reproduction catalogue is
+    bit-identical to boom's. The full 25-minute reproduction was not rerun.
+  - Rechecked injection tables cell by cell (unchanged) and updated Table thr
+    (faint column changed by a few dozen) and a sentence on how a three-star
+    difference in the null set moves 0.4 % of detections (commit 1893731).
+  - Control plots finished, site rebuilt (423,129 fitted, 347 MB of downloads
+    in several formats), archive rebuilt from 1893731, scratch copy deleted,
+    CLAUDE.md updated (94cf35c).
+
+--- Claude (done Tuesday 10:31 AM) ---
+All three are done, and the Tier 1 archive is ready: `data/release/archive`,
+2.4 GB, code version 1893731. The site has been rebuilt with the control
+sample and with q in the sidebar.
+
+**Licence and credit:**
+- **Gaia licence:** **CC BY-NC 3.0 IGO**, i.e. non-commercial. I had said
+  BY-SA before; that was wrong. Credit goes to "ESA/Gaia/DPAC".
+- **ESA's DR4 citation request:** the mission paper (Gaia Collaboration 2016)
+  and the DR4 content paper. The paper only cites the latter; the mission
+  paper is a `\todo` for the citation round on the laptop.
+- **DZA:** its portal states no terms, acknowledgement request or contact at
+  all, only a privacy link to the Deutsches Zentrum für Astrophysik. A short
+  note to them before the mirror goes public is still advisable.
+- **Paper:**
+  - The release section now states the licence and the website URL.
+  - The acknowledgements thank DZA more specifically: we got the epoch images
+    and epoch astrometry through them, and the full run depended on that.
+  - The epoch-image sentence is corrected: the 11 columns the fits use, values
+    identical to the archive, AC positions, backgrounds and flags left out.
+
+**Tier 1 contents:**
+
+| | size |
+|---|---|
+| `catalogue/`: targets and control as Parquet, CSV and FITS; q map, validation numbers, build info | 0.8 GB |
+| `lsf/`: the two LSF libraries | 5 MB |
+| `inputs.tar.zst`: lists, cross-matches, colours, astrometry, calibration tables, tile markers, ORB6 and WDS | 0.12 GB |
+| `validation.tar.zst`: template images, LSF caches, null, calibration and injection fits | 0.82 GB |
+| `fits_targets/control.tar.zst`: all 1.95 million fit files and logs | 0.53 GB |
+| `code.tar.zst`, `README.md`, `SHA256SUMS` | |
+
+**Reproduction test, and the problem it found.** I unpacked the archive into
+an empty directory and ran `finalize.py --control` there, offline. It ran
+through, but gave 193,532 detections instead of 192,706. The cause was in my q
+map: the null set excluded fits with flags that exist only for detections, so
+the map depended on the history of earlier builds. The null set is now
+independent of detection. A map built from the reproduction's catalogue is now
+bit-identical to boom's.
+
+I didn't rerun the full 25-minute test after the fix, so the final catalogue
+identity rests on that map check plus the second ingest being deterministic. I
+can rerun it if you want it confirmed directly.
+
+The fix moved 17 detections (192,689 now) and the faint column of Table thr by
+a few dozen; the paper is updated. The test also showed how sensitive q is:
+maps from null sets differing by three stars disagree on 0.4 % of the
+detections. The paper now states that as an irreducible noise of the rule.
+
+**Before going public:**
+- **Hosting:** Tier 1 can go to Zenodo (one 2.4 GB record) and onto the
+  astro.uu.se server, plus Tier 2: the image mirror, 423 GB in DZA's tile
+  layout, with a `--mirror` switch for `dza.py`. Both are your steps; I
+  haven't touched anything outside boom.
+- **Licence of our own products:** the catalogue, LSF libraries and code still
+  need a licence. For the parts derived from Gaia data, CC BY-NC like the
+  source is the simple choice; for the code you're free to pick, e.g. MIT.
+  That's your decision.
+
+Everything is committed (up to 94cf35c), not pushed.
+
+
+##############################################################################
+### PROMPT 25
+##############################################################################
+
+> nice, thx! what do I need to rsync to laptop from here, that the git pull does
+> not cover?
+
+--- Claude (done Tuesday 10:37 AM) ---
+Git covers code, paper sources and figures, selections and site sources.
+Everything under `data/` is unversioned, as are the generated parts of `html/`
+(`data/`, `plots/`, `download/`, `vendor/`). What's worth copying, run from
+the laptop with your repo at `~/gaia` (adjust if it's elsewhere):
+
+**1. Git** (boom is ahead of your laptop branch):
+```
+cd ~/gaia && git pull --ff-only ssh://boom/home/tom/gaia main
+```
+
+**2. Needed for paper and figure work on the laptop**, about 3 GB:
+```
+rsync -a --info=progress2 boom:/home/tom/gaia/data/catalogue/ ~/gaia/data/catalogue/
+rsync -a --info=progress2 boom:/home/tom/gaia/data/release/   ~/gaia/data/release/
+```
+- **`data/catalogue`:** the final catalogues, q map, `q_validate.json`,
+  `results_numbers.json` and BUILD_INFO.
+- **`data/release/archive`:** the 2.4 GB Tier 1 archive. It holds everything
+  `finalize.py` needs, so your laptop can rebuild the figures and the paper
+  offline, as in the reproduction test.
+
+To work in the normal tree instead of the archive, also copy the inputs and
+validation runs that are new since your last sync (rule lists,
+`nss_acceleration`, `inject_q_*`, `inject_faint_wide`, `beta_eff.ecsv`):
+```
+for d in targets xmatch xmatch_control epoch_image; do rsync -a --info=progress2 boom:/home/tom/gaia/data/$d/ ~/gaia/data/$d/; done
+```
+`data/epoch_image` on boom contains about 4,450 broken links pointing at
+laptop paths. rsync copies them as links, which is harmless; with `-L` they
+would make it fail.
+
+**3. Not to the laptop, but off boom before it goes away:**
+
+| what | size | where to |
+|---|---|---|
+| `data/fullrun/images`, `data/fullrun_control/images` | 423 GB | the new server (Tier 2 mirror) |
+| `html/` incl. `plots/` | 31 GB | the new server (the site) |
+| `data/fullrun/{fits,fits_wide}`, `data/fullrun_control/{fits,fits_wide}` | 7.7 GB | covered by the archive's fits tars; raw copy optional |
+| `data/fullrun/*.log`, `wide2.sh`, `site_after_wide.sh` | small | optional, for the record |
+
+That transfer is best done boom → new server directly, e.g. `rsync -a
+--info=progress2 /home/tom/gaia/data/fullrun/images/ newserver:…` run on boom.
+The laptop would only be a slow detour for 450 GB.
+
+Not needed anywhere: `data/dza` (index caches), `data/resolved_calib_chunks`
+and `data/sample_g13_1e-3.chunks` (TAP caches), `data/xmatch/chunks`, the
+`*_prev.parquet` backups.
+
+**4. Fig. flow:** re-render it from `paper/figs/flow.reladraw` on the laptop
+with npx; that file comes with the git pull.
+
+
+##############################################################################
+### PROMPT 26
+##############################################################################
+
+> thx, cmd for 4 ?
+
+[In between, condensed]
+  - Searched docs, LATER.md, CLAUDE.md and scripts for the reladraw render
+    command; found only a paper `\todo` and a 2026-12-06 session-log remark
+    (npx, print theme). The command itself was not recorded and no Node exists
+    on boom.
+
+--- Claude (done Tuesday 10:39 AM) ---
+I don't know it, and I won't guess. Nothing in the repository records the
+invocation, and the SVG carries no generator tag. The only trace is in the
+session log of 2026-12-06 (`docs/sessions/2026-12-06_1632.txt`, l. 1969). It
+says the figure was made "with the reladraw diagram tool (via npx; the
+installed version's syntax differed from the skill description …)", then
+switched to the light "print" theme and a sans-serif font, and rendered to
+SVG, PDF and a PNG preview.
+
+So on the laptop there is a reladraw skill for Claude Code that documents the
+command. The simplest route is to ask the laptop session:
+
+> Re-render `paper/figs/flow.reladraw` to `flow.svg` and `flow.pdf` with the
+reladraw skill, light "print" theme, sans-serif font, as on 2026-12-06; then
+remove the `\todo` in the Fig. 1 caption.
+
+If you'd rather run it yourself, `npx reladraw --help` (or the skill's
+description) should show the render and export options. I can't check that
+from boom, since there is no Node here.
+
+
+##############################################################################
+### PROMPT 27
+##############################################################################
+
+> pls read the new md in docs/ . this is from a review on the laptop, pls verify
+> the points here just in case I messed up the sync, dont fix anythn yet
+
+[In between, condensed]
+  - Read the new laptop-review file docs/paper-review-2026-12-15.md and
+    checked each point against boom's data. The review's numbers matched; the
+    only difference between machines was that the `*_v6_*` runs exist only on
+    the laptop.
+  - Confirmed: NSS recovery is 157/283 (55.5 %) for shape and period together,
+    not 71 %; paper_figs.py reads pre-transit-cut `*_v4_*` sets (also red ORB6
+    pairs, both injection grids, NSS nulls, pilot); 436/170/87 detections have
+    a mirror fit below the reported one by 0/0.01/0.1 (75 of the 87 wide
+    refits; example 349264992461595136).
+  - Verified the kepler_fit.py inclination bug numerically: a test orbit with
+    i = 60 deg came out as 36.9 deg; appendix values (A 570AB 166 vs 152, HU
+    445AB) would shift. Checked the smaller items (sqrt(abs(diag)), q formula
+    wording, raw_g vs phot_g, three NSS nulls with P 378-389 d, NSS table
+    without separation cut, WDS nearest-only match).
+
+--- Claude (done Tuesday 11:21 AM) ---
+I've checked every point against the files on boom. No sync problem: the
+review's numbers match boom's data exactly. The only difference is that the
+`*_v6_*` validation runs (with the transit cut) exist on the laptop but not on
+boom. All substantive points are correct; nothing is fixed yet.
+
+**Findings to address before submission:**
+
+| # | Point | On boom | Remark |
+|---|---|---|---|
+| 1 | NSS recovery: 71 % quoted for shape *and* period | confirmed: both pass for 157/283 (55.5 %), or 151/271 in the consistent subset; each alone 70–72 % | The abstract's "reproduce … the orbits of 283 pairs" also overclaims: 283 is the number *detected*. I carried the "71 % … and" over myself when updating it on Monday. |
+| 2 | Bright ORB6 calibration from before the transit cut | confirmed: `paper_figs.py` reads `calib_v4_*`; A 730 with 98 transits, 70.9 mas = v4; v6 with the cut only on the laptop | Broader than the review says: the red ORB6 pairs (`faint_orb6_v4`), both injection grids (`inject_grid_v4`, `faint_inject_v4`), the 24 NSS nulls (`nssnull_v4`) and the pilot (`pilot_v4_chosen`) are pre-cut too. The newer sets (NSS-orbit test, DR4 resolved pairs, null-host injections) were fitted after the cut was introduced. |
+| 3 | Mirror fit can end lower and is discarded | confirmed: 436 / 170 / 87 detections below 0 / −0.01 / −0.1; 349264992461595136 at −1.17 per window | New: 75 of the 87 are wide refits. |
+| 4 | Inclination conversion | confirmed: a test orbit with i = 60° comes out as 36.9° | The appendix quotes such values: A 570AB "166° vs ORB6 152°" would become ~141°, HU 445AB "63° vs 69°" ~76°. Ω mod 180° without shifting ω is confirmed too. |
+
+**Validation and interpretation:**
+- **2.9 % false alarms:** confirmed as the sum of the two libraries (5,524 /
+  192,689); pooled weighting gives 2.4 %. As I wrote it, the paper says "2.9
+  %" in the text and "below 3 %" in the abstract; the review rightly asks for
+  the stratification to be stated and the bright 6.6 % mentioned.
+- **Five-fold test:** confirmed. Held-out nulls still count among the targets
+  in S_t, so "independent validation" would be too strong a description.
+- **Injection hosts:** confirmed. They were chosen from stars the earlier rule
+  classed as nulls without warnings, and the bright injection grid did
+  influence the q floor (the 180-mas fix).
+- **Orientation in scoring:** confirmed. `inject_eval.py` takes the better
+  orientation using the truth, and the ORB6 comparison in `kepler_fit.py`
+  picks a sign per epoch.
+
+**Other items, all confirmed:**
+- **`sqrt(abs(diag(cov)))`** in the formal errors.
+- **q formula in the paper:** says "floored"; the code adds a pseudocount and
+  also floors the denominator.
+- **G definitions:** targets use `raw_g_mean_mag < 13`, the control
+  `phot_g_mean_mag < 13`.
+- **NSS nulls:** three of the 24 have P = 378–389 d, against "P < 1 yr" in the
+  paper.
+- **NSS table:** has no separation cut. The paper's claim still holds
+  numerically: for SB1, SB2 and eclipsing hosts with a(1+e) < 10 mas, 53–58 %
+  are detected, against 51–57 % without the cut. Only the wording needs
+  fixing.
+- **WDS match:** only the nearest entry within 5″ is checked for ρ < 0.3″, as
+  the review says.
+
+Points 1 and 4 and the small items are text or post-processing fixes. Points 2
+and 3 need computing: re-scoring the v4 sets with the cut, which partly means
+refits, and a fitter that keeps the better mirror solution, which means
+changing `joint_fit.py` and refitting the affected sources. That is the
+remaining question for planning.
+
+
+##############################################################################
+### PROMPT 28
+##############################################################################
+
+> website is broken?
+
+[In between, condensed]
+  - Explorer was broken: all data files and the server checked out (35 column
+    files of consistent length, valid values), so the fault was in the JS. The
+    new `sample` column is written as sample.u8, but common.js KIND did not
+    list it, so the loader requested sample.f32 (404).
+  - One-line fix in html/js/common.js (commit 1b7ba55). No browser available
+    on boom to confirm; the user confirmed later that it works.
+
+--- Claude (done Tuesday 11:35 AM) ---
+Yes, the explorer was broken, and the fault was mine. When I added the control
+sample yesterday, I wrote the new `sample` column as bytes (`sample.u8`) but
+didn't register that type in the site's column loader. So the explorer
+requested `sample.f32`, which doesn't exist (404), and failed while loading.
+The data itself is fine; I checked all 35 column files for length and valid
+values.
+
+The fix is one line in `html/js/common.js`, committed as 1b7ba55. The served
+files are already updated, but your browser probably has the old script
+cached: please reload with Ctrl+Shift+R (Cmd+Shift+R on a Mac).
+
+There is no browser or Node on boom, so I can't open the explorer myself to
+confirm. If it still fails after the reload, the browser console will show the
+next error, and I'll look at it.
+
+
+##############################################################################
+### PROMPT 29
+##############################################################################
+
+> ok thx, works now. back to review points, do I read correctly that all are
+> fixable without substantial re-fitting? if so pls go ahead
+
+[In between, condensed]
+  - Assessed scope of the two computing items (mirror fix, rerun of pre-cut
+    validation sets). Counting fits whose mirror start ended lower ran in the
+    background.
+  - Found that every `*_v4_*` input directory contains links to laptop paths,
+    broken on boom, but the originals (calib, faint_orb6, nssnull, pilot)
+    exist on boom.
+
+
+##############################################################################
+### PROMPT 30  (sent while the agent was still working)
+##############################################################################
+
+> dont concern too much with what is the state on laptop, just tell me later
+> what to update above the git pull from here
+
+[In between, condensed]
+  - Read joint_fit.py around the mirror logic and fixed it: adopt a better
+    mirror-start solution, chi_m taken from fits that ended in the opposite
+    orientation, robust single-star chi2, NaN for negative variances. Test on
+    the review's example 349264992461595136: chi2 5555 -> 5121. kepler_fit.py:
+    inclination via tan^4, Omega/omega convention, one orientation per orbit;
+    three test orbits recovered exactly. Commit 5e16bb4.
+  - Wrote scripts/mirror_refit.py; the count showed mirror-lower fits in
+    15,003 (lin) and 14,256 (quad) default targets, 786/80 wide, and
+    8,970/8,613 plus 22/8 in the control. Refit chain started in tmux window
+    `mirror` (about 3 h).
+  - Wrote data/epoch_image/v7.sh to rerun the six validation sets with the
+    final code as `*_v7_*`; the four small sets completed, the chain stopped
+    at the bright injection grid because three injection hosts were missing
+    from the host dir (fixed later).
+  - Text-only review fixes committed in 3ba066d: q pseudocount and floored
+    denominator, five-fold scope, library-stratified false alarms with
+    uncertainties, NSS null periods, G definitions, NSS table wording, WDS
+    match, injection host selection, swap-allowing error scoring.
+
+--- Claude (done Tuesday 12:12 PM) ---
+Both runs are going: the refit of the mirror-affected full-run fits (tmux
+window `mirror`, about three hours) and the rerun of the six validation sets
+with the final code (`v7`). The text-only review points are already fixed in
+the paper (3ba066d). I'll report when the validation sets reach the injection
+grids.
+
+[In between, condensed]
+  - Bright and faint injection grids restarted by hand (444 and about 600
+    fits); the faint grid later failed because templates_faint_loo held
+    laptop-path links (see G35).
+  - First v7 results for the ORB6 calibration: 13 pairs without HU 1320,
+    drho/rho -1.55 % (rms 3.6 %), PA rms 1.3 deg, median offset 1.7 mas (v4:
+    -0.84 %, 2.9 %, 1.6 deg, 2.4 mas); bootstrap/formal ratio 3.6 (3 fits
+    without valid formal errors; boot_summary.py made NaN-aware).
+  - Prepared the Kepler re-analysis (kep_v7.sh, tmux window kep7; each fit 1-2
+    min). Photocentre test for five pilot pairs run with v7 fits.
+    paper_figs.py switched to the v7 directories.
+
+--- Claude (done Tuesday 12:30 PM) ---
+I'll continue when the Kepler fits and the injection grids report back.
+
+
+##############################################################################
+### PROMPT 31
+##############################################################################
+
+> meanwhile, there one qualification worth adding to the caption to fig 13. The
+> script also requires clean detections without warnings, 50–110 transits and
+> \(10 \le G \le 12.8\). then add a similar fig 14 with another 6 resid plots
+> where the method breaks down: strong, marginal and non-detection horizontally;
+> Near-equal companions, Faint companions , Near the resolution floor vertically
+
+[In between, condensed]
+  - Extended scripts/results_gallery.py: quality cuts added to the Fig. 13
+    caption (no warnings, 50-110 transits, 10 <= G <= 12.8), and a new Fig. 14
+    with nine stars (strong, marginal, not detected x near-equal, faint, near
+    the floor). Commit 5e09898.
+  - Evaluating the v7 injections failed: the faint grid had all fits failing
+    because templates_faint_loo was symlinked to laptop paths. Relinked it to
+    ../faint_templates (relative), removed the failed output and reran the
+    faint grid in tmux window v7finj; it ran fine.
+
+--- Claude (done Tuesday 12:52 PM) ---
+The caption of Fig. 13 now states the quality cuts, and the new breakdown
+figure (Fig. 14, three rows × strong/marginal/not detected) is scripted and in
+the paper; it gets drawn after the final rebuild. Meanwhile I found and fixed
+broken laptop links in the faint leave-out library; the faint injection grid
+is running again. I'll report when the Kepler fits and the faint grid are
+done.
+
+[In between, condensed]
+  - Kepler re-analysis finished without errors (34 single fits, 5 joint, 5
+    profiles). Red ORB6 pairs: for P > 30 yr, drho/rho mean -1.7 %;
+    short-period pairs worse. Faint injection v7: 0 of 8 uninjected hosts
+    detected.
+  - The first run of mirror_refit.py was too slow (reading all fit files), so
+    it was killed. A pgrep pattern initially matched the tool's own shell
+    (exit 144); redone by PID. Patched to one directory listing and
+    restartable (2e9ac37), chain restarted as `mirror2`.
+  - Paper updated to v7 (240b9e8): calibration text and Table 4 rows
+    regenerated, injection numbers (the old "complete region" definition did
+    not reproduce the paper's 0.4 mas; with f >= 0.3 and rho >= 60 mas v7
+    gives 0.2 mas, 0.25 deg), Kepler appendix with corrected inclinations (two
+    ranges corrected to 0.9-2.5 and 5-10 mas), note that the bright grid also
+    tuned the q floor. Fixed 23 undefined references by recompiling; interim
+    breakdown figure (b2260e2).
+  - Pilot: photocentre test now holds for all five pairs; RV section errors
+    previously omitted the error of k (|z|/rho 0.97 +0.29/-0.22, M 1.25
+    +0.60/-0.32 Msun for 412879539795591552). Kepler profiles hopped between
+    local minima, so continuation sweeps were added to kepler_profile.py and
+    rerun (prof7 window).
+  - Asked the user two questions. They chose the error recipe 3.6 x formal
+    plus 1.3 mas (floor range 0.5-2.5, ingest/about page/index/paper updated,
+    commit fe9fb17) and the question about recomputing Hessian errors;
+    scripts/hessian_refresh.py was written and checked to reproduce stored
+    errors exactly, at about 6 s per fit (not 1.5 s as assumed), about 1,600
+    core-hours for all fits.
+
+--- Claude (done Tuesday 2:16 PM) ---
+Progress:
+- **Mirror refits:** all affected fits are set aside, and the refits have
+  started (15,003 default linear fits first).
+- **Profiles:** in their continuation sweeps.
+- **Paper:**
+  - Calibration, injection tables, red ORB6 pairs, Kepler appendix, error
+    recipe and the review's text points are updated to the final code.
+  - Gallery caption extended; breakdown figure (Fig. 14) included in an
+    interim version.
+- **Still to do:** the pilot section (as soon as the profiles are done), the
+  NSS wording, and the final build after the refits.
+
+What I've found so far with the final code:
+- **ORB6 calibration:** Δρ/ρ = −1.6 ± 3.6 % (paper had −0.8 ± 2.9 %), PA rms
+  1.3°, median 1.7 mas. The error floor drops to 1.3 mas, which is now
+  adopted.
+- **Pilot:** the photocentre test now holds for all five pairs, two of which
+  were weak before. 1670777776049708416 becomes consistent, at q ≈ 1 and M ≈
+  2.3 M☉. 4437544958802101376 gets a heavier companion still (q 1.65–1.85 in
+  the profile).
+- **RV section:** the paper's errors left out the error of k. With it, |z|/ρ =
+  0.97 (+0.29/−0.22) and M = 1.25 (+0.60/−0.32) M☉ for 412879539795591552.
+- **Kepler period profiles:** they hopped between local minima. I added
+  continuation sweeps from neighbouring periods; this is being rerun now.
+
+One decision changes in cost. The Hessian recomputation costs about 6 s per
+fit, not 1.5. For about 975,000 fit files that's roughly 1,600 core-hours:
+about 12 hours at 140 parallel fits, or about 6 hours if the machine is
+otherwise free. It can only start after the mirror refits, roughly in two
+hours.
+
+Should I still run the Hessian recomputation at that cost, after the mirror
+refits?
+
+
+##############################################################################
+### PROMPT 32
+##############################################################################
+
+> explain again the benefit?
+
+--- Claude (done Tuesday 2:18 PM) ---
+The benefit is limited to the error columns. Positions, flux ratios, Δχ², q
+and the detections themselves don't change.
+
+**The problem it fixes.** For about one fit in ten, the χ² surface at the
+solution isn't a proper minimum in all directions; the Hessian is not positive
+definite. Then one or more variances come out negative, and the formal error
+of that parameter is undefined. The old code took the absolute value, so those
+fits got a number that looks like a normal error but means nothing. The
+catalogue errors are 3.6 × formal (⊕ 1.3 mas for positions), so the same ~10 %
+of sources carry meaningless errors. Nothing marks which ones they are.
+
+**Where that matters:**
+- **For users of the catalogue:** anyone using per-source errors, such as
+  orbit computers combining our positions with speckle data, or anyone testing
+  motion or acceleration against its error.
+- **Positions:** the 1.3 mas floor partly masks the problem (3.6 × 0.1–0.4 mas
+  is about the size of the floor).
+- **Relative motion, acceleration and f:** these have no floor, so their
+  errors are purely formal. Results numbers in the paper depend on them:
+  "2,899 quadratic pairs with acceleration > 5σ", the fraction of escape-speed
+  violations at > 2σ, and the photocentre tests.
+- **The q-value and detection:** they use no errors and are unaffected.
+
+**What it costs and an alternative.** All ~975,000 fit files cost about 1,600
+core-hours. A cheaper option: only the detections (about 193,000 targets and
+4,700 control stars, both models). That's about 400,000 files, roughly 700
+core-hours, or 5 hours at 140 parallel fits. For non-detections the pair
+parameters are meaningless anyway (f → 0), so their errors matter little.
+Afterwards, the catalogue and README would say that errors are verified for
+detections only.
+
+My recommendation is the detections only. The full version buys uniform
+columns for sources whose pair parameters nobody should use.
+
+
+##############################################################################
+### PROMPT 33
+##############################################################################
+
+> hold off on this for now, put it in LATER.md and add it as a short caveat to
+> the paper. we should get off boom soon, so lets wrap up after the mirror
+> refits.
+
+[In between, condensed]
+  - Moved the Hessian recomputation to LATER.md and added a caveat to the
+    paper and about page; also corrected the earlier promise of empty errors
+    where the Hessian is invalid (true only for refitted fits). Commit
+    32666b0.
+  - Armed a wrap-up chain (tmux window `wrapup`) to run after the mirror
+    refits: finalize, redraw plots of refitted sources, site, galleries.
+
+--- Claude (done Tuesday 2:22 PM) ---
+The wrap-up chain is armed in tmux window `wrapup` and waits for the end of
+the mirror refits. Next comes the pilot section, as soon as the profiles are
+done.
+
+
+##############################################################################
+### PROMPT 34
+##############################################################################
+
+> eta?
+
+[In between, condensed]
+  - Checked refit progress (12,000 to 13,000 of 15,003 default linear fits
+    done) and the machine load (about 145) to give the ETA.
+
+--- Claude (done Tuesday 2:23 PM) ---
+At the current rate, about three hours to the end of the wrap-up:
+
+| step | status / estimate | done around |
+|---|---|---|
+| mirror refits, default linear (15,003) | 13,000 done, ~500 per minute | 14:30 |
+| default quadratic (14,256), wide (866) | ~45 min | 15:15 |
+| control sample (17,600) | ~40 min | 15:55 |
+| finalize with control | ~25 min | 16:20 |
+| redraw residual plots of the ~33,000 refitted sources | ~30 min | 16:50 |
+| site and both gallery figures | ~10 min | 17:00 |
+| final text numbers, release archive, list for your laptop | ~30 min, with me | ~17:30 |
+
+The Kepler profiles for the pilot section run in parallel and should be done
+in 20–40 minutes; I'll rewrite the pilot section then. That doesn't delay the
+end.
+
+The estimate assumes the load stays as it is (about 145, mostly my refits). If
+the other user's jobs come back, it gets later.
+
+
+##############################################################################
+### PROMPT 35
+##############################################################################
+
+> what to rsync on top of git pull ?
+
+--- Claude (done Tuesday 2:30 PM) ---
+Best wait for the end of the wrap-up (around 17:30), so you get the final
+state in one go. Then, run on the laptop (adjust `~/gaia` if needed):
+
+```
+cd ~/gaia && git pull --ff-only ssh://boom/home/tom/gaia main
+for d in catalogue release epoch_image xmatch xmatch_control targets; do
+  rsync -a --info=progress2 boom:/home/tom/gaia/data/$d/ ~/gaia/data/$d/
+done
+```
+
+What's new or changed in there since the last list:
+
+| directory | what | size |
+|---|---|---|
+| `data/catalogue` | final catalogue and control sample, q map, `q_validate.json`, `results_numbers.json` | ~0.8 GB |
+| `data/release` | Tier 1 archive (rebuilt at the end) | 2.4 GB |
+| `data/epoch_image` | the v7 validation sets (`*_v7_*`), Kepler re-analysis (`kep_v7`), injection grids incl. `inject_faint_wide`, `nss_orbit_test/beta_eff.ecsv`, `inject_hosts_bright`, relinked `templates_faint_loo` | ~1 GB |
+| `data/xmatch`, `data/xmatch_control` | new: `nss_acceleration.parquet` | ~0.1 GB |
+| `data/targets` | the frozen wide-refit rule lists | ~0.15 GB |
+
+Notes:
+- **`data/epoch_image`:** the links fixed on boom are relative now, so they
+  also work on the laptop. rsync overwrites the laptop's absolute links with
+  them, which is harmless. The ~4,450 old broken links pointing at laptop
+  paths stay links.
+- **`data/release` alone would be enough** to rebuild catalogue, figures and
+  paper offline. The other directories are only needed to work in the normal
+  tree.
+- **Not to the laptop:** the full-run fits, including `premirror/` with the
+  47,700 superseded fits; the epoch images; `html/`. These go from boom
+  straight to the new server, as noted earlier. Please add
+  `data/fullrun*/premirror/` if you want to keep the old fits for the record.
+
+
+##############################################################################
+### PROMPT 36
+##############################################################################
+
+> updated eta?
+
+[In between, condensed]
+  - Checked progress at 16:19: targets and control linear done, control
+    quadratic (8,613) just started; the whole chain was running about an hour
+    behind the earlier estimate because other users' load had returned.
+
+--- Claude (done Tuesday 4:19 PM) ---
+It's 16:19, and we're running about an hour behind my last estimate. The
+control sample's refits were slower than assumed, and load from other users
+came back (load 150–175).
+
+| step | status | done around |
+|---|---|---|
+| mirror refits, targets | done | |
+| control: default linear | done | |
+| control: default quadratic (8,613) | just started | 16:50 |
+| control: wide (31) | – | 16:55 |
+| finalize with control | ~25 min | 17:20 |
+| redraw ~33,000 residual plots | ~30 min | 17:50 |
+| site and gallery figures | ~10 min | 18:00 |
+| final text numbers, release archive, list for the laptop | ~30 min, with me | **~18:30** |
+
+The pilot profiles are still running. Four of the five are in their
+continuation sweeps (2–4 rounds so far), and 412879539795591552 is still in
+its first pass. The pilot section can be rewritten in parallel with the steps
+above, so it doesn't push the end out.
+
+[In between, condensed]
+  - Profiles still unfinished: 412879539795591552 and one other were still in
+    their first pass, so the kepler_profile.py sweep logic was patched and the
+    profile chain restarted (window prof7b).
+  - Pilot section updated from v7 (92b7013): table, photocentre test, RV
+    numbers. A `\todo` with an unescaped underscore broke the compile; fixed.
+    Wrap-up finished (MIRROR DONE).
+  - Compared the new catalogue against the previous one: 24,771 refitted
+    sources lost 225 detections (221 became nulls) and gained 30; among the
+    rest 2,345 were lost and 21 gained. q_validate gave bright FDR 1.42 % and
+    A_h-weighted 6.4 %; injection tables regenerated.
+  - Paper numbers updated in one pass for the final catalogue (190,170
+    detections, 179,874 pairs, 10,296 near-floor); NSS recovery rewritten in
+    abstract, introduction and section (157/283 both criteria, review point
+    1); pilot weak detections now f = 0.03 at 96 and 158 mas (6b920ff).
+    CLAUDE.md and LATER.md updated (d190d63).
+  - Wrap-up chain done: no failed plots, site current, galleries drawn;
+    breakdown figure checked, paper compiles without undefined references,
+    release archive rebuilt from 37c24b8 (2.4 GB).
+
+--- Claude (done Tuesday 5:44 PM) ---
+Everything is wrapped up except the pilot period profiles. They are still in
+their first pass and will finish on their own on boom in tmux window `prof7b`,
+probably in 1–2 hours.
+
+**State at the end** (code 37c24b8, nothing pushed):
+- **Catalogue:** 190,170 detections (54 %) in the targets, 4,637 in the
+  control sample. Built with the mirror fix, the wide refits and the new error
+  recipe (3.6 × formal ⊕ 1.3 mas).
+- **Site:** current at d190d63. It has the control sample (as an explorer
+  option), q in the sidebar, and all 423,129 residual plots; the explorer bug
+  is fixed.
+- **Paper:**
+  - All numbers from the final catalogue and from the six validation sets
+    rerun with the final code (`*_v7_*`).
+  - The review points are fixed, except the Hessian recomputation, which is in
+    LATER.md with a caveat in the paper.
+  - Figs. 13/14 are final.
+  - It compiles cleanly.
+  - Three things are open: the profile table and its paragraph (`\todo`), the
+    citations, and Fig. flow (to render on the laptop).
+- **Release archive:** rebuilt from 37c24b8, 2.4 GB.
+
+**After the git pull, copy to the laptop:**
+```
+cd ~/gaia && git pull --ff-only ssh://boom/home/tom/gaia main
+for d in catalogue release epoch_image xmatch xmatch_control targets; do
+  rsync -a --info=progress2 boom:/home/tom/gaia/data/$d/ ~/gaia/data/$d/
+done
+```
+Once the profiles are done (check with `grep -c sweep
+data/epoch_image/kep_v7/*.profile.log`), rerun the `epoch_image` line; only
+`kep_v7/` will have changed.
+
+**Off boom, to the new server rather than the laptop:**
+- **Epoch images:** `data/fullrun*/images` (423 GB).
+- **The site:** `html/` (32 GB).
+- **The raw fit directories:** `data/fullrun*/fits*`, if you want them besides
+  the archive.
+- **The superseded fits:** `data/fullrun*/premirror/`, the 47,700 fits before
+  the mirror fix, if you want to keep them for the record.

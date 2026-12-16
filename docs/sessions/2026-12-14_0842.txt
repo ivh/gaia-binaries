@@ -1,0 +1,356 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (paper structure, simple statistics)
+================================================================================================
+
+Session of 2026-12-14 (Mon), Thomas Marquart with Claude Code (Opus 5.5), in
+~/gaia (laptop). Separating methods from results in the paper and working out
+simple statistics to show from the catalogue, then a handoff to the server.
+Edited from the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> pls look at the paper and its structure, try to delineate methods and results
+> better, and think abiout what kinds of simple & obvious analysis and plots (!)
+> we should add to the latter. the goal is not to add more sophistic steps, but
+> to point out the nice things that are already there for others to ding into
+> inb more detail.
+
+[In between, condensed]
+  - Listed the paper's sections, figures, tables and todos, read the whole
+    draft in chunks, and read LATER.md. Findings: "Results" held only the
+    26-source pilot, and the catalogue appeared only as counts inside a
+    Discussion subsection.
+  - Copied the final catalogue and control sample from boom (read-only rsync)
+    into data/catalogue_final/ and ran quick checks. Numbers from these are in
+    the final reply: known vs new via a positional match to the local WDS
+    files (4749 of 166,040 pairs have a WDS entry within 5", 1401 with last
+    rho < 0.3"), height above the main sequence vs f, escape-speed test,
+    acceleration direction, PA in the ecliptic frame, detected fraction per
+    NSS type.
+  - The main-sequence test failed over a broad colour range (evolved stars
+    smear the sequence). The first attempt gave offsets far from the
+    prediction; a narrow K-dwarf sample (BP-RP 0.95-1.6, parallax S/N > 20)
+    was used instead.
+  - Wrote a restructure script that moves blocks by line range and adds a
+    Results skeleton with todos. Checked with `comm` that only the intended
+    lines changed, compiled (24 pages, no undefined references), and fixed two
+    bad joins (a dangling "its", a Discussion pointer).
+  - Committed as 817cc70.
+
+--- Claude (done Monday 8:52 AM) ---
+I've restructured the paper (commit 817cc70; it compiles to 24 pages with no
+undefined references) and checked the final catalogue for which simple plots
+it supports. Some of those checks turned up problems.
+
+## The structural problem
+
+The paper had almost no Results on the catalogue. "Results" held only the
+26-source pilot. The 1.77×10⁵ detections showed up only as counts, inside a
+Discussion subsection called "The full run" that was mostly about data volume.
+There was no figure of the catalogue itself. Meanwhile, the target selection
+and the detection rule sat inside Validation → "False positives".
+
+What I moved (text kept, only the joins rewritten):
+
+| Part | Now holds |
+|---|---|
+| Data, new §2.3 "Targets, control sample and in-sample nulls" | the A_h selection (fig/tab hamp), the control sample, the in-sample nulls, run logistics and tab:fullrun |
+| Method, new "Detection and classification" | the threshold rule, tab:thr, suspect/warnings, the classes tree |
+| Validation | "False alarms" (how the thresholds behave, false alarms on targets, red/LPV evidence), a new "Completeness of the target selection" (control sample, taken from the Discussion), and NSS orbits (orbit-shape agreement only) |
+| Results | new catalogue sections (as `\todo` skeletons), then the NSS mass ratios and dynamical masses (moved from Validation), then the pilot as "Case studies" |
+| Discussion | interpretation only; "The full run" is now "Caveats and outlook" |
+
+## Plots to add (quick numbers from the final catalogue)
+
+I copied the final catalogue and control sample from boom (read-only) to
+`data/catalogue_final/`. All the numbers below are quick checks and need
+confirming; they are written into the `\todo`s.
+
+1. **ρ–f plane** of the detections, with the injection completeness contours
+   and warning regions on top. This is the basic catalogue figure.
+2. **Known vs new:** about 1400 of the 166k pairs have a WDS entry within 5″
+   with a last separation below 0.3″. So more than 99 % are new. That's a
+   headline number.
+3. **Height above the main sequence vs f** (K dwarfs, ϖ/σ > 20). The offset is
+   −0.21 mag at f < 0.05 and −0.66 at f > 0.8. That's a difference of −0.45,
+   against −0.66 predicted from 2.5 log(1+f). It's an independent check of f
+   across the whole catalogue. Two caveats:
+   - the target nulls themselves sit at −0.29, so the zero point is off;
+   - over the broad colour range 0.5–1.5 the test fails, because evolved stars
+     smear the main sequence. It only works on the narrow K-dwarf sequence.
+4. **Projected separation in au** (median 55 au, 90 % within 12–250 au), with
+   the NSS orbits and resolved pairs marked on either side, and the f
+   distribution in separation bins. Raw counts, for targets and control.
+5. **Detected fraction per NSS solution type:** SB1 44 %, EclipsingBinary 49
+   %, OrbitalAlternative 10 %, Orbital 0.5 %, no NSS solution 55 %. This table
+   carries the triples argument.
+6. **Sky map, and PA in the ecliptic frame** (see below).
+7. **A small gallery of residual maps** across the ρ–f plane, taken from the
+   website plots.
+
+## Problems these simple plots expose
+
+A referee would make plots like these within the first hour, so they should go
+in the paper with the caveats attached:
+
+- **The relative motion of faint companions is not physical.** 12 % of the
+  pairs move faster than the escape speed for 3 M☉ at their projected
+  separation, even at 2σ. That rises to 26 % at f < 0.1, but is only 2 % at f
+  > 0.6 and 1 % at ϖ > 5 mas. Either the catalogue says so plainly, or μ_rel
+  is not published for f < 0.1.
+- **Accelerations are only partly gravitational.** For accelerations above 5σ,
+  60 % point within 30° of −ρ (17 % expected by chance), but 20 % point more
+  than 90° away. Over all quad fits the median minimum dynamical mass is 20
+  M☉; for the significant ones it is 2.4 M☉.
+- **The PA distribution is not isotropic.** At |β| < 45°, PAs near the
+  ecliptic east–west direction are over-represented by about 13 % (roughly 8σ
+  per bin). At |β| > 45° it is flat. This is probably the scanning law shaping
+  completeness, but it is a result worth showing either way.
+
+Should I write the scripts for these figures (for example as a
+`results_figs.py` that `finalize.py` calls) and replace the `\todo`s with
+text?
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> yes pls. there are some refits and other cahnges on server that we'll have to
+> merge before writing though, so just make the scripts for now.
+
+[In between, condensed]
+  - Fetched boom's new commits and saw they contained a q-value detection rule
+    that also edits the paper. Copied the resolved-pair cross-match from boom.
+  - Wrote scripts/results_figs.py (ran in ~11 s on the catalogue copy).
+    Produced rho-f, sky, det_frac, consistency, separations, cmd and triples
+    figures, an NSS-type table and a numbers JSON. Rendered the figures to PNG
+    and viewed them. Fixed ticks and legends, restricted histogram ranges, and
+    added the detected-fraction figure after the first look.
+  - Noticed that OrbitalPoorlyConstrained hosts have 0 detections out of 3900;
+    looked at it and judged it real (Delta chi2 near 0, low A_h).
+  - Refactored scripts/pair_residuals.py into a maps() function. The PNG for a
+    pilot source came out byte-identical to the old script, after a first
+    comparison attempt failed (wrong image path, colour lookup with both TAP
+    services down).
+  - Wrote scripts/results_gallery.py (needs images and fits that exist only on
+    boom). Local test with six hand-picked sources from an old partial copy;
+    the automatic pick found no source with images locally. First run failed
+    on an argparse nargs mismatch, and the maps were rebinned by scan angle so
+    that they read at print size.
+  - Committed as a23e6e6; the generated PDFs were left uncommitted.
+
+--- Claude (done Monday 12:45 PM) ---
+I've written two figure scripts and committed them (a23e6e6). Neither has run
+on boom yet. The figures are drawn from my copy of the final catalogue
+(`data/catalogue_final/`), which predates boom's q-value detection rule, so
+the numbers below are from that build. The scripts only read the `detected`
+and `cls` columns, so they work unchanged with the new rule.
+
+**`scripts/results_figs.py`** needs only local files and takes about 10 s. Run
+it after `finalize.py`. It writes the figures and the table to `paper/figs/`
+and all quoted numbers to `results_numbers.json` next to the catalogue.
+
+| Output | Content |
+|---|---|
+| `rho_f.pdf` | detections in the ρ–f plane, targets and control, with the warning regions marked |
+| `sky.pdf` | detected fraction on the sky (ecliptic coordinates), and the PA distribution relative to ecliptic north |
+| `det_frac.pdf` | detected fraction against A_h/cut, number of transits, and G |
+| `consistency.pdf` | height above the main sequence against f, relative velocity against escape speed, acceleration direction |
+| `separations.pdf` | projected separation in au, f distribution per separation bin, twin fraction against RUWE |
+| `cmd.pdf` | detected fraction per cell in the colour–magnitude diagram |
+| `triples.pdf` | outer resolved separation over image ρ |
+| `tab_nss_types.tex` | detected fraction per NSS solution type |
+
+**`scripts/results_gallery.py`** has to run on boom, because it needs the
+epoch images and fit files. It picks a typical detection in each of six cells
+(ρ ≈ 55, 95, 160 mas, each with a faint and a bright f) and shows the
+single-star and pair residual maps on a scan-angle axis. For this I wrapped
+`pair_residuals.py` in a function; the website PNG it writes is byte-identical
+to before. I tested the layout locally with old fits; it reads well at print
+size, with the companion lobe tracking scan angle even at f = 0.05.
+
+New findings beyond the earlier checks:
+- **Twins are almost absent from the targets at low RUWE.** At RUWE 1.4–2 only
+  1.5 % of target detections have f > 0.6, against 27 % in the control sample.
+  This is stronger than "hide at low RUWE", and the A_h cut is a likely cause.
+- **Flux ratio drops with separation.** The share of f > 0.6 falls from 25 %
+  at < 20 au to 7 % at 100–300 au. Part of this is selection: the multi-peak
+  cut removes bright wide companions.
+- **The sky map has stripes in ecliptic longitude.** Detected fraction falls
+  to 34 % above 130 transits.
+- **Detection follows the image signature.** Detected fraction rises from 5 %
+  just above the A_h cut to 82 % above five times it.
+- **Known vs new:** 1513 detections match a WDS pair closer than 0.3″, so more
+  than 99 % are new.
+- **Possible triples:** 8571 detected pairs also have a DR4 resolved
+  companion, with a median separation ratio of 30. Targets with such a
+  companion are detected less often (32 %, against 47 % overall).
+- **OrbitalPoorlyConstrained hosts: 0 detections out of 3900.** They all have
+  Δχ² ≈ 0 and low A_h, so I believe the zero is real, not a bug.
+
+**For the merge:**
+- **Paper conflict.** Boom's q-value commit changes `gaia_pairs.tex` in about
+  313 lines, and my restructure (817cc70) moved those same sections. Git will
+  conflict, mostly in the threshold and false-alarm text. It is probably
+  easiest to replay my move script on top of boom's version rather than merge
+  line by line.
+- **Hook in `finalize.py`.** After the merge, add `uv("results_figs.py")`
+  after `paper_figs.py` (control sample required). I held it back because boom
+  edits the same lines.
+- **Acceleration solutions are missing.** The NSS cross-match covers only
+  orbital solution types, not the `nss_acceleration_astro` solutions. Those
+  are the most natural partner for our separations, so `fetch_inputs.py` needs
+  one more cross-match.
+
+The generated PDFs and the table are in `paper/figs/` but not committed.
+Delete them or let the post-merge run overwrite them.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> pls rebase on boom/main and look at what has changed, also fetch the updated
+> catalogue, even though some refits are still running there. does this change
+> anything you just said?
+
+[In between, condensed]
+  - Fetched boom main and created a backup branch. The rebase conflicted on
+    the restructure commit because boom's q-value commit rewrote the same
+    paper sections. The two citation commits applied cleanly.
+  - Dropped the old restructure commit (the result was taken from boom's
+    version) and redid it with a second script (restructure2.py). The first
+    run aborted on an anchor that boom had reworded, writing nothing; fixed
+    the anchor and reran. Checked the removed lines, squeezed blank lines, and
+    compiled (25 pages, no undefined references). Committed as e1694f3.
+  - Fetched the new catalogue (built 12:16, 191,245 detections instead of
+    177,374) and reran results_figs.py, diffing the numbers against the old
+    run. A wide-seed refit of 56k faint sources was still running on boom
+    (about 30,000 done) and is not in this catalogue.
+  - Tested which cut removes twins in the control sample: twins pass
+    ipd_frac_multi_peak <= 2 in 7 % of cases against 37 % for the other pairs,
+    while the A_h cut matters less. The earlier A_h explanation was withdrawn.
+  - Added a results_figs step to finalize.py (dry run stopped on missing local
+    inputs, as expected) and committed it as c7e37b1. Deleted the backup
+    branch.
+
+--- Claude (done Monday 12:53 PM) ---
+My work is now rebased onto boom/main, the new catalogue is fetched, and most
+of what I said holds. One explanation was wrong, and one merge problem needs
+your attention.
+
+**Rebase.** Boom's main had branched off before my two citation-check commits,
+so four local commits went on top. The citation commits applied cleanly. The
+old restructure conflicted with boom's q-value rewrite, so I dropped it and
+redid it on boom's version (e1694f3). The rule itself (Eq. qvalue, kernel,
+floor, q < 0.03), the "where false pairs fall" motivation and the
+suspect/warning definitions are now in Method. The out-of-fold FDR (tab:thr),
+the injections at 35–60 mas (tab:qinj) and the false-alarm estimates stay in
+Validation. The paper compiles to 25 pages with no undefined references. I
+also added the `results_figs.py` step to `finalize.py` (c7e37b1). Nothing is
+pushed.
+
+**What changed on boom.** The q-value rule (local false-discovery rate from
+the in-sample nulls) replaces the per-G thresholds. The catalogue fetched from
+boom (built 12:16) has 191,245 detections (54 %) instead of 177,374, and 6.3 %
+of the control sample detected. A refit of 56k faint sources with wide seeds
+is running and was 30,000/56,035 done when I checked. It is not in this
+catalogue, so the numbers below will move once more after the next finalize.
+
+**My earlier numbers, rerun on the new catalogue:**
+
+| Claim | Before | Now |
+|---|---|---|
+| Pairs moving faster than the 3 M☉ escape speed (2σ) | 12 % (26 % at f < 0.1, 2 % at f > 0.6) | 12.5 % (26 %, 2 %) |
+| Significant accelerations within 30° of −ρ / beyond 90° | 60 % / 20 % | 60 % / 20 % |
+| PA excess near ecliptic east–west at \|β\| < 45° | yes | slightly stronger, still flat at high latitude |
+| Height above main sequence, f > 0.8 vs f < 0.05 (predicted −0.66 mag) | −0.45 | −0.47 |
+| Detections matching a WDS pair < 0.3″ | 1513 | 1477 (still > 99 % new) |
+| Detected fraction above 130 transits | 34–36 % | 39 % |
+| Detected pairs with a DR4 resolved companion | 8571 | 9362 |
+
+**What changes:**
+- **The twin deficit is stronger and comes from a different cut.** Among
+  targets at RUWE 1.4–2, twins (f > 0.6) are 0.6 % of detections, against 24 %
+  in the control sample. I had blamed the A_h cut; that was wrong. It is the
+  multi-peak cut: of the control twins at RUWE 1.4–4 and ρ ≥ 60 mas, only 7 %
+  pass `ipd_frac_multi_peak ≤ 2`, against 37 % of the other pairs. Near-equal
+  pairs above 60 mas already look double to the IPD. The Discussion and the
+  Results todo now say so.
+- **The finalize hook is in** (above).
+- **Two open points remain:** the cross-match with `nss_acceleration_astro` is
+  still missing from `fetch_inputs.py`, and the merge back to boom's main is
+  still to do (below).
+
+**Merge back to boom:** boom's main is now four commits behind the laptop and
+holds the running refit. Once that finishes, I can push to boom's `laptop`
+branch and you fast-forward main there. `scripts/pair_residuals.py` changed,
+but the fitter doesn't use it, and `joint_fit.py`, `lsf.py` and `full_run.py`
+are untouched.
+
+The figures in `paper/figs/` are regenerated from the q-value catalogue but
+not committed; finalize will overwrite them. The fetched catalogue and the
+numbers file are in `data/catalogue_final/`.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> ok, pls write that to a handoff.md, commit it and push to boom/laptop. since
+> some things have to run there anyway, its better to cont there instead of
+> diverging again.
+
+[In between, condensed]
+  - Checked that boom's laptop branch is an ancestor of local main and that
+    boom's tree was clean.
+  - Wrote handoff.md and pushed to boom's laptop branch (7bef890), as asked.
+    Afterwards noticed that a tracked handoff.md from the 2026-12-09 full-run
+    handoff had been overwritten without reading it.
+  - Printed the old version from git, restored its standing rules at the top
+    of the new file, committed and pushed again (747811e).
+
+--- Claude (done Monday 1:10 PM) ---
+I've written `handoff.md`, committed it and pushed laptop main to boom's
+`laptop` branch; it is now at 747811e. Boom's own main is unchanged at
+48f633a.
+
+**Correction:** a `handoff.md` already existed in the repo: the full-run
+handoff from 2026-12-09. I overwrote it without reading it first. Its run
+instructions are done, but its standing rules still apply, so I put them back
+at the top of the new file in a second commit:
+- run Python via uv;
+- commit, but never push or tag;
+- no on-the-fly corrections to the fitting method;
+- never commit `data/`;
+- freeze the fitter code while fits run, which matters now because the
+  wide-seed refit is running.
+
+The old version is still in git history (`git show 747811e~2:handoff.md`).
+
+The new `handoff.md` covers:
+- the state and the new paper structure;
+- the two figure scripts and how to run them;
+- next steps: wait for the refit, then finalize, the gallery, the Results
+  text, the `nss_acceleration_astro` cross-match and the fig:flow update;
+- the findings to state plainly in the paper, with the numbers from the 12:16
+  build.
+
+To pick up on boom, run `cd ~/gaia && git merge --ff-only laptop`. It is safe
+while the refit runs, because `joint_fit.py`, `lsf.py` and `full_run.py` are
+unchanged. The WDS files that `results_figs.py` needs are already on boom in
+`data/wds/`.

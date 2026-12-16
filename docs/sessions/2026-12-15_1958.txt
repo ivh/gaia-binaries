@@ -1,0 +1,174 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (Hessian refresh on boom)
+=====================================================================================
+
+Session of 2026-12-15 to 2026-12-16 (Tue-Wed), Thomas Marquart with Claude
+Code (Opus 5.5), on the server boom (~/gaia). Running the Hessian refresh of
+the older fits that was prepared on the laptop. One exchange about an
+unrelated process on the shared server is left out, as are later mentions of
+it. Edited from the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> [pasted text]
+>  pls run git merge --ff-only laptop
+>   then run these to adress the Hessians issue:
+>   uv run scripts/hessian_refresh.py data/targets/targets.ecsv data/fullrun -j
+>   100
+>   uv run scripts/hessian_refresh.py data/targets/control_list.ecsv
+>   data/fullrun_control -j 100
+> [end of pasted text]
+
+[In between, condensed]
+  - Fast-forwarded main to the pushed `laptop` branch (now fa48efd, five
+    commits including the Hessian-rejection and reproduce-catalogues changes).
+    Read `scripts/hessian_refresh.py` and the Hessian note in LATER.md. The
+    refresh rewrites fit files in place, so a backup was started first.
+  - Noted a load of about 155 on boom before starting. Started the backup of
+    all lin/quad fit directories (fits and fits_wide, main and control) into
+    `prehessian/` in the background, and ran the unit tests of the shared
+    formal-error code (`scripts/fit_errors.py`) meanwhile; they passed.
+
+--- Claude (done Tuesday 7:58 PM) ---
+The merge is done and the error-code tests pass. The refresh hasn't started
+yet: I'm waiting for the backup of the fit directories to finish and verify.
+When it does, I'll refresh a small batch, compare it with the backup, then
+start both full runs back to back in tmux.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+[Left out: a question about an unrelated process of another user on the shared server, and the reply.]
+
+[In between, condensed]
+  - Backup finished: file names and sizes verified. A 200-file trial refresh
+    changed only the error columns; where the Hessian was valid, e_rho matched
+    the old values exactly. 48 of 200 (24 %) became NaN.
+  - Wrote `data/fullrun/hessian.sh` (main list, then control list, `-j 100`,
+    niced, NUMPY_MADVISE_HUGEPAGE=0, single-threaded BLAS) and started it in
+    tmux `hessian`. It counted 823,797 files to refresh in the main run. The
+    command blocked the foreground because of a wait to measure the rate; the
+    user moved it to the background by hand (see Prompt 03).
+
+--- Claude (done Tuesday 8:09 PM) ---
+The Hessian refresh is now running on boom, with 823,797 fits in the main run
+and 149,801 in the control after it. I expect roughly 16 h in total, so around
+midday tomorrow; that uses the ~6 s per fit from `LATER.md`, as I haven't
+measured the full-run rate yet.
+
+- **Merge:** `main` was fast-forwarded to fa48efd.
+- **Backup:** all 973,798 original fit files are in `data/fullrun/prehessian`
+  and `data/fullrun_control/prehessian`. File names and sizes match the
+  originals.
+- **Trial batch (200 files):** nothing failed, and only the error columns
+  changed. Where the Hessian is valid, the new `e_rho` is identical to the old
+  one.
+- **More invalid errors than expected:** 48 of the 200 (24 %) became NaN,
+  against the ~10 % in `LATER.md`. This was just the first 200 files, nulls
+  included, so it isn't a representative rate. If it holds for the detections
+  too, the caveat in the paper's errors section needs a higher number.
+- **Warnings in the log:** there are a few divide warnings from `joint_fit`,
+  but no failed fits so far.
+
+It runs in tmux session `hessian`, niced, and carries on if this session
+closes. The control run starts even if the main one reports failures. If it
+gets interrupted, rerun `data/fullrun/hessian.sh` and it will skip the files
+already done.
+
+To follow it: `tail -f data/fullrun/hessian.log`. It prints counts every 5000
+fits, and `ALL_FINISHED` at the end.
+
+Don't run `ingest.py` or `finalize.py` until then, or the catalogue will mix
+old and new errors. `joint_fit.py`, `lsf.py` and `fit_errors.py` should also
+stay unchanged while it runs.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> I had to put it in background for you
+
+--- Claude (done Tuesday 8:09 PM) ---
+Sorry, that was my mistake: I put a wait of at least 4 minutes in the
+foreground just to measure the rate, and it blocked your session. I should
+have run that check in the background from the start.
+
+Backgrounding it did no harm. The refresh runs separately in tmux, and what
+you moved was only the rate check, which will finish by itself.
+
+[In between, condensed]
+  - Read the rate from the log: the first 5,000 fits had 3,995 ok, 1,005 NaN
+    (20 %), 0 failed, at about 1,600 fits per minute, giving the early finish
+    estimate.
+
+--- Claude (done Tuesday 8:10 PM) ---
+The refresh is running about twice as fast as I estimated: ~1,600 fits per
+minute. At that rate the main run should finish around 04:40 and the control
+around 06:15 tomorrow morning, not midday. That's from a single 3-minute
+sample, so it could shift with the load on boom.
+
+In the first 5,000 fits, none failed and 1,005 (20 %) had invalid Hessians.
+That's still about double the ~10 % in `LATER.md`, but it mixes detections and
+nulls. The number that matters for the paper is the rate among detections,
+which we can get once the run is done and the catalogue is re-ingested.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> status pls
+
+[In between, condensed]
+  - At 06:04 the run had passed 500,000 of 823,797 fits, 0 failed, 114,383 NaN
+    (22.9 %) in the first 500,000.
+  - The hourly count of rewritten files (by modification time) ranged from
+    about 32,000 to 81,000 per hour, so the overnight rate was well below the
+    3-minute sample; the first estimate was based on a single short sample.
+    Workers ran at full CPU with load near 200, and the other user's jobs took
+    roughly 100 more cores.
+  - No explanation for the rate variation was found.
+
+--- Claude (done Wednesday 6:04 AM) ---
+The Hessian refresh is about 61 % through the main run and healthy, but my
+06:15 finish estimate was far too optimistic. **Expect the main run to finish
+around midday and the control around 15:00**, give or take a couple of hours.
+
+| | |
+|---|---|
+| Main run | ~505,000 of 823,797 fits done |
+| Control run (149,801 fits) | starts automatically after the main run |
+| Failed | 0 |
+| Invalid Hessian (NaN) | 114,383 of the first 500,000 (22.9 %) |
+| Rate | ~50,000 fits/h on average, ~55,000/h over the last 10 min |
+
+**Why the estimate was off:** I extrapolated from one 3-minute sample, at
+~97,000 fits/h. The hourly rate has actually ranged from about 32,000 to
+81,000. I haven't pinned down why it varies. The workers are running at full
+CPU now, and [another user] is using another ~100 cores, so contention may be part of
+it.
+
+**NaN rate:** this is no longer a small-sample effect; it's more than twice
+the ~10 % in `LATER.md`. It still mixes detections with nulls, and linear with
+quadratic fits, so it isn't yet the number for the paper. Once both runs are
+done and the catalogue is re-ingested, I'd split it by detection status and
+chosen model before changing the caveat in the errors section.
+
+Please still hold off on `ingest.py` and `finalize.py` until the log says
+`ALL_FINISHED`.

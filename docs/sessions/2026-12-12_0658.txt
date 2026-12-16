@@ -444,6 +444,15 @@ Shall I start that faint-companion injection run on boom's idle cores?
   - Added Tom's idea of releasing the fetched epoch images as a chunked mirror
     to LATER.md (3d4ca80). Epoch images on boom: 328 GB for ~2e5 sources.
 
+
+##############################################################################
+### PROMPT 06b  (sent while the agent was still working)
+##############################################################################
+
+> idea for LATER.md : at the very end when making all available, let's also
+> package all the downloaded data into reasonably sized chunks for download,
+> acting as a mirror for those data.
+
 --- Claude (done Saturday 10:49 AM) ---
 The injection grid is still running in tmux `inject` on boom. It's slower than
 planned: under load each fit takes about a minute, so the 5,040 fits need
@@ -872,6 +881,14 @@ warning?
     hand, installed txfonts/orcidlink/lineno with tlmgr; the build then failed
     on one missing package after the other (etex.sty, ...).
   - Tom interrupted the package-install loop before it ran.
+
+
+##############################################################################
+### PROMPT 12b  (sent while the agent was still working)
+##############################################################################
+
+> what about this? uvx pytinytex download && uvx pytinytex compile doc.tex
+> --auto-install --runs 2
 
 
 ##############################################################################
@@ -2650,6 +2667,36 @@ I'd do 1, then 2. OK?
     comparison (8fce250); noted the short-period Keplerian search gap in
     LATER.md (06f9c8c).
 
+
+##############################################################################
+### PROMPT 47b  (sent while the agent was still working)
+##############################################################################
+
+> re-reading the old session log meanwhile. noticed this part:
+>
+>
+> [pasted text]
+> What it would give scientifically
+>
+> 1. A homogeneous catalogue of about 10⁵ pairs with ρ, PA, flux ratio and
+>    short-arc motion at J2017.5, filling the gap between resolved pairs (≥
+>    0.12″) and NSS orbits (≲ few au). That gives the separation and mass-ratio
+>    distribution at 10–100 au with a selection function we can compute,
+>    including the twin excess at these separations.
+> 2. Mass ratios: relative motion from the images plus photocentre motion from
+>    DR4's own acceleration/NSS solutions gives q for many systems. The ~10³
+>    nearby short-period pairs combined with archival speckle give dynamical
+>    masses.
+> 3. Cleaning DR4: DR4 treats these as single stars, so their parallaxes,
+>    photometry and stellar parameters are biased. Flagging and correcting them
+>    is useful well beyond binaries.
+> [end of pasted text]
+>
+>
+> is this part of the paper or todo already? the homogeneity of the sample is a
+> strong point, I think, but the limitations in this regards should be pointed
+> out
+
 --- Claude (done Sunday 12:50 PM) ---
 All three points are in the paper, but as pre-run expectations and partly
 outdated:
@@ -3290,6 +3337,13 @@ greens, so I extended the range to the full scale.
     drawn as a separate small image; now one mesh per map. Moved, then
     removed, the legend in Fig. 3b. Removed the old PNGs from the repository;
     paper PDF 1.1 -> 0.8 MB. Committed 3989ca9.
+
+
+##############################################################################
+### PROMPT 58b  (sent while the agent was still working)
+##############################################################################
+
+> these kinds of figs should be vecotr, not bitmap anyway, I guess?
 
 --- Claude (done Sunday 5:13 PM) ---
 That's a harmless info message from a LaTeX package, not a missing figure or
