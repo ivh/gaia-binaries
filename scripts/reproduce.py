@@ -84,7 +84,7 @@ def unpack(archive, name, out, refit):
     fits = name.startswith("fits_")
     with tarfile.open(archive / name, "r:zst", stream=fits) as tar:
         for member in tar:
-            if fits and not member.name.endswith(("_joint.ecsv", ".failed")):
+            if fits and not member.name.endswith(("_joint.ecsv", ".failed", ".done")):
                 continue
             if refit and "/fetched/" in member.name:
                 continue  # these markers refer to the original image tree

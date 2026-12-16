@@ -42,7 +42,7 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
    fig:breakdown describes one of the listed stars) and, if inputs changed, `q_validate.py`, `fig_concept.py`, `fig_firstlook.py`.
 4. Site: `site_plots.py CAT data/fullrun html/plots -j N` (residual maps, only if fits changed), `build_site.py CAT --code-version REV`; view with
    `cd html && python3 -m http.server 8765 --bind 127.0.0.1` (never bind publicly).
-5. Release: `export_lsf.py` (copy the result to `lsf/` too, the README example uses it), `make_release.py`, `reproduce.py` (--paper, --sample N, --all). Epoch images (423 GB) are mirrored separately.
+5. Release: `export_lsf.py` (copy the result to `lsf/` too, the README example uses it), `make_release.py --server` (boom: fits, validation) then `--local` (laptop: the rest), `reproduce.py` (--paper, --sample N, --all). Epoch images (423 GB) are mirrored separately.
 
 Validation sets live in `data/epoch_image/*_v7_*`, `resolved_calib`, `nss_orbit_test`, `inject_*`; how the samples were made: `selections/README.md`.
 Every script has a docstring with its usage. Tests: `uv run python -m unittest discover -s tests`.

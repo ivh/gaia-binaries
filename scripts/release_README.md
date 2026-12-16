@@ -8,7 +8,8 @@ Use `cls == "pair"` for the main sample (40–250 mas inclusive). `detected` als
 `near_floor` below 40 mas. Otherwise qualifying fits above 250 mas have
 `cls == "outside_range"` and `detected == False`. The warning `dr4_secondary` marks
 a secondary in a DR4 resolved pair at any separation. Light from the primary may bias the fit.
-`poor_fit` marks accepted fits with reduced χ² > 1 (the median is 0.3).
+`poor_fit` marks accepted fits with reduced χ² > 1 (the median is 0.3). Stars with more than 5 % of saturated or mixed-gate
+windows (`bad_frac`) are `suspect` with the flag `bad_windows`. Empty errors mean that the Hessian of the fit is not positive definite.
 
 ## Contents
 
@@ -19,9 +20,9 @@ a secondary in a DR4 resolved pair at any separation. Light from the primary may
 | `catalogue/qmap.npz` | the q-value map (scripts/qvalue.py: `qvalues(load(path), G, rho, f, dchi2_win)`) |
 | `catalogue/q_validate.json`, `results_numbers.json`, `control_stats.md` | out-of-fold false-discovery rates, the numbers quoted in the Results section, control-sample statistics |
 | `lsf/` | the two empirical LSF libraries (G < 11, G >= 11) as FITS, with a numpy/astropy reader |
-| `inputs.tar.zst` | target, control and wide-refit rule lists; cross-matches with DR4 NSS tables, resolved pairs, LPVs; colours and astrometry used; calibration, null, injection-host and selection tables; tile markers; copies of ORB6 and the WDS |
+| `inputs.tar.zst` | target, control and wide-refit rule lists; cross-matches with DR4 NSS tables, resolved pairs, LPVs; counts of saturated and mixed-gate windows; colours and astrometry used; epoch astrometry and radial velocities of the pilot pairs; calibration, null, injection-host and selection tables; results of the window and aperture tests; copies of ORB6 and the WDS |
 | `validation.tar.zst` | template-star epoch images, LSF caches, and the fits of all null, calibration and injection samples |
-| `fits_targets.tar.zst`, `fits_control.tar.zst` | every full-run fit result (`*_joint.ecsv`), log and failure marker, default and wide seeds |
+| `fits_targets.tar.zst`, `fits_control.tar.zst` | every full-run fit result (`*_joint.ecsv`), log and failure marker, default and wide seeds, and the tile markers of the download |
 | `code.tar.zst` | the repository at version {REV}: scripts, frozen selections, paper sources, website sources, session logs |
 | `SHA256SUMS` | checksums |
 

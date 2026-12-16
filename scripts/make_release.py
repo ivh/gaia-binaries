@@ -1,16 +1,18 @@
 """Tier-1 release archive: everything except the epoch images, enough to rebuild the catalogue, the figures and the
 paper with scripts/finalize.py (no network access, no refitting). The epoch images are mirrored separately.
 
-    uv run scripts/make_release.py [OUT_DIR] [--skip-fits]
+    uv run scripts/make_release.py --server [OUT_DIR]   # where the full run lives: validation, fits_targets, fits_control
+    uv run scripts/make_release.py --local [OUT_DIR]    # where the final figures and numbers were made: all the rest, with the
+                                                        # files of --server copied into OUT_DIR first; writes SHA256SUMS
 
 OUT_DIR (default data/release/archive) gets:
   catalogue/    gaia_pairs{,_control}.{parquet,csv.gz,fits}, qmap.npz, q_validate.json, results_numbers.json,
                 control_stats.md, BUILD_INFO
   lsf/          the two LSF libraries as FITS + reader (scripts/export_lsf.py)
-  inputs.tar.zst      target/control/rule lists, cross-matches, colours, astrometry, tile markers, the calibration,
+  inputs.tar.zst      target/control/rule lists, cross-matches, window counts, colours, astrometry, epoch RVs, the calibration,
                       validation and selection tables of data/, ORB6 and WDS copies
   validation.tar.zst  data/epoch_image: template images and LSF caches, null/calibration/injection fits (links resolved)
-  fits_targets.tar.zst, fits_control.tar.zst   all full-run fit results and logs (default and wide seeds)
+  fits_targets.tar.zst, fits_control.tar.zst   all full-run fit results and logs (default and wide seeds), tile markers
   code.tar.zst        git archive of HEAD (scripts, selections, paper, site sources, session logs)
   README.md, SHA256SUMS
 """
@@ -84,26 +86,36 @@ def catalogue(out):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("out", nargs="?", default="data/release/archive"); ap.add_argument("--skip-fits", action="store_true")
+    ap.add_argument("out", nargs="?", default="data/release/archive")
+    part = ap.add_mutually_exclusive_group(required=True)
+    part.add_argument("--server", action="store_true"); part.add_argument("--local", action="store_true")
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    if a.server:
+        tar(out / "validation.tar.zst", files_under("data/epoch_image"))
+        for root, name in (("data/fullrun", "fits_targets"), ("data/fullrun_control", "fits_control")):
+            fl = files_under(f"{root}/fetched")
+            for sub in ("fits", "fits_wide"):
+                fl += files_under(f"{root}/{sub}", (".ecsv", ".failed", ".log"))
+            tar(out / f"{name}.tar.zst", fl, deref=False)
+        return
+    big = ["validation", "fits_targets", "fits_control"]
+    if missing := [f for f in big if not (out / f"{f}.tar.zst").exists()]:
+        raise SystemExit(f"run --server first and copy its files to {out}: {missing}")
+    made = Path("data/catalogue/fullrun.parquet").stat().st_mtime
+    if old := [f for f in big if (out / f"{f}.tar.zst").stat().st_mtime < made]:
+        raise SystemExit(f"older than the catalogue (made before the last fits?), run --server again: {old}")
+    if subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
+        raise SystemExit("commit first: the code archive is made from HEAD")
     catalogue(out)
 
     inputs = [str(p) for p in sorted(Path("data").glob("*.ecsv"))] + ["data/orb6orbits.txt", "data/astrometry.parquet"]
     inputs += [str(p) for p in sorted(Path("data/targets").glob("*.ecsv"))]
     for d in ("data/xmatch", "data/xmatch_control"):
         inputs += [str(p) for p in sorted(Path(d).glob("*.parquet"))]
-    inputs += files_under("data/wds") + files_under("data/epoch_astrometry")
-    for root in ("data/fullrun", "data/fullrun_control"):
-        inputs += files_under(f"{root}/fetched")
+    inputs += files_under("data/wds") + files_under("data/epoch_astrometry") + files_under("data/epoch_rv", (".csv",))
+    inputs += files_under("data/gate_test", (".csv", "sample.parquet")) + [str(p) for p in sorted(Path("data/ac8").glob("*.csv"))]
     tar(out / "inputs.tar.zst", inputs)
-    tar(out / "validation.tar.zst", files_under("data/epoch_image"))
-    if not a.skip_fits:
-        for root, name in (("data/fullrun", "fits_targets"), ("data/fullrun_control", "fits_control")):
-            fl = []
-            for sub in ("fits", "fits_wide"):
-                fl += files_under(f"{root}/{sub}", (".ecsv", ".failed", ".log"))
-            tar(out / f"{name}.tar.zst", fl, deref=False)
     rev = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     code = subprocess.run(["git", "archive", "--format=tar", "--prefix=gaia/", "HEAD"], capture_output=True, check=True).stdout
     with zstd.open(out / "code.tar.zst", "wb", options=ZOPT) as fh:
