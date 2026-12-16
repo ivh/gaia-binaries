@@ -4,8 +4,14 @@ let _meta = null;
 const _cols = new Map();
 
 export async function meta() {
-  if (!_meta) _meta = await (await fetch("data/meta.json")).json();
+  // always ask the server whether it changed: everything else is addressed by its build time
+  if (!_meta) _meta = fetch("data/meta.json", { cache: "no-cache" }).then(r => r.json());
   return _meta;
+}
+
+// address of a data file of the current build, so that a cached file of an older build is never mixed in
+async function dataUrl(path) {
+  return `data/${path}?v=${encodeURIComponent((await meta()).built)}`;
 }
 
 const KIND = { source_id: "i64", cls: "u8", model: "u8", sample: "u8" };
@@ -13,7 +19,7 @@ const KIND = { source_id: "i64", cls: "u8", model: "u8", sample: "u8" };
 export function loadCol(name) {
   if (!_cols.has(name)) {
     const kind = KIND[name] || "f32";
-    _cols.set(name, fetch(`data/col/${name}.${kind}`).then(r => {
+    _cols.set(name, dataUrl(`col/${name}.${kind}`).then(u => fetch(u)).then(r => {
       if (!r.ok) throw new Error(`column ${name}: ${r.status}`);
       return r.arrayBuffer();
     }).then(b => kind === "i64" ? new BigInt64Array(b) : kind === "u8" ? new Uint8Array(b) : new Float32Array(b)));
@@ -35,7 +41,7 @@ export async function sourceRow(sid) {
     const mid = (lo + hi + 1) >> 1;
     if (BigInt(m.shards[mid]) <= id) lo = mid; else hi = mid - 1;
   }
-  const sh = await (await fetch(`data/src/${lo}.json`)).json();
+  const sh = await (await fetch(await dataUrl(`src/${lo}.json`))).json();
   const row = sh.rows.find(r => r[0] === String(sid));
   if (!row) return null;
   return Object.fromEntries(sh.cols.map((c, i) => [c, row[i]]));
@@ -49,7 +55,7 @@ export async function randomSource(kind) {
   let k;
   do k = Math.floor(Math.random() * cls.length); while (kind === "pair" && !(cls[k] === pair && (sample[k] & 1)));
   // eight bytes are enough; servers without range support send the whole column
-  const r = await fetch("data/col/source_id.i64", { headers: { Range: `bytes=${8 * k}-${8 * k + 7}` } });
+  const r = await fetch(await dataUrl("col/source_id.i64"), { headers: { Range: `bytes=${8 * k}-${8 * k + 7}` } });
   if (!r.ok) throw new Error(`source_id: ${r.status}`);
   return new BigInt64Array(await r.arrayBuffer())[r.status === 206 ? 0 : k].toString();
 }
