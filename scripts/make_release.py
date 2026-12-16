@@ -110,6 +110,13 @@ def main():
         raise SystemExit(f"older than the catalogue build, run --server again: {old}")
     if subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
         raise SystemExit("commit first: the code archive is made from HEAD")
+    # the packed caches must cover the catalogue (older copies have only part of the stars)
+    cat = pd.concat([pd.read_parquet(f, columns=["source_id", "ra", "bp_rp"]) for f in ("data/catalogue/fullrun.parquet", "data/catalogue/control.parquet")])
+    astro = pd.read_parquet("data/astrometry.parquet", columns=["source_id"])["source_id"]
+    col = Table.read("data/colours.ecsv")["source_id"]
+    for name, need, have in (("astrometry.parquet", cat["ra"].notna(), astro), ("colours.ecsv", cat["bp_rp"].notna(), col)):
+        if n := int((~cat["source_id"][need].isin(have)).sum()):
+            raise SystemExit(f"data/{name} lacks {n} stars of the catalogue: copy the complete file from where the catalogue was built")
     catalogue(out)
 
     inputs = [str(p) for p in sorted(Path("data").glob("*.ecsv"))] + ["data/orb6orbits.txt", "data/astrometry.parquet"]

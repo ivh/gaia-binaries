@@ -8,7 +8,8 @@ and astropy; no other code of this project.
 
 The LSF of a window is base(fov, row, strip) + gate(gate group) + time(year bin) + (c - c0) D, with c = BP-RP clipped
 to [cmin - 0.2, cmax + 0.2] and no colour term if BP-RP is unknown. Missing base keys fall back to the strip, then the
-global LSF; missing corrections are zero. Normalisation: the sum over a window sampled every 58.9 mas is about 1.
+global LSF; missing corrections are zero. `gate` is the plain gate number (0 = none): for the DR4 column epoch_image.gates use
+`gates & 15`, and avoid windows with any of the flag bits 4-7 set. Normalisation: the sum over a window sampled every 58.9 mas is about 1.
 Noise model of a sample p in a window of flux F [e-]: sigma^2 = p + (A p)^2 + (B F)^2 + SIGMA0^2.
 """
 import numpy as np

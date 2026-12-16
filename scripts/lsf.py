@@ -276,7 +276,8 @@ def get_lsf(lsfs, w, corrections=True):
     if hasattr(lsfs, "profile"):
         if not corrections:
             raise ValueError("the released FITS reader requires corrections")
-        return lsfs.function(*key(w), w["gate"], w["year"], w.get("bp_rp", np.nan))
+        # negative = reconstructed on ground (bit 7): gate_group below counts these as gate 4, and so do all published fits
+        return lsfs.function(*key(w), 4 if w["gate"] < 0 else w["gate"], w["year"], w.get("bp_rp", np.nan))
     d, strip, glob = lsfs[:3]
     base = d.get(key(w)) or strip.get(w["strip"]) or glob
     if not corrections or len(lsfs) < 4:

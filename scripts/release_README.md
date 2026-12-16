@@ -64,8 +64,10 @@ Each command creates a new directory below `data/reproduced/`. Use `--out DIR` f
 `run.json` records the inputs, code fingerprint and arguments. `comparison.json` counts discrepancies
 by column. The CSV files show both versions of changed values. The code compares identifiers, classes,
 flags and counts exactly. Floating-point columns use relative tolerance 1e-6 and absolute tolerance 1e-7,
-with position angles compared modulo 360 degrees. These tolerances test numerical agreement. They are
-unrelated to measurement uncertainties. The two paper modes also compare the contents of
+with position angles compared modulo 360 degrees. Rebuilding from the saved fits must give identical columns. Refits on another
+processor differ in the last digits, and stars without a detection have no defined pair parameters. A refit therefore counts as
+reproduced if all classes are the same and no detected companion moves by more than 0.1 mas (the smallest catalogue error is
+1.3 mas per axis). The two paper modes also compare the contents of
 `results_numbers.json` and `q_validate.json` exactly. Differences give a non-zero exit status.
 
 ## Licence and credit

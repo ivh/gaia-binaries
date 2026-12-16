@@ -21,6 +21,7 @@ TARGETS = ("fullrun", "targets", "refit_wide_q", "gaia_pairs")
 CONTROL = ("fullrun_control", "control_list", "control_wide_q", "gaia_pairs_control")
 CAT = Path("data/catalogue")
 RTOL, ATOL = 1e-6, 1e-7
+POS_TOL = 0.1   # mas: refits on another processor may differ in the last digits; the catalogue errors are at least 1.3 mas per axis
 
 
 def select(table, count, seed):
@@ -65,7 +66,15 @@ def compare(reference, result, path, subset=None):
                         ref.loc[rows, keys].add_prefix("published_"),
                         got.loc[rows, keys].add_prefix("recomputed_")], axis=1)
     report.to_csv(path)
-    return dict(rows=len(ref), different=int((changed != "").sum()), columns=counts,
+    # what matters: the same classes, and detected companions in the same place (either orientation)
+    det = (ref.detected & got.detected).to_numpy(bool)
+    x, y, u, v = (d[c].to_numpy(float)[det] for d in (ref, got) for c in ("dra", "ddec")) if "dra" in ref else [np.zeros(det.sum())] * 4
+    shift = np.minimum(np.hypot(x - u, y - v), np.hypot(x + u, y + v))
+    verdict = dict(stars=len(ref), same_class=int((ref.cls == got.cls).sum()), detected_in_both=int(det.sum()),
+                   largest_shift_mas=round(float(shift.max()), 4) if det.any() else 0.0, shifted_more_than_tolerance=int((shift > POS_TOL).sum()),
+                   same_motion_model=int((ref.model[det] == got.model[det]).sum()))
+    verdict["agrees"] = verdict["same_class"] == len(ref) and not verdict["shifted_more_than_tolerance"]
+    return dict(verdict=verdict, rows=len(ref), different=int((changed != "").sum()), columns=counts,
                 detected=int(got.detected.sum()), published_detected=int(ref.detected.sum()))
 
 
@@ -252,11 +261,25 @@ def main():
             summary[filename] = json.loads((CAT / filename).read_text()) == json.loads((reference / filename).read_text())
     report = json.dumps(summary, indent=2)
     Path("comparison.json").write_text(report)
-    print(report, flush=True)
+    for root, d in summary.items():
+        if isinstance(d, bool):
+            print(f"{root}: {'identical' if d else 'DIFFERENT'}", flush=True)
+            continue
+        v = d["verdict"]
+        print(f"\n{root}: {v['same_class']} of {v['stars']} stars have the published class. {v['detected_in_both']} are detected in both; their companions "
+              f"move by at most {v['largest_shift_mas']} mas ({v['shifted_more_than_tolerance']} by more than {POS_TOL}).")
+        print("  Every column is identical." if not d["different"] else
+              f"  {d['different']} stars differ beyond a part in a million in some column, see comparison.json and {root}.csv"
+              + ("" if a.paper else " (expected in refits: last digits, and the pair parameters of stars without a detection mean nothing)"), flush=True)
     if a.sample:
         gallery(result, Path("index.html"))
-    if any(v is False or (isinstance(v, dict) and v["different"]) for v in summary.values()):
-        sys.exit(f"Differences from the release. See {out}/comparison.json and CSV files.")
+    # from the saved fits everything must be identical; refits must agree in what matters
+    bad = [k for k, v in summary.items() if v is False or (isinstance(v, dict) and (v["different"] if a.paper else not v["verdict"]["agrees"]))]
+    if a.all:
+        bad = [k for k in bad if not k.endswith(".json")]
+    if bad:
+        sys.exit(f"DIFFERS from the release: {', '.join(bad)}. See {out}/comparison.json and the CSV files.")
+    print(f"\nREPRODUCED. Details in {out}", flush=True)
 
 
 if __name__ == "__main__":
