@@ -170,7 +170,7 @@ def main():
     parser.add_argument("--out", type=Path, help="new directory for this run")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--images", type=Path, help="data directory containing fullrun/images and fullrun_control/images")
-    source.add_argument("--fetch", action="store_true", help="download epoch images from DZA into the new run")
+    source.add_argument("--fetch", action="store_true", help="download the epoch images into the new run (our mirror, else DZA)")
     parser.add_argument("--dry-run", action="store_true", help="verify input checksums and print plan only")
     a = parser.parse_args()
     if a.j < 1 or a.seed < 0 or (a.sample is not None and a.sample < 1):
@@ -199,7 +199,7 @@ def main():
     sums = verify(archive, files)
     print("Verified", *files, flush=True)
     if not a.paper:
-        print("Images:", "download from DZA" if a.fetch else a.images, f"({a.j} workers)")
+        print("Images:", "download from our mirror, else from DZA" if a.fetch else a.images, f"({a.j} workers)")
     if a.dry_run:
         return
     if not a.paper and not a.fetch:

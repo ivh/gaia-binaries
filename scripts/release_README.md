@@ -55,9 +55,10 @@ Run any of the following from `gaia/`. Add `--dry-run` to check the required rel
   default and extended searches. They do not repeat the TAP selection or fit the validation samples.
 
 The image directory contains `fullrun/images/<tile>/<source_id>.parquet` and, for the complete run,
-`fullrun_control/images/<tile>/<source_id>.parquet`. It defaults to `gaia/data`. To fetch images
-from the DZA mirror instead, replace `--images /path/to/data` with `--fetch`. Prefer the local mirror
-for large runs (about 423 GB). A missing image stops the run. The scripts use cached colours only.
+`fullrun_control/images/<tile>/<source_id>.parquet`. It defaults to `gaia/data`. To download
+them instead (about 1 MB per star), replace `--images /path/to/data` with `--fetch`. It takes them from
+https://www.astro.uu.se/gaia-dr4-binaries/images/ and, for files that are missing there, from the DZA mirror.
+All images together are 423 GB. A missing image stops the run. The scripts use cached colours only.
 
 Each command creates a new directory below `data/reproduced/`. Use `--out DIR` for another destination.
 `run.json` records the inputs, code fingerprint and arguments. `comparison.json` counts discrepancies

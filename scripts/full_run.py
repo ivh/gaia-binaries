@@ -20,6 +20,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import pyarrow.parquet as pq
+import requests
 from astropy.table import Table
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -30,6 +32,7 @@ LIBRARIES = [(11.0, "data/epoch_image/templates_all"), (99.0, "data/epoch_image/
 # one BLAS thread per fit, otherwise -j N processes oversubscribe the cores
 # seconds of quiet between tiles, on top of the DZA_MAX_MBPS cap
 PAUSE = float(os.environ.get("DZA_PAUSE", "5"))
+MIRROR = os.environ.get("GAIA_IMAGE_MIRROR", "https://www.astro.uu.se/gaia-dr4-binaries/images")   # <tile>/<source_id>.parquet, our targets and controls
 # the scheduler piled most fits onto one socket (same fit 9.6 s vs 16.2 s): alternate them over the NUMA nodes
 NODES = len(list(Path("/sys/devices/system/node").glob("node[0-9]*"))) if shutil.which("numactl") else 0
 THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
@@ -46,6 +49,29 @@ def by_tile(t):
     return out
 
 
+def from_mirror(tile, sids, outdir):
+    """download one parquet file per source from our own mirror; returns the sources it does not have or could not give"""
+    outdir.mkdir(parents=True, exist_ok=True)
+    left = []
+    for sid in sids:
+        out = outdir / f"{sid}.parquet"
+        if out.exists():
+            continue
+        part = out.with_suffix(".part")
+        try:
+            with requests.get(f"{MIRROR}/{tile}/{sid}.parquet", timeout=60) as r:
+                r.raise_for_status()
+                part.write_bytes(r.content)
+            if not (pq.read_table(part, columns=["source_id"])["source_id"].to_numpy() == sid).all():
+                raise ValueError("wrong source in the file")
+            part.rename(out)
+        except Exception as e:  # noqa: BLE001
+            part.unlink(missing_ok=True)
+            print(f"{sid}: not from {MIRROR} ({type(e).__name__}: {str(e)[:100]})", flush=True)
+            left.append(sid)
+    return left
+
+
 def fetch(a):
     root = Path(a.root); (root / "fetched").mkdir(parents=True, exist_ok=True)
     tiles = by_tile(Table.read(a.list))
@@ -58,7 +84,10 @@ def fetch(a):
             continue
         t0 = time.time()
         try:
-            dza.fetch("EpochImage", [s for s, _ in srcs], root / "images" / tile)
+            sids = [s for s, _ in srcs]
+            left = sids if a.source == "dza" else from_mirror(tile, sids, root / "images" / tile)
+            if left:
+                dza.fetch("EpochImage", left, root / "images" / tile)
         except Exception as e:  # noqa: BLE001
             fails += 1
             print(f"tile {tile}: FAILED ({type(e).__name__}: {e}); {fails} in a row", flush=True)
@@ -69,7 +98,8 @@ def fetch(a):
         fails = 0
         mark.touch(); n += 1
         print(f"tile {tile}: {len(srcs)} sources in {time.time() - t0:.0f} s", flush=True)
-        time.sleep(PAUSE)
+        if left:
+            time.sleep(PAUSE)   # courtesy to DZA
         if a.max_tiles and n >= a.max_tiles:
             break
 
@@ -147,6 +177,7 @@ if __name__ == "__main__":
     ap.add_argument("--shard", type=int, default=0); ap.add_argument("--shards", type=int, default=1)
     # refits: e.g. --models lin --fits fits_wide --extra=--wide
     ap.add_argument("--models", nargs="+", default=["lin", "quad"]); ap.add_argument("--fits", default="fits")
+    ap.add_argument("--source", choices=["mirror", "dza"], default="mirror", help="fetch: our mirror first and DZA for what it lacks, or DZA only")
     ap.add_argument("--extra", default="", help="extra joint_fit arguments")
     a = ap.parse_args()
     {"fetch": fetch, "fit": fit, "status": status}[a.cmd](a)
