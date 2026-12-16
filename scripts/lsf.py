@@ -100,8 +100,8 @@ def colour_of(source_id):
     return _COLOURS[sid]
 
 
-def read_windows(fn):
-    """One dict per AF2..AF9 2-D window: AC-summed AL profile plus metadata."""
+def read_windows(fn, *, ac_trim=0):
+    """AF2..AF9 profiles. Apply the original window cuts before any AC trimming."""
     if str(fn).endswith(".parquet"):
         import pyarrow.parquet as pq
         t = pq.read_table(fn).to_pylist()
@@ -131,9 +131,18 @@ def read_windows(fn):
             j = int(np.nanargmax(p))
             if j < 2 or j > len(p) - 3 or np.nanmax(p) <= 0:
                 continue  # peak at window edge: truncated or confused
+            if ac_trim:
+                if w.shape != (18, 12) or not 0 < ac_trim < 6:
+                    raise ValueError(f"cannot trim {ac_trim} AC columns per edge from {w.shape}")
+                full = p
+                p = np.nansum(w[:, ac_trim:-ac_trim], axis=1)
+                if p.sum() <= 0 or not np.isfinite(p).all():
+                    continue
             out.append(dict(src=int(r["source_id"]), bp_rp=col, tid=tid, year=transit_year(tid), theta=th[i] % 360,
                             fov=fov, row=int(r["ccd_row"]), strip=i, gate=int(gates[i]),
                             x=a0[i] + da[i] * np.arange(len(p)), p=p))
+            if ac_trim:
+                out[-1]["full"] = full
     return out
 
 
