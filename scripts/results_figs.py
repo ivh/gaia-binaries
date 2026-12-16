@@ -75,7 +75,7 @@ def fig_rho_f(t, c):
     for prefix, d in (("", t), ("ctl_", c)):
         NUM[prefix + "n_outside"] = int((d.cls == "outside_range").sum())
         NUM[prefix + "n_secondary_pair"] = int(((d.cls == "pair") & d.warn.str.contains("dr4_secondary")).sum())
-        for w in ("dr4_secondary", "poor_fit"):
+        for w in ("dr4_secondary", "near_neighbour", "poor_fit"):
             NUM[f"{prefix}n_{w}_det"] = int((d["detected"] & d.warn.str.contains(w)).sum())
         NUM[prefix + "n_200_250"] = int(((d.cls == "pair") & (d["rho"] > 200)).sum())
         NUM[prefix + "n_f_lt_0.02"] = int((d["detected"] & (d["f"] < 0.02)).sum())

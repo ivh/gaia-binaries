@@ -23,14 +23,15 @@ class CatalogueRangeTest(unittest.TestCase):
             dof=[100] * 7,
         ))
         rp = pd.DataFrame(dict(target=[sid, sid+1, sid+1, sid+3, sid+4],
-                               source_id_secondary=[sid, sid+2, sid+1, sid+3, sid+4]))
+                               source_id_secondary=[sid, sid+2, sid+1, sid+3, sid+4],
+                               separation=[2000., 1500., 3000., 1599., 1601.]))
         with tempfile.TemporaryDirectory() as root:
             rp.to_parquet(Path(root) / "resolved_pair.parquet")
             ingest.apply_range(cat, root)
             ingest.apply_range(cat, root)
         self.assertEqual(cat.cls.tolist(), ["near_floor", "pair", "pair", "outside_range", "null", "suspect", "pair"])
         self.assertEqual(cat.detected.tolist(), [True, True, True, False, False, False, True])
-        self.assertEqual(cat.warn.tolist(), ["dr4_secondary", "red,dr4_secondary", "poor_fit", "poor_fit,dr4_secondary", "dr4_secondary", "", ""])
+        self.assertEqual(cat.warn.tolist(), ["dr4_secondary", "red,dr4_secondary,near_neighbour", "poor_fit", "poor_fit,dr4_secondary,near_neighbour", "dr4_secondary", "", ""])
 
     def test_bad_windows(self):
         n = 5

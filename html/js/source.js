@@ -210,6 +210,7 @@ function warnNote(r) {
   // inside the function: the page renders at top level before a module-level const would be initialised
   const WARN = {
     dr4_secondary: "This star is the secondary of a resolved DR4 pair. Light from the brighter neighbour may bias the fit.",
+    near_neighbour: () => `DR4 resolves a companion within ${M.rules.neighbour}″. Its light crosses the edge of the window at some scan angles (slanted streaks in the residual map) and can produce or distort a close pair.`,
     poor_fit: () => `The pair model leaves a reduced χ² above ${M.rules.poor_fit} (median 0.3): light from a neighbour, saturation or a wrong model. Check the residual map.`,
     red: "Very red star (BP−RP > 3): outside the colour range of the templates; this fit is outside the region of their false pairs (ρ < 60 mas, f > 0.4).",
     lpv: "DR4 long-period variable: this fit is outside the region of their false pairs (ρ < 60 mas, f > 0.4).",

@@ -53,7 +53,7 @@ Choose your own number and seed. Each run lists every difference from the publis
 
 ## Use the data
 
-- **Catalogue:** use `cls == "pair"` for the main sample. Look at `warn` (`poor_fit`, `dr4_secondary`, `faint_close` …) and at the residual maps before
+- **Catalogue:** use `cls == "pair"` for the main sample. Look at `warn` (`poor_fit`, `near_neighbour`, `faint_close` …) and at the residual maps before
   relying on a single star. A missing error means that the fit is not well determined. Do not trust the relative motions of faint companions.
 - **Statistics:** the target list misses many near-equal pairs. Use the random control sample, and read the sections on completeness first.
 - **LSF libraries:** `scripts/lsf_release.py` reads them with numpy and astropy alone. They work for any star with G < 13 until the calibrated LSF is

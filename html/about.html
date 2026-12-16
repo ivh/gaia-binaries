@@ -56,7 +56,9 @@ taken with several gates (flag <i>bad_windows</i>; neither a detection nor a non
 with ρ &gt; 600 mas or |μ<sub>rel</sub>| &gt; 100 mas/yr (runaway fits, far beyond bound orbital motion), and detections of very red stars
 (BP−RP &gt; 3) or DR4 long-period variables with ρ &lt; 60 mas and f &gt; 0.4, where such stars give false close near-equal pairs many
 times more often than other targets. A non-detection with runaway values is simply <i>no detection</i>: its pair parameters are unconstrained.</p>
-<p><b>Warnings</b> (column <span class="mono">warn</span>; they do not change the class): <i>dr4_secondary</i> marks the secondary of a DR4 resolved pair at any fitted separation. <i>poor_fit</i> marks accepted fits with a reduced χ² above <span class="r" data-k="poor_fit"></span> (the median is 0.3). <i>red</i> and <i>lpv</i> mark all
+<p><b>Warnings</b> (column <span class="mono">warn</span>; they do not change the class): <i>dr4_secondary</i> marks the secondary of a DR4 resolved pair at any fitted separation. <i>near_neighbour</i> marks stars with a companion that DR4 resolves within
+<span class="r" data-k="neighbour"></span>″: its light crosses the edge of the window at some scan angles (slanted streaks in the residual map) and can
+produce or distort a close pair. <i>poor_fit</i> marks accepted fits with a reduced χ² above <span class="r" data-k="poor_fit"></span> (the median is 0.3). <i>red</i> and <i>lpv</i> mark all
 very red stars and long-period variables; <i>faint_close</i> (detected, f &lt; 0.1,
 ρ &lt; <span class="r" data-k="faint_close"></span> mas) marks positions that injections show to be unreliable; <i>faint_wide</i>
 (f &lt; <span class="r" data-k="faint_wide_f"></span>, ρ &gt; <span class="r" data-k="faint_wide"></span> mas) marks separations that are probably too small; it
@@ -99,7 +101,7 @@ const extra = [
   ["flag", "", "why a fit is suspect: bad_windows (more than 5 % of the windows saturated or with mixed gates, see bad_frac), no_single_chi2 (single-star χ² missing), rho>600 (beyond the seed range), mu_rel>100 (mas/yr; runaway motion), red (BP−RP > 3) or lpv (DR4 long-period variable) with ρ < 60 mas and f > 0.4"],
   ["bad_frac", "", "share of the windows that are saturated or affected by a gate change"],
   ["detected", "", "detection rule passed (q < q_det) with ρ ≤ 250 mas and not suspect"],
-  ["warn", "", "comma-separated warnings, class unchanged: dr4_secondary, poor_fit, red, lpv, faint_close, faint_wide (see Method)"],
+  ["warn", "", "comma-separated warnings, class unchanged: dr4_secondary, near_neighbour, poor_fit, red, lpv, faint_close, faint_wide (see Method)"],
   ["nss_type, nss_period", "d", "most significant DR4 nss_two_body_orbit solution of the target and its period"],
   ["nss_rmax", "mas", "predicted maximum relative separation a(1+e) of that orbit for 1.5 M☉ (from the period and parallax)"], ["model", "", "lin or quad (chosen model)"], ["wide", "", "models taken from the wide-seed refit (seeds out to the window edge; targets with f < 0.1 and q < 0.3 in the default fit)"], ["tref", "yr", "reference epoch (mean epoch of the data)"],
   ["chi2_single, chi2_lin, chi2_quad, dof", "", "χ² of the single-star, linear and quadratic pair fits"],

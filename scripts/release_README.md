@@ -8,6 +8,7 @@ Use `cls == "pair"` for the main sample (40–250 mas inclusive). `detected` als
 `near_floor` below 40 mas. Otherwise qualifying fits above 250 mas have
 `cls == "outside_range"` and `detected == False`. The warning `dr4_secondary` marks
 a secondary in a DR4 resolved pair at any separation. Light from the primary may bias the fit.
+`near_neighbour` marks a DR4-resolved companion within 1.6″, whose light can reach the window.
 `poor_fit` marks accepted fits with reduced χ² > 1 (the median is 0.3). Stars with more than 5 % of saturated or mixed-gate
 windows (`bad_frac`) are `suspect` with the flag `bad_windows`. Empty errors mean that the Hessian of the fit is not positive definite.
 

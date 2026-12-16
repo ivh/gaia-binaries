@@ -505,8 +505,9 @@ DR4 long-period variables (Sect.~\ref{sec:disc_nulls}).
 
 Warnings leave the classification unchanged. We mark the secondary of any
 DR4 resolved pair with \emph{dr4\_secondary} and any accepted fit with a reduced $\chi^2$ above 1 with
-\emph{poor\_fit}. The second applies to 0.8\,\% of the detections. Neither kind of fit should be used without a look at its
-residuals. The flags \emph{red} and \emph{lpv} mark
+\emph{poor\_fit}. The flag \emph{near\_neighbour} marks stars with a companion that DR4 resolves within 1.6\arcsec. At some scan
+angles its light crosses the edge of the window, and a fit can turn it into a close faint pair. The last two flags apply to 0.6\,\% and 0.8\,\%
+of the detections. None of these fits should be used without a look at the residuals. The flags \emph{red} and \emph{lpv} mark
 other detections in these two groups. The flag \emph{faint\_close} marks unreliable
 positions at $f<0.1$ and $\rho<60\mas$ (Table~\ref{tab:faintinj}). The flag
 \emph{faint\_wide} applies at $f<0.06$ and $\rho>150\mas$ if the extended search was

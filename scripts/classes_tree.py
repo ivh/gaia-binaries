@@ -14,7 +14,7 @@ from matplotlib.patches import FancyBboxPatch, Polygon
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
 from qvalue import BAD_MAX  # noqa: E402
-from ingest import FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F, F_FAINT, MU_MAX, NEAR_FLOOR_RHO, PAIR_MAX, POOR_FIT, Q_DET, RED_BPRP, RED_FAKE_F, RED_FAKE_RHO, RHO_MAX, THR_QUAD  # noqa: E402
+from ingest import FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F, F_FAINT, MU_MAX, NEAR_FLOOR_RHO, NEAR_NEIGHBOUR, PAIR_MAX, POOR_FIT, Q_DET, RED_BPRP, RED_FAKE_F, RED_FAKE_RHO, RHO_MAX, THR_QUAD  # noqa: E402
 
 d = pd.read_parquet(sys.argv[1])
 ok = d[d["status"] == "ok"]
@@ -30,7 +30,7 @@ n = dict(bad=int(badwin.sum()), all=len(d), unfit=int((d["status"] != "ok").sum(
          null=int((ok["cls"] == "null").sum()), above=int((ok["cls"] != "null").sum() - nosingle.sum() - badwin.sum()),
          det=len(det), outside=int((ok.cls == "outside_range").sum()), nf=int((det["rho"] < NEAR_FLOOR_RHO).sum()), pair=int((det.cls == "pair").sum()),
          fc=int(det["warn"].str.contains("faint_close").sum()), fw=int(det["warn"].str.contains("faint_wide").sum()),
-         sec=int(det["warn"].str.contains("dr4_secondary").sum()), poor=int(det["warn"].str.contains("poor_fit").sum()),
+         nn=int(det["warn"].str.contains("near_neighbour").sum()), sec=int(det["warn"].str.contains("dr4_secondary").sum()), poor=int(det["warn"].str.contains("poor_fit").sum()),
          rl=int(det["warn"].str.contains("red|lpv").sum()))
 fmt = lambda k: f"{n[k]:,}".replace(",", " ")
 
@@ -99,7 +99,8 @@ arrow(X, 25, X, 20.6, f"40–{PAIR_MAX:.0f} mas")
 box(X, 17, 22, 6.5, f"pair\n{fmt('pair')}", bold=True, size=8.5)
 ax.plot([X + 11, 62], [17, 17], color=INK, lw=0.8, ls=":")
 ax.plot([9, 9, 77, 77], [18.6, 8.8, 8.8, 9.6], color=INK, lw=0.8, ls=":")
-box(77, 17, 30, 14.5, f"warnings (class unchanged)\nDR4 secondary  {fmt('sec')}\n"
+box(77, 17, 32, 15.5, f"warnings (class unchanged)\nDR4 secondary  {fmt('sec')}\n"
+    f"near_neighbour: DR4 companion within {NEAR_NEIGHBOUR / 1000:.1f}$''$  {fmt('nn')}\n"
     f"poor_fit: reduced $\\chi^2 > {POOR_FIT:.0f}$  {fmt('poor')}\n"
     f"red / lpv (other detections)  {fmt('rl')}\n"
     f"faint_close: $f < {F_FAINT}$, $\\rho < {FAINT_CLOSE:.0f}$ mas  {fmt('fc')}\n"

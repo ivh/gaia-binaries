@@ -27,7 +27,7 @@ points from the companion to the primary and is at most G M / rho^2): quad_acc_a
 quad_acc_tan_sig (tangential component / its error), quad_mdyn_min (M_sun needed for |a| at r = rho, from the
 parallax). lq_dpos: distance between the lin and quad positions at tref.
 outside_range: otherwise accepted fits above 250 mas, retained but not counted as detections.
-warn (does not change the class): 'dr4_secondary' (secondary in any DR4 resolved pair), 'poor_fit' (fit passing the cuts with reduced chi2 > 1,
+warn (does not change the class): 'dr4_secondary' (secondary in any DR4 resolved pair), 'near_neighbour' (DR4 resolved companion within 1.6"), 'poor_fit' (fit passing the cuts with reduced chi2 > 1,
 against a median of 0.3: light from a neighbour, saturation or a wrong model), 'red' / 'lpv' (all such targets), 'faint_close' (detected,
 f < 0.1, rho < 60 mas: position unreliable) and 'faint_wide' (f < 0.06, rho > 150 mas: rho probably too small; only for fits without wide seeds,
 which place such companions correctly, data/epoch_image/inject_faint_wide). nss_type / nss_rmax: most
@@ -53,6 +53,7 @@ BOOT_FACTOR, FLOOR = 3.6, 1.3  # ORB6 calibration with the final code (calib_v7,
 RHO_MAX, MU_MAX = 600.0, 100.0  # runaway fits: beyond the seed range / window half-width, or > 0.5" of motion in DR4
 PAIR_MAX = 250.0        # beyond, most fits are poor (reduced chi2 > 1 in 50 % at 250-300 mas, 5 % at 200-250) and follow neighbour light
 POOR_FIT = 1.0          # reduced chi2 of the chosen model
+NEAR_NEIGHBOUR = 1600.0  # mas: light of a DR4-resolved companion this close crosses the window edge at some scan angles
 NEAR_FLOOR_RHO = 40.0   # below ~40 mas field-coherent LSF width changes can fake pairs (Sect. disc_scanlaw)
 RED_BPRP = 3.0          # redder targets (mostly LPVs and other cool giants) fake close near-equal pairs ...
 RED_FAKE_RHO, RED_FAKE_F = 60.0, 0.4  # ... in this region only
@@ -244,7 +245,7 @@ def apply_range(cat, xmatch):
     """Separation limit and the warnings that go with it. Uses catalogue columns only and can be repeated on a finished
     catalogue, also after a change of PAIR_MAX (scripts/reclass.py)."""
     path = Path(xmatch) / "resolved_pair.parquet"
-    redo = {"poor_fit"} | ({"dr4_secondary"} if path.exists() else set())   # set again below, always in the same order
+    redo = {"poor_fit"} | ({"dr4_secondary", "near_neighbour"} if path.exists() else set())   # set again below, always in the same order
     cat["warn"] = [",".join(w for w in x.split(",") if w not in redo) for x in cat["warn"].fillna("")]
     accepted = cat["cls"].isin(["pair", "outside_range"])
     outside = accepted & (cat["rho"] > PAIR_MAX)
@@ -253,9 +254,10 @@ def apply_range(cat, xmatch):
     chi2 = cat["chi2_lin"].where(cat["model"] != "quad", cat["chi2_quad"]).astype(float)
     add_warning(cat, (accepted | (cat["cls"] == "near_floor")) & (chi2 / cat["dof"].astype(float) > POOR_FIT), "poor_fit")
     if path.exists():
-        rp = pd.read_parquet(path, columns=["target", "source_id_secondary"])
+        rp = pd.read_parquet(path, columns=["target", "source_id_secondary", "separation"])
         secondary = rp.loc[rp.target == rp.source_id_secondary, "target"]
         add_warning(cat, cat.source_id.isin(secondary), "dr4_secondary")
+        add_warning(cat, cat.source_id.isin(rp.loc[rp.separation < NEAR_NEIGHBOUR, "target"]), "near_neighbour")
 
 
 def add_caches(cat, xmatch="data/xmatch"):
