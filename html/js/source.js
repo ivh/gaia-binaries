@@ -99,14 +99,14 @@ function render(r) {
       <tr><td>mirror Δχ²/N_win</td><td>${fmt(r.mirror_dchi2_win, 2)} <span class="muted">(opposite orientation, components swapped)</span></td></tr>
       <tr><td>χ² single / lin / quad</td><td>${fmt(r.chi2_single, 0)} / ${fmt(r.chi2_lin, 0)} / ${fmt(r.chi2_quad, 0)} &nbsp;<span class="muted">dof ${r.dof}</span></td></tr>
       <tr><td>data</td><td>${r.n_win} AF windows in ${r.n_tr} transits</td></tr></table>
+      ${warnNote(r)}
       ${img}
       ${models(r)}
       <p class="note">Errors: formal × ${M.rules.boot}${" "}and a ${M.rules.floor} mas per-axis floor in quadrature for positions (recipe from the
       calibration, no per-source bootstrap). ${r.cls === "near_floor" ? "<b>Below 40 mas</b> field-coherent LSF width changes can produce false pairs; check before use." : ""}
       ${r.cls === "suspect" ? `<b>Suspect</b> (${esc(r.flag)}): ${/bad_windows/.test(r.flag) ? `${(100 * r.bad_frac).toFixed(0)} % of the windows are saturated or were taken with several gates, which no template describes; the fit is not judged.` : /red|lpv/.test(r.flag) ? "close near-equal solution of a very red star or long-period variable; such stars give false pairs of this kind many times more often than other targets, so the detection is not credible." : "probably a runaway solution, parameters not meaningful."}` : ""}
       ${r.cls === "outside_range" ? "<b>Outside the catalogue range.</b> This fit passes the q cut but exceeds 250 mas. We retain the measurements for inspection and exclude it from detections." : ""}
-      ${r.cls === "null" ? "Not detected: the pair parameters are those of the best (insignificant) pair model." : ""}</p>
-      ${warnNote(r)}`;
+      ${r.cls === "null" ? "Not detected: the pair parameters are those of the best (insignificant) pair model." : ""}</p>`;
   }
 
   const links = r.ra !== null && r.ra !== undefined ? `<p class="small">
