@@ -17,6 +17,8 @@ Done items are removed; see git history (last long version: 8eda1f5).
    with real refits yet, and the paper invites sceptics to do just that. Then remove the last `\todo`.
 6. Add the sessions since 2026-12-16 to `docs/sessions/`.
 7. Ask J. A. Docobo for the 2023.6 measure of HU 1320: not published (circular 213 gives only the date, INT4 closed in 2018).
+8. Once the paper is on arXiv: link it from the site (`html/index.html`, "in preparation" in `html/about.html`, `html/download.html`), from
+   `README.md` and `scripts/release_README.md` (with the citation), and from the GitHub repository description.
 
 ## Method, if there is ever another full refit
 - Speed up the fitter first: time grows as size^1.17, and sources with ~200 transits take 3-4x longer still (up to 23 min per model). Fit lin and quad in one
