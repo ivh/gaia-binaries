@@ -19,7 +19,7 @@
   (IPD harmonic amplitude), we fitted the individual along-scan window samples of all AF transits with an
   empirical line-spread function, as a single star and as a pair with relative motion. This catalogue lists the
   fitted separation, position angle, flux ratio and motion for every source, with the detection strength
-  Δχ²/N<sub>win</sub>, and a residual map for the detected pairs.</p>
+  Δχ²/N<sub>win</sub>. Source pages show residual maps where available.</p>
 
   <div class="tiles" id="tiles"></div>
 
@@ -56,8 +56,7 @@ document.getElementById("tiles").innerHTML =
   tile(M.n_targets.toLocaleString(), "targets (G < 13, RUWE > 1.4, high IPD amplitude)") +
   tile(M.n_targets_ok.toLocaleString(), `fitted (${(M.n_targets - M.n_targets_ok).toLocaleString()} fits failed)`) +
   tile(n("pair").toLocaleString(), "pairs detected, 40 ≤ ρ ≤ 200 mas") +
-  tile(n("near_floor").toLocaleString(), "detections near the floor, ρ < 40 mas") +
-  tile(M.n_plots.toLocaleString(), "residual maps");
+  tile(n("near_floor").toLocaleString(), "detections near the floor, ρ < 40 mas");
 document.getElementById("built").textContent = `Built ${M.built} from fit code ${M.code_version}.`;
 </script>
 </body>

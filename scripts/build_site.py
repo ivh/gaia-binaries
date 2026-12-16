@@ -6,8 +6,8 @@ Writes html/data/meta.json, html/data/col/<name>.<f32|u8|i64> (one binary column
 sources, loaded lazily by the explorer), html/data/src/<k>.json (all columns of all targets, sorted by
 source_id, for the source pages), html/download/ and html/vendor/plotly.min.js (fetched once).
 The pages (html/*.html, js/, css/) are versioned; everything this script writes is not.
-Test locally with `cd html && python3 -m http.server` (ES modules and fetch() do not work from file://). Residual maps are expected in html/plots/<sid>.webp
-(scripts/site_plots.py); has_plot is set from what is there.
+Test locally with `cd html && python3 -m http.server` (ES modules and fetch() do not work from file://). Source pages load residual maps
+from plots/<sid>.webp at view time. The build does not need the images.
 """
 import argparse
 import datetime
@@ -125,10 +125,6 @@ def main():
     cat.loc[cat["source_id"].isin(ctl["source_id"][ctl["status"] == "ok"]), "sample"] = np.uint8(3)
     ctl_only = ctl[~ctl["source_id"].isin(cat["source_id"])].assign(sample=np.uint8(2))
     allc = pd.concat([cat, ctl_only], ignore_index=True).sort_values("source_id").reset_index(drop=True)
-    plots = {int(p.stem) for p in (site / "plots").glob("*.webp")}
-    allc["has_plot"] = allc["source_id"].isin(plots)
-    cat["has_plot"] = cat["source_id"].isin(plots)
-
     ok = allc[allc["status"] == "ok"].reset_index(drop=True)
     tok = ok[(ok["sample"] & 1) == 1]
     ok["source_id"].to_numpy(np.int64).tofile(data / "col" / "source_id.i64")
@@ -139,7 +135,6 @@ def main():
     codes["outside_range"] = codes["null"]
     ok["cls"].map(codes).to_numpy(np.uint8).tofile(data / "col" / "cls.u8")
     ok["model"].map({m: k for k, m in enumerate(MODELS)}).to_numpy(np.uint8).tofile(data / "col" / "model.u8")
-    ok["has_plot"].to_numpy(np.uint8).tofile(data / "col" / "has_plot.u8")
     ok["sample"].to_numpy(np.uint8).tofile(data / "col" / "sample.u8")
 
     # per-source shards (all targets), rows as arrays with one header per shard
@@ -167,7 +162,7 @@ def main():
                       ndet=int(ok["detected"][(ok["sample"] & 1) == 1].sum())),
                  dict(id="control", label="control sample (1 %, no selection)", n=int(((ok["sample"] & 2) == 2).sum()),
                       ndet=int(ok["detected"][(ok["sample"] & 2) == 2].sum()))],
-        models=MODELS, n_plots=int(tok["has_plot"].sum()), rules=DET, det_summary=det_summary(tok),
+        models=MODELS, rules=DET, det_summary=det_summary(tok),
         columns=[dict(name=n, label=l, unit=u, desc=d, nd=k) for n, l, u, d, k in COLUMNS],
         shards=first,
         completeness=dict(bright=completeness(D / "inject_grid_v7" / "eval.ecsv", "selections/inject_hosts.ecsv"),
@@ -179,7 +174,7 @@ def main():
     (data / "meta.json").write_text(json.dumps(meta, indent=1))
 
     dl = site / "download"; dl.mkdir(exist_ok=True)
-    fitted = cat[cat["status"] != "unfetched"].drop(columns=["has_plot"])
+    fitted = cat[cat["status"] != "unfetched"]
     fitted.to_parquet(dl / "gaia_pairs.parquet", index=False)
     (dl / "gaia_pairs.sqlite").unlink(missing_ok=True)
     with sqlite3.connect(dl / "gaia_pairs.sqlite") as db:
@@ -196,7 +191,7 @@ def main():
     colsize = sum(p.stat().st_size for p in (data / "col").iterdir())
     srcsize = sum(p.stat().st_size for p in (data / "src").iterdir())
     print(f"{len(ok)} fitted (targets {len(tok)} of {len(cat)}, control-only {len(ok) - len(tok)}); columns {colsize / 1e6:.1f} MB ({colsize / len(ok) / len(COLUMNS):.1f} B/value), "
-          f"shards {len(first)} x {srcsize / len(first) / 1e3:.0f} kB; plots {meta['n_plots']}; downloads "
+          f"shards {len(first)} x {srcsize / len(first) / 1e3:.0f} kB; downloads "
           + ", ".join(f"{k} {v / 1e6:.1f} MB" for k, v in sizes.items()))
 
 

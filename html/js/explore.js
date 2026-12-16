@@ -43,7 +43,7 @@ function writeHash() {
 }
 
 // ------------------------------------------------------------------ data
-const base = await loadCols(["source_id", "cls", "model", "has_plot", "sample"]);
+const base = await loadCols(["source_id", "cls", "model", "sample"]);
 let sidStr = null;
 function sid(i) { return base.source_id[i].toString(); }
 function sidStrings() {
@@ -349,11 +349,11 @@ async function renderTable() {
   resetTabs();
   const head = `<tr><th class="l">source_id</th><th class="l">class</th>` +
     TABLE.map(c => `<th data-c="${c}" class="${c === state.sort ? "sorted" : ""}" title="${esc(colInfo(M, c).desc)}">${esc(colInfo(M, c).label)}${c === state.sort ? (state.dir < 0 ? " ▾" : " ▴") : ""}</th>`).join("") +
-    `<th>model</th><th>map</th></tr>`;
+    `<th>model</th></tr>`;
   const body = idx.slice(0, 200).map(i => `<tr data-s="${sid(i)}"><td class="l mono"><a href="source.html?id=${sid(i)}">${sid(i)}</a></td>` +
     `<td class="l"><span class="dot" style="background:${classColour(base.cls[i])}"></span>${M.classes[base.cls[i]].id}</td>` +
     TABLE.map(c => `<td>${fmt(cols[c][i], colInfo(M, c).nd)}</td>`).join("") +
-    `<td>${M.models[base.model[i]]}</td><td>${base.has_plot[i] ? "✓" : ""}</td></tr>`).join("");
+    `<td>${M.models[base.model[i]]}</td></tr>`).join("");
   const t = document.getElementById("table");
   t.innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
   t.querySelectorAll("th[data-c]").forEach(th => th.onclick = () => {

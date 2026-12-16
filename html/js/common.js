@@ -8,7 +8,7 @@ export async function meta() {
   return _meta;
 }
 
-const KIND = { source_id: "i64", cls: "u8", model: "u8", has_plot: "u8", sample: "u8" };
+const KIND = { source_id: "i64", cls: "u8", model: "u8", sample: "u8" };
 
 export function loadCol(name) {
   if (!_cols.has(name)) {
