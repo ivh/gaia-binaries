@@ -39,7 +39,7 @@ def main():
     cat_path = sys.argv[1] if len(sys.argv) > 1 else "data/catalogue/fullrun.parquet"
     out = sys.argv[2] if len(sys.argv) > 2 else "data/catalogue/q_validate.json"
     c = pd.read_parquet(cat_path)
-    ok = ((c["status"] == "ok") & c["dchi2_win"].notna()).to_numpy()
+    ok = ((c["status"] == "ok") & c["dchi2_win"].notna()).to_numpy() & ~Q.bad_windows(c)
     clean = (c["flag"].fillna("") == "").to_numpy()
     null = Q.null_mask(c)
     g, f, d = (c[k].to_numpy(float) for k in ("g", "f", "dchi2_win"))

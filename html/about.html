@@ -31,7 +31,7 @@ constant acceleration, ½ a τ²) from the reference epoch, the mean epoch of th
 profiled out; the global parameters are fitted with Levenberg–Marquardt from many seeds, including the mirror
 (swapped-component) solution. The flux ratio f is reported ≤ 1, so the position is that of the fainter component.</p>
 <p><b>Model choice.</b> The model with acceleration is kept if it lowers χ² by more than <span class="r" data-k="quad"></span> per window
-(exceeded by 0.6 % of the bright and 0.2 % of the faint in-sample nulls, see below).</p>
+(exceeded by 0.5 % of the bright and 0.3 % of the faint in-sample nulls, see below).</p>
 <p><b>Detection.</b> Δχ²/N<sub>win</sub> = (χ²<sub>single</sub> − χ²<sub>pair</sub>) / N<sub>win</sub> measures the gain of the pair model.
 Whether a gain is significant depends on where the fitted companion lies: fits of stars that cannot hold a resolvable pair pile up at
 ρ &lt; 30 mas (a changed image width absorbed as a close pair) and at f &lt; 0.06, and hardly ever land at intermediate ρ and f. The
@@ -39,7 +39,7 @@ detection rule uses both. The q-value of a target is the false-discovery rate of
 least its Δχ²/N<sub>win</sub>, estimated from in-sample nulls: targets with a DR4 astrometric orbit (<i>Orbital</i>, <i>AstroSpectroSB1</i>)
 whose predicted relative separation a(1+e) is below 10 mas, so that no resolvable pair is possible. The statistical cut is
 q &lt; <span class="r" data-k="q_det"></span>. After weighting the held-out nulls to match the targets in IPD amplitude,
-we estimate that 2.8 % of candidates are false before the 250 mas cut. That cut removes only 0.2 % of the candidates.
+we estimate that 2.7 % of the candidates are false.
 Bright stars need larger gains: their remaining LSF mismatch grows faster than the photon noise. The column <span class="mono">thr_det</span>
 holds the threshold of an earlier rule (99.5th percentile of the nulls per G bin, ignoring ρ and f), for comparison.
 The cut is a choice, not a property of the data: q, Δχ²/N<sub>win</sub> and the fitted parameters are given for every target, detected or
@@ -67,8 +67,9 @@ applies only to fits without the wide seeds (column <span class="mono">wide</spa
   <figcaption class="small muted">How a target ends up in a class, in the order the rules are applied, with the counts of the catalogue build.</figcaption>
 </figure>
 <p><b>Errors.</b> Formal (Hessian) errors are about 3.6 times smaller than bootstrap errors over transits, and those in
-turn need a 1.3 mas per-axis floor to match the ORB6 calibration pairs. For about one fit in ten the Hessian is not positive definite; only fits redone with the final code leave those
-errors empty, so about 10 % of the catalogue errors (above all of motion, acceleration and f) are unreliable and not flagged. The catalogue errors are formal ×
+turn need a 1.3 mas per-axis floor to match the ORB6 calibration pairs. Where the Hessian is not positive definite, no formal error is
+valid and all errors of the fit are empty: 17 % of the detections, 5 % at f &gt; 0.3 but 31 % at f &lt; 0.1. A missing error is a warning that the fit is not
+well determined. The catalogue errors are formal ×
 <span class="r" data-k="boot"></span>, with <span class="r" data-k="floor"></span> mas per axis added in quadrature for positions (ρ, PA, Δα*, Δδ).</p>
 <p><b>Validation.</b> Injections, 13 ORB6 calibration pairs (Δρ/ρ −1.6 ± 3.6 %, PA rms 1.3°), WDS controls and null
 samples are described in the paper (in preparation).</p>

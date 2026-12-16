@@ -206,15 +206,17 @@ def fig_consistency(t, c):
     vesc = 2 * np.pi * np.sqrt(2 * 3.0 / p["sep_au"])          # au/yr
     r = (p["mu_rel"] / p["parallax"]) / vesc
     r_lo = ((p["mu_rel"] - 2 * e_mu).clip(lower=0) / p["parallax"]) / vesc
-    NUM["unbound"] = dict(all=round(float((r_lo > 1).mean()), 4))
+    # fits without a valid error (NaN) cannot tell: leave them out of the 2-sigma fractions
+    above = lambda m: round(float((r_lo[m & e_mu.notna()] > 1).mean()), 4)
+    NUM["unbound"] = dict(all=above(True), no_error=round(float(e_mu.isna().mean()), 4))
     for i, (lo, hi) in enumerate(((0, 0.1), (0.1, 0.3), (0.3, 0.6), (0.6, 1.01))):
         m = (p["f"] >= lo) & (p["f"] < hi)
         v = np.sort(r[m].to_numpy())
         ax[1].plot(v, 1 - np.arange(len(v)) / len(v), color=fcol(i, 4), lw=1.2, label=f"$f$ = {lo}–{min(hi, 1)}")
-        NUM["unbound"][f"f{lo}-{hi}"] = dict(n=int(m.sum()), point=round(float((r[m] > 1).mean()), 4), lo2sig=round(float((r_lo[m] > 1).mean()), 4))
+        NUM["unbound"][f"f{lo}-{hi}"] = dict(n=int(m.sum()), point=round(float((r[m] > 1).mean()), 4), lo2sig=above(m))
     for lo, hi in ((0, 1), (1, 2), (2, 5), (5, 1e9)):
         m = (p["parallax"] >= lo) & (p["parallax"] < hi)
-        NUM["unbound"][f"plx{lo}-{hi:g}"] = round(float((r_lo[m] > 1).mean()), 4)
+        NUM["unbound"][f"plx{lo}-{hi:g}"] = above(m)
     ax[1].axvline(1, color="k", lw=0.6, ls="--")
     ax[1].set_xscale("log"); ax[1].set_yscale("log"); ax[1].set_xlim(1e-2, 1e3); ax[1].set_ylim(1e-3, 1.05)
     ax[1].set_xlabel("$v_\\mathrm{rel,tan} / v_\\mathrm{esc}(\\rho, 3\\,M_\\odot)$"); ax[1].set_ylabel("fraction above")
@@ -226,7 +228,7 @@ def fig_consistency(t, c):
     edges = np.linspace(0, 180, 19)
     NUM["acc"] = {}
     for lo, col, lab in ((0, "0.6", "all quad pairs"), (5, "C0", "$|a| > 5\\sigma$")):
-        m = sig > lo
+        m = sig > lo if lo else sig.isna() | (sig >= 0)   # all pairs, or those with a valid error
         ang = q["quad_acc_angle"][m]
         ax[2].hist(ang, bins=edges, density=True, histtype="stepfilled" if lo == 0 else "step", color=col, lw=1.2,
                    label=f"{lab} ({m.sum()})")
@@ -426,6 +428,9 @@ def numbers_range(t, acc_path):
         res[f"{lo}-{hi:.0f}"] = dict(n=int(m.sum()), red_chi2_gt1=round(float((red[m] > 1).mean()), 4), poor_or_secondary=round(float(bad[m].mean()), 4),
                                      f_lt_002=round(float((t["f"][m] < 0.02).mean()), 3), nulls=int((m & null).sum()))
     NUM["range"] = res
+    d = t[t["detected"]]
+    NUM["no_error"] = {k: dict(n=int(m.sum()), frac=round(float(d["e_rho"][m].isna().mean()), 4)) for k, m in
+                       (("all", d["f"] > -1), ("f<0.1", d["f"] < 0.1), ("f>0.3", d["f"] > 0.3), ("f<0.02", d["f"] < 0.02))}
     NUM["red_chi2_median"] = round(float(red.median()), 3)
     NUM["nulls"] = dict(n=int(null.sum()), P_gt_1yr=round(float((t["nss_period"].astype(float)[null] > 365.25).mean()), 3))
     faint = t["g"] >= 11

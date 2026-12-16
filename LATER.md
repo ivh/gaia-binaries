@@ -3,15 +3,8 @@
 Done items are removed; see git history (last long version: 8eda1f5).
 
 ## Before publication, in this order
-1. When the Hessians on boom are done: push the code to boom, copy `data/catalogue/gates_{targets,control}.parquet` to
-   `data/xmatch/gates.parquet` and `data/xmatch_control/gates.parquet`, then `finalize.py --control` (not `--keep-thresholds`: the q map must be rebuilt
-   without the excluded stars), `q_validate.py` and `results_gallery.py --redraw`.
-2. Paper: all numbers and the two remaining `\todo`s that depend on them (Hessians in Sect. errors, counts in Sect. results). Check in particular
-   - the error text: how many fits have no formal error now; every fraction with a sigma cut (escape speed, accelerations);
-   - the reduced-chi2 argument for 250 mas and the share of poor_fit (Sect. detect), now without the excluded stars;
-   - caption of fig:breakdown: star 4040125037923627520, gain 1.7, needs 3.5;
-   - Table thr and the false-discovery paragraph (the 250-mas cut and the exclusion change the counts).
-3. Site: rebuild the data (no fit has changed, so the plots stay), check about.html against the paper.
+(Steps 1-3, the final catalogue, all paper numbers and the site data, were done on 2026-12-16. Final build: 178,775 pairs + 10,066 near the floor.)
+
 4. Release: `make_release.py`; mirror of the epoch images (423 GB, DZA tile-tar layout) on the astro.uu.se server; DOI, repository URL, CDS. Make the GitHub repository public (the site links it already).
 5. Test as a stranger, on a machine that has never seen the project: `reproduce.py --sample 100 --seed 1 --fetch`, and `--paper` in full. No mode has been run
    with real refits yet, and the paper invites sceptics to do just that. Then remove the last `\todo`.
