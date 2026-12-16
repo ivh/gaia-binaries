@@ -149,3 +149,16 @@
   (still jumpy: phase was not rescaled). Update the table and the 412879539795591552 RV statement on near-sky-plane
   solutions from the new *_Pprofile.ecsv; check that chi2(P) is smooth first.
 
+
+## Mixed-gate windows (2026-12-16): fix before the final rebuild
+- epoch_image.gates is a bit field (DR4 data model): 0-3 gate, 4 gate release, 5 several gates in the window, 6 differs from the
+  on-board table, 7 reconstructed on ground (negative in a signed byte). lsf.read_windows drops only ids >= 64 (bit 6); bits 4, 5, 7
+  are fitted with the LSF of one gate and without a gate term. Triggered by bright neighbours.
+- Test on 47 local sources (scripts/saturation.py): dropping them (variant strict) takes reduced chi2 from 2-18 to < 1.5 where they
+  are > 5 % of the windows, moves 15 of 18 such pairs by > 3 mas (up to 300) and removes 5 detections. 36 of 41 poor_fit pairs of
+  the data/ac8 sample have > 5 % such windows, 1 of 64 ordinary pairs. Below 2 % of the windows: almost no effect.
+- Templates: see saturation.py; the cached LSF libraries stay as they are, so only affected sources need a refit.
+- Saturated windows (expected flux > 3e6 e-) are harmless: <= 2 mas in all but one unstable fit. Not worth a cut.
+- To do: `saturation.py count` on boom (targets + control); after the Hessian run: drop gates & 0xB0 in read_windows, refit the
+  affected sources (targets, control, nulls alike), rebuild the q map, catalogue, figures, paper numbers; recheck the poor_fit
+  warning, the 250 mas limit (reduced chi2 argument) and the dr4_secondary statistics.
