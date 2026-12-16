@@ -249,18 +249,27 @@ async function render() {
           line: { color: css("--text-primary"), width: 2, dash, shape: "linear" }, marker: { size: 6, color: css("--text-primary") }, hoverinfo: "skip" });
       }
     }
-    L.shapes = [
-      { type: "line", xref: "x", yref: "paper", x0: 40, x1: 40, y0: 0, y1: 1, line: { color: css("--text-secondary"), width: 1, dash: "dot" } },
-      { type: "line", xref: "paper", yref: "y", x0: 0, x1: 1, y0: 0.1, y1: 0.1, line: { color: css("--text-secondary"), width: 1, dash: "dot" } },
-    ];
+    // same excess variance (Eq. 2 of the paper); the detection edge follows it only out to ~130 mas
+    const bx = [], by = [];
+    for (let k = 0; k <= 60; k++) {
+      const ff = Math.pow(10, Math.log10(0.0121) * k / 60);
+      bx.push(Math.sqrt(200 / ff) * (1 + ff)); by.push(ff);
+    }
+    const ink = css("--text-primary"), R = M.rules;
+    traces.push({ type: "scattergl", mode: "lines", x: bx, y: by, name: "equal broadening, ρ²f/(1+f)² = 200 mas²",
+      line: { color: ink, width: 2, dash: "dot" }, hoverinfo: "skip" });
+    const line = (x0, y0, x1, y1, yref = "y") => ({ type: "line", xref: "x", yref, x0, y0, x1, y1, line: { color: ink, width: 1, dash: "dot" } });
+    L.shapes = [line(R.near_floor, 0, R.near_floor, 1, "paper"), line(R.pair_max, 0, R.pair_max, 1, "paper"),
+      line(R.faint_close, 0.001, R.faint_close, R.f_faint), line(1, R.f_faint, R.faint_close, R.f_faint)];
+    const label = { showarrow: false, yanchor: "bottom", font: { size: 11, color: ink } };
     L.annotations = [
-      { x: Math.log10(40), y: 1, yref: "paper", text: "40 mas", showarrow: false, yanchor: "bottom", font: { size: 11, color: css("--text-secondary") } },
-      { x: 1, xref: "paper", y: Math.log10(0.1), text: "f = 0.1: Δχ²/N_win thresholds differ above and below (and with G)", showarrow: false, xanchor: "right", yanchor: "bottom", font: { size: 11, color: css("--text-secondary") } },
+      ...[R.near_floor, R.pair_max].map(x => ({ ...label, x: Math.log10(x), y: 1, yref: "paper", text: `${x} mas` })),
+      { ...label, x: 0.005, xref: "paper", xanchor: "left", y: Math.log10(R.f_faint), yanchor: "top", yshift: -3, bgcolor: css("--surface-1"), borderpad: 1,
+        text: `ρ < ${R.faint_close} mas, f < ${R.f_faint}: positions unreliable` },
     ];
     const f = await loadCol("f"), rho = await loadCol("rho");
     let off = 0; for (const i of SEL) if (!(f[i] >= 0.004 && rho[i] >= 8 && rho[i] <= 700)) off++;
-    caption = `Fitted separation and flux ratio of the chosen model. Contours: injection–recovery grid (${M.completeness[state.comp]?.n_per_cell ?? "–"} hosts per cell); ` +
-      `they apply to the host magnitude range only. ${off.toLocaleString()} selected sources lie outside the axes (mostly nulls with f → 0).`;
+    caption = `Fitted separation and flux ratio of the chosen model. ${off.toLocaleString()} selected sources lie outside the axes (mostly nulls with f → 0).`;
   } else if (state.tab === "scatter") {
     if (state.c === "cls") traces = await classTraces(state.x, state.y, SEL);
     else {
