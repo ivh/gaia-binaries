@@ -1,7 +1,7 @@
 """Gallery of residual maps (data - single star, data - pair) for typical detections across the rho-f plane.
 
     uv run scripts/results_gallery.py [--cat data/catalogue/fullrun.parquet] [--root data/fullrun] [--ids ID ...]
-                                      [--out paper/figs/gallery.pdf]
+                                      [--redraw] [--out paper/figs/gallery.pdf]
 
 Needs the epoch images and fit files of the full run (ROOT/images/<tile>/<sid>.parquet, ROOT/fits/<model>/<sid>_joint.ecsv),
 i.e. runs where the full run lives. Without --ids it picks one source per cell (rho near 55, 95, 160 mas; faint f 0.05-0.12
@@ -106,42 +106,45 @@ def compute(row, root):
 
 
 def draw(rows, root, ncols, out, col_titles=None, row_titles=None):
+    """Two touching maps per source (single star | pair). Each source is scaled by its own range, printed in its title, so that one
+    colour bar serves all."""
     nrow = int(np.ceil(len(rows) / ncols))
-    fig, axs = plt.subplots(nrow, 2 * ncols, figsize=(TW, 2.13 * nrow + (0.25 if col_titles else 0)), sharex=True,
-                            layout="constrained", squeeze=False)
+    small = ncols > 2   # three sources per row: smaller lettering
+    top, bottom, left, right = 0.55 if col_titles else 0.41, 0.36, 0.62 if row_titles else 0.45, 0.47    # margins [in]
+    h, vgap, hgap = 1.72, 0.43, 0.1
+    H = top + bottom + nrow * h + (nrow - 1) * vgap
+    w = (TW - left - right - (ncols - 1) * hgap) / ncols / 2
+    fig = plt.figure(figsize=(TW, H))
     cmap = matplotlib.colormaps["RdBu_r"].copy(); cmap.set_bad("0.9")
-    small = ncols > 2
     for i, row in enumerate(rows.itertuples()):
+        r, c = divmod(i, ncols)
         m = compute(row, root)
         S, xb = rebin(m["single"], m["theta"], m["mid"]); P, _ = rebin(m["pair"], m["theta"], m["mid"])
         v = np.nanpercentile(np.abs(S), 98)
-        ax_s, ax_p = axs[i // ncols, 2 * (i % ncols)], axs[i // ncols, 2 * (i % ncols) + 1]
-        for ax, M in ((ax_s, S), (ax_p, P)):
-            im = ax.imshow(M, aspect="auto", origin="lower", cmap=cmap, vmin=-v, vmax=v,
+        x0, y0 = left + c * (2 * w + hgap), H - top - (r + 1) * h - r * vgap
+        for k, (M, lab) in enumerate(((S, "single star"), (P, "pair"))):
+            ax = fig.add_axes([(x0 + k * w) / TW, y0 / H, w / TW, h / H])
+            im = ax.imshow(M / v, aspect="auto", origin="lower", cmap=cmap, vmin=-1, vmax=1,
                            extent=[xb[0], xb[-1], 0, 360], interpolation="nearest", rasterized=True)
-            ax.set_xlim(-300, 300)
-        ax_s.set_yticks([0, 90, 180, 270, 360], None if i % ncols == 0 else [])
-        ax_p.set_yticks([0, 90, 180, 270, 360], [])
-        if small:  # three sources per row: shorter titles
-            ax_s.set_title(f"{row.source_id}\nsingle", fontsize=4.8)
-            ax_p.set_title(f"{row.rho:.0f} mas, f = {row.f:.2f}\nq = {row.q:.1g}, pair", fontsize=4.8)
-        else:
-            ax_s.set_title(f"{row.source_id}\nsingle star", fontsize=6.5)
-            ax_p.set_title(f"$\\rho$ = {row.rho:.0f} mas, $f$ = {row.f:.2f}\npair model", fontsize=6.5)
-        cb = fig.colorbar(im, ax=ax_p, pad=0.02, fraction=0.08)
-        cb.ax.tick_params(labelsize=5)
-        print(row.source_id, f"G={row.g:.2f} rho={row.rho:.1f} f={row.f:.3f} q={row.q:.3g} N_tr={row.n_tr} "
+            ax.set_xlim(-300, 300); ax.set_xticks([-200, 0, 200])
+            ax.set_yticks([0, 90, 180, 270, 360])
+            ax.tick_params(labelbottom=r == nrow - 1, labelleft=c == 0 and k == 0, left=k == 0, length=2.5)
+            ax.set_title(lab, fontsize=5.6 if small else 6.8, pad=1.5, color="0.3")
+            if c == 0 and k == 0:
+                ax.set_ylabel(("" if not row_titles else row_titles[r] + "\n") + "scan angle [deg]", labelpad=2)
+        xm = (x0 + w) / TW
+        q = f", $q$ = {row.q:.1g}" if small else ""
+        fig.text(xm, (y0 + h + 0.12) / H, f"{row.source_id}\n$\\rho$ = {row.rho:.0f} mas, $f$ = {row.f:.{2 if row.f >= 0.01 else 3}f}{q}, $\\pm${100 * v:.1f} %",
+                 ha="center", va="bottom", fontsize=5.6 if small else 6.8, linespacing=1.3)
+        if r == nrow - 1:
+            fig.text(xm, 0.03 / H, "AL offset [mas]", ha="center", va="bottom", fontsize=7)
+        if col_titles and r == 0:
+            fig.text(xm, (H - 0.02) / H, col_titles[c], ha="center", va="top", fontsize=7.5, weight="bold")
+        print(row.source_id, f"G={row.g:.2f} rho={row.rho:.1f} f={row.f:.3f} q={row.q:.3g} N_tr={row.n_tr} range={v:.4f} "
               f"chi2 single/pair {m['chi2_single']:.0f}/{m['chi2_pair']:.0f}")
-    for ax in axs[-1]:
-        ax.set_xlabel("AL offset [mas]", fontsize=6 if small else 7)
-        if small:
-            ax.set_xticks([-200, 0, 200])
-    for k, ax in enumerate(axs[:, 0]):
-        ax.set_ylabel(("" if not row_titles else row_titles[k] + "\n") + "scan angle [deg]")
-    if col_titles:
-        for k, t in enumerate(col_titles):
-            axs[0, 2 * k].annotate(t, (1.0, 1.0), xycoords="axes fraction", xytext=(0, 18), textcoords="offset points",
-                                   ha="center", va="bottom", fontsize=7.5, weight="bold")
+    body = nrow * h + (nrow - 1) * vgap
+    cb = fig.colorbar(im, cax=fig.add_axes([(TW - right + 0.08) / TW, (bottom + 0.2 * body) / H, 0.09 / TW, 0.6 * body / H]), ticks=[-1, 0, 1])
+    cb.ax.tick_params(labelsize=6, length=2, pad=1); cb.set_label("residual / range of the source", fontsize=6.5, labelpad=-3)
     fig.savefig(out, dpi=300)
     plt.close(fig)
 
@@ -153,14 +156,16 @@ def main():
     ap.add_argument("--ids", type=int, nargs=6)
     ap.add_argument("--out", default="paper/figs/gallery.pdf")
     ap.add_argument("--breakdown-out", default="paper/figs/gallery_breakdown.pdf")
+    ap.add_argument("--redraw", action="store_true", help="keep the sources listed next to the figures (.txt) instead of picking again")
     a = ap.parse_args()
     root = Path(a.root)
     cat = pd.read_parquet(a.cat)
-    ids = a.ids or pick(cat, root)
+    listed = lambda f: [int(x) for x in Path(f).with_suffix(".txt").read_text().split()]
+    ids = a.ids or (listed(a.out) if a.redraw else pick(cat, root))
     draw(cat.set_index("source_id").loc[ids].reset_index(), root, 2, a.out)
     Path(a.out).with_suffix(".txt").write_text("\n".join(str(i) for i in ids) + "\n")
     print(f"wrote {a.out}")
-    bids = pick_breakdown(cat, root)
+    bids = listed(a.breakdown_out) if a.redraw else pick_breakdown(cat, root)
     draw(cat.set_index("source_id").loc[bids].reset_index(), root, 3, a.breakdown_out,
          col_titles=[c for c, _ in BREAK_COLS], row_titles=[r for r, _ in BREAK_ROWS])
     Path(a.breakdown_out).with_suffix(".txt").write_text("\n".join(str(i) for i in bids) + "\n")

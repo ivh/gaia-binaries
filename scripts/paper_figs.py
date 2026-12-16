@@ -189,29 +189,6 @@ ax[1].set_xticks([5, 10, 20, 50, 100], ["5", "10", "20", "50", "100"])
 ax[1].set_xlabel("ORB6 period [yr]"); ax[1].set_ylabel("$\\Delta\\rho/\\rho$ [%]"); ax[1].legend(fontsize=5.5, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False)
 fig.tight_layout(); fig.savefig(OUT / "faint_validation.pdf", dpi=300)
 
-# ---------------------------------------------------------------- 5. IPD harmonic amplitude vs ecliptic latitude
-from astropy.coordinates import SkyCoord
-import astropy.units as u
-from astropy.table import join
-smp = join(Table.read("data/sample_g13_1e-3.ecsv"), Table.read("data/sample_g13_1e-3.astro.ecsv"), keys="source_id")
-beta = np.abs(SkyCoord(np.asarray(smp["ra"]) * u.deg, np.asarray(smp["dec"]) * u.deg).barycentrictrueecliptic.lat.deg)
-single = np.ma.filled(smp["ruwe_as"], 9) < 1.2
-h = np.ma.filled(smp["hamp_as"], np.nan)
-edges = np.arange(0, 91, 10); mid = 0.5 * (edges[1:] + edges[:-1])
-med = [np.nanmedian(h[single & (beta >= a) & (beta < b)]) for a, b in zip(edges[:-1], edges[1:])]
-p10 = [np.nanpercentile(h[single & (beta >= a) & (beta < b)], 10) for a, b in zip(edges[:-1], edges[1:])]
-p90 = [np.nanpercentile(h[single & (beta >= a) & (beta < b)], 90) for a, b in zip(edges[:-1], edges[1:])]
-hc = Table.read("data/hamp_check.ecsv")
-fig, ax = plt.subplots(figsize=(CW, 2.6))
-ax.fill_between(mid, p10, p90, color="0.85", label="single stars, 10–90 %")
-ax.plot(mid, med, "k-", lw=1.2, label="single stars, median")
-for cls, col, lab in (("nss_null", "0.35", "NSS-orbit nulls"), ("detected", "C3", "image detections")):
-    m = np.asarray(hc["cls"]) == cls
-    ax.plot(np.abs(hc["ecl_lat"][m]), hc["hamp"][m], "o", ms=4, color=col, label=lab)
-ax.set_yscale("log"); ax.set_xlim(0, 90)
-ax.set_xlabel("|ecliptic latitude| [deg]"); ax.set_ylabel("IPD harmonic amplitude $A_\\mathrm{h}$")
-ax.legend(fontsize=5.5, loc="lower left", framealpha=0.85)
-fig.tight_layout(); fig.savefig(OUT / "hamp_beta.pdf", dpi=300)
 # ---------------------------------------------------------------- 6. DR4 NSS photocentre orbits (P 2-6 yr)
 ns = Table.read(D / "nss_orbit_test" / "summary.ecsv").to_pandas()
 gd = ns[ns["good"]]

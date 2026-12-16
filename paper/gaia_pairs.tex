@@ -215,18 +215,8 @@ as expected for a blended image. Part of this contrast is built in, because the 
 stars with a large $A_\mathrm{h}$ \citep[Appendix~B]{Arenou2026}.
 
 The range of scan angles available also matters. For single stars the median amplitude is 0.41 near the ecliptic and 0.05
-at high ecliptic latitude (Fig.~\ref{fig:hamp}). A fixed threshold would select quite
+at high ecliptic latitude. A fixed threshold would select quite
 different samples in the two regions. Our relative cut passes 10\,\% of single stars everywhere.
-
-\begin{figure}
-  \centering
-  \includegraphics[width=\columnwidth]{figs/hamp_beta.pdf}
-  \caption{IPD harmonic amplitude as a function of absolute ecliptic latitude.
-  The line and band give the median and the 10th to 90th percentiles for stars with
-  RUWE $<1.2$ in the 0.1\,\% sample. Points mark the pilot detections and the
-  24 bright stars with small astrometric orbits (Appendix~\ref{app:thr1}).}
-  \label{fig:hamp}
-\end{figure}
 
 \begin{table}
   \caption{Stars with RUWE $>1.4$ in the 0.1\,\% sample, grouped by IPD harmonic
@@ -959,8 +949,8 @@ $G=11$, with median position errors of 2--4\mas{} (Table~\ref{tab:qinj}).
   $10\leq G\leq12.8$ and no flags or warnings. In each cell we choose the available
   source nearest the median $\log q$, flooring $q$ at $10^{-6}$ and breaking ties
   by proximity to the median $d$. Residuals are fractions of the window flux in
-  $5\degr\times20\mas$ bins. Both maps of a source use the same colour limits,
-  set by the 98th percentile of the absolute single-star residuals for that source.}
+  $5\degr\times20\mas$ bins. Both maps of a source share one colour range, the 98th percentile of its absolute
+  single-star residuals, given in the title in per cent of the window flux. Grey marks scan angles without data.}
   \label{fig:gallery}
 \end{figure*}
 
