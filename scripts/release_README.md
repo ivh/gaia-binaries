@@ -21,7 +21,7 @@ windows (`bad_frac`) are `suspect` with the flag `bad_windows`. Empty errors mea
 | `catalogue/qmap.npz` | the q-value map (scripts/qvalue.py: `qvalues(load(path), G, rho, f, dchi2_win)`) |
 | `catalogue/q_validate.json`, `results_numbers.json`, `control_stats.md` | out-of-fold false-discovery rates, the numbers quoted in the Results section, control-sample statistics |
 | `lsf/` | the two empirical LSF libraries (G < 11, G >= 11) as FITS, with a numpy/astropy reader |
-| `inputs.tar.zst` | target, control and wide-refit rule lists; cross-matches with DR4 NSS tables, resolved pairs, LPVs; counts of saturated and mixed-gate windows; colours and astrometry used; epoch astrometry and radial velocities of the pilot pairs; calibration, null, injection-host and selection tables; results of the window and aperture tests; copies of ORB6 and the WDS |
+| `inputs.tar.zst` | target, control and wide-refit rule lists; cross-matches with DR4 NSS tables, resolved pairs, LPVs; counts of saturated and mixed-gate windows; colours and astrometry used; epoch astrometry and radial velocities of the pilot pairs; calibration, null, injection-host and selection tables; results of the window and aperture tests; index of the DZA image tiles, so that single stars can be fetched quickly; copies of ORB6 and the WDS |
 | `validation.tar.zst` | template-star epoch images, LSF caches, and the fits of all null, calibration and injection samples |
 | `fits_targets.tar.zst`, `fits_control.tar.zst` | every full-run fit result (`*_joint.ecsv`), log and failure marker, default and wide seeds, and the tile markers of the download |
 | `code.tar.zst` | the repository at version {REV}: scripts, frozen selections, paper sources, website sources, session logs |

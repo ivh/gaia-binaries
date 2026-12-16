@@ -113,6 +113,8 @@ def refit(a, config):
     marks.mkdir(parents=True, exist_ok=True)
     tiles = set(map(str, table["tile"]))
     if a.fetch:
+        if a.sample:
+            os.environ.setdefault("DZA_PAUSE", "1")   # a handful of small reads
         run("full_run", "fetch", lst, root)
     else:
         if not images.is_dir():

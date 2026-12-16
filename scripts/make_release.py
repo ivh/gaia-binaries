@@ -9,7 +9,7 @@ OUT_DIR (default data/release/archive) gets:
   catalogue/    gaia_pairs{,_control}.{parquet,csv.gz,fits}, qmap.npz, q_validate.json, results_numbers.json,
                 control_stats.md, BUILD_INFO
   lsf/          the two LSF libraries as FITS + reader (scripts/export_lsf.py)
-  inputs.tar.zst      target/control/rule lists, cross-matches, window counts, colours, astrometry, epoch RVs, the calibration,
+  inputs.tar.zst      target/control/rule lists, cross-matches, window counts, index of the DZA tiles, colours, astrometry, epoch RVs, the calibration,
                       validation and selection tables of data/, ORB6 and WDS copies
   validation.tar.zst  data/epoch_image: template images and LSF caches, null/calibration/injection fits (links resolved)
   fits_targets.tar.zst, fits_control.tar.zst   all full-run fit results and logs (default and wide seeds), tile markers
@@ -117,6 +117,8 @@ def main():
     for d in ("data/xmatch", "data/xmatch_control"):
         inputs += [str(p) for p in sorted(Path(d).glob("*.parquet"))]
     inputs += files_under("data/wds") + files_under("data/epoch_astrometry") + files_under("data/epoch_rv", (".csv",))
+    # indexing a tile of the DZA mirror takes a minute, and a random sample needs about one tile per star
+    inputs += [str(p) for p in sorted(Path("data/dza/index").glob("EpochImage-*.json"))] + ["data/dza/healpix-tiles-min-max-source-id.csv"]
     inputs += files_under("data/gate_test", (".csv", "sample.parquet")) + [str(p) for p in sorted(Path("data/ac8").glob("*.csv"))]
     tar(out / "inputs.tar.zst", inputs)
     rev = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
