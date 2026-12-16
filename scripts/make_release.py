@@ -17,6 +17,7 @@ OUT_DIR (default data/release/archive) gets:
   README.md, SHA256SUMS
 """
 import argparse
+import datetime
 import hashlib
 import os
 import shutil
@@ -102,9 +103,11 @@ def main():
     big = ["validation", "fits_targets", "fits_control"]
     if missing := [f for f in big if not (out / f"{f}.tar.zst").exists()]:
         raise SystemExit(f"run --server first and copy its files to {out}: {missing}")
-    made = Path("data/catalogue/fullrun.parquet").stat().st_mtime
+    # the fits in the archive must not predate the ingest of the catalogue (later changes of classes or warnings do not matter)
+    built = Path("data/catalogue/BUILD_INFO").read_text().split("built ", 1)[1].split()[0]
+    made = datetime.datetime.fromisoformat(built).timestamp()
     if old := [f for f in big if (out / f"{f}.tar.zst").stat().st_mtime < made]:
-        raise SystemExit(f"older than the catalogue (made before the last fits?), run --server again: {old}")
+        raise SystemExit(f"older than the catalogue build, run --server again: {old}")
     if subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
         raise SystemExit("commit first: the code archive is made from HEAD")
     catalogue(out)
