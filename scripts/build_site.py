@@ -45,7 +45,7 @@ COLUMNS = [
     ("dG", "ΔG", "mag", "−2.5 log10 f", 2),
     ("sep_au", "ρ/ϖ", "au", "projected separation ρ / parallax", 1),
     ("dchi2_win", "Δχ²/N_win", "", "(χ² single − χ² pair) / number of windows: detection strength", 2),
-    ("q", "q", "", f"local false-discovery q-value at this G, ρ, f and Δχ²/N_win (from in-sample nulls); q threshold < {Q_DET}", 4),
+    ("q", "q", "", f"false-discovery q-value near this G, ρ, f and Δχ²/N_win (from in-sample nulls); q threshold < {Q_DET}", 4),
     ("thr_det", "old threshold", "", "previous rule: threshold on Δχ²/N_win for this G and fitted f (0.5 % false alarms among in-sample nulls)", 2),
     ("quad_gain_win", "quad gain", "", "(χ² lin − χ² quad) / N_win; quad chosen if > 0.5", 2),
     ("mirror_dchi2_win", "mirror Δχ²/N_win", "", "χ² penalty of the opposite orientation per window", 2),

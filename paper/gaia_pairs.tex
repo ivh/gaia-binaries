@@ -472,8 +472,9 @@ false-discovery rate for a cut $d\geq t$ and assign the fit a score $q$,
 where $S_\mathrm{n}(t)$ and $S_\mathrm{t}(t)$ count nulls and targets above the cut,
 weighted by a Gaussian kernel centred on the fit. The normalisations $N_\mathrm{n}$ and
 $N_\mathrm{t}$ count all nulls and targets at that magnitude. Thus $q$ is the lowest
-estimated false-discovery rate among the cuts that admit this fit, a local version of the
-$q$-value of \citet{Storey2003}.
+estimated false-discovery rate among the cuts that admit this fit. This is the $q$-value as defined by
+\citet{Storey2003}, evaluated in a neighbourhood of the fit and without their correction for the share of
+true nulls: we count every target as a potential null.
 
 We treat the libraries separately. The kernel widths are 0.11\,dex in $\rho$, 0.15\,dex
 in $f$ and 0.45\,mag in $G$. For the bright library we widen the magnitude kernel to

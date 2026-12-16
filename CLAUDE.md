@@ -18,7 +18,7 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
   chi2 drops by > 0.5 per window. x0 warm starts only from the best point so far; the reported chi2 is the per-window minimum of warm and cold profiling.
 - **Wide seeds** (`--wide`): refit for f < 0.1 and q < 0.3 in the *default* fit (`wide_list.py`), nulls included. The lists
   `data/targets/{refit,control}_wide_q.ecsv` are frozen: never regenerate them from a catalogue that has adopted the wide fits.
-- **Detection** (`qvalue.py`): local false-discovery rate at (G, rho, f) from in-sample nulls (targets with an astrometric NSS orbit, a(1+e) < 10 mas);
+- **Detection** (`qvalue.py`): q-value (tail-area false-discovery rate, not the "local FDR" of the statistics literature) near (G, rho, f) from in-sample nulls (targets with an astrometric NSS orbit, a(1+e) < 10 mas);
   q < 0.03. Null fits pile up at rho < 30 mas and f < 0.06. The older threshold per G bin is only kept as column `thr_det`.
 - **Classes** (`ingest.py`): pair (40-250 mas), near_floor (< 40), outside_range (> 250, mostly neighbour light), null, suspect. Suspect = bad_windows
   (> 5 % of the windows saturated or mixed-gate, also out of the nulls and the q map; counts in `data/xmatch*/gates.parquet` from `saturation.py count`),

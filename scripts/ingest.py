@@ -10,7 +10,7 @@ data/xmatch/lpv.parquet (scripts/fetch_lpv.py), data/xmatch/nss_orbit.parquet (s
 
 Rules (paper Sects. tref, disc_nulls, errors):
 - model: quadratic if it lowers chi2 by more than 0.5 per window, else linear;
-- detected: q < Q_DET, rho <= PAIR_MAX (250 mas) and not suspect. q: local false-discovery q-value at the fitted (G, rho, f) and dchi2/window, from the
+- detected: q < Q_DET, rho <= PAIR_MAX (250 mas) and not suspect. q: false-discovery q-value near the fitted (G, rho, f) and dchi2/window, from the
   in-sample NSS nulls (scripts/qvalue.py, map in data/catalogue/qmap.npz). Without the map: dchi2/window > thr_det (per G
   bin and f >= / < 0.1 from selections/det_threshold.ecsv, or > 3 / > 5 without it); thr_det is kept as a column;
 - suspect (flag column, overrides the class): 'bad_windows' (more than 5 % of the windows saturated or with mixed gates, column

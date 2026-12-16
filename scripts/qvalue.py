@@ -1,4 +1,4 @@
-"""Local false-discovery q-values for pair detections, from the in-sample NSS nulls.
+"""False-discovery q-values for pair detections, evaluated near each fit, from the in-sample NSS nulls.
 
     uv run scripts/qvalue.py CATALOGUE.parquet data/catalogue/qmap.npz [--smooth 1.0]
 
