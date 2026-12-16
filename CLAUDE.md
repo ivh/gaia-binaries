@@ -269,6 +269,8 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
 - `scripts/pilot_summary.py RUNDIR targets.ecsv` — blind pilot summary (new / known WDS / nulls).
 - `scripts/photocentre.py EA.parquet IMAGE_joint.ecsv` — photocentre acceleration from epoch astrometry
   vs relative acceleration from images -> k = beta − B -> mass ratio q (consistency check of pairs).
+- `scripts/fig_concept.py` — Fig. 1 of the paper (B 1870: geometry, profiles along/across the pair, width vs scan
+  direction against the ORB6 prediction).
 - `scripts/paper_figs.py` — injection-grid, detection-class and calibration figures for the paper.
 - `scripts/fit_pair.py` — older two-stage (per-transit w, then |w| orbit) fitter, superseded.
 - `scripts/fetch_example.py [source_id]` — TAP row + NSS orbit, epoch astrometry (5-par fit, AL

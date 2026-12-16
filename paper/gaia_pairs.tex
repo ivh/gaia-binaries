@@ -89,11 +89,27 @@ The images contain a different measurement. The along-scan line spread function 
 has a full width at half maximum of about 110\mas, and \gaia{} observes each source in tens to over a
 hundred transits at different scan angles. As the scan direction changes, the
 projected separation of our example pair ranges from zero to almost the full width of
-the LSF, and the image broadens accordingly. Hipparcos already decomposed its modulated detector signal
+the LSF, and the image broadens accordingly. Figure~\ref{fig:concept} shows this for B~1870, a known binary
+much like the example. DR4 lists it as a single source and finds no second peak in any transit. Hipparcos already decomposed its modulated detector signal
 into the components of pairs from 0.1\arcsec{} on \citep{Lindegren1997}. In \gaia{} the effect has so
 far been visible only in summary statistics of the image parameter determination (IPD), such as the
 dependence of its goodness of fit on scan angle \citep{Lindegren2021}. These flag a source without giving
 $\rho$ or $f$, and the NSS processing filters out sources with such signatures \citep{Arenou2026}.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/concept.pdf}
+  \caption{How a pair shows in the images, for the visual binary B~1870 (DR4 5947703426287548288, $G=8.3$), about
+  21\,au at 240\,pc. (a) Position of the two stars from the ORB6 orbit, with scans along the pair (orange) and across it
+  (blue). DR4 resolves pairs outside the dashed circle. (b) Along-scan profiles from scans within
+  $20\degr$ of these two directions. Dots are the samples of all windows, with offsets counted towards the fainter star.
+  Solid lines show our pair fit and the dashed line a single star. (c) Second moment of the profile minus that of
+  the best-fitting single star, for each transit. The curve is the prediction for the ORB6 orbit and $V$ magnitudes, with
+  no parameter adjusted to these data. The grey band covers the change of the separation from 84 to 94\mas{} during the
+  observations. The arrow marks a transit at 4130\,mas$^2$, the only one taken with the longer exposures of gates 9 and
+  10. Its flat-topped profiles suggest saturation, and we leave it out of (b).}
+  \label{fig:concept}
+\end{figure*}
 
 \gdr{} is the first release to publish the epoch images, the window samples of every CCD transit in the
 astrometric field (AF) \citep{GaiaBrown2026}. Close double stars are named as one of their main
@@ -1344,11 +1360,11 @@ changes to the analysis.
 The project began in a discussion between the author and Claude Opus 5.5
 (Anthropic, \todo{cite model card}) about what could be done with the newly released
 \gdr{}.
-After reading the intial set of papers by the Gaia consortium, the agent
+After reading the initial set of papers by the Gaia consortium, the agent
 made several reasonable suggestions, with this project coming out at the top.
 
 Working through the Claude Code command-line interface (CLI) with access to
-local files and shell commands, the Claude Opus developed most of the method, wrote and
+local files and shell commands, Claude Opus developed most of the method, wrote and
 ran the analysis code, proposed many of the tests, produced the figures and
 tables, and wrote the first draft. The author directed the work loosely, mostly
 by nudging in the right direction, pointing out inconsistencies in
@@ -1371,10 +1387,10 @@ In addition, OpenAI Codex with Astra 6.3 \todo{cite astra model card} also revie
 the methods, code and saved results and edited the manuscript. Several minor issues
 were found and addressed this way.
 
-All session logs, edited only for readability, are included in the code repository that is part of  the release.
+All session logs, edited only for readability, are included in the code repository that is part of the release.
 
-The author has no reason to further doubt the validity of the results preseted, within the limitations
-pointed out above, and takes responsibility for the contents paper.
+The author has no reason to further doubt the validity of the results presented, within the limitations
+pointed out above, and takes responsibility for the contents of the paper.
 
 \begin{acknowledgements}
 This work has made use of data from the European Space Agency (ESA) mission \gaia{}
@@ -1423,7 +1439,7 @@ no multi-peak flag.
 
 We compared the excess variance within $\pm250\mas$ of the peak with
 Eq.~(\ref{eq:dvar}), using the visual orbit and the $V$ magnitudes. All four
-stars showed the predicted dependence on scan angle (Fig.~\ref{fig:a1223}).
+stars showed the predicted dependence on scan angle (Table~\ref{tab:feas}).
 The closest pair gave the shallowest slope. We used the same $G=11$
 template for all four stars despite their different gates.
 
@@ -1443,15 +1459,6 @@ template for all four stars despite their different gates.
   \hline
   \end{tabular}
 \end{table}
-
-\begin{figure*}
-  \centering
-  \includegraphics[width=\textwidth]{figs/a1223_profiles.png}
-  \caption{\todo{draft figure.} A~1223AB (DR4 1766331555615860480, $\rho\approx 84$\mas). The right panel shows the single-star residuals sorted by scan angle. Where the ORB6 orbit predicts a large projected separation (near 5--28\degr{}
-  and 200--207\degr) the core is depleted and both flanks are enhanced.
-  Near zero projection the residuals are weak. Black dots mark the predicted component positions.}
-  \label{fig:a1223}
-\end{figure*}
 
 \subsection{First LSF library}
 \label{app:lsf1}
