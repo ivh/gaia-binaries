@@ -56,15 +56,12 @@
 <script type="module">
 import { meta, initTheme, randomSource } from "./js/common.js";
 initTheme();
-const go = async (kind, el) => {
-  const label = el.textContent;
-  el.textContent = "drawing a star…";
+const go = async kind => {
   try { location.href = `source.html?id=${await randomSource(kind)}&random=${kind}`; }
-  catch (e) { el.textContent = "could not load the star list"; console.error(e); return; }
-  setTimeout(() => { el.textContent = label; }, 1500);   // for the way back
+  catch (e) { document.getElementById("note").textContent = "Could not load the star list, please try again."; console.error(e); }
 };
-document.getElementById("randpair").onclick = e => go("pair", e.target);
-document.getElementById("randany").onclick = e => { e.preventDefault(); go("any", e.target); };
+document.getElementById("randpair").onclick = () => go("pair");
+document.getElementById("randany").onclick = e => { e.preventDefault(); go("any"); };
 document.getElementById("go").onsubmit = e => {
   e.preventDefault();
   const v = document.getElementById("goid").value.trim().replace(/^Gaia DR4\s*/i, "");
