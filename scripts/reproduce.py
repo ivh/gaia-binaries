@@ -224,16 +224,26 @@ def main():
                                     "*.fls", "*.log", "*.out", "*.synctex.gz", "gaia_pairs.pdf")
     for tree in ("scripts", "selections", "paper"):
         shutil.copytree(ROOT / tree, out / tree, ignore=ignore)
+    # The isolated run excludes caches. Carry over only the accelerator built for this source and host.
+    backend = "stored" if a.paper else "numpy"
+    if not a.paper:
+        import fit_native
+        if fit_native.load() is not None:
+            lib = fit_native.library_path()
+            target = out / lib.relative_to(ROOT)
+            target.parent.mkdir(exist_ok=True)
+            shutil.copy2(lib, target)
+            backend = "native"
     for f in ("uv.lock", "pyproject.toml"):
         shutil.copy2(ROOT / f, out / f)
     os.chdir(out)
     code = hashlib.sha256()
-    for f in sorted([*Path("scripts").glob("*.py"), *Path("selections").glob("*.ecsv"),
+    for f in sorted([*Path("scripts").glob("*.py"), *Path("scripts").glob("*.c"), *Path("selections").glob("*.ecsv"),
                      *Path("paper").glob("gaia_pairs.*"), Path("pyproject.toml"), Path("uv.lock")]):
         code.update(str(f).encode() + b"\0" + f.read_bytes())
     version = code.hexdigest()
     Path("run.json").write_text(json.dumps(dict(arguments=vars(a), inputs=sums, code=version, python=sys.version,
-                                                rtol=RTOL, atol=ATOL), indent=2, default=str))
+                                                fit_backend=backend, rtol=RTOL, atol=ATOL), indent=2, default=str))
     os.environ.update(GAIA_CODE_VERSION=version, GAIA_OFFLINE="1", UV_OFFLINE="1", UV_NO_SYNC="1",
                       UV_PROJECT_ENVIRONMENT=sys.prefix, GAIA_RELEASE_LSF=str(archive / "lsf"))
     for f in files:

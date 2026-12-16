@@ -4,6 +4,11 @@
     uv run scripts/full_run.py fit LIST.ecsv ROOT [-j 6] [--follow]
     uv run scripts/full_run.py status LIST.ecsv ROOT
 
+For the compiled window profiler, run uv run scripts/fit_native.py once on the fitting machine.
+GAIA_FIT_BACKEND=native requires it, numpy forces the reference implementation. By default the fitter
+uses the compiled version when available. Jobs are scheduled largest first, one process per source,
+sharing setup and seeds when both models are pending.
+
 LIST: source_id, g, tile, sorted by tile (scripts/target_list.py). Fetching is resumable per tile
 (ROOT/fetched/<tile>.done) and stops after three consecutive failed tiles (circuit breaker), so that a
 struggling mirror is not hammered. Fitting runs joint_fit.py with the linear and the quadratic model for every
@@ -14,7 +19,6 @@ to retry). With --follow, fit keeps polling for newly fetched tiles until every 
 import argparse
 import os
 import shutil
-import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -29,13 +33,11 @@ import dza  # noqa: E402
 
 # template library and noise model per magnitude range (Sect. "Fainter and redder targets" of the paper)
 LIBRARIES = [(11.0, "data/epoch_image/templates_all"), (99.0, "data/epoch_image/templates_faint_all")]
-# one BLAS thread per fit, otherwise -j N processes oversubscribe the cores
 # seconds of quiet between tiles, on top of the DZA_MAX_MBPS cap
 PAUSE = float(os.environ.get("DZA_PAUSE", "5"))
 MIRROR = os.environ.get("GAIA_IMAGE_MIRROR", "https://www.astro.uu.se/gaia-dr4-binaries/images")   # <tile>/<source_id>.parquet, our targets and controls
 # the scheduler piled most fits onto one socket (same fit 9.6 s vs 16.2 s): alternate them over the NUMA nodes
 NODES = len(list(Path("/sys/devices/system/node").glob("node[0-9]*"))) if shutil.which("numactl") else 0
-THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
 
 
 def library(g):
@@ -111,46 +113,50 @@ def pending(root, tiles, models=("lin", "quad"), fits="fits"):
             continue
         for sid, g in srcs:
             img = root / "images" / tile / f"{sid}.parquet"
+            todo = []
             for model in models:
-                out = root / fits / model / f"{sid}_joint.ecsv"
-                if img.exists() and not out.exists() and not out.with_name(f"{sid}.failed").exists():
-                    jobs.append((sid, g, img, model, out))
+                d = root / fits / model
+                if not (d / f"{sid}_joint.ecsv").exists() and not (d / f"{sid}.failed").exists():
+                    todo.append(model)
+            if todo and img.exists():
+                jobs.append((sid, g, img, todo))
+    # Parquet size tracks the window count. Don't leave the long tail for the last few cores.
+    jobs.sort(key=lambda job: job[2].stat().st_size * len(job[3]), reverse=True)
     return jobs
 
 
 def fit(a):
+    import fit_jobs
+    import fit_native
+
     root = Path(a.root)
     tiles = by_tile(Table.read(a.list))
-    env = os.environ | {v: os.environ.get(v, "1") for v in THREAD_VARS}
+    native = fit_native.load()
+    print("Window profiler:", "native" if native else "NumPy", flush=True)
+    dest = root / a.fits
+    for model in a.models:
+        (dest / model).mkdir(parents=True, exist_ok=True)
 
     def run(kjob):
-        k, (sid, g, img, model, out) = kjob
-        out.parent.mkdir(parents=True, exist_ok=True)
-        link = out.parent / img.name
-        if not link.exists():
-            link.symlink_to(img.resolve())
-        cmd = ["nice", "-n", "10", "uv", "run", str(Path(__file__).parent / "joint_fit.py"), str(link), library(g), "--noplot"]
-        if model == "quad":
-            cmd.append("--quad")
-        cmd += a.extra.split()
-        if NODES > 1:
-            # per source (jobs alternate lin/quad); no --membind: with one node's memory full of page cache, bound
-            # allocations stall in reclaim (quad fits went from ~45 s to ~800 s)
-            cmd = ["numactl", f"--cpunodebind={(k // len(a.models)) % NODES}"] + cmd
-        with open(out.parent / f"{sid}.log", "w") as fh:
-            r = subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, env=env)
-        link.unlink(missing_ok=True)
-        if not out.exists():
-            out.with_name(f"{sid}.failed").write_text(f"exit {r.returncode}\n")
+        k, (sid, g, img, models) = kjob
+        dirs = {m: dest / m for m in models}
+        node = k % NODES if NODES > 1 else None
+        rc = fit_jobs.run(img, library(g), dirs, ["--noplot", *a.extra.split()], sid, colours, node)
+        for d in dirs.values():
+            if not (d / f"{sid}_joint.ecsv").exists():
+                (d / f"{sid}.failed").write_text(f"exit {rc}\n")
 
+    colours = None
     while True:
         jobs = pending(root, tiles, a.models, a.fits)
         if jobs:
-            print(f"{len(jobs)} fits to run", flush=True)
+            if colours is None:
+                colours = fit_jobs.colours()
+            print(f"{sum(len(job[3]) for job in jobs)} fits for {len(jobs)} sources", flush=True)
             with ThreadPoolExecutor(a.j) as ex:
-                for k, _ in enumerate(ex.map(run, enumerate(jobs))):
-                    if (k + 1) % 500 == 0:
-                        print(f"{k + 1}/{len(jobs)} fits done", flush=True)
+                for k, _ in enumerate(ex.map(run, enumerate(jobs), buffersize=max(256, 8 * a.j)), 1):
+                    if k % 500 == 0:
+                        print(f"{k}/{len(jobs)} sources done", flush=True)
             continue
         if not a.follow or all((root / "fetched" / f"{t}.done").exists() for t in tiles):
             break
@@ -176,7 +182,7 @@ if __name__ == "__main__":
     # DZA_MAX_MBPS = total cap / N
     ap.add_argument("--shard", type=int, default=0); ap.add_argument("--shards", type=int, default=1)
     # refits: e.g. --models lin --fits fits_wide --extra=--wide
-    ap.add_argument("--models", nargs="+", default=["lin", "quad"]); ap.add_argument("--fits", default="fits")
+    ap.add_argument("--models", nargs="+", choices=["lin", "quad"], default=["lin", "quad"]); ap.add_argument("--fits", default="fits")
     ap.add_argument("--source", choices=["mirror", "dza"], default="mirror", help="fetch: our mirror first and DZA for what it lacks, or DZA only")
     ap.add_argument("--extra", default="", help="extra joint_fit arguments")
     a = ap.parse_args()

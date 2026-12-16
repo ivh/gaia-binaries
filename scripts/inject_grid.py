@@ -10,12 +10,14 @@ Truth table: OUTDIR/truth.ecsv.
 """
 import argparse
 import itertools
-import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
 from astropy.table import Table
+
+import fit_jobs
 
 RHOS = [25, 40, 60, 90, 130]
 FS = [0.1, 0.3, 0.6, 0.9]
@@ -46,34 +48,33 @@ for h in Table.read(a.hosts)["source_id"]:
         truth.append(dict(name=name, host=int(h), rho=par and float(np.hypot(*par[:2])) or 0.0,
                           dra=par[0] if par else 0.0, ddec=par[1] if par else 0.0,
                           mura=par[2] if par else 0.0, mudec=par[3] if par else 0.0, f=par[4] if par else 0.0))
+        dirs = {}
         for mode in ("lin", "quad"):
             d = out / mode
             d.mkdir(parents=True, exist_ok=True)
             link = d / f"{name}{src.suffix}"
             if not link.exists():
                 link.symlink_to(src.resolve())
-            if (d / f"{name}_joint.ecsv").exists():
-                continue
-            cmd = ["nice", "-n", "10", "uv", "run", str(Path(__file__).parent / "joint_fit.py"), str(link), a.fit] + extra
-            if mode == "quad":
-                cmd.append("--quad")
+            if not (d / f"{name}_joint.ecsv").exists():
+                dirs[mode] = d
+        if dirs:
+            args = extra.copy()
             if par:
-                cmd += ["--inject"] + [f"{v:.3f}" for v in par] + [a.truth]
-            jobs.append((d / f"{name}.log", cmd))
+                args += ["--inject"] + [f"{v:.3f}" for v in par] + [a.truth]
+            img = next(iter(dirs.values())) / f"{name}{src.suffix}"
+            jobs.append((img, a.fit, dirs, args, int(h)))
 out.mkdir(parents=True, exist_ok=True)
 Table(rows=truth).write(out / "truth.ecsv", overwrite=True)
 
-running, t0, n, last = [], time.time(), len(jobs), -1
-while jobs or running:
-    while jobs and len(running) < a.j:
-        log, cmd = jobs.pop(0)
-        running.append(subprocess.Popen(cmd, stdout=open(log, "w"), stderr=subprocess.STDOUT))
-    for p in list(running):
-        if p.poll() is not None:
-            running.remove(p)
-    time.sleep(2)
-    done = n - len(jobs) - len(running)
-    if done and done % 24 == 0 and done != last:
-        last = done
-        print(f"{done}/{n} done ({time.time() - t0:.0f}s)", flush=True)
-print("all done", flush=True)
+cache = fit_jobs.colours() if jobs else {}
+t0 = time.time()
+failed = 0
+with ThreadPoolExecutor(a.j) as pool:
+    futures = [pool.submit(fit_jobs.run, *job, cache) for job in jobs]
+    for done, future in enumerate(as_completed(futures), 1):
+        failed += future.result() != 0
+        if done % 24 == 0:
+            print(f"{done}/{len(jobs)} done ({time.time() - t0:.0f}s)", flush=True)
+if failed:
+    raise SystemExit(f"{failed} injection jobs failed, see the fit logs")
+print("all done")

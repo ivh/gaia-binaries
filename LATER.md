@@ -16,8 +16,8 @@ Done items are removed; see git history (last long version: 8eda1f5).
    `README.md` and `scripts/release_README.md` (with the citation), and from the GitHub repository description.
 
 ## Method, if there is ever another full refit
-- Speed up the fitter first: time grows as size^1.17, and sources with ~200 transits take 3-4x longer still (up to 23 min per model). Fit lin and quad in one
-  process, profile on a 200-transit source, schedule the heaviest first.
+- Benchmark the compiled fitter on boom before budgeting a full run. Build with `uv run scripts/fit_native.py`, use `GAIA_FIT_BACKEND=native`
+  and check against `GAIA_FIT_BACKEND=numpy` in separate fit directories. Include sources with >200 transits. The local tests cover the laptop only.
 - Decode the gate bits in `lsf.read_windows` (drop `gates & 0xF0`) and drop saturated windows, instead of excluding stars.
 - Short periods: a search seeded on the images (grid in P, e, phase). BAG 7 (P = 2.8 yr) shows that the signal is there: chi2 3844 on the ORB6 track against 63 209
   for our best fit.
