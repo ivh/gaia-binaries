@@ -12,7 +12,7 @@ Done items are removed; see git history (last long version: 8eda1f5).
    - caption of fig:breakdown: star 4040125037923627520, gain 1.7, needs 3.5;
    - Table thr and the false-discovery paragraph (the 250-mas cut and the exclusion change the counts).
 3. Site: rebuild the data (no fit has changed, so the plots stay), check about.html against the paper.
-4. Release: `make_release.py`; mirror of the epoch images (423 GB, DZA tile-tar layout) on the astro.uu.se server; DOI, repository URL, CDS. When the repository is public, link it from html/index.html and html/download.html.
+4. Release: `make_release.py`; mirror of the epoch images (423 GB, DZA tile-tar layout) on the astro.uu.se server; DOI, repository URL, CDS. Make the GitHub repository public (the site links it already).
 5. Test as a stranger, on a machine that has never seen the project: `reproduce.py --sample 100 --seed 1 --fetch`, and `--paper` in full. No mode has been run
    with real refits yet, and the paper invites sceptics to do just that. Then remove the last `\todo`.
 6. Add the sessions since 2026-12-16 to `docs/sessions/`.
