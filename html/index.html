@@ -55,7 +55,7 @@ const tile = (v, l) => `<div class="tile"><div class="v">${v}</div><div class="l
 document.getElementById("tiles").innerHTML =
   tile(M.n_targets.toLocaleString(), "targets (G < 13, RUWE > 1.4, high IPD amplitude)") +
   tile(M.n_targets_ok.toLocaleString(), `fitted (${(M.n_targets - M.n_targets_ok).toLocaleString()} fits failed)`) +
-  tile(n("pair").toLocaleString(), "pairs detected, 40 ≤ ρ ≤ 200 mas") +
+  tile(n("pair").toLocaleString(), "pairs detected, 40 ≤ ρ ≤ 250 mas") +
   tile(n("near_floor").toLocaleString(), "detections near the floor, ρ < 40 mas");
 document.getElementById("built").textContent = `Built ${M.built} from fit code ${M.code_version}.`;
 </script>

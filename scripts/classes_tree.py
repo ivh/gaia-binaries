@@ -13,7 +13,7 @@ import pandas as pd
 from matplotlib.patches import FancyBboxPatch, Polygon
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
-from ingest import FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F, F_FAINT, MU_MAX, NEAR_FLOOR_RHO, Q_DET, RED_BPRP, RED_FAKE_F, RED_FAKE_RHO, RHO_MAX, THR_QUAD  # noqa: E402
+from ingest import FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F, F_FAINT, MU_MAX, NEAR_FLOOR_RHO, PAIR_MAX, POOR_FIT, Q_DET, RED_BPRP, RED_FAKE_F, RED_FAKE_RHO, RHO_MAX, THR_QUAD  # noqa: E402
 
 d = pd.read_parquet(sys.argv[1])
 ok = d[d["status"] == "ok"]
@@ -28,6 +28,7 @@ n = dict(all=len(d), unfit=int((d["status"] != "ok").sum()), ok=len(ok), quad=in
          null=int((ok["cls"] == "null").sum()), above=int((ok["cls"] != "null").sum() - nosingle.sum()),
          det=len(det), outside=int((ok.cls == "outside_range").sum()), nf=int((det["rho"] < NEAR_FLOOR_RHO).sum()), pair=int((det.cls == "pair").sum()),
          fc=int(det["warn"].str.contains("faint_close").sum()), fw=int(det["warn"].str.contains("faint_wide").sum()),
+         sec=int(det["warn"].str.contains("dr4_secondary").sum()), poor=int(det["warn"].str.contains("poor_fit").sum()),
          rl=int(det["warn"].str.contains("red|lpv").sum()))
 fmt = lambda k: f"{n[k]:,}".replace(",", " ")
 
@@ -80,19 +81,21 @@ diamond(X, 40.5, 40, 8.5, f"$G_{{BP}}-G_{{RP}} > {RED_BPRP:.0f}$ or DR4 LPV,\nwi
 arrow(X + 20, 40.5, 80, 40.5, "yes", dy=1.3)
 box(88, 59, 18, 41, f"no single $\\chi^2$\n{fmt('nosingle')}\n\n\n\n\nrunaway\n{fmt('runaway')}\n\n\n\n\nred / lpv\n{fmt('redlpv')}", size=7)
 ax.text(88, 81.3, "suspect", ha="center", fontsize=7.5, weight="bold")
-arrow(X, 36.25, X, 32.1, f"no ({n['det'] + n['outside']:,})")
+arrow(X, 36.25, X, 32.1, f"no ({n['det'] + n['outside']:,})".replace(",", " "))
 diamond(X, 28.5, 26, 7, "separation")
-arrow(X + 13, 28.5, 66, 28.5, ">200 mas", dy=1.3)
+arrow(X + 13, 28.5, 66, 28.5)
+ax.text(X + 14, 29.8, f">{PAIR_MAX:.0f} mas", fontsize=6.8, style="italic", va="center")
 box(79, 29, 25, 6, f"outside range\n{fmt('outside')}", bold=True)
 ax.plot([X - 13, 9], [28.5, 28.5], color=INK, lw=0.8)
 ax.text(X - 15, 29.8, "<40 mas", fontsize=6.8, ha="right", style="italic")
 arrow(9, 28.5, 9, 25.4)
 box(9, 22, 14, 6, f"near floor\n{fmt('nf')}", bold=True)
-arrow(X, 25, X, 20.6, "40–200 mas")
+arrow(X, 25, X, 20.6, f"40–{PAIR_MAX:.0f} mas")
 box(X, 17, 22, 6.5, f"pair\n{fmt('pair')}", bold=True, size=8.5)
 ax.plot([X + 11, 62], [17, 17], color=INK, lw=0.8, ls=":")
 ax.plot([9, 9, 77, 77], [18.6, 8.8, 8.8, 9.6], color=INK, lw=0.8, ls=":")
-box(77, 17, 30, 14.5, f"warnings (class unchanged)\nDR4 secondary at any separation\n"
+box(77, 17, 30, 14.5, f"warnings (class unchanged)\nDR4 secondary  {fmt('sec')}\n"
+    f"poor_fit: reduced $\\chi^2 > {POOR_FIT:.0f}$  {fmt('poor')}\n"
     f"red / lpv (other detections)  {fmt('rl')}\n"
     f"faint_close: $f < {F_FAINT}$, $\\rho < {FAINT_CLOSE:.0f}$ mas  {fmt('fc')}\n"
     f"faint_wide: $f < {FAINT_WIDE_F}$, $\\rho > {FAINT_WIDE:.0f}$ mas  {fmt('fw')}", fc=WARN, size=6.6)

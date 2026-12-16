@@ -75,7 +75,9 @@ def analyse(cat_path, out=None):
     lines = [f"# Control sample: {len(d)} fitted sources ({cat_path})", ""]
 
     main = d[d.cls == "pair"]
-    lines += [f"40–200 mas: {len(main)} pairs, {main.passes.sum()} pass selection ({pct(main.passes.mean())} %).", ""]
+    for lo, hi in ((40, 200), (200, 250), (40, 250)):
+        x = main[(main["rho"] >= lo) & (main["rho"] <= hi)]
+        lines += [f"{lo}–{hi} mas: {len(x)} pairs, {x.passes.sum()} pass selection ({pct(x.passes.mean())} %), multi-peak fails {pct((x['mp'] > 2).mean())} %.", ""]
     lines += ["## Detection rate against RUWE", "", "| RUWE | N | detected % | of which pass selection % | twins (f > 0.6) among detections % | suspect % |",
               "|---|---|---|---|---|---|"]
     for b, x in d.groupby("ruwe_bin", observed=True):

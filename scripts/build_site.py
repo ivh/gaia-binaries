@@ -24,7 +24,7 @@ from astropy.table import Table
 
 sys.path.insert(0, str(Path(__file__).parent))
 import qvalue  # noqa: E402
-from ingest import Q_DET, Q_MAP  # noqa: E402
+from ingest import PAIR_MAX, POOR_FIT, Q_DET, Q_MAP  # noqa: E402
 
 # name, label, unit, description, decimals; order = order in the explorer menus
 COLUMNS = [
@@ -38,7 +38,7 @@ COLUMNS = [
     ("abs_g", "M_G", "mag", "G + 5 log10(parallax / 100 mas); no extinction correction", 2),
     ("parallax", "parallax", "mas", "gaia_source parallax (NaN for NSS solutions without one)", 3),
     ("rho", "ρ", "mas", "separation at tref (chosen model)", 1),
-    ("e_rho", "σ(ρ)", "mas", "recipe error: 5 × formal ⊕ 1.9 mas", 1),
+    ("e_rho", "σ(ρ)", "mas", "recipe error: 3.6 × formal ⊕ 1.3 mas per axis", 1),
     ("pa", "PA", "deg", "position angle of the fainter component, N through E", 1),
     ("f", "f", "", "flux ratio in G (≤ 1)", 3),
     ("dG", "ΔG", "mag", "−2.5 log10 f", 2),
@@ -59,12 +59,12 @@ COLUMNS = [
     ("ra", "RA", "deg", "", 4),
     ("dec", "Dec", "deg", "", 4),
 ]
-CLASSES = [("pair", "pair (40 ≤ ρ ≤ 200 mas)"), ("near_floor", "pair near floor (ρ < 40 mas)"), ("null", "no detection"),
+CLASSES = [("pair", "pair (40 ≤ ρ ≤ 250 mas)"), ("near_floor", "pair near floor (ρ < 40 mas)"), ("null", "no detection"),
            ("suspect", "suspect (see flag)")]
 MODELS = ["lin", "quad"]
 PLOTLY = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@3.7.0/plotly.min.js"
 DET = dict(f_faint=0.1, quad=0.5, near_floor=40.0, boot=3.6, floor=1.3, faint_close=60.0, faint_wide=150.0,
-           faint_wide_f=0.06, q_det=Q_DET)
+           faint_wide_f=0.06, q_det=Q_DET, pair_max=PAIR_MAX, poor_fit=POOR_FIT)
 QM = qvalue.load(Q_MAP)
 
 

@@ -1,13 +1,14 @@
 # Close pairs in Gaia DR4 epoch images
 
-Release for *Close pairs in Gaia DR4 epoch images. Relative astrometry and flux ratios at 40–200 mas*.
+Release for *Close pairs in Gaia DR4 epoch images. Relative astrometry and flux ratios at 40–250 mas*.
 The paper source is in `paper/gaia_pairs.tex` at revision `{REV}`.
 [Website, explorer and image mirror](https://www.astro.uu.se/gaia-dr4-binaries/)
 
-Use `cls == "pair"` for the main sample (40–200 mas inclusive). `detected` also includes
-`near_floor` below 40 mas. Otherwise qualifying fits above 200 mas have
+Use `cls == "pair"` for the main sample (40–250 mas inclusive). `detected` also includes
+`near_floor` below 40 mas. Otherwise qualifying fits above 250 mas have
 `cls == "outside_range"` and `detected == False`. The warning `dr4_secondary` marks
 a secondary in a DR4 resolved pair at any separation. Light from the primary may bias the fit.
+`poor_fit` marks accepted fits with reduced χ² > 1 (the median is 0.3).
 
 ## Contents
 

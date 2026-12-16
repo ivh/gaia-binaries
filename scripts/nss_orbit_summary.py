@@ -27,7 +27,7 @@ o = pd.read_parquet("data/xmatch/nss_orbit.parquet")
 o = o[o.solution_type.isin(["Orbital", "AstroSpectroSB1", "OrbitalAlternative"])]
 o = o.sort_values("significance", ascending=False).drop_duplicates("source_id")[["source_id", "solution_type", "parallax"]]
 r = r.merge(d, on="source_id").merge(o, on="source_id")
-# The orbit validation predates the catalogue separation cut and includes two wider fits.
+# The orbit validation predates the catalogue separation cut and includes two fits beyond it.
 r["det"] = r.detected.astype(bool) | (r.cls == "outside_range")
 # centroid response of the blend (scripts/nss_beta_eff.py): B = beta_eff - k; q_beta keeps the light-fraction value
 be = Path(D) / "beta_eff.ecsv"

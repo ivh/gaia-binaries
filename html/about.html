@@ -39,15 +39,15 @@ detection rule uses both. The q-value of a target is the false-discovery rate of
 least its Δχ²/N<sub>win</sub>, estimated from in-sample nulls: targets with a DR4 astrometric orbit (<i>Orbital</i>, <i>AstroSpectroSB1</i>)
 whose predicted relative separation a(1+e) is below 10 mas, so that no resolvable pair is possible. The statistical cut is
 q &lt; <span class="r" data-k="q_det"></span>. After weighting the held-out nulls to match the targets in IPD amplitude,
-we estimate that 2.8 % of candidates are false before the 200 mas cut. We have no separate estimate for the main sample.
+we estimate that 2.8 % of candidates are false before the 250 mas cut. That cut removes only 0.2 % of the candidates.
 Bright stars need larger gains: their remaining LSF mismatch grows faster than the photon noise. The column <span class="mono">thr_det</span>
 holds the threshold of an earlier rule (99.5th percentile of the nulls per G bin, ignoring ρ and f), for comparison.
 The cut is a choice, not a property of the data: q, Δχ²/N<sub>win</sub> and the fitted parameters are given for every target, detected or
 not, so you can apply a stricter or looser cut on q, or a criterion of your own (e.g. on Δχ²/N<sub>win</sub> alone, or a region of the
 ρ–f plane), in the explorer or on the downloaded table.</p>
 <div class="card" style="padding:0;margin:0.5rem 0"><table class="data" id="thr"></table></div>
-<p>The main sample covers 40–200 mas inclusive. Fits above 200 mas that otherwise qualify are
-<i>outside_range</i>. Light from a resolved neighbour can bias these fits. The explorer groups them with
+<p>The main sample covers 40–250 mas inclusive. Fits above 250 mas that otherwise qualify are
+<i>outside_range</i>. Most of these fits are poor, because light from a resolved neighbour enters part of the window. The explorer groups them with
 <i>no detection</i> and the downloads retain the separate class.</p>
 <p>Detections with ρ &lt; <span class="r" data-k="near_floor"></span> mas
 are classed <i>near floor</i>: field-coherent visit-to-visit changes of the image width produce false pairs of 20–30 mas.
@@ -55,13 +55,13 @@ Classed <i>suspect</i>, and not counted as detections, are fits without a single
 with ρ &gt; 600 mas or |μ<sub>rel</sub>| &gt; 100 mas/yr (runaway fits, far beyond bound orbital motion), and detections of very red stars
 (BP−RP &gt; 3) or DR4 long-period variables with ρ &lt; 60 mas and f &gt; 0.4, where such stars give false close near-equal pairs many
 times more often than other targets. A non-detection with runaway values is simply <i>no detection</i>: its pair parameters are unconstrained.</p>
-<p><b>Warnings</b> (column <span class="mono">warn</span>; they do not change the class): <i>dr4_secondary</i> marks the secondary of a DR4 resolved pair at any fitted separation. <i>red</i> and <i>lpv</i> mark all
+<p><b>Warnings</b> (column <span class="mono">warn</span>; they do not change the class): <i>dr4_secondary</i> marks the secondary of a DR4 resolved pair at any fitted separation. <i>poor_fit</i> marks accepted fits with a reduced χ² above <span class="r" data-k="poor_fit"></span> (the median is 0.3). <i>red</i> and <i>lpv</i> mark all
 very red stars and long-period variables; <i>faint_close</i> (detected, f &lt; 0.1,
 ρ &lt; <span class="r" data-k="faint_close"></span> mas) marks positions that injections show to be unreliable; <i>faint_wide</i>
 (f &lt; <span class="r" data-k="faint_wide_f"></span>, ρ &gt; <span class="r" data-k="faint_wide"></span> mas) marks separations that are probably too small; it
 applies only to fits without the wide seeds (column <span class="mono">wide</span>), which reduce this bias.</p>
 <figure style="margin:0.8rem 0">
-  <img src="data/classes_tree.svg" alt="Decision tree from target to class: fit, single-star χ², q-value, runaway and red/LPV tests, 40 and 200 mas limits, warnings"
+  <img src="data/classes_tree.svg" alt="Decision tree from target to class: fit, single-star χ², q-value, runaway and red/LPV tests, 40 and 250 mas limits, warnings"
        style="width:100%;max-width:760px;height:auto;border:1px solid var(--border);border-radius:6px;background:#fff">
   <figcaption class="small muted">How a target ends up in a class, in the order the rules are applied, with the counts of the catalogue build.</figcaption>
 </figure>
@@ -69,7 +69,7 @@ applies only to fits without the wide seeds (column <span class="mono">wide</spa
 turn need a 1.3 mas per-axis floor to match the ORB6 calibration pairs. For about one fit in ten the Hessian is not positive definite; only fits redone with the final code leave those
 errors empty, so about 10 % of the catalogue errors (above all of motion, acceleration and f) are unreliable and not flagged. The catalogue errors are formal ×
 <span class="r" data-k="boot"></span>, with <span class="r" data-k="floor"></span> mas per axis added in quadrature for positions (ρ, PA, Δα*, Δδ).</p>
-<p><b>Validation.</b> Injections, 13 ORB6 calibration pairs (Δρ/ρ −0.8 ± 2.9 %, PA rms 1.6°), WDS controls and null
+<p><b>Validation.</b> Injections, 13 ORB6 calibration pairs (Δρ/ρ −1.6 ± 3.6 %, PA rms 1.3°), WDS controls and null
 samples are described in the paper (in preparation).</p>
 </div>
 
@@ -90,8 +90,8 @@ const extra = [
   ["library", "", "template library: bright (G < 11) or faint"], ["status", "", "ok / failed / unfitted / unfetched"],
   ["cls", "", "pair, near_floor, outside_range, null, suspect, failed, unfitted"],
   ["flag", "", "why a fit is suspect: no_single_chi2 (single-star χ² missing), rho>600 (beyond the seed range), mu_rel>100 (mas/yr; runaway motion), red (BP−RP > 3) or lpv (DR4 long-period variable) with ρ < 60 mas and f > 0.4"],
-  ["detected", "", "detection rule passed (q < q_det) with ρ ≤ 200 mas and not suspect"],
-  ["warn", "", "comma-separated warnings, class unchanged: dr4_secondary, red, lpv, faint_close, faint_wide (see Method)"],
+  ["detected", "", "detection rule passed (q < q_det) with ρ ≤ 250 mas and not suspect"],
+  ["warn", "", "comma-separated warnings, class unchanged: dr4_secondary, poor_fit, red, lpv, faint_close, faint_wide (see Method)"],
   ["nss_type, nss_period", "d", "most significant DR4 nss_two_body_orbit solution of the target and its period"],
   ["nss_rmax", "mas", "predicted maximum relative separation a(1+e) of that orbit for 1.5 M☉ (from the period and parallax)"], ["model", "", "lin or quad (chosen model)"], ["wide", "", "models taken from the wide-seed refit (seeds out to the window edge; targets with f < 0.1 and q < 0.3 in the default fit)"], ["tref", "yr", "reference epoch (mean epoch of the data)"],
   ["chi2_single, chi2_lin, chi2_quad, dof", "", "χ² of the single-star, linear and quadratic pair fits"],

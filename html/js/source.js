@@ -54,7 +54,7 @@ function render(r) {
     unfetched: "Not processed." }[r.status];
   const head = `<h1><span class="mono">Gaia DR4 ${sid}</span></h1>
     <p>${cls >= 0 && r.status === "ok" ? `<span class="badge"><span class="dot" style="background:${classColour(cls)}"></span>${esc(M.classes[cls].label)}</span>` : ""}
-    ${r.cls === "outside_range" ? '<span class="badge">no detection (ρ &gt; 200 mas)</span>' : ""}
+    ${r.cls === "outside_range" ? '<span class="badge">no detection (ρ &gt; 250 mas)</span>' : ""}
     ${statusText ? `<span class="badge">${statusText}</span>` : ""}
     ${r.sample === 2 ? `<span class="badge">control sample only (not a target)</span>` : r.sample === 3 ? `<span class="badge">target, also in the control sample</span>` : ""}
     ${r.ra !== null && r.ra !== undefined ? `&nbsp; <span class="mono small">RA ${fmt(r.ra, 5)}°, Dec ${fmt(r.dec, 5)}° (J2017.5)</span>` : ""}</p>`;
@@ -97,7 +97,7 @@ function render(r) {
       <p class="note">Errors: formal × ${M.rules.boot}${" "}and a ${M.rules.floor} mas per-axis floor in quadrature for positions (recipe from the
       calibration, no per-source bootstrap). ${r.cls === "near_floor" ? "<b>Below 40 mas</b> field-coherent LSF width changes can produce false pairs; check before use." : ""}
       ${r.cls === "suspect" ? `<b>Suspect</b> (${esc(r.flag)}): ${/red|lpv/.test(r.flag) ? "close near-equal solution of a very red star or long-period variable; such stars give false pairs of this kind many times more often than other targets, so the detection is not credible." : "probably a runaway solution, parameters not meaningful."}` : ""}
-      ${r.cls === "outside_range" ? "<b>Outside the catalogue range.</b> This fit passes the q cut but exceeds 200 mas. We retain the measurements for inspection and exclude it from detections." : ""}
+      ${r.cls === "outside_range" ? "<b>Outside the catalogue range.</b> This fit passes the q cut but exceeds 250 mas. We retain the measurements for inspection and exclude it from detections." : ""}
       ${r.cls === "null" ? "Not detected: the pair parameters are those of the best (insignificant) pair model." : ""}</p>
       ${warnNote(r)}`;
   }
@@ -203,6 +203,7 @@ function warnNote(r) {
   // inside the function: the page renders at top level before a module-level const would be initialised
   const WARN = {
     dr4_secondary: "This star is the secondary of a resolved DR4 pair. Light from the brighter neighbour may bias the fit.",
+    poor_fit: () => `The pair model leaves a reduced χ² above ${M.rules.poor_fit} (median 0.3): light from a neighbour, saturation or a wrong model. Check the residual map.`,
     red: "Very red star (BP−RP > 3): outside the colour range of the templates; this fit is outside the region of their false pairs (ρ < 60 mas, f > 0.4).",
     lpv: "DR4 long-period variable: this fit is outside the region of their false pairs (ρ < 60 mas, f > 0.4).",
     faint_close: () => `Faint companion (f < ${M.rules.f_faint}) closer than ${M.rules.faint_close} mas: in injections such fits are often misplaced; treat the position as unreliable.`,

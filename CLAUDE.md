@@ -158,6 +158,11 @@ DR4 papers in `Astronomy/Gaia DR4`, others in `Astronomy/Binary stars`).
   per orbit. Validation sets rerun with the final code as *_v7_* (calib, faint_orb6, nssnull, pilot, inject_grid,
   faint_inject; paper_figs reads them); Kepler re-analysis in data/epoch_image/kep_v7 (kep_v7.sh, prof_v7.sh).
   kepler_profile.py got continuation sweeps; the pilot profile table is still v4 (todo in the paper).
+- Separation range (since 2026-12-16): main sample (`cls == "pair"`) is 40-250 mas (ingest.PAIR_MAX; first 200), wider accepted fits are
+  `outside_range`, not detections. Reason: reduced chi2 > 1 in 1 % of fits at 40-200, 5 % at 200-250, 50 % at 250-300, 93 % beyond
+  (neighbour light). Warnings poor_fit (reduced chi2 > 1) and dr4_secondary mark the bad ones at any separation. 179,510 pairs +
+  10,296 near floor. Target selection keeps 65 % of control pairs at 40-200 but 6 % at 200-250 (multi-peak cut): quote the two
+  ranges separately. `scripts/reclass.py CAT XMATCH` re-applies the rule to a finished catalogue without the fit files.
 - Wide-seed refits (joint_fit --wide, 2026-12-14): rule in scripts/wide_list.py on the DEFAULT fit, for all targets
   alike (nulls included, never select by null membership): lin if f < 0.1 and q < 0.3 (97,736 targets, 2,850 control;
   frozen lists data/targets/{refit_wide_q,control_wide_q}.ecsv - never regenerate from a post-adoption catalogue), quad

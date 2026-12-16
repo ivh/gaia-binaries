@@ -25,7 +25,7 @@ from astropy.coordinates import SkyCoord
 from matplotlib.ticker import FixedLocator, NullLocator, ScalarFormatter
 
 sys.path.insert(0, str(Path(__file__).parent))
-from ingest import FAINT_CLOSE, F_FAINT, NEAR_FLOOR_RHO, PAIR_MAX  # noqa: E402
+from ingest import FAINT_CLOSE, F_FAINT, NEAR_FLOOR_RHO, PAIR_MAX, POOR_FIT, RHO_MAX  # noqa: E402
 
 OUT = Path("paper/figs")
 TW, CW = 6.69, 3.46
@@ -64,7 +64,7 @@ def fig_rho_f(t, c):
         ax.axvline(NEAR_FLOOR_RHO, color="C3", lw=0.8, ls="--")
         ax.add_patch(plt.Rectangle((25, 0.01), FAINT_CLOSE - 25, F_FAINT - 0.01, fill=False, ec="C1", lw=1))
         ax.set_xscale("log"); ax.set_yscale("log"); ax.set_xlim(25, PAIR_MAX); ax.set_ylim(0.01, 1)
-        ax.xaxis.set_major_locator(FixedLocator([30, 40, 60, 100, 150, 200])); ax.xaxis.set_minor_locator(NullLocator())
+        ax.xaxis.set_major_locator(FixedLocator([30, 40, 60, 100, 150, 250])); ax.xaxis.set_minor_locator(NullLocator())
         ax.xaxis.set_major_formatter(ScalarFormatter())
         ax.set_xlabel("$\\rho$ [mas]"); ax.set_title(f"{lab}: {len(x):,} detections".replace(",", " "), fontsize=7.5)
     axs[0].set_ylabel("flux ratio $f$")
@@ -75,6 +75,10 @@ def fig_rho_f(t, c):
     for prefix, d in (("", t), ("ctl_", c)):
         NUM[prefix + "n_outside"] = int((d.cls == "outside_range").sum())
         NUM[prefix + "n_secondary_pair"] = int(((d.cls == "pair") & d.warn.str.contains("dr4_secondary")).sum())
+        for w in ("dr4_secondary", "poor_fit"):
+            NUM[f"{prefix}n_{w}_det"] = int((d["detected"] & d.warn.str.contains(w)).sum())
+        NUM[prefix + "n_200_250"] = int(((d.cls == "pair") & (d["rho"] > 200)).sum())
+        NUM[prefix + "n_f_lt_0.02"] = int((d["detected"] & (d["f"] < 0.02)).sum())
     NUM["ctl_pair"] = int((c.cls == "pair").sum())
     NUM["n_pair"] = int((t["cls"] == "pair").sum()); NUM["n_near_floor"] = int((t["cls"] == "near_floor").sum())
     NUM["ctl_fitted"] = len(c); NUM["ctl_detected"] = int(c["detected"].sum())
@@ -410,6 +414,35 @@ def fig_nss_acc(t, path):
     save(fig, "nss_acc")
 
 
+# ---------------------------------------------------------------- numbers behind the separation limit and the nulls
+def numbers_range(t, acc_path):
+    acc = t["cls"].isin(["pair", "outside_range"])
+    red = t["chi2_lin"].where(t["model"] != "quad", t["chi2_quad"]).astype(float) / t["dof"].astype(float)
+    bad = (red > POOR_FIT) | t["warn"].fillna("").str.contains("dr4_secondary")
+    null = t["nss_type"].isin(["Orbital", "AstroSpectroSB1"]) & (t["nss_rmax"].astype(float) < 10)
+    res = {}
+    for lo, hi in ((40, 120), (120, 200), (200, 250), (250, 300), (300, RHO_MAX)):
+        m = acc & (t["rho"] >= lo if lo == 40 else t["rho"] > lo) & (t["rho"] <= hi)
+        res[f"{lo}-{hi:.0f}"] = dict(n=int(m.sum()), red_chi2_gt1=round(float((red[m] > 1).mean()), 4), poor_or_secondary=round(float(bad[m].mean()), 4),
+                                     f_lt_002=round(float((t["f"][m] < 0.02).mean()), 3), nulls=int((m & null).sum()))
+    NUM["range"] = res
+    NUM["red_chi2_median"] = round(float(red.median()), 3)
+    NUM["nulls"] = dict(n=int(null.sum()), P_gt_1yr=round(float((t["nss_period"].astype(float)[null] > 365.25).mean()), 3))
+    faint = t["g"] >= 11
+    cell = t["rho"].between(40, 60) & t["f"].between(0.1, 0.2)
+    NUM["nulls"]["target_over_null_40-60_f0.1-0.2"] = round(float(cell[faint].mean() / cell[faint & null].mean()), 1)
+    if Path(acc_path).exists():
+        a = pd.read_parquet(acc_path).sort_values("significance", ascending=False).drop_duplicates("source_id")
+        x = t.assign(bad=bad)[acc].merge(a[["source_id"] + [c for c in a if c.startswith("acceleration_")]], on="source_id")
+        ar, ad = x["acceleration_ra"], x["acceleration_dec"]
+        sig = np.hypot(ar / x["acceleration_ra_error"], ad / x["acceleration_dec_error"])
+        ang = np.degrees(np.arccos(np.clip((ar * x["dra"] + ad * x["ddec"]) / np.hypot(ar, ad) / np.hypot(x["dra"], x["ddec"]), -1, 1)))
+        for lo, hi in ((40, 200), (200, 250)):
+            for lab, b in (("good", False), ("poor_or_secondary", True)):
+                m = (sig > 5) & (x["bad"] == b) & (x["rho"] > lo) & (x["rho"] <= hi)
+                NUM["range"][f"acc_{lo}-{hi}_{lab}"] = dict(n=int(m.sum()), within30=int((ang[m] < 30).sum()))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cat", default="data/catalogue/fullrun.parquet")
@@ -430,6 +463,7 @@ def main():
     wds_known(t, a.wds)
     fig_triples(t, a.resolved)
     fig_nss_acc(t, a.acc)
+    numbers_range(t, a.acc)
     out = Path(a.cat).with_name("results_numbers.json")
     out.write_text(json.dumps(NUM, indent=1))
     print(json.dumps(NUM, indent=1))
