@@ -2,7 +2,7 @@
 
     uv run scripts/pair_residuals.py TARGET.csv TEMPLATE_DIR   (reads TARGET_joint.ecsv)
 
-maps(target, tdir) returns the maps for other scripts (results_gallery.py).
+maps(target, tdir) returns the maps for other scripts (results_gallery.py); plot(target, tdir, png) also draws them (site_plots.py).
 """
 import sys
 from pathlib import Path
@@ -66,8 +66,8 @@ def maps(target, tdir):
                 rho=res["rho"], pa=res["pa"], f=res["f"])
 
 
-if __name__ == "__main__":
-    target, tdir = sys.argv[1], sys.argv[2]
+def plot(target, tdir, png=None):
+    """Draw both maps to PNG (default TARGET_pairresid.png); returns the maps."""
     m = maps(target, tdir)
     A, B, NW = m["single"], m["pair"], m["nw"]
     v = np.nanpercentile(np.abs(A), 98)
@@ -81,5 +81,12 @@ if __name__ == "__main__":
     ax[0].set_ylabel("window, sorted by scan angle")
     plt.colorbar(im, ax=ax, label="residual / window flux")
     fig.suptitle(f"{Path(target).stem}: ρ={m['rho']:.1f} mas, PA={m['pa']:.1f}°, f={m['f']:.2f}")
-    fig.savefig(str(Path(target).with_suffix("")) + "_pairresid.png", dpi=110)
+    fig.savefig(png or str(Path(target).with_suffix("")) + "_pairresid.png", dpi=110)
+    plt.close(fig)
+    return m
+
+
+if __name__ == "__main__":
+    m = plot(sys.argv[1], sys.argv[2])
+    A, B = m["single"], m["pair"]
     print("rms single:", np.nanstd(A[:, np.abs(m["mid"]) < 250]).round(4), " rms pair:", np.nanstd(B[:, np.abs(m["mid"]) < 250]).round(4))
