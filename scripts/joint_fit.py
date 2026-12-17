@@ -69,8 +69,11 @@ if a.inject:
         r = least_squares(lambda qq: qq[1] * l(w["x"] - qq[0]) - w["p"], [L.peak(w["x"], w["p"]), np.nansum(w["p"])])
         tau = w["year"] - 2017.5; th = np.deg2rad(w["theta"])
         ws_ = (dra_i + mra_i * tau) * np.sin(th) + (dde_i + mde_i * tau) * np.cos(th)
-        comp = f_i * r.x[1] * l(w["x"] - r.x[0] - ws_)
-        w["p"] = w["p"] + rng.poisson(np.clip(comp, 0, None)).astype(float)
+        profile = l(w["x"] - r.x[0] - ws_)
+        if not np.all((profile >= 0) & (profile <= 1)):
+            raise ValueError(f"invalid companion LSF for {L.key(w)} at transit {w['tid']}")
+        comp = f_i * r.x[1] * profile
+        w["p"] = w["p"] + rng.poisson(comp).astype(float)
     print(f"injected dra*={dra_i} ddec={dde_i} mu={mra_i},{mde_i} f={f_i} using LSFs of {a.inject[5]}")
 lsfs = L.cached_lsfs(a.tdir)
 for w in wins:
@@ -90,7 +93,7 @@ GS = 0.5
 import fit_native  # noqa: E402 -- ac8_refit also executes this section on its own
 
 native = fit_native.load()
-GRID = np.arange(-650, 650 + GS, GS)
+GRID = np.arange(-L.GRID_MAX, L.GRID_MAX + GS, GS)
 TAB = np.array([L.get_lsf(lsfs, w)(GRID) for w in wins])
 if a.visitcorr:
     import visit_corr as VC

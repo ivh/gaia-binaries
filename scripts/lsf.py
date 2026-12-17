@@ -9,13 +9,18 @@ from pathlib import Path
 
 import numpy as np
 from astropy.table import Table
-from scipy.interpolate import make_lsq_spline
+from scipy.interpolate import BSpline, make_lsq_spline
 from scipy.optimize import least_squares
 
 XMAX = 600.0
+GRID_MAX = 650.0
+CACHE_VERSION = "v6-wings"
+WING_START = 440.0
+WING_WINDOWS = 40
+
 # model-error terms (sigma^2 = p + (A*p)^2 + (B*F)^2), recalibrated from template residuals
-A_REL = 0.05
-B_WIN = 5e-4
+INITIAL_NOISE = (0.05, 5e-4)
+A_REL, B_WIN = INITIAL_NOISE
 
 
 def arr(cell):
@@ -155,8 +160,39 @@ def peak(x, p):
 
 
 def knots():
-    inner = np.r_[np.arange(-XMAX, -260, 60.0), np.arange(-260, 261, 20.0), np.arange(320, XMAX, 60.0)]
-    return np.r_[[-XMAX - 1] * 4, inner[1:-1], [XMAX + 1] * 4]
+    half = np.r_[np.arange(20, 261, 20.0), 320, 380, 440, 500]
+    return np.r_[[-XMAX] * 4, -half[::-1], 0, half, [XMAX] * 4]
+
+
+def fit_spline(x, y, w, *, prior=None):
+    """Weighted cubic fit. The global LSF must stand on its own. Shrink the
+    wings of local bases to it, and those of additive corrections to zero."""
+    good = np.isfinite(y) & np.isfinite(w) & (w > 0) & (np.abs(x) < XMAX)
+    x, y, w = x[good], y[good], w[good]
+    if prior is not None:
+        # Integrate the penalty at the sample density of WING_WINDOWS windows.
+        step = 5.0
+        u = np.arange(WING_START + step / 2, XMAX, step)
+        u = np.r_[-u[::-1], u]
+        wing = np.abs(x) >= WING_START
+        if not wing.any():
+            raise ValueError("no outer samples to estimate the wing weights")
+        weight = np.median(w[wing]) * np.sqrt(WING_WINDOWS * step / 58.9)
+        x = np.r_[x, u]
+        y = np.r_[y, prior(u)]
+        w = np.r_[w, np.full_like(u, weight)]
+    t = knots()
+    # A missing outer basis can leave a huge finite coefficient even when
+    # scipy's QR solver succeeds. Use the small Gram matrix only for this check.
+    design = BSpline.design_matrix(x, t, 3).multiply(w[:, None]).tocsr()
+    ev = np.linalg.eigvalsh((design.T @ design).toarray())
+    if ev[0] <= 1e-8 * ev[-1]:
+        raise ValueError("rank-deficient or ill-conditioned LSF fit")
+    o = np.argsort(x)
+    spl = make_lsq_spline(x[o], y[o], t, k=3, w=w[o])
+    if not np.all(np.isfinite(spl.c)):
+        raise ValueError("nonfinite LSF coefficients")
+    return spl
 
 
 class LSF:
@@ -167,29 +203,26 @@ class LSF:
 
     def __call__(self, x):
         x = np.asarray(x, float)
-        return np.where(np.abs(x) < XMAX, self.spl(np.clip(x, -XMAX, XMAX)), 0.0)
+        # Roll off in the unused grid margin, avoiding a step in the
+        # interpolated profile and a spike in the position derivative.
+        z = np.clip((np.abs(x) - XMAX) / (GRID_MAX - XMAX), 0, 1)
+        return self.spl(np.clip(x, -XMAX, XMAX)) * (1 - z)**2 * (1 + 2*z)
 
 
-def build_lsf(wins, niter=4):
+def build_lsf(wins, niter=4, *, prior=None):
     """Iterate: per-window (x0, F) given LSF  <->  LSF given all (x - x0, p/F)."""
     x0 = np.array([peak(w["x"], w["p"]) for w in wins])
     F = np.array([np.nansum(w["p"]) for w in wins])
-    t = knots()
     lsf = None
     for it in range(niter):
         X = np.concatenate([w["x"] - c for w, c in zip(wins, x0)])
         Y = np.concatenate([w["p"] / f for w, f in zip(wins, F)])
         W = np.concatenate([f / sig(w["p"], f) for w, f in zip(wins, F)])
-        m = np.isfinite(Y) & (np.abs(X) < XMAX)
-        o = np.argsort(X[m])
-        spl = make_lsq_spline(X[m][o], Y[m][o], t, k=3, w=W[m][o])
+        spl = fit_spline(X, Y, W, prior=prior)
         # pin the origin: core centroid at 0
         g = np.linspace(-150, 150, 301); v = spl(g)
         shift = np.sum(g * v) / np.sum(v)
-        Xs = X - shift
-        m2 = np.isfinite(Y) & (np.abs(Xs) < XMAX)
-        o2 = np.argsort(Xs[m2])
-        lsf = LSF(make_lsq_spline(Xs[m2][o2], Y[m2][o2], t, k=3, w=W[m2][o2]))
+        lsf = LSF(fit_spline(X - shift, Y, W, prior=prior))
         for n, w in enumerate(wins):
             r = least_squares(lambda q: (q[1] * lsf(w["x"] - q[0]) - w["p"]) / sig(w["p"], F[n]),
                               [x0[n], F[n]], x_scale=[10, F[n]])
@@ -215,11 +248,14 @@ def build_lsf_set(wins, min_n=40):
     strip = {}
     for s in range(2, 10):
         ws = [w for w in wins if w["strip"] == s]
-        strip[s] = build_lsf(ws)[0] if len(ws) >= min_n else glob
+        try:
+            strip[s] = build_lsf(ws, prior=glob)[0] if len(ws) >= min_n else glob
+        except ValueError:
+            strip[s] = glob
     for k, ws in by.items():
         try:
-            out[k] = build_lsf(ws)[0] if len(ws) >= min_n else strip[k[2]]
-        except ValueError:  # Schoenberg-Whitney fails when sub-pixel phases are poorly covered
+            out[k] = build_lsf(ws, prior=glob)[0] if len(ws) >= min_n else strip[k[2]]
+        except ValueError:
             out[k] = strip[k[2]]
     return out, strip, glob
 
@@ -292,7 +328,6 @@ def build_corrections(wins, lsfs, niter=2, min_n=100):
     """Additive LSF corrections per gate group, per time bin, and linear in BP-RP (backfitting on
     template residuals)."""
     corr = {}
-    t = knots()
     cols = np.array([w.get("bp_rp", np.nan) for w in wins])
     c0 = float(np.nanmedian(cols))
     corr[("colour", "c0")] = c0
@@ -309,9 +344,7 @@ def build_corrections(wins, lsfs, niter=2, min_n=100):
         return groups
 
     def spline(X, Y, W):
-        m = np.abs(X) < XMAX
-        o = np.argsort(X[m])
-        return LSF(make_lsq_spline(X[m][o], Y[m][o], t, k=3, w=W[m][o]))
+        return LSF(fit_spline(X, Y, W, prior=np.zeros_like))
 
     for _ in range(niter):
         # time correction also per (FoV, strip): CTI grows differently on each CCD, and for a given field the
@@ -430,18 +463,20 @@ def cached_lsfs(tdir):
         from lsf_release import LSFLibrary
         name = {"templates_all": "bright", "templates_faint_all": "faint"}[tdir.name]
         lib = LSFLibrary(Path(directory) / f"gaia_dr4_empirical_lsf_{name}.fits")
-        if lib.meta["REV_MIN"] != REV_MIN or lib.sigma0 != 5 or lib.meta["LIBRARY"] != name:
+        if (lib.meta["REV_MIN"] != REV_MIN or lib.sigma0 != 5 or lib.meta["LIBRARY"] != name
+                or lib.meta.get("STAMP", "").split()[:1] != [CACHE_VERSION]):
             raise ValueError(f"incompatible {name} library")
         A_REL, B_WIN = lib.A, lib.B
         return lib
     cache = tdir.with_name(tdir.name + ("_lsf_v5.pkl" if TIME_PER_CCD else "_lsf.pkl"))
     files = template_files(tdir)
-    stamp = (len(files), max(f.stat().st_mtime for f in files), "v5-yearccd" if TIME_PER_CCD else "v4-colour", f"revmin{REV_MIN:g}")
+    stamp = (len(files), max(f.stat().st_mtime for f in files), CACHE_VERSION + ("-yearccd" if TIME_PER_CCD else ""), f"revmin{REV_MIN:g}")
     if cache.exists():
         d = pickle.loads(cache.read_bytes())
         if d["stamp"] == stamp:
             A_REL, B_WIN = d["noise"]
             return d["lsfs"]
+    A_REL, B_WIN = INITIAL_NOISE  # independent of previously loaded libraries
     wins = [w for f in files for w in read_windows(f)]
     lsfs = build_lsf_set(wins)
     calibrate_noise(wins, lsfs)  # first pass, needed as weights for the corrections
