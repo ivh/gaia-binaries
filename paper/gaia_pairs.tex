@@ -32,17 +32,19 @@
 \date{Working draft, December 2026. Revised LSF calibration. Catalogue and detection statistics await refitting.}
 
 \abstract{
-\gaia{} DR4 resolves pairs from 0.16\arcsec{} on and measures closer ones only through their photocentre.
+\gaia{} Data Release 4 (DR4) resolves pairs from 0.16\arcsec{} on and measures closer ones only through
+the motion of their photocentre.
 This leaves a gap across the peak of the separation distribution of solar-type binaries. DR4 also publishes the
-epoch images for the first time, but not the line spread function needed to analyse them.
+individual images from each observing epoch for the first time, but not the line spread function needed to analyse them.
 The image of a close pair is broader when \gaia{} scans along the line joining the stars than when it
 scans across it. We use this change of shape to measure the separation, position angle, flux ratio and relative motion of the stars.
 We derive the line spread function from observations of single stars and fit all images of a
 source together, allowing each image its own centre.
 We compare the fitted positions with predictions from 14 visual orbits and with the positions
-of 71 pairs resolved in \gdr{}. The median position difference is 1.9\mas{} for 13 visual orbits
+of 71 pairs resolved in \gdr{}. The median position difference is 1.9 milliarcseconds (mas) for 13 visual orbits
 after excluding one discrepant ephemeris. For the resolved pairs it is 0.7\mas{}, or 0.6\mas{} if we
-omit five pairs in the opposite quadrant. At $\Delta G\geq2$ it is 1.1\mas{}.
+omit five pairs for which the fitted and catalogue position angles differ by about $180\degr$.
+For companions at least two magnitudes fainter in the broad \gaia{} $G$ band it is 1.1\mas{}.
 \todo{Update the counts, false fraction and control recovery below.}
 We selected stars brighter than $G=13$ with poor astrometric fits and a dependence of
 image shape on scan angle. Of 353\,823 stars fitted, 178\,775 have a candidate companion
@@ -70,27 +72,32 @@ disc fragmentation with migration at small separations and core fragmentation at
 \citep{TokovininMoe2020,Offner2023}.
 
 \gaia{} has transformed the statistics on either side of this range \citep{ElBadry2024}. On the wide
-side, the more than a million resolved pairs of the third data release \citep{ElBadry2021} become
+side, the more than a million resolved pairs of the third data release (DR3) \citep{ElBadry2021} become
 incomplete below 1.5--2\arcsec{} \citep{Fabricius2021}. Data Release 4 (DR4) is much more complete at
 small separations \citep{Fabricius2026,Hernandez2026} and lists 22.8 million physical pairs down to
 0.16\arcsec{} \citep{Dsilva2026}.\footnote{\citet{Dsilva2026} quote a lower limit of 120\mas.
 The smallest separation we find in the published table is 160\mas.} On the close side, the
 non-single-star (NSS) solutions give orbits for periods of a few years and accelerations for longer
-ones \citep{Arenou2026}. A large renormalised unit weight error (RUWE) or a proper-motion anomaly
-betrays many more companions \citep{Belokurov2020,Stassun2021,Kervella2019}.
+ones \citep{Arenou2026}. Many more companions reveal themselves through a poor single-star
+astrometric fit, measured by a large renormalised unit weight error (RUWE), or through a
+discrepancy between short- and long-term proper motions \citep{Belokurov2020,Stassun2021,Kervella2019}.
 
-These signals come from the photocentre. They give neither the separation $\rho$ nor the flux ratio $f$
-of the stars, and two identical stars show no orbital motion at all, since their photocentre coincides with
-their centre of mass however far apart they are. Between the two regimes lies a gap. At 100--500\,pc the limit
+These signals trace the photocentre. They give
+neither the angular separation $\rho$ nor the flux ratio $f$ of the fainter star to the brighter one.
+We label the brighter star 1 and the fainter star 2, so the magnitude difference in the
+\gaia{} $G$ band is $\Delta G=G_2-G_1$. For two identical stars the photocentre coincides
+with the centre of mass and shows no orbital motion. Between the two regimes lies a gap. At 100--500\,pc the limit
 of 0.16\arcsec{} corresponds to 16--80\,au, right across the peak of the distribution. Here the census
 rests on speckle interferometry and adaptive optics \citep[e.g.][]{Tokovinin2014a,Tokovinin2014b},
 compiled in the Washington Double Star Catalog (WDS, \citealt{Mason2001}) and the Sixth Catalog of
 Orbits of Visual Binary Stars (ORB6, \citealt{ORB6,Hartkopf2001}). These compilations are heterogeneous,
 with selection functions that are hard to model.
 
-The images contain a different measurement. The along-scan line spread function (LSF)
-has a full width at half maximum of about 110\mas, and \gaia{} observes each source in tens to over a
-hundred transits at different scan angles. As the scan direction changes, the
+The images contain a different measurement. The line spread function (LSF), the profile of a point
+source along the scan direction, has a full width at half maximum of about 110\mas.
+Each source crosses the focal plane tens to over a hundred times at different scan angles.
+During each crossing (transit), successive CCDs record small images (windows) around the source.
+As the scan direction changes, the
 projected separation of our example pair ranges from zero to almost the full width of
 the LSF, and the image broadens accordingly. Figure~\ref{fig:concept} shows this for B~1870, a known binary
 much like the example. DR4 lists it as a single source and finds no second peak in any transit. Hipparcos already decomposed its modulated detector signal
@@ -110,7 +117,8 @@ $\rho$ or $f$, and the NSS processing filters out sources with such signatures \
   the best-fitting single star, for each transit. The curve is the prediction for the ORB6 orbit and $V$ magnitudes, with
   no parameter adjusted to these data. The grey band covers the change of the separation from 84 to 94\mas{} during the
   observations. The arrow marks a transit at 4130\,mas$^2$, the only one taken with the longer exposures of gates 9 and
-  10. It is saturated (Sect.~\ref{sec:epochimages}), and we leave it out of (b).}
+  10. These CCD gates set the exposure time. The transit is saturated (Sect.~\ref{sec:epochimages}),
+  and we leave it out of (b).}
   \label{fig:concept}
 \end{figure*}
 
@@ -180,8 +188,9 @@ We recover the time from the transit identifier, taking on-board mission time (O
 revolution 1078.3795 to be 2014 July 25 at 10:30\,UTC and counting four revolutions per
 day. The drift relative to Barycentric Coordinate Time amounts to minutes.
 
-For a companion east and north of the primary by signed offsets $(\dra,\dde)$, respectively,
-the projected separation in a window at scan position angle $\theta$ is
+Let $\dra=\Delta\alpha\cos\delta$ and $\dde$ be the signed east and north offsets of the
+companion from the primary. We measure position angles east of north. For a scan at
+position angle $\theta$ the signed along-scan separation is
 \begin{equation}
   w = \dra \sin\theta + \dde \cos\theta
   \label{eq:w}
@@ -205,15 +214,18 @@ Retrieving images of all 7.3 million stars with $G<13$ would require about 25\,T
 We therefore selected likely doubles and fitted a random sample separately.
 
 \paragraph{Targets.}
-We require $G<13$, RUWE $>1.4$ and \texttt{ipd\_frac\_multi\_peak} $\leq2$.
-Of the 1.07 million stars left, we keep those whose IPD harmonic amplitude
+We require $G<13$, RUWE $>1.4$ and multiple peaks in at most 2\,\% of the windows
+(\texttt{ipd\_frac\_multi\_peak} $\leq2$).
+We measure how strongly the quality of the image fit varies with scan angle using the
+IPD harmonic amplitude $A_\mathrm{h}$. Of the 1.07 million stars left, we keep those whose
 $A_\mathrm{h}$ (\texttt{ipd\_gof\_harmonic\_amplitude}) exceeds the 90th percentile for
 stars with RUWE $<1.2$ in the same bin of magnitude and absolute ecliptic latitude.
 We determine these percentiles from a random 0.1\,\% sample. This leaves 353\,837 targets.
 
 The amplitude separates two causes of a large RUWE (Table~\ref{tab:hamp}). Most stars with a small
 $A_\mathrm{h}$ have an NSS solution, so their RUWE reflects orbital motion. Stars with a large
-$A_\mathrm{h}$ mostly have none, and their astrometric pseudocolour is shifted from the photometric one,
+$A_\mathrm{h}$ mostly have none, and their pseudocolour (the effective wavenumber inferred
+from astrometry) differs systematically from that measured by photometry,
 as expected for a blended image. Part of this contrast is built in, because the NSS processing rejects
 stars with a large $A_\mathrm{h}$ \citep[Appendix~B]{Arenou2026}.
 
@@ -253,7 +265,8 @@ differ slightly at the magnitude limit.
 \paragraph{In-sample nulls.}
 About 33\,000 targets have a DR4 astrometric orbit so small that we should see a single
 image at every phase. For an assumed total mass of $1.5\,\mathrm{M}_\odot$ their maximum
-relative separation $a(1+e)$ is less than 10\mas. We use these stars to locate spurious
+relative separation $a(1+e)$ is less than 10\mas, where $a$ and $e$ are the angular
+semi-major axis and eccentricity of the relative orbit. We use these stars to locate spurious
 detections (Sect.~\ref{sec:detect}). They passed the same selection as the other targets. About 90\,\% have
 periods above a year, for which the NSS processing applied its looser image-quality cuts. Some may have a
 wider third component.
@@ -336,14 +349,16 @@ We take the template stars from two fields, around A~1223 and A~2700. We require
 $<1.15$, \texttt{ipd\_frac\_multi\_peak} $=0$ and no variability or NSS flag.
 For targets brighter than $G=11$ we use 54 stars with $7.5<G<11$ (31\,932 windows).
 For fainter targets we use 64 stars with $11<G<13$, no brighter neighbour within
-3\arcsec{} and $0.5<G_\mathrm{BP}-G_\mathrm{RP}<1.5$. Combining the libraries degraded
+3\arcsec{} and $0.5<G_\mathrm{BP}-G_\mathrm{RP}<1.5$, where the two magnitudes are from
+the \gaia{} blue and red photometers, respectively. Combining the libraries degraded
 the bright-star fits (Appendix~\ref{app:faintpool}). We use the same two libraries over
 the whole sky. The comparisons with real pairs in Sects.~\ref{sec:calib} and \ref{sec:calib_dr4},
 mostly in other fields, test whether this works.
 
 \paragraph{Per-CCD splines.}
 The LSF differs between CCDs, so the base LSF is built separately for each field of view, CCD row and AF strip (110
-combinations). We fit a cubic B-spline with knots every 20\mas{} out to $|x|=260\mas$,
+combinations). In the along-scan coordinate $x$ measured from the profile centre,
+we fit a cubic B-spline with knots every 20\mas{} out to $|x|=260\mas$,
 then at 320, 380, 440 and 500\mas{} on either side, with endpoints at $\pm600\mas$.
 We alternate between fitting the spline to the template samples and fitting each
 window's position and flux. We set the centroid within $\pm150\mas$ to zero.
@@ -391,7 +406,8 @@ epoch $t_k$ and scan angle $\theta_k$, Eq.~(\ref{eq:w}) gives $w_k$, and the mod
 \begin{equation}
   m_{k}(x) = \frac{F_k}{1+f}\left[L_k(x - x_{0,k}) + f\,L_k(x - x_{0,k} - w_k)\right],
 \end{equation}
-where $L_k$ includes the corrections above. We solve linearly for $F_k$. For $x_{0,k}$
+where $m_k(x)$ is the predicted sample value and $L_k$ is the corrected LSF.
+We solve linearly for the total flux $F_k$. For the primary's position $x_{0,k}$
 we search a grid covering both possible peak positions and refine the solution with
 Gauss--Newton steps. A displacement of the whole image thus carries no weight in the
 estimate of the separation. The fit does not depend on the astrometric solution, and the motion of the
@@ -411,11 +427,11 @@ For each transit with at least four windows we estimate $|w|$ on a grid extendin
 distinct solutions. We repeat the search at $f=0.8$ and 0.15 and start a fit in both
 orientations of each solution. A grid in position angle and separation (50--190\mas)
 at $f=0.1$ supplies further starting points. For preliminary fits with $f<0.1$ and
-$q<0.3$ (Sect.~\ref{sec:detect}) we extend the transit search to the edge of the window
+a detection score $q<0.3$ (Sect.~\ref{sec:detect}) we extend the transit search to the edge of the window
 and add a grid at 250--530\mas{} (Sect.~\ref{sec:inject}).
 
-We also start a fit from the mirror image of the best solution. If this gives a
-lower $\chi^2$, we keep it and try its mirror once more. We record the best fit
+We also start a fit with the best solution rotated by $180\degr$ (the mirror solution).
+If this gives a lower $\chi^2$, we keep it and try its mirror once more. We record the best fit
 and the best solution that ended in the opposite orientation, if one exists.
 Their difference in $\chi^2$ measures how well we can distinguish the two orientations.
 We also fit a single star by setting $f=0$.
@@ -433,7 +449,8 @@ This occurs in 0.5\,\% of the bright and 0.3\,\% of the faint in-sample nulls.
 \label{sec:kepler}
 
 For selected pairs with appreciable curvature we also fit a Keplerian orbit.
-In terms of the eccentric anomaly $E$ and the Thiele--Innes constants,
+The eccentric anomaly $E$ sets the position in the orbital plane. The Thiele--Innes
+constants $(A,B,F,G)$ scale and project this orbit onto the sky,
 \begin{equation}
   \begin{aligned}
   \dde &= A X + F Y, & \dra &= B X + G Y,\\
@@ -475,10 +492,12 @@ can give a companion with $f<0.06$. Elsewhere false pairs are rare. At $G\geq11$
 The same improvement in $\chi^2$ is more persuasive where few nulls fall.
 
 We measure the improvement per window, $d=(\chi^2_\mathrm{single}-\chi^2_\mathrm{pair})/
-N_\mathrm{win}$. Its value has no direct probabilistic meaning. The noise model includes the LSF errors
+N_\mathrm{win}$, where $N_\mathrm{win}$ is the number of fitted windows.
+Its value has no direct probabilistic meaning. The noise model includes the LSF errors
 measured on the templates, and the reduced $\chi^2$ of the pair fits has a median of only 0.3. We therefore
 calibrate $d$ on the nulls. In the neighbourhood of each fit in $(G,\rho,f)$ we estimate the
-false-discovery rate for a cut $d\geq t$ and assign the fit a score $q$,
+false-discovery rate (FDR), the expected fraction of false detections among fits
+passing a cut $d\geq t$. We assign the fit a score $q$,
 \begin{equation}
   \mathrm{FDR}(t) = \frac{N_\mathrm{t}}{N_\mathrm{n}}\,\frac{S_\mathrm{n}(t)}{S_\mathrm{t}(t)}, \qquad
   q = \min_{t \le d}\, \mathrm{FDR}(t),
@@ -651,12 +670,14 @@ Of the refitted targets, 2871 gained and 1370 lost a detection.
 \label{sec:calib}
 
 We compared the positions at the mean observation epoch with ephemerides from ORB6.
-We considered orbits of grade 3 or better with $\rho(2017.5)=50$--200\mas, $V_1<11.5$,
-$\Delta m<2.5$ and $P>10$\,yr. We required measurements after 2018. From 133 candidates we chose 16 by hand to
+We considered orbits of grade 3 or better with $\rho(2017.5)=50$--200\mas, primary
+magnitude $V_1<11.5$, magnitude difference $\Delta m<2.5$ and period $P>10$\,yr.
+We required measurements after 2018. From 133 candidates we chose 16 by hand to
 span a range of separations, favouring grades 1 and 2 and periods above 25\,yr.
 One lacked a DR4 match and for RST~4499BC the match was probably to component A.
 This left 14 pairs. Thirteen pairs lie outside the template fields. For three nearly
-equal pairs we used the closer of the two quadrants, since the brighter star in $V$
+equal pairs we chose whichever of the two orientations $180\degr$ apart (quadrants)
+agreed better with the ephemeris, since the brighter star in $V$
 need not be brighter in $G$.
 
 One pair, HU~1320, disagrees by 26\mas{} (Table~\ref{tab:calib}). Forcing the companion
@@ -704,7 +725,8 @@ relatively bright companions.
   A 1789    & 9.1 & 143.4 & $+0.25$ & 51 & 0.94 & 2017.3 & l & 0.02 & 191.8 & 193.1 & $-0.01$ & $0.0$ & 1.3 \\
   \hline
   \end{tabular}
-  \tablefoot{ORB6 gives $\Delta V=V_2-V_1$. The model is linear (l) or quadratic (q).
+  \tablefoot{ORB6 gives $\Delta V=V_2-V_1$. $N_\mathrm{tr}$ counts transits.
+  The model is linear (l) or quadratic (q).
   Gain is the decrease in $\chi^2$ per window on adding acceleration. For HU~445AB
   the component labelled secondary is brighter in $V$ and fainter in $G$, so the
   identification of the components is uncertain.}
@@ -1124,8 +1146,10 @@ It shows no clear trend with $G$.
 \begin{figure*}
   \centering
   \includegraphics[width=\textwidth]{figs/separations.pdf}
-  \caption{Projected separations for $\varpi/\sigma_\varpi>5$ (left), with control
-  counts multiplied by 100. For $\rho\geq60\mas$ we show the distribution of
+  \caption{Projected separations for pairs with parallax signal-to-noise ratio
+  $\varpi/\sigma_\varpi>5$ (left), with control counts multiplied by 100.
+  Here $\varpi$ is the parallax and $\sigma_\varpi$ its standard uncertainty.
+  For $\rho\geq60\mas$ we show the distribution of
   flux ratios by projected separation (middle) and the fraction with $f>0.6$
   as a function of RUWE (right).}
   \label{fig:separations}
@@ -1136,11 +1160,12 @@ It shows no clear trend with $G$.
 
 \paragraph{Brightness.}
 \todo{Refit the control ridge and update all panels of Fig.~\ref{fig:consistency}.}
-Adding a companion brightens a star by $2.5\log_{10}(1+f)$ magnitudes. Among K dwarfs
-with $\varpi/\sigma_\varpi>20$, the displacement above the main sequence increases
+Adding a companion brightens a star by $2.5\log_{10}(1+f)$ magnitudes. We select K dwarfs
+whose parallax $\varpi$ exceeds 20 times its standard uncertainty $\sigma_\varpi$.
+For these stars the displacement above the main sequence increases
 by 0.47\,mag between $f<0.05$ and $f\simeq0.9$ (Fig.~\ref{fig:consistency}). We
 expect about 0.66\,mag. Even the targets without detections lie 0.31\,mag above the
-control ridge, so the zero point of this test is uncertain.
+main-sequence ridge line of the control sample, so the zero point of this test is uncertain.
 
 \paragraph{Relative motion.}
 \todo{Recount escape-speed outliers by contrast. Revisit the motion advice and the separation bias in light of the revised resolved-pair test.}
@@ -1163,8 +1188,10 @@ a lower bound on the total mass,
   M \ge \frac{a_\mathrm{rel}\,\rho^2}{4\pi^2\varpi^3}
   \label{eq:mmin}
 \end{equation}
-in solar masses, with $a_\mathrm{rel}$ in mas\,yr$^{-2}$ and $\rho$ and $\varpi$
-in mas. The median lower bound is $1.3\,\mathrm{M}_\odot$ above $5\sigma$ and
+in solar masses. Here $a_\mathrm{rel}$ is the magnitude of the projected relative
+acceleration in mas\,yr$^{-2}$. With angular separation $\rho$ and parallax $\varpi$
+both in mas, $\rho/\varpi$ gives the projected separation in au.
+The median lower bound is $1.3\,\mathrm{M}_\odot$ above $5\sigma$ and
 $3.2\,\mathrm{M}_\odot$ for all 4013 quadratic pairs at $\rho\geq40\mas$.
 
 \begin{figure*}
@@ -1860,8 +1887,8 @@ One of them, HIP~69214 (1246037121434919552), has a significant proper-motion an
 
 We originally tried the direction test of Sect.~\ref{sec:res_nss} on these
 five stars. A similar test has been made for DR3 accelerations using resolved
-WDS companions \citep{AnBrandt2026}. We fitted a five-parameter astrometric
-model plus constant acceleration to the epoch centroids. For comparison we
+WDS companions \citep{AnBrandt2026}. We fitted position, proper motion and parallax
+(the five standard astrometric parameters) plus constant acceleration to the epoch centroids. For comparison we
 fitted accelerations to the images even where linear motion was preferred.
 
 In all five cases the relative acceleration points towards the primary and the
@@ -1869,7 +1896,7 @@ photocentre acceleration points nearly the other way (Table~\ref{tab:photo}).
 For 929455872320756736 the bootstrap uncertainties are large enough
 that the direction is poorly constrained.
 
-We match the epoch centroids used by AGIS to the retained image windows by
+We match the epoch centroids used in the \gaia{} astrometric solution to the retained image windows by
 transit and CCD. Let $A$ denote the two rows of the weighted least-squares
 operator that return the acceleration, and $\vec c$ the along-scan shifts
 obtained by fitting single-star profiles to the simulated blends. We use
@@ -1928,7 +1955,7 @@ companion can coexist with a poor astrometric solution.
 For a short arc, several orbital periods can give much the same apparent motion.
 We fit the images and photocentre together at 12 fixed periods from 5 to
 300\,yr. We scale the astrometric errors to give unit reduced $\chi^2$ for
-a separate fit with acceleration and jerk. We solve for the
+a separate fit with acceleration and its time derivative (jerk). We solve for the
 photocentre scale $k$ by unconstrained least squares. This can give formally
 good fits with $|k|>1$, which are impossible in the two-star model of
 Eq.~(\ref{eq:photo}). For 929455872320756736, for example, the 32\,yr fit
