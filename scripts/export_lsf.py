@@ -22,7 +22,7 @@ from lsf_release import LSFLibrary  # noqa: E402
 LIBS = {"bright": ("data/epoch_image/templates_all_lsf.pkl", "G < 11", 7.5, 11.0),
         "faint": ("data/epoch_image/templates_faint_all_lsf.pkl", "11 <= G < 13", 11.0, 13.0)}
 GS = 0.5
-GRID = np.arange(-650, 650 + GS, GS)
+GRID = np.arange(-L.GRID_MAX, L.GRID_MAX + GS, GS)
 README = """Empirical along-scan LSF of Gaia DR4 AF windows (2-D windows, G < 13), built from single template stars
 in the public epoch images (Marquart, in prep.). Two libraries: bright (templates G 7.5-11, for targets G < 11) and
 faint (templates G 11-13, for targets G >= 11).
@@ -30,7 +30,7 @@ faint (templates G 11-13, for targets G >= 11).
 Each FITS file:
   primary header  noise model (NOISE_A, NOISE_B, SIGMA0), colour term (COL_C0, COL_MIN, COL_MAX, COL_CLIP), time-bin
                   edges (YEDGE0..), number of templates, provenance
-  X               AL offset grid [mas], -650..650 in 0.5-mas steps (profiles are zero beyond +-600 mas)
+  X               AL offset grid [mas], -650..650 in 0.5-mas steps (wing fits end at +-600 mas and taper to zero at +-650 mas)
   BASE            KIND = ccd (FOV, ROW, STRIP), strip (STRIP) or global; PROFILE on X
   CORR            additive corrections, KIND = gate (ID = gate group), time (ID = year bin), colour (ID = D)
 
@@ -54,6 +54,8 @@ def tab(f):
 def export(name, out, commit):
     path, grange, g0, g1 = LIBS[name]
     d = pickle.loads(Path(path).read_bytes())
+    if d["stamp"][2] != L.CACHE_VERSION:
+        raise ValueError(f"{path}: rebuild the LSF cache before exporting")
     ccd, strip, glob, corr = d["lsfs"]
     A, B = d["noise"]
     h0 = fits.PrimaryHDU()
@@ -104,6 +106,8 @@ def main():
     a = ap.parse_args()
     Path(a.out).mkdir(parents=True, exist_ok=True)
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+    if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", "scripts/lsf.py", "scripts/export_lsf.py"]).returncode:
+        commit += "-dirty"
     (Path(a.out) / "README.txt").write_text(README)
     for name in LIBS:
         fn, lsfs = export(name, a.out, commit)

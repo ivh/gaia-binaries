@@ -27,7 +27,7 @@
   Box 516, SE-75120 Uppsala, Sweden \\
   \email{thomas.marquart@astro.uu.se}}
 
-\date{Draft, December 2026}
+\date{Working draft, December 2026. Revised LSF calibration. Catalogue and detection statistics await refitting.}
 
 \abstract{
 \gaia{} DR4 resolves pairs from 0.16\arcsec{} on and measures closer ones only through their photocentre.
@@ -38,9 +38,9 @@ scans across it. We use this change of shape to measure the separation, position
 We derive the line spread function from observations of single stars and fit all images of a
 source together, allowing each image its own centre.
 We compare the fitted positions with predictions from 14 visual orbits and with the positions
-of 71 pairs resolved in \gdr{}. Setting aside one discrepant visual orbit and four nearly equal pairs with reversed
-quadrants in the DR4 comparison, we find a median position difference of 1.7\mas{}
-in each sample. We underestimate the separation of all 11 resolved pairs with $\Delta G\geq2$.
+of 71 pairs resolved in \gdr{}. The median position difference is 1.9\mas{} for 13 visual orbits
+after excluding one discrepant ephemeris. For the resolved pairs it is 0.7\mas{}, or 0.6\mas{} if we
+omit five pairs in the opposite quadrant. At $\Delta G\geq2$ it is 1.1\mas{}.
 We selected stars brighter than $G=13$ with poor astrometric fits and a dependence of
 image shape on scan angle. Of 353\,823 stars fitted, 178\,775 have a candidate companion
 at 40--250\mas. We list 10\,066 closer candidates separately. From stars whose DR4 orbits are
@@ -331,7 +331,7 @@ to the line joining the stars (Fig.~\ref{fig:geom}b).
 \paragraph{Templates.}
 We take the template stars from two fields, around A~1223 and A~2700. We require RUWE
 $<1.15$, \texttt{ipd\_frac\_multi\_peak} $=0$ and no variability or NSS flag.
-For targets brighter than $G=11$ we use 54 stars with $7.5<G<11$ (about 34\,000 windows).
+For targets brighter than $G=11$ we use 54 stars with $7.5<G<11$ (31\,932 windows).
 For fainter targets we use 64 stars with $11<G<13$, no brighter neighbour within
 3\arcsec{} and $0.5<G_\mathrm{BP}-G_\mathrm{RP}<1.5$. Combining the libraries degraded
 the bright-star fits (Appendix~\ref{app:faintpool}). We use the same two libraries over
@@ -340,10 +340,22 @@ mostly in other fields, test whether this works.
 
 \paragraph{Per-CCD splines.}
 The LSF differs between CCDs, so the base LSF is built separately for each field of view, CCD row and AF strip (110
-combinations). Each is a cubic B-spline in the AL offset, with knots every 20\mas{} within $\pm$260\mas{} and every
-60\mas{} out to $\pm$600\mas. We alternate between fitting the spline to all template samples and fitting each
-window's position and flux, and fix the origin by putting the centroid of the core at zero. Combinations with too
-few windows fall back to the LSF of their strip.
+combinations). We fit a cubic B-spline with knots every 20\mas{} out to $|x|=260\mas$,
+then at 320, 380, 440 and 500\mas{} on either side, with endpoints at $\pm600\mas$.
+We alternate between fitting the spline to the template samples and fitting each
+window's position and flux. We set the centroid within $\pm150\mas$ to zero.
+
+A displaced companion requires the LSF at offsets that the template windows on
+a given CCD may never sample. We first fit a common profile to all windows in
+each magnitude range. Between 440 and 600\mas{} on either side, we penalise
+departures from this profile in the strip and CCD fits. The penalty has the weight of
+40 windows at the median inverse standard deviation of the wing samples, integrated
+on a 5\mas{} grid. For the additive corrections below we use the same penalty
+about zero. We reject fits with a weighted design matrix of condition number
+$\geq10^4$. Failed fits and groups with fewer than 40 windows fall back to the
+strip profile, then to the common profile. From 600 to 650\mas{} we multiply the
+endpoint value by $1-3z^2+2z^3$, with $z=(|x|-600\mas)/(50\mas)$, and set
+the profile to zero beyond that.
 
 \paragraph{Noise model.}
 The variance of a sample with value $p$ in a window of total flux $F$ is
@@ -351,16 +363,15 @@ The variance of a sample with value $p$ in a window of total flux $F$ is
   \sigma^2 = p + (A\,p)^2 + (B\,F)^2 + \sigma_0^2,
 \end{equation}
 where $p$ and $F$ are in electrons and $\sigma_0=5$ electrons accounts for read noise and
-background. The template residuals give $(A,B)=(0.012,0.0051)$ for the bright library
-and $(0.023,0.0088)$ for the faint one. In the core the LSF errors dominate.
+background. The template residuals give $(A,B)=(0.012,0.0048)$ for the bright library
+and $(0.023,0.0086)$ for the faint one. In the core the LSF errors dominate.
 
 \paragraph{Gate, time and colour corrections.}
 The gate matters most. Changing it changes the core by up to 2\,\% of the window flux. Close pairs
 are bright and often observed with gates that are rare among the templates, and a wrong core width
 gives a wrong separation. We add spline
 corrections common to all CCDs, one per gate group and one per time interval (boundaries
-at 2016.0, 2017.3 and 2018.6). Together they reduce the rms residuals from 0.87\,\% to
-0.45\,\% of the window flux. Fitting the time dependence separately for each CCD gave no
+at 2016.0, 2017.3 and 2018.6). Fitting the time dependence separately for each CCD gave no
 further improvement (Appendix~\ref{app:perccd}).
 
 A third correction is linear in $G_\mathrm{BP}-G_\mathrm{RP}$ and matters mainly for targets redder than
@@ -560,6 +571,8 @@ should show no companion. The random control sample then measures what the targe
 \subsection{Injection tests}
 \label{sec:inject}
 
+\todo{Repeat the detection counts with a recalibrated $q$ map. The two template grids use the revised fits and the original detection map. The larger NSS grids and catalogue statistics still use the original fits except where indicated.}
+
 We chose six bright template stars by hand to span $G=7.7$--10.9 and added
 companions to their observed windows. Each star received one companion at a time, at each of the 36
 combinations in Table~\ref{tab:inject} (Fig.~\ref{fig:inject}). We randomised the position angle and relative
@@ -570,7 +583,7 @@ about the injected pair.
 At 40\mas{} we recovered all six companions at each of $f=0.6$ and 0.9, but only
 three at $f=0.3$. From 60\mas{} out we recovered every companion with $f\geq0.3$,
 and from 90\mas{} out every one with $f\geq0.05$.
-For these pairs the median errors in separation and position angle were 0.2\mas{} and
+For these pairs the median errors in separation and position angle were 0.3\mas{} and
 0.3\degr{} after allowing for an interchange of the stars. None of the six hosts alone
 gave a detection.
 
@@ -589,12 +602,12 @@ Table~\ref{tab:qinj} for validation.
   \hline\hline
   $\rho$ [mas] & $f=0.03$ & $f=0.05$ & $f=0.1$ & $f=0.3$ & $f=0.6$ & $f=0.9$ \\
   \hline
-  25  & 0/6 & 0/6 & 0/6 & 1/6 (3.0) & 2/6 (3.6) & 1/6 (0.1) \\
-  40  & 0/6 & 0/6 & 0/6 & 3/6 (1.2) & 6/6 (0.3) & 6/6 (0.6) \\
-  60  & 0/6 & 1/6 (8.1) & 5/6 (2.1) & 6/6 (0.6) & 6/6 (0.5) & 6/6 (0.1) \\
-  90  & 4/6 (6.9) & 6/6 (5.6) & 6/6 (2.7) & 6/6 (0.6) & 6/6 (0.1) & 6/6 (0.1) \\
-  130 & 5/6 (9.8) & 6/6 (3.9) & 6/6 (1.3) & 6/6 (0.2) & 6/6 (0.4) & 6/6 (0.1) \\
-  180 & 6/6 (8.2) & 6/6 (6.0) & 6/6 (2.6) & 6/6 (0.2) & 6/6 (0.3) & 6/6 (0.1) \\
+  25  & 0/6 & 0/6 & 0/6 & 1/6 (1.1) & 2/6 (3.8) & 1/6 (0.2) \\
+  40  & 0/6 & 0/6 & 0/6 & 3/6 (0.9) & 6/6 (0.4) & 6/6 (0.6) \\
+  60  & 0/6 & 0/6 & 5/6 (1.5) & 6/6 (0.5) & 6/6 (0.3) & 6/6 (0.1) \\
+  90  & 4/6 (7.7) & 6/6 (3.3) & 6/6 (2.0) & 6/6 (0.5) & 6/6 (0.1) & 6/6 (0.1) \\
+  130 & 5/6 (3.4) & 6/6 (2.6) & 6/6 (0.5) & 6/6 (0.4) & 6/6 (0.2) & 6/6 (0.1) \\
+  180 & 6/6 (1.2) & 6/6 (1.7) & 6/6 (0.7) & 6/6 (0.3) & 6/6 (0.1) & 6/6 (0.0) \\
   \hline
   \end{tabular}
 \end{table*}
@@ -611,8 +624,8 @@ Table~\ref{tab:qinj} for validation.
 \end{figure*}
 
 \paragraph{A distant companion mistaken for a close one.}
-When we injected companions at 350\mas{} with $f=0.1$, the default search put all six
-near 100\mas. Starting the fit near the injected position cured the error. Extending
+When we injected companions at 350\mas{} with $f=0.1$, the default search recovered three
+within 1\mas{}, placed two near 100\mas{} and one at 285\mas{}. Extending
 the search to the edge of the window recovered the positions of all 120 test companions
 at 90--500\mas.
 
@@ -635,16 +648,16 @@ equal pairs we used the closer of the two quadrants, since the brighter star in 
 need not be brighter in $G$.
 
 One pair, HU~1320, disagrees by 26\mas{} (Table~\ref{tab:calib}). Forcing the companion
-to follow the published orbit increases $\chi^2$ by 62\,000. A Keplerian fit to the
+to follow the published orbit increases $\chi^2$ by 67\,000. A Keplerian fit to the
 images still misses the published track by 18--32\mas. The visual orbit
 \citep{Docobo2024} places periastron in 2020.5, in a gap between measurements in 2014
 and 2023.6. We found no published position for the latter date, which could show which track is right. We cannot
 settle the discrepancy and exclude this pair from the following statistics.
 
-For the other 13 pairs the median position difference is 1.7\mas{}
-(Fig.~\ref{fig:calib}). The fractional separation difference averages $-1.6$\,\%
-with a scatter of 3.6\,\% about that mean. The rms difference in position
-angle is 1.3\degr. The largest offset is 9.6\mas{} (A~730). HU~445AB passes periastron during the
+For the other 13 pairs the median position difference is 1.9\mas{}
+(Fig.~\ref{fig:calib}). The fractional separation difference averages $-1.2$\,\%
+with a scatter of 3.4\,\% about that mean. The rms difference in position
+angle is 1.3\degr. The largest offset is 9.5\mas{} (A~730). HU~445AB passes periastron during the
 observations and still agrees to 6\mas. A~2700 was used in developing the method, and omitting it
 changes the mean and scatter by less than 0.5\,\%.
 
@@ -663,20 +676,20 @@ relatively bright companions.
   Pair & $G$ & $P$ & $\Delta V$ & $N_\mathrm{tr}$ & $f$ & $t_\mathrm{ref}$ & model & gain & $\rho$ & $\rho_\mathrm{ORB6}$ & $\Delta\rho/\rho$ & $\Delta$PA & $|\Delta\mathrm{pos}|$ \\
        & mag & yr & mag & & & yr & & & mas & mas & & deg & mas \\
   \hline
-  A 2244AB  & 7.8 & 44.8 & $+0.22$ & 67 & 0.83 & 2017.1 & q & 3.19 & 69.4 & 69.6 & $0.00$ & $+1.4$ & 1.7 \\
-  A 730     & 6.4 & 90.4 & $+0.69$ & 78 & 0.54 & 2017.4 & l & 0.37 & 63.4 & 71.8 & $-0.12$ & $-4.1$ & 9.6 \\
-  B 1870    & 8.3 & 111.3 & $+0.20$ & 60 & 0.64 & 2017.4 & l & 0.16 & 88.8 & 88.3 & $+0.01$ & $0.0$ & 0.5 \\
-  HU 1320   & 7.6 & 64.2 & $-0.11$ & 105 & 0.90 & 2017.5 & q & 6.81 & 87.0 & 106.4 & $-0.18$ & $+10.4$ & 26.0 \\
-  FIN 348   & 6.0 & 41.7 & $+0.37$ & 122 & 0.71 & 2017.5 & q & 0.88 & 120.0 & 119.7 & $0.00$ & $0.0$ & 0.2 \\
-  HU 445AB  & 8.6 & 83.2 & $-0.87$ & 27 & 0.57 & 2017.7 & q & 108.56 & 119.5 & 124.7 & $-0.04$ & $+1.7$ & 6.4 \\
-  A 2700    & 9.4 & 30.1 & $+0.14$ & 32 & 0.96 & 2016.6 & q & 9.36 & 132.7 & 130.1 & $+0.02$ & $0.0$ & 2.7 \\
-  A 883AB   & 7.5 & 81.3 & $+0.84$ & 52 & 0.45 & 2017.5 & l & 0.39 & 128.3 & 136.2 & $-0.06$ & $-0.1$ & 8.0 \\
-  HU 1335   & 8.1 & 43.8 & $+1.21$ & 89 & 0.62 & 2017.1 & q & 23.52 & 157.4 & 154.4 & $+0.02$ & $0.0$ & 3.0 \\
-  BU 367AB  & 8.2 & 104.0 & $+0.69$ & 117 & 0.57 & 2017.5 & q & 1.10 & 163.2 & 163.1 & $0.00$ & $+0.6$ & 1.7 \\
-  A 431AB   & 8.0 & 53.3 & $+0.11$ & 44 & 0.88 & 2017.2 & l & 0.10 & 164.3 & 167.1 & $-0.02$ & $-0.7$ & 3.4 \\
-  A 570AB   & 6.3 & 29.9 & $+0.47$ & 125 & 0.73 & 2018.3 & q & 10.29 & 170.4 & 171.1 & $0.00$ & $+0.1$ & 0.7 \\
-  HDS2445   & 8.3 & 44.4 & $+1.39$ & 136 & 0.33 & 2018.1 & q & 0.79 & 179.0 & 179.4 & $0.00$ & $-0.4$ & 1.2 \\
-  A 1789    & 9.1 & 143.4 & $+0.25$ & 51 & 0.94 & 2017.3 & l & 0.01 & 191.5 & 193.1 & $-0.01$ & $+0.1$ & 1.6 \\
+  A 2244AB  & 7.8 & 44.8 & $+0.22$ & 67 & 0.83 & 2017.1 & q & 3.36 & 69.4 & 69.6 & $0.00$ & $+1.5$ & 1.8 \\
+  A 730     & 6.4 & 90.4 & $+0.69$ & 78 & 0.53 & 2017.4 & l & 0.43 & 63.5 & 71.8 & $-0.12$ & $-4.0$ & 9.5 \\
+  B 1870    & 8.3 & 111.3 & $+0.20$ & 60 & 0.64 & 2017.4 & l & 0.16 & 89.0 & 88.3 & $+0.01$ & $-0.1$ & 0.7 \\
+  HU 1320   & 7.6 & 64.2 & $-0.11$ & 105 & 0.90 & 2017.5 & q & 7.13 & 87.0 & 106.4 & $-0.18$ & $+10.4$ & 26.0 \\
+  FIN 348   & 6.0 & 41.7 & $+0.37$ & 122 & 0.70 & 2017.5 & q & 0.98 & 119.9 & 119.7 & $0.00$ & $-0.1$ & 0.2 \\
+  HU 445AB  & 8.6 & 83.2 & $-0.87$ & 27 & 0.57 & 2017.7 & q & 120.49 & 119.9 & 124.7 & $-0.04$ & $+1.6$ & 5.9 \\
+  A 2700    & 9.4 & 30.1 & $+0.14$ & 32 & 0.96 & 2016.6 & q & 10.39 & 132.7 & 130.1 & $+0.02$ & $+0.1$ & 2.6 \\
+  A 883AB   & 7.5 & 81.3 & $+0.84$ & 52 & 0.45 & 2017.5 & q & 0.54 & 132.6 & 136.2 & $-0.03$ & $-0.7$ & 4.1 \\
+  HU 1335   & 8.1 & 43.8 & $+1.21$ & 89 & 0.63 & 2017.1 & q & 27.07 & 157.3 & 154.4 & $+0.02$ & $0.0$ & 2.9 \\
+  BU 367AB  & 8.2 & 104.0 & $+0.69$ & 117 & 0.57 & 2017.5 & l & 0.04 & 162.6 & 163.1 & $0.00$ & $+0.6$ & 1.9 \\
+  A 431AB   & 8.0 & 53.3 & $+0.11$ & 44 & 0.88 & 2017.2 & l & 0.10 & 164.4 & 167.1 & $-0.02$ & $-0.7$ & 3.4 \\
+  A 570AB   & 6.3 & 29.9 & $+0.47$ & 125 & 0.73 & 2018.3 & q & 11.34 & 170.6 & 171.1 & $0.00$ & $+0.1$ & 0.6 \\
+  HDS2445   & 8.3 & 44.4 & $+1.39$ & 136 & 0.33 & 2018.1 & q & 0.99 & 180.5 & 179.4 & $+0.01$ & $-0.3$ & 1.4 \\
+  A 1789    & 9.1 & 143.4 & $+0.25$ & 51 & 0.94 & 2017.3 & l & 0.02 & 191.8 & 193.1 & $-0.01$ & $0.0$ & 1.3 \\
   \hline
   \end{tabular}
   \tablefoot{ORB6 gives $\Delta V=V_2-V_1$. The model is linear (l) or quadratic (q).
@@ -706,19 +719,20 @@ at both bright and faint magnitudes. We fitted the windows of the brighter star 
 catalogued separation or position angle, then propagated the DR4 positions to the
 mean epoch of the fit.
 
-We detect all 71 pairs. For four nearly equal pairs we disagree on which star is
-brighter. For the other 67 the median position difference is 1.7\mas{} and the
-robust scatter in separation is 1\,\% (Table~\ref{tab:calib_dr4}). The position angles agree to
-0.3\degr{} and the magnitude differences to 0.16\,mag rms, without a mean offset.
+The median position difference is 0.66\mas{} for all 71 pairs. Five pairs have
+opposite quadrants, all with $\Delta G<0.6$. For the other 66 the median is
+0.60\mas{} and the robust scatter in separation is 0.23\,\% (Table~\ref{tab:calib_dr4}).
+The robust scatter in position angle is 0.12\degr{} and the rms difference in
+$\Delta G$ is 0.18\,mag.
 
-There is a systematic error at large contrast. All 11 companions with $\Delta G\geq2$
-come out too close, by a median of 2.7\,\% and as much as 18\,\%
-(Fig.~\ref{fig:resolved_calib}).
+For the 11 companions with $\Delta G\geq2$ the median position difference is
+1.13\mas{}. The median fractional separation difference is $+0.20$\,\% and
+the largest absolute difference is 0.84\,\% (Fig.~\ref{fig:resolved_calib}).
 
 \begin{figure*}
   \centering
   \includegraphics[width=\textwidth]{figs/resolved_calib.pdf}
-  \caption{Comparison with 67 pairs resolved by DR4 at 160--250\mas. From left to
+  \caption{Comparison with 66 pairs resolved by DR4 at 160--250\mas. From left to
   right we show fractional separation error, position angle error and the magnitude
   difference inferred from the fitted flux ratio, all against $\Delta G$ from DR4.
   Blue and orange denote $G<11$ and $G\geq11$, respectively.}
@@ -726,8 +740,8 @@ come out too close, by a median of 2.7\,\% and as much as 18\,\%
 \end{figure*}
 
 \begin{table}
-  \caption{Comparison with 67 DR4 pairs at 160--250\mas{} after omitting
-  four nearly equal pairs in the opposite quadrant.}
+  \caption{Comparison with 66 DR4 pairs at 160--250\mas{} after omitting
+  five pairs in the opposite quadrant.}
   \label{tab:calib_dr4}
   \setlength{\tabcolsep}{3.5pt}
   \centering
@@ -736,12 +750,12 @@ come out too close, by a median of 2.7\,\% and as much as 18\,\%
   & $N$ & $|\Delta\mathrm{pos}|$ & $\Delta\rho/\rho$ & $\Delta\mathrm{PA}$ & $\Delta(\Delta G)$ \\
   &     & mas & med (rob.) [\%] & rob. [\degr] & rms [mag] \\
   \hline
-  $\Delta G < 1$   & 26 & 0.8 & $-0.1$ (0.4) & 0.13 & 0.23 \\
-  $\Delta G = 1$--2 & 30 & 1.9 & $-0.7$ (1.2) & 0.35 & 0.12 \\
-  $\Delta G \ge 2$ & 11 & 8.2 & $-2.7$ (1.8) & 1.50 & 0.05 \\
+  $\Delta G < 1$   & 25 & 0.32 & $+0.09$ (0.20) & 0.04 & 0.24 \\
+  $\Delta G = 1$--2 & 30 & 0.65 & $+0.23$ (0.19) & 0.13 & 0.14 \\
+  $\Delta G \ge 2$ & 11 & 1.13 & $+0.20$ (0.26) & 0.17 & 0.06 \\
   \hline
-  $G < 11$          & 40 & 1.0 & $-0.1$ (0.5) & 0.27 & 0.15 \\
-  $G \ge 11$        & 27 & 2.5 & $-1.2$ (1.3) & 0.31 & 0.18 \\
+  $G < 11$          & 39 & 0.73 & $+0.23$ (0.23) & 0.14 & 0.16 \\
+  $G \ge 11$        & 27 & 0.45 & $+0.14$ (0.16) & 0.08 & 0.20 \\
   \hline
   \end{tabular}
   \tablefoot{The third column gives the median position difference.
@@ -778,13 +792,13 @@ short periods altogether (Sect.~\ref{sec:disc_model}).
 
 The formal position errors are typically 0.1--0.4\mas. They assume independent samples,
 although errors in the LSF affect many windows together. We therefore resampled whole
-transits 30 times for the calibration pairs. Among the 11 with finite position error
-ratios, the median bootstrap error was 3.6 times the formal error.
+transits 30 times for the calibration pairs. For all 14 the formal position errors were finite.
+The median bootstrap error was 4.1 times the formal error.
 
 Even this bootstrap misses errors common to all transits. For the 13 retained visual
 orbits we need a further 1.3\mas{} per coordinate in quadrature to account for the
 observed differences. This term includes errors in the ephemerides and is poorly
-determined (0.5--2.5\mas). For the catalogue we use
+determined (0.5--2.5\mas). The original catalogue used
 $\sigma_\mathrm{pos}^2=(3.6\,\sigma_\mathrm{formal})^2+(1.3\mas)^2$.
 Applying the same multiplier to flux ratios, motions and accelerations is an
 extrapolation.
@@ -802,7 +816,8 @@ We leave all errors of a fit blank where its Hessian is not positive definite, s
 
 We repeated the first grid with eight hosts withheld from the faint library
 ($G=11$--13, Fig.~\ref{fig:faint}). At $f=0.1$ we detect companions from 60\mas{}
-out. Faint companions come out too close, by 7--15\mas{} for $f\leq0.05$ at 60--130\mas.
+out. At 180\mas{} the median separation errors are $+2.4\mas$ and
+$-0.2\mas$ at $f=0.03$ and 0.05, respectively.
 At lower flux ratios the distinction between finding a companion and measuring
 its position becomes important.
 
@@ -813,13 +828,15 @@ with $f=0.05$. Those we find at 60--130\mas{} are mostly well placed, with a
 median error of about 5\,\% in separation and 3\degr{} in position angle. Below 60\mas{} the few
 detections at $f\leq0.05$ often have poor positions. We see no clear dependence of the recovery rate on ecliptic latitude.
 
-At 180\mas{} the default search often placed the faintest companions near 115\mas.
-With the extended search we detect 96--100\,\% of companions with $f=0.03$ or 0.05
-at 180 and 250\mas. The median separation errors are $-1\mas$ at 180\mas{} and
-$-6$ to $-8\mas$ at 250\mas. One of the 120 hosts gave a detection before injection.
+We repeated the two faintest cells at 180\mas{} with the revised LSFs and
+the original detection map. The default search found 114 of 120 companions at
+$f=0.03$ and all 120 at $f=0.05$. Six and zero, respectively, had position
+errors exceeding 54\mas{}. Among the 226 companions detected in both runs,
+the median position error fell from 28.9 to 3.8\mas{}. Two of the 120 hosts
+alone passed the detection cut.
 
 \begin{table}
-  \caption{Faint companions injected into 120 in-sample nulls with $G=11$--13.
+  \caption{Original LSFs. Faint companions injected into 120 in-sample nulls with $G=11$--13.
   Entries give the percentage detected and, in brackets, the percentage of detections
   misplaced by more than 30\,\% of $\rho$.}
   \label{tab:faintinj}
@@ -1339,8 +1356,8 @@ calibration.
 
 The public \gdr{} images suffice to measure close pairs even when no individual
 transit shows two peaks. Single stars observed with the same instrument supply
-the required profile. The relative positions agree with 13 visual orbits and 67 resolved pairs to a median of
-1.7\mas, and where DR4 measures a significant acceleration
+the required profile. The median position differences are 1.9\mas{} for 13 visual orbits
+and 0.6\mas{} for 66 resolved pairs in the same quadrant. Where DR4 measures a significant acceleration
 of the photocentre it mostly points towards the companion we find. The catalogue holds 178\,775
 candidate companions at 40--250\mas, of which we expect a few per cent to be false. The most useful catalogue quantities are the relative
 position at the mean epoch and the flux ratio. For faint companions in particular,
@@ -1577,6 +1594,20 @@ transits fell in 2015--2016. A straight line fitted the early positions well
 and extrapolated poorly. We switched to the mean epoch and initially allowed
 acceleration for ORB6 periods below 60\,yr. The failure of this rule for
 HU~445AB (Appendix~\ref{app:calib1}) led to the present choice from the images.
+
+\subsection{Coverage of the LSF wings}
+
+An unconstrained spline can have an undetermined outer coefficient even on
+a CCD with hundreds of template windows. In field of view 1, row 3, strips 8
+and 9, the 282 bright windows per strip reached only $-489$ and $-482\mas$,
+respectively. The first basis function of the original spline vanished at every
+sample, yet the solver returned finite coefficients. The displaced secondary
+sampled this part of the LSF in both the fits and the synthetic images.
+
+We repeated the blind fits after constraining the wings as in Sect.~\ref{sec:lsf}.
+For the 11 DR4 pairs with $\Delta G\geq2$ the median position difference fell
+from 8.19 to 1.13\mas{}. All 11 improved. Of the 71 pairs, 15 had favoured
+acceleration with the original library and two did with the revised one.
 
 \subsection{First injections}
 \label{app:inject1}

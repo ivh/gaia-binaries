@@ -34,13 +34,15 @@ DZA mirror (under 5 MB), fits them and draws the residual maps, in about two min
     uv run scripts/joint_fit.py try/5947703426287548288.parquet data/epoch_image/templates_all --noplot
     uv run scripts/pair_residuals.py try/5947703426287548288.parquet data/epoch_image/templates_all
 
-Expect ρ = 88.8 mas and PA = 206.9° at 2017.44; the published orbit gives 88.3 mas. The maps are in `try/5947703426287548288_pairresid.png`.
+Expect ρ = 89.0 mas and PA = 206.8° at 2017.44; the published orbit gives 88.3 mas. The maps are in `try/5947703426287548288_pairresid.png`.
 
 For another star with G < 13, change the DR4 `source_id`. For G ≥ 11 replace `templates_all` by `templates_faint_all` (the name only selects the LSF
 file). `--quad` adds an acceleration, `--wide` searches out to the edge of the window. The fitter always returns a best pair, also for a single star:
 whether it is a detection is decided by `scripts/qvalue.py`.
 
 ## Reproduce the results
+
+The revised LSF libraries require fresh fits. Use the matching version of the code and libraries to reproduce an older archive.
 
 With the release archive next to the code:
 

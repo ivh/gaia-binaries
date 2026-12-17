@@ -19,7 +19,7 @@ class ReleasedLSF(unittest.TestCase):
 
     def test_all_gates(self):
         import pickle
-        x = np.arange(-500, 501, 7.5)   # on the 0.5-mas grid of the FITS tables
+        x = np.arange(-650, 650.5, 0.5)   # on the 0.5-mas grid of the FITS tables
         for cache, fits in CACHES:
             internal, released = pickle.loads(cache.read_bytes())["lsfs"], LSFLibrary(fits)
             for gate in (0, 4, 5, 7, 8, 9, 10, 11, 12, 16, 28, 32, 41, 42, 43, 44, 57, -121, -88, -55):

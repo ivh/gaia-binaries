@@ -227,7 +227,7 @@ ax[1].set_xlabel("$\\Delta G$ (Gaia DR4)"); ax[1].set_ylabel("$\\Delta$PA [deg]"
 ax[2].scatter(rc["dg"], rc["dg_fit"], s=12, c=col); ax[2].plot([0, 3.2], [0, 3.2], "k--", lw=1)
 ax[2].set_xlabel("$\\Delta G$ (Gaia DR4)"); ax[2].set_ylabel("$\\Delta G = -2.5 \\log f$ (images)")
 ax[0].plot([], [], "o", color="C0", label="$G < 11$"); ax[0].plot([], [], "o", color="C1", label="$G \\geq 11$")
-ax[0].legend(fontsize=7, loc="lower left")
+ax[0].legend(fontsize=7, loc="upper right", frameon=False)
 fig.tight_layout(); fig.savefig(OUT / "resolved_calib.pdf", dpi=300)
 
 # ---------------------------------------------------------------- 8. where nulls land, the dchi2 needed for detection, false alarms against A_h
