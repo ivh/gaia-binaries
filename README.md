@@ -48,7 +48,7 @@ With the release archive next to the code:
 
     uv run --locked scripts/reproduce.py --sample 100 --seed 1 --fetch   # refit 100 random stars, compare with the catalogue
     uv run --locked scripts/reproduce.py --paper                         # rebuild catalogues, figures and paper from the saved fits
-    uv run --locked scripts/reproduce.py --all --images DIR              # refit everything (about 11 000 core-hours)
+    uv run --locked scripts/reproduce.py --all --images DIR              # refit everything (about 1700 core-hours after `uv run scripts/fit_native.py`, five times more without)
 
 Choose your own number and seed. Each run lists every difference from the published catalogue. Details:
 [`scripts/release_README.md`](scripts/release_README.md).
