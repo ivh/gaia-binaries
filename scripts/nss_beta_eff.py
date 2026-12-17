@@ -2,7 +2,11 @@
 resolved blend follows the companion less than the light centroid beta = f/(1+f) does, so B = beta_eff - k, not
 beta - k (Sect. disc_photo; the pilot's version is photocentre.py --beta-eff).
 
-    uv run scripts/nss_beta_eff.py [-j 32]
+    DZA_MAX_MBPS=1.6 uv run scripts/nss_beta_eff.py --fetch-factors
+    GAIA_OFFLINE=1 uv run scripts/nss_beta_eff.py [-j 32]
+
+The first command prepares the missing EpochImage columns for reduced images.
+It can run before the orbit refits. The second command uses local files only.
 
 For every individual NSS fit: companion on s x (NSS photocentre orbit) at each
 window's epoch, blend = (L(x) + f L(x - w)) / (1 + f) with the window's LSF, single-star LSF fit -> centroid shift c;
@@ -10,7 +14,9 @@ fit c against w alongside position, proper motion and parallax. This approximate
 orbit fit with equal CCD weights. Keep the unadjusted slope as beta_raw in beta_eff.ecsv.
 """
 import argparse
+import os
 import sys
+import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -25,7 +31,53 @@ from centroid_response import centroid, orbit_response
 from site_plots import LIBRARIES  # noqa: E402
 
 D = Path("data/epoch_image/nss_orbit_test")
+FACTOR_COLUMNS = ["source_id", "transit_id", "parallax_factor_al"]
 T0REF = 2017.5  # NSS t_periastron counts from J2017.5 (nss_orbit_fit.py)
+
+
+def factor_map(path, sid, tids):
+    rows = pq.read_table(path, columns=FACTOR_COLUMNS).to_pylist()
+    factors = {}
+    for row in rows:
+        tid, pf = row["transit_id"], row["parallax_factor_al"]
+        if row["source_id"] != sid or tid in factors:
+            raise ValueError(f"{path}: wrong source or duplicate transit {tid}")
+        factors[tid] = pf
+    missing = {t for t in tids if factors.get(t) is None or not np.isfinite(factors[t])}
+    if missing:
+        raise ValueError(f"{path}: missing AL parallax factors for {len(missing)} used transits")
+    return factors
+
+
+def prepare_factors(images):
+    cache = D / "parallax"
+    cache.mkdir(exist_ok=True)
+    needed = {}
+    for sid, img in images.items():
+        inline = "parallax_factor_al" in pq.read_schema(img).names
+        path = img if inline else cache / img.name
+        tids = {w["tid"] for w in L.read_windows(str(img))}
+        if path.exists():
+            factor_map(path, sid, tids)
+        else:
+            needed[sid] = tids
+    print(f"{len(images)} sources, {len(needed)} require a download", flush=True)
+    if not needed:
+        return
+    if os.environ.get("GAIA_OFFLINE") == "1":
+        raise SystemExit("Unset GAIA_OFFLINE to fetch missing factors.")
+    import dza
+    # dza.fetch writes only after the whole request succeeds. Checkpoint small batches.
+    with tempfile.TemporaryDirectory(dir=cache) as tmp:
+        ids = sorted(needed)
+        for i in range(0, len(ids), 10):
+            batch = ids[i:i + 10]
+            dza.fetch("EpochImage", batch, tmp, columns=FACTOR_COLUMNS)
+            for sid in batch:
+                path = Path(tmp) / f"{sid}.parquet"
+                factor_map(path, sid, needed[sid])
+                path.replace(cache / path.name)
+            print(f"Verified {i + len(batch)}/{len(ids)} downloads", flush=True)
 
 
 def thiele_innes(o):
@@ -52,9 +104,11 @@ def track(P, e, T0, ti, t):
 def one(args):
     sid, img, g, s, f, P, e, T0, ti = args
     lsfs = L.cached_lsfs(next(lib for gmax, lib in LIBRARIES if g < gmax))
-    factors = {r["transit_id"]: r["parallax_factor_al"] for r in
-               pq.read_table(img, columns=["transit_id", "parallax_factor_al"]).to_pylist()}
     windows = L.read_windows(str(img))
+    path = img if "parallax_factor_al" in pq.read_schema(img).names else D / "parallax" / img.name
+    if not path.exists():
+        raise FileNotFoundError(f"{path}: run nss_beta_eff.py --fetch-factors first")
+    factors = factor_map(path, sid, {w["tid"] for w in windows})
     years = np.array([w["year"] for w in windows])
     theta = np.radians([w["theta"] for w in windows])
     pf = np.array([factors[w["tid"]] for w in windows], float)
@@ -67,16 +121,25 @@ def one(args):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("-j", type=int, default=32)
+    ap.add_argument("--fetch-factors", action="store_true", help="prepare and verify AL parallax factors only")
     a = ap.parse_args()
-    summ = vstack([Table.read(p) for p in sorted(D.glob("[0-9]*.ecsv"))]).to_pandas()
+    files = sorted(D.glob("[0-9]*.ecsv"))
+    if not files:
+        ap.error(f"no individual orbit fits in {D}")
     cat = pd.read_parquet("data/catalogue/fullrun.parquet", columns=["source_id", "tile", "g"]).set_index("source_id")
+    images = {sid: Path("data/fullrun/images") / str(cat.at[sid, "tile"]) / f"{sid}.parquet"
+              for sid in (int(p.stem) for p in files)}
+    if a.fetch_factors:
+        prepare_factors(images)
+        return
+    summ = vstack([Table.read(p) for p in files]).to_pandas()
     o = pd.read_parquet("data/xmatch/nss_orbit.parquet")
     o = o[o.solution_type.isin(["Orbital", "AstroSpectroSB1", "OrbitalAlternative"])]
     o = o.sort_values("significance", ascending=False).drop_duplicates("source_id").set_index("source_id")
     jobs = []
     for r in summ.itertuples():
         c, n = cat.loc[r.source_id], o.loc[r.source_id]
-        img = Path("data/fullrun/images") / str(c.tile) / f"{r.source_id}.parquet"
+        img = images[r.source_id]
         jobs.append((int(r.source_id), img, float(c.g), float(r.s), float(r.f), n.period / 365.25,
                      float(n.eccentricity), r.T0_nss, thiele_innes(n)))
     with ProcessPoolExecutor(a.j) as ex:
