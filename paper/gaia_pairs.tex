@@ -1214,10 +1214,10 @@ of the images, for faint companions as well.
 \begin{figure*}
   \centering
   \includegraphics[width=\textwidth]{figs/nss_orbits.pdf}
-  \caption{The 266 systems used for the mass estimates. The left panel compares mass
+  \caption{The left and middle panels use the 136 retained systems. The left panel compares mass
   ratio (labelled $q$ here) with flux ratio. The middle panel compares the dynamical
-  mass with a main-sequence estimate. The right panel shows how the period changes
-  when we free the elements of a fit started at the NSS orbit. Blue points pass
+  mass with a main-sequence estimate where available. For all 276 detections the right panel shows how the period changes
+  when we free the elements of a fit started at the NSS orbit. Five periods exceed 12 yr. Blue points pass
   the shape test of Sect.~\ref{sec:calib_nss}.}
   \label{fig:nss_orbits}
 \end{figure*}
@@ -1237,27 +1237,41 @@ A photocentre orbit alone does not give the masses of the two stars, because the
 companion is unknown \citep[e.g.][]{Wen2026}. The images supply it. Together they give mass ratios and total
 masses from \gaia{} data alone, without the ambiguity in period of a short arc.
 
-Of the 276 orbit tests we retain 266 systems with negative scale $s$ for which the scaled NSS fit
-also passes the $q<0.03$ cut. We evaluate $q$ at the catalogue separation using
-the flux ratio and $\chi^2$ improvement of the scaled fit. Of these 266 systems,
-149 pass both free-orbit tests of Sect.~\ref{sec:calib_nss}.
+Of the 276 detections, 266 have negative scale $s$ and pass the $q<0.03$
+cut with the scaled NSS orbit. We evaluate $q$ at the catalogue separation using
+the flux ratio and $\chi^2$ improvement of the scaled fit over a single star.
+This comparison alone can admit grossly discrepant orbits. For example,
+DR4 6832480291404495360 would give $159\,\mathrm{M}_\odot$ at $M_G=8.5$,
+yet the scaled orbit costs 58 in $\chi^2$ per window relative to constant
+acceleration. We therefore require the scaled orbit to beat constant acceleration
+(194 systems) and the free fit to pass both the period and apparent-orbit tests
+of Sect.~\ref{sec:calib_nss} (136 systems). This favours orbits with measurable
+departures from constant acceleration.
 
-The mass ratio follows from the scale, with one correction. A centroid fitted
-to a partly resolved blend generally moves less than the centre of light. We model this response in each window along
-the NSS orbit and replace $\beta$ in Eq.~(\ref{eq:photo}) by an effective fraction
-$\beta_\mathrm{eff}$. We then have $B_\mathrm{m}=\beta_\mathrm{eff}-1/s$.
+The relative semi-major axis, NSS period and NSS parallax give a median total
+mass of $1.24\,\mathrm{M}_\odot$ (10th to 90th percentiles 0.73--2.36).
+The tests do not guarantee that the published elements fit as well as a free
+orbit. If we also require that freeing the elements improves $\chi^2$ by
+at most 0.5 per window, 94 systems remain and the median falls to
+$1.12\,\mathrm{M}_\odot$.
 
-The median $\beta_\mathrm{eff}/\beta$ is 0.88. The resulting median mass ratio
-is 0.71, about 12\,\% below the rough main-sequence estimate $q_\mathrm{M}\simeq
-f^{1/4.5}$ (Fig.~\ref{fig:nss_orbits}). Using the centre of light would largely
-remove this offset.
+The mass ratio depends on the centroid response of a partly resolved blend.
+We fit a single-star profile to each simulated blend along the scaled orbit.
+For this preliminary comparison we use the slope of centroid shift against
+projected separation, $\beta_\mathrm{eff}$, giving
+$B_\mathrm{m}=\beta_\mathrm{eff}-1/s$. This slope includes components absorbed
+by position, proper motion and parallax in an astrometric fit
+(see Sect.~\ref{sec:disc_photo}).
+\todo{Recompute the NSS orbits and centroid responses with the revised LSF
+and the five astrometric terms, then update the selection and figure.}
 
-The relative semi-major axis, NSS period and parallax give a median total mass
-of $1.34\,\mathrm{M}_\odot$. The median ratio to a main-sequence estimate from
-$M_G$ and $q_\mathrm{M}$ is 1.22, with a scatter of a factor of 1.8. Both the
-angular semi-major axis and the parallax enter the mass to the third power.
-Both offsets may come from our rough main-sequence relations as much as from the data.
-We regard these masses as provisional.
+The median $\beta_\mathrm{eff}/\beta$ is 0.88. The median mass ratio is 0.73
+and the median ratio to $f^{1/4.5}$ is 0.90 (Fig.~\ref{fig:nss_orbits}).
+Using the centre of light gives 1.03 for the latter ratio.
+The median dynamical mass is 1.17 times the rough main-sequence estimate from
+$M_G$ and $q_\mathrm{M}$ (interquartile range 0.98--1.37).
+Both the angular semi-major axis and the parallax enter the mass to the third
+power. We regard these masses as provisional.
 
 %--------------------------------------------------------------------
 \section{Discussion}
@@ -1800,11 +1814,11 @@ One of them, HIP~69214 (1246037121434919552), has a significant proper-motion an
   source\_id & $G$ & $\varpi$ & $\rho$ & PA & $f$ & $\Delta\chi^2/$ & mod. \\
              & mag & mas & mas & deg & & $N_\mathrm{win}$ & \\
   \hline
-  1246037121434919552 & 8.6 & 12.9 & 70.2  & 62  & 0.75 & 110.6 & q \\
-  1670777776049708416 & 9.0 & 10.9 & 134.3 & 111 & 0.13 & 69.5 & l \\
-  412879539795591552  & 9.8 & 12.2 & 73.2  & 164 & 0.44 & 53.3 & q \\
-  4437544958802101376 & 8.2 & 12.1 & 114.4 & 355 & 0.09 & 17.5 & q \\
-  929455872320756736  & 10.0 & 16.6 & 123.6 & 87 & 0.07 & 14.6 & l \\
+  1246037121434919552 & 8.6 & 12.9 & 70.3  & 62  & 0.74 & 121.2 & q \\
+  1670777776049708416 & 9.0 & 10.9 & 135.1 & 111 & 0.13 & 78.0 & l \\
+  412879539795591552  & 9.8 & 12.2 & 73.3  & 164 & 0.44 & 58.0 & q \\
+  4437544958802101376 & 8.2 & 12.1 & 113.3 & 356 & 0.09 & 19.3 & q \\
+  929455872320756736  & 10.0 & 16.6 & 125.1 & 87 & 0.07 & 16.0 & l \\
   \hline
   \end{tabular}
   \tablefoot{The last column identifies linear (l) and quadratic (q) motion.}
@@ -1821,8 +1835,22 @@ fitted accelerations to the images even where linear motion was preferred.
 
 In all five cases the relative acceleration points towards the primary and the
 photocentre acceleration points nearly the other way (Table~\ref{tab:photo}).
-For 929455872320756736 the relative acceleration is only $2.5\sigma$, so the
-agreement is tentative.
+For 929455872320756736 the bootstrap uncertainties are large enough
+that the direction is poorly constrained.
+
+We match the epoch centroids used by AGIS to the retained image windows by
+transit and CCD. Let $A$ denote the two rows of the weighted least-squares
+operator that return the acceleration, and $\vec c$ the along-scan shifts
+obtained by fitting single-star profiles to the simulated blends. We use
+\begin{equation}
+  \beta_\mathrm{eff} =
+  \frac{\vec a_\mathrm{rel}\cdot(A\vec c)}{|\vec a_\mathrm{rel}|^2}.
+\end{equation}
+We apply the same operator to the measured centroids. A shift proportional
+to the projected separation returns the proportionality constant. For a
+nonlinear response even the sign can change. For 929455872320756736 the
+slope against separation is $+0.023$, whereas the acceleration response
+is $-0.052$.
 
 \begin{table*}
   \caption{Accelerations of the five pilot pairs from the epoch astrometry and the
@@ -1835,11 +1863,11 @@ agreement is tentative.
   $\cos(\vec a_\mathrm{rel},-\vec{\Delta})$ & $k$ & $q_\beta$ & $q_{\beta,\mathrm{eff}}$ & $q_\mathrm{MS}$ \\
    & mas\,yr$^{-2}$ & mas\,yr$^{-2}$ & & & & & & \\
   \hline
-  1246037121434919552 & 2.35 & 24.6 & $-0.92$ & 0.99 & $-0.088 \pm 0.011$ & 1.06 & 0.98 & 0.94 \\
-  412879539795591552  & 1.17 & 6.0  & $-0.97$ & 0.99 & $-0.188 \pm 0.031$ & 0.98 & 0.82 & 0.83 \\
-  4437544958802101376 & 9.90 & 19.3 & $-0.97$ & 0.96 & $-0.50 \pm 0.12$   & 1.36 & 1.16 & 0.58 \\
-  1670777776049708416 & 2.11 & 4.6  & $-1.00$ & 0.98 & $-0.46 \pm 0.11$   & 1.38 & 0.94 & 0.64 \\
-  929455872320756736  & 3.38 & 7.2  & $-0.97$ & 0.98 & $-0.45 \pm 0.27$   & 1.09 & 0.91 & 0.56 \\
+  1246037121434919552 & 2.37 & 24.6 & $-0.92$ & 0.99 & $-0.088 \pm 0.014$ & 1.06 & 0.95 & 0.94 \\
+  412879539795591552  & 1.18 & 6.1  & $-0.98$ & 0.99 & $-0.189 \pm 0.032$ & 0.98 & 0.76 & 0.83 \\
+  4437544958802101376 & 9.90 & 18.6 & $-0.97$ & 0.96 & $-0.52 \pm 0.08$   & 1.49 & 1.07 & 0.58 \\
+  1670777776049708416 & 2.07 & 4.6  & $-1.00$ & 0.99 & $-0.45 \pm 0.11$   & 1.29 & 1.00 & 0.64 \\
+  929455872320756736  & 3.39 & 7.3  & $-0.98$ & 0.99 & $-0.46 \pm 0.26$   & 1.10 & 0.68 & 0.56 \\
   \hline
   \end{tabular}
   \tablefoot{We project the photocentre acceleration onto the relative acceleration

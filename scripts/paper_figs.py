@@ -207,7 +207,8 @@ from matplotlib.ticker import FixedLocator, NullLocator, ScalarFormatter
 for a_ in (ax[1].xaxis, ax[1].yaxis):
     a_.set_major_locator(FixedLocator([0.5, 1, 2, 4, 8])); a_.set_minor_locator(NullLocator()); a_.set_major_formatter(ScalarFormatter())
 ax[1].set_xlabel("$M_\\mathrm{MS}$ [M$_\\odot$] (from $M_G$, $q$)"); ax[1].set_ylabel("$M_\\mathrm{dyn}$ [M$_\\odot$]")
-ax[2].scatter(gd["P_nss"], gd["P_free"], s=8, c=np.where(gd["ti_corr"].abs() > 0.9, "C0", "C3"), alpha=0.7, lw=0)
+det = ns[ns["det"]]
+ax[2].scatter(det["P_nss"], det["P_free"], s=8, c=np.where(det["ti_corr"].abs() > 0.9, "C0", "C3"), alpha=0.7, lw=0)
 ax[2].plot([1.5, 7], [1.5, 7], "k--", lw=1)
 ax[2].set_xlim(1.5, 6.5); ax[2].set_ylim(0, 12)
 ax[2].set_xlabel("$P$ of the NSS orbit [yr]"); ax[2].set_ylabel("$P$ of the free Keplerian fit [yr]")
