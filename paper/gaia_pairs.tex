@@ -167,7 +167,20 @@ shape of the image. This gives the separation, position angle, flux ratio and re
 injected companions and on stars whose orbits are too small to resolve, and the catalogue as a whole
 against the motion of the photocentre. We apply the method to $3.5\times10^5$ stars with $G<13$ whose
 astrometry and images suggest a companion, and use a random sample of bright stars to measure which
-pairs this selection misses.
+pairs this selection misses. Figure~\ref{fig:gallery} shows typical detections: the residuals that a
+single star leaves in the images, and what remains after adding a companion.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/gallery.pdf}
+  \caption{Residuals after fitting one star and two stars to each of nine sources.
+  Columns group faint ($f=0.05$--0.12), intermediate ($f=0.2$--0.35) and bright ($f=0.5$--0.95) companions.
+  Rows run from about 55 to 95 and 160\mas. In each cell we take the source nearest the median $\log q$ (Sect.~\ref{sec:detect})
+  among those with 50--110 transits, $10\leq G\leq12.8$ and no flags or warnings. Residuals are fractions
+  of the window flux in $5\degr\times20\mas$ bins. Both maps of a source share one colour range, the 98th
+  percentile of its absolute single-star residuals (given in the title). Grey marks scan angles without data.}
+  \label{fig:gallery}
+\end{figure*}
 
 We describe the data in Sect.~\ref{sec:data} and the method in Sect.~\ref{sec:method}, validate it in
 Sect.~\ref{sec:validation}, and present and discuss the results in Sects.~\ref{sec:results} and
@@ -543,7 +556,22 @@ nulls and targets at that magnitude. Thus $q$ is the lowest estimated false-disc
 the cuts that admit this fit. This is the $q$-value of \citet{Storey2003}, evaluated locally and
 without their correction for the share of true nulls: we count every target as a potential null.
 Section~\ref{sec:disc_nulls} constrains the null population from the observed counts. The two
-libraries are calibrated separately.
+libraries are calibrated separately. Figure~\ref{fig:breakdown} shows fits on either side of the threshold.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/gallery_breakdown.pdf}
+  \caption{Residuals across the detection threshold, selected and scaled as in
+  Fig.~\ref{fig:gallery}. From left to right the columns show strong detections
+  ($q<10^{-3}$), marginal detections ($0.01\leq q<0.03$) and non-detections
+  ($q\geq0.1$). The rows show nearly equal pairs ($f\geq0.6$, 40--150\mas),
+  faint companions ($f<0.1$, 60--200\mas) and fits below 40\mas{} with $f\geq0.1$.
+  Even for a non-detection we show the best two-star fit. The upper middle and upper right fits
+  are nearly identical ($\rho\approx41\mas$, $f\approx0.88$), but at the upper right no scan comes
+  within $40\degr$ of the fitted axis, where the broadening would be greatest. Its gain of 1.85 per
+  window falls short of the 3.54 required there.}
+  \label{fig:breakdown}
+\end{figure*}
 
 Detections closer than 40\mas{} are listed separately as \emph{near floor}. They are nearly as
 reliable, but far less complete, and few have independent position measurements (Sect.~\ref{sec:disc_scanlaw}). The upper limit of
@@ -1123,33 +1151,6 @@ out a fainter one becomes visible on one side, and it changes sides when the sca
 Figure~\ref{fig:breakdown} shows the same comparison down to and below the detection
 threshold. The website shows these maps for every star we fitted, detected or not (Sect.~\ref{sec:release}), so
 that readers can judge any entry of the catalogue, or a random one, for themselves.
-
-\begin{figure*}
-  \centering
-  \includegraphics[width=\textwidth]{figs/gallery.pdf}
-  \caption{Residuals after fitting one star and two stars to each of nine sources.
-  Columns group faint ($f=0.05$--0.12), intermediate ($f=0.2$--0.35) and bright ($f=0.5$--0.95) companions.
-  Rows run from about 55 to 95 and 160\mas. In each cell we take the source nearest the median $\log q$
-  among those with 50--110 transits, $10\leq G\leq12.8$ and no flags or warnings. Residuals are fractions
-  of the window flux in $5\degr\times20\mas$ bins. Both maps of a source share one colour range, the 98th
-  percentile of its absolute single-star residuals (given in the title). Grey marks scan angles without data.}
-  \label{fig:gallery}
-\end{figure*}
-
-\begin{figure*}
-  \centering
-  \includegraphics[width=\textwidth]{figs/gallery_breakdown.pdf}
-  \caption{Residuals across the detection threshold, selected and scaled as in
-  Fig.~\ref{fig:gallery}. From left to right the columns show strong detections
-  ($q<10^{-3}$), marginal detections ($0.01\leq q<0.03$) and non-detections
-  ($q\geq0.1$). The rows show nearly equal pairs ($f\geq0.6$, 40--150\mas),
-  faint companions ($f<0.1$, 60--200\mas) and fits below 40\mas{} with $f\geq0.1$.
-  Even for a non-detection we show the best two-star fit. The upper middle and upper right fits
-  are nearly identical ($\rho\approx41\mas$, $f\approx0.88$), but at the upper right no scan comes
-  within $40\degr$ of the fitted axis, where the broadening would be greatest. Its gain of 1.85 per
-  window falls short of the 3.54 required there.}
-  \label{fig:breakdown}
-\end{figure*}
 
 For 1447 detections the nearest WDS entry within 5\arcsec{} lists a pair closer than 0.3\arcsec.
 This positional match alone cannot establish how many of the remaining pairs are new.
