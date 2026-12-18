@@ -30,16 +30,17 @@
 \date{Received ...; accepted ...}
 
 \abstract{
-\gaia{} Data Release 4 (DR4) resolves binaries wider than 0.16\arcsec{} and sees closer ones only through the
-motion of their photocentre, which gives neither the separation nor the flux ratio of the two stars.
-This leaves a gap across the peak of the separation distribution of solar-type binaries.
+\gaia{} Data Release 4 (DR4) lists few binaries closer than 0.15\arcsec{} as separate sources.
+The motion of their photocentre alone gives neither the separation nor the flux ratio of the two stars.
+At a few hundred parsecs this leaves a gap across the peak of the separation distribution of solar-type binaries.
 DR4 is also the first release to publish the individual images from each transit, though not the line spread
 function (LSF) needed to analyse them.
 The image of an unresolved pair is broader when \gaia{} scans along the line joining the stars than when it scans
 across it. We use this change of shape to measure the separation, position angle, flux ratio and relative motion of
 pairs closer than 250 milliarcseconds (mas). We derive the LSF from single stars and fit all images of a source together.
-The fitted positions agree to a median of 1.9\mas{} with 13 of 14 visual orbits, and to 0.7\mas{} with 71 pairs
-resolved by DR4 (1.1\mas{} for companions fainter by at least 2\,mag in $G$).
+The median position difference is 1.9\mas{} for 13 of 14 visual orbits and 0.7\mas{} for 71 pairs
+resolved by DR4. For 472 pairs observed by speckle interferometry, propagating the fitted motion
+to the speckle epoch halves the median difference from 7.7 to 3.8\mas{} modulo a quadrant reversal.
 Of 353\,826 stars brighter than $G=13$ whose astrometry and image shape suggest a companion, 183\,277 have a pair
 at 40--250\mas{} and 9693 a closer one. Tests on stars with small astrometric orbits suggest that fewer than 1\,\% of the
 former and about 4\,\% of the latter are false.
@@ -61,17 +62,22 @@ typical. The distribution for solar-type binaries is broad, roughly log-normal, 
 of au \citep{DuquennoyMayor1991,Raghavan2010,MoeDiStefano2017}. Several properties of binaries change
 across this peak. Pairs of nearly equal mass (``twins'') are most common at short periods
 \citep{MoeDiStefano2017}, though some persist beyond 1000\,au \citep{ElBadry2019}. Close binaries are
-much more frequent at low metallicity \citep{Moe2019} and wide ones are not, with the change at
-100--250\,au \citep{ElBadryRix2019}. These trends are read as the signatures of two formation channels,
+much more frequent at low metallicity \citep{Moe2019}. This anticorrelation weakens around
+100--250\,au \citep{ElBadryRix2019}. At $10^3$--$10^4$\,au the binary fraction peaks near solar
+metallicity \citep{Hwang2021}. These trends are read as the signatures of two formation channels,
 disc fragmentation with migration at small separations and core fragmentation at large ones
 \citep{TokovininMoe2020,Offner2023}.
 
 \gaia{} has transformed the statistics on either side of this range \citep{ElBadry2024}. On the wide
-side, the more than a million resolved pairs of the third data release (DR3) \citep{ElBadry2021} become
-incomplete below 1.5--2\arcsec{} \citep{Fabricius2021}. Data Release 4 (DR4) is much more complete at
-small separations \citep{Fabricius2026,Hernandez2026} and lists 22.8 million physical pairs down to
-0.16\arcsec{} \citep{Dsilva2026}.\footnote{\citet{Dsilva2026} quote a lower limit of 120\mas.
-The smallest separation we find in the published table is 160\mas.} On the close side, the
+side, the catalogue of more than a million pairs drawn from Early Data Release 3
+\citep{ElBadry2021} becomes incomplete below 1.5--2\arcsec{} \citep{Fabricius2021}.
+Data Release 4 (DR4) is much more complete at small separations \citep{Fabricius2026,Hernandez2026}.
+In the main catalogue \citet{Ziegler2026} recover half of the companions seen in high-resolution
+imaging at 0.18\arcsec{} for nearly equal stars and at 0.27\arcsec{} for a contrast of 3\,mag.
+Below 0.15\arcsec{} they recover only 12 of 983 pairs in the two SOAR speckle samples.
+The separate \texttt{nss\_resolved\_pair} table lists 22.8 million physical pairs
+\citep{Dsilva2026}.\footnote{\citet{Dsilva2026} quote a lower limit of 120\mas.
+The smallest separation we find in this table is 160\mas.} On the close side, the
 non-single-star (NSS) solutions give orbits for periods of a few years and accelerations for longer
 ones \citep{Arenou2026}. Many more companions reveal themselves through a poor single-star
 astrometric fit, measured by a large renormalised unit weight error (RUWE), or through a
@@ -81,8 +87,8 @@ These signals trace the photocentre. They give
 neither the angular separation $\rho$ nor the flux ratio $f$ of the fainter star to the brighter one.
 We label the brighter star 1 and the fainter star 2, so the magnitude difference in the
 \gaia{} $G$ band is $\Delta G=G_2-G_1$. For two identical stars the photocentre coincides
-with the centre of mass and shows no orbital motion. Between the two regimes lies a gap. At 100--500\,pc the limit
-of 0.16\arcsec{} corresponds to 16--80\,au, right across the peak of the distribution. Here the census
+with the centre of mass and shows no orbital motion. At 100--500\,pc even the 50\,\% recovery
+limit for equal stars corresponds to 18--90\,au, right across the peak of the distribution. Here the census
 rests on speckle interferometry and adaptive optics \citep[e.g.][]{Tokovinin2014a,Tokovinin2014b},
 compiled in the Washington Double Star Catalog (WDS, \citealt{Mason2001}) and the Sixth Catalog of
 Orbits of Visual Binary Stars (ORB6, \citealt{ORB6,Hartkopf2001}). These compilations are heterogeneous,
@@ -96,17 +102,20 @@ As the scan direction changes, the
 projected separation of our example pair ranges from zero to almost the full width of
 the LSF, and the image broadens accordingly. Figure~\ref{fig:concept} shows this for B~1870, a known binary
 much like the example. DR4 lists it as a single source and finds no second peak in any transit. Hipparcos already decomposed its modulated detector signal
-into the components of pairs from 0.1\arcsec{} on \citep{Lindegren1997}. In \gaia{} the effect has so
-far been visible only in summary statistics of the image parameter determination (IPD), such as the
-dependence of its goodness of fit on scan angle \citep{Lindegren2021}. These flag a source without giving
-$\rho$ or $f$, and the NSS processing filters out sources with such signatures \citep{Arenou2026}.
+into the components of pairs from 0.1\arcsec{} on \citep{Lindegren1997}.
+In \gaia{} the goodness of fit of the image parameter determination (IPD) varies with scan angle
+for close pairs \citep{Lindegren2021}. The published IPD statistics flag such sources, and the
+astrometric NSS processing rejects many of them \citep{Arenou2026}. The epoch photometry also
+varies with scan angle. \citet{Holl2023} fitted this signal for individual sources in Data Release 3 (DR3) and
+recovered the separation and position angle of a partially resolved pair at 246\mas.
 
 \begin{figure*}
   \centering
   \includegraphics[width=\textwidth]{figs/concept.pdf}
   \caption{How a pair shows in the images, for the visual binary B~1870 (DR4 5947703426287548288, $G=8.3$), about
   21\,au at 240\,pc. (a) Position of the two stars from the ORB6 orbit, with scans along the pair (orange) and across it
-  (blue). DR4 resolves pairs outside the dashed circle. (b) Along-scan profiles from scans within
+  (blue). The dashed circle marks 160\mas, the smallest separation we find in the DR4 NSS
+  resolved-pair table. (b) Along-scan profiles from scans within
   $20\degr$ of these two directions. Dots are the samples of all windows, with offsets counted towards the fainter star.
   Solid lines show our pair fit and the dashed line a single star. (c) Second moment of the profile minus that of
   the best-fitting single star, for each transit. The curve is the prediction for the ORB6 orbit and $V$ magnitudes, with
@@ -124,20 +133,29 @@ only if the profile is known to a fraction of a per cent. The LSF calibrated by 
 Processing and Analysis Consortium (DPAC, \citealt{Rowell2026}) is due for publication with DR5, not
 before the end of 2030 \citep{GaiaBrown2026}.
 
-Work on the images has so far stopped short of measuring such pairs. \citet{Harrison2026} stack the
-residuals from the DPAC model. WDS binaries at 0.03--0.3\arcsec{} show up in these stacks and a classifier
-identifies binaries near the resolution limit, but they fit no separations, flux ratios or orbits. The
-source-environment analysis searches the windows for companions, with a sensitivity that drops towards the
-primary \citep{Harrison2026sea}. \citet{Penoyre2026} describes the positions of blended images
-analytically. Closest to our work, \citet{Shahaf2026} fit all windows of a source together. On simulated
-windows with a known LSF they measure a companion at 75\mas{} to 0.1\mas. They have not yet applied
-the method to real data, for which they expect to need the calibrated LSF.
+Simulations before launch already showed that a global fit to the pixel counts could resolve
+close pairs \citep{Soderhjelm2004}. For bright stars the predicted separation limit depended
+strongly on the calibration of the profile.\footnote{S.~S\"oderhjelm, \emph{Simulation results
+for GAIA double stars}, \href{https://wwwhip.obspm.fr/heritage/gaia/dms/texts/DMS-SS-01.ps}{I}
+(2002) and \href{https://wwwhip.obspm.fr/heritage/gaia/dms/texts/DMS04.ps}{IV} (2003), Sect.~5 of the latter.}
+\citet{Arenou2005} proposed searching over companion position for stars with a poor single-star
+fit.\footnote{See also \href{https://wwwhip.obspm.fr/heritage/gaia/dms/texts/DMS-FASS-04.pdf}{Arenou \& S\"oderhjelm (2004)}, work package 2200.}
+More recently, \citet{Shahaf2026} fitted all windows of a simulated field together and measured
+the separation of a moving companion at 75\mas{} to 0.1\mas{} with a known LSF.
 
-Here we show that the public DR4 data suffice. We derive the LSF from single stars observed with the same
+In DR4 the source environment analysis pipeline (SEAPipe) first searches a reconstructed image
+for companions. It then fits the fluxes, positions, proper motions and parallaxes of the sources
+jointly to the window samples \citep{Harrison2023,Harrison2026sea}. The initial search loses
+sensitivity close to the primary. Even when it finds no companion, the stacked residuals of the
+single-star fit can reveal a binary. \citet{Harrison2026} used WDS pairs at 0.03--0.3\arcsec{}
+to train a classifier on such images and suggested fitting orbital motion to the individual transits.
+
+Here we search for the companion directly in the public DR4 windows, even when no transit
+shows a second peak. We derive the LSF from single stars observed with the same
 instrument and fit all windows of a source with a pair whose relative position changes with time. We let the
 centre of each image float, so that all the information on the pair comes from the
 shape of the image. This gives the separation, position angle, flux ratio and relative motion of pairs at
-40--250\mas. We test the positions against visual orbits and pairs resolved by \gaia{}, the detections on
+40--250\mas. We test the positions against visual orbits, pairs resolved by \gaia{} and speckle measurements, the detections on
 injected companions and on stars whose orbits are too small to resolve, and the catalogue as a whole
 against the motion of the photocentre. We apply the method to $3.5\times10^5$ stars with $G<13$ whose
 astrometry and images suggest a companion, and use a random sample of bright stars to measure which
@@ -208,6 +226,9 @@ We therefore selected likely doubles and fitted a random sample separately.
 \paragraph{Targets.}
 We require $G<13$, RUWE $>1.4$ and multiple peaks in at most 2\,\% of the windows
 (\texttt{ipd\_frac\_multi\_peak} $\leq2$).
+Speckle surveys have used excess astrometric noise to select likely subsystems in wide pairs
+\citep{Tokovinin2023} and frequent multiple peaks to find close companions \citep{Chulkov2026}.
+Our upper cut on multiple peaks favours pairs that usually appear as a single peak.
 The IPD harmonic amplitude $A_\mathrm{h}$ (\texttt{ipd\_gof\_harmonic\_amplitude}) measures how
 strongly the quality of the image fit varies with scan angle. Of the 1.07 million stars left,
 we keep those whose $A_\mathrm{h}$ exceeds the 90th percentile for stars with RUWE $<1.2$ in the
@@ -360,7 +381,7 @@ measured from the template residuals for each library. In the core the LSF error
   \label{tab:settings}
   \centering
   \small
-  \begin{tabular}{@{}p{0.31\columnwidth}p{0.65\columnwidth}@{}}
+  \begin{tabular}{@{}p{0.31\columnwidth}p{\dimexpr0.69\columnwidth-2\tabcolsep\relax}@{}}
   \hline\hline
   Item & Setting \\
   \hline
@@ -504,7 +525,7 @@ Section~\ref{sec:disc_nulls} constrains the null population from the observed co
 libraries are calibrated separately.
 
 Detections closer than 40\mas{} are listed separately as \emph{near floor}. They are nearly as
-reliable, but far less complete, and no real pair tests their positions (Sect.~\ref{sec:disc_scanlaw}). The upper limit of
+reliable, but far less complete, and few have independent position measurements (Sect.~\ref{sec:disc_scanlaw}). The upper limit of
 250\mas{} is where our tests end. Both the extended search and the comparison with resolved pairs
 reach it. Farther out, light from resolved neighbours often enters the window and the share of
 poor fits rises steeply (Appendix~\ref{app:range}). We keep such fits as \emph{outside\_range}
@@ -739,6 +760,52 @@ of 0.18\,mag in $\Delta G$ (Table~\ref{tab:calib_dr4}, Fig.~\ref{fig:resolved_ca
   Robust scatters are 1.4826 times the median absolute deviation. The last column
   compares the fitted magnitude difference with that in DR4.}
 \end{table}
+
+\subsection{Speckle interferometry at SOAR}
+\label{sec:soar}
+
+Speckle observations at the Southern Astrophysical Research (SOAR) telescope
+test the part of the catalogue that DR4 rarely resolves. The measurements
+of \citet{SOAR2018,SOAR2019} in 2016--2018 also fall within the DR4
+observing interval, so we can test the fitted motion by interpolation.
+
+Following \citet{Ziegler2026}, we took the measurement of each pair closest
+to J2017.5. We matched primaries to our fitted targets within 2\arcsec{}
+of the Hipparcos position \citep{vanLeeuwen2007} propagated to J2017.5,
+requiring $G-H_\mathrm{p}<2.5$\,mag. Without Hipparcos astrometry we
+matched at J2000, using the \gaia{} proper motion where available.
+We kept the closest SOAR companion in the range 40--250\mas{} per target,
+irrespective of the fitted position. Of 535 matched targets, 472 enter the main
+sample, 15 fall below 40\mas, 25 are nulls and 23 are suspect.
+We test the positions of the 472 main-sample pairs, 447 of which have a
+speckle separation below 150\mas. The fraction entering the main sample
+depends on the selection of both surveys.
+
+We propagated each fitted relative position to the SOAR epoch with the
+adopted linear or quadratic model. Since speckle interferometry can leave
+the quadrant ambiguous, we took the smaller distance to the measured
+position or its reflection through the primary. Propagation improves
+the agreement for 362 of the 472 pairs (Fig.~\ref{fig:soar}).
+The median difference falls from 7.7 to 3.8\mas{} and remains 3.8\mas{}
+on omitting the six pilot or calibration targets. The differences include
+the speckle errors and any orbital motion missed by the model.
+
+The \emph{poor\_fit} warning identifies many of the largest discrepancies.
+Of 41 pairs with this warning, 18 disagree by more than 20\mas,
+compared with 10 of the other 431. The flagged pair BAG~7 disagrees by
+91\mas{} because even a parabola cannot follow its orbit (Sect.~\ref{sec:disc_model}).
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/soar.pdf}
+  \caption{Relative positions from the \gaia{} images compared with SOAR speckle measurements.
+  \emph{Left:} Distance between the two positions at the SOAR epoch, allowing a
+  $180\degr$ reversal. Triangles mark fits with reduced $\chi^2>1$.
+  The dotted line marks 20\mas. \emph{Right:} Cumulative distributions for the same
+  pairs with the fitted motion included (solid) and with the position held fixed
+  at the mean \gaia{} epoch (dashed). Dots mark the medians.}
+  \label{fig:soar}
+\end{figure*}
 
 \subsection{Short periods and the DR4 photocentre orbits}
 \label{sec:calib_nss}
@@ -982,6 +1049,11 @@ cut excludes 27\,\%, the cut on $A_\mathrm{h}$ 8\,\% and the RUWE cut 2\,\%, wit
 Most of the missing pairs are thus ones that the IPD already sees as double. The loss is larger for bright
 companions. At $f\geq0.3$ only about half pass.
 
+The small loss at the RUWE cut agrees with an independent test. In two SOAR samples,
+\citet{Ziegler2026} found 1087 stars whose closest speckle companion lies within
+0.2\arcsec{} and is missing from the DR4 main catalogue. Of these stars, 98\,\% have
+RUWE $>1.4$. One sample draws on the same measurements as Sect.~\ref{sec:soar}.
+
 At 200--250\mas{} only 50 of 428 pairs (12\,\%) pass, because the multi-peak cut removes 88\,\%. DR4 itself
 resolves many such pairs. What the target list adds in this range are faint companions, with a median $f$ of 0.02.
 
@@ -1174,8 +1246,9 @@ We detect companions to 53--60\,\% of the targets with spectroscopic
 or eclipsing orbits. The fraction is much lower for astrometric orbits
 (Table~\ref{tab:nss_types}). An astrometric orbit can
 itself explain a large RUWE. In the other two groups a wider third star could
-account for both the RUWE and the change in image shape. Such companions are common. \citet{Tokovinin2006} found
-one in 63\,\% of solar-type spectroscopic binaries with periods of 1--30\,d.
+account for both the RUWE and the change in image shape. Such companions are common.
+After correcting for incompleteness, \citet{Tokovinin2006}
+estimated a tertiary fraction of $63\pm5$\,\% for solar-type spectroscopic binaries with periods of 1--30\,d.
 
 \input{figs/tab_nss_types.tex}
 
@@ -1229,9 +1302,12 @@ targets at all separations (\emph{dr4\_secondary}).
 \subsection{Mass ratios and dynamical masses from photocentre orbits}
 \label{sec:res_masses}
 
-A photocentre orbit alone does not give the masses of the two stars, because the light fraction of the
-companion is unknown \citep[e.g.][]{Wen2026}. The images supply it. Together they give mass ratios and total
-masses from \gaia{} data alone, without the ambiguity in period of a short arc.
+A photocentre orbit alone leaves a degeneracy between the mass and light fractions of the
+companion \citep[e.g.][]{Wen2026}. \citet{PerezCouto2024} used stellar calibrations to infer
+relative orbits and component masses from DR3 photocentre orbits. For pairs resolved by DR4,
+\citet{Babusiaux2026} fitted orbits to the epoch astrometry of the two stars. Here the images
+give the flux ratio and the angular scale of the relative orbit, while the photocentre orbit
+supplies the period and shape. This gives mass ratios and total masses from \gaia{} data alone.
 
 Of the 279 detections, 269 have negative scale $s$ and pass the $q<0.03$
 cut with the scaled NSS orbit. We evaluate $q$ at the catalogue separation using
@@ -1251,7 +1327,9 @@ orbit. If we also require that freeing the elements improves $\chi^2$ by
 at most 0.5 per window, 94 systems remain and the median falls to
 $1.15\,\mathrm{M}_\odot$.
 
-The mass ratio depends on the centroid response of a partly resolved blend.
+The centroid of a partly resolved pair departs from the centre of light by an amount that
+depends on the projected separation \citep{Holl2023,ElBadryMock2024,Penoyre2026}.
+This affects the mass ratio.
 We fit a single-star profile to each simulated blend along the scaled orbit.
 We fit the resulting along-scan shifts with a multiple of the projected
 relative orbit, solving simultaneously for two position offsets, two
@@ -1279,19 +1357,21 @@ power. We regard these masses as provisional.
 \subsection{Which position should one use?}
 \label{sec:disc_model}
 
-For comparison with a speckle observation we would start with the relative position
-at the mean epoch and inspect the fit in the opposite quadrant. The visual orbits
+For comparison with a speckle observation within DR4 we would propagate the
+relative position to the speckle epoch and inspect the fit in the opposite
+quadrant, particularly for a poor fit (Sect.~\ref{sec:soar}). The visual orbits
 test this position mainly for bright companions. The DR4 comparison extends the
-test to larger contrasts, but only at separations of 160\mas{} and above. Neither
-comparison establishes milliarcsecond accuracy for a faint companion at 50\mas.
+test to larger contrasts, but only at separations of 160\mas{} and above. The
+SOAR comparison includes only one pair below 60\mas{} with fitted $f<0.1$.
+The accuracy for a faint companion at 50\mas{} remains uncertain.
 
-The distinction matters when comparing real and simulated images. With a known LSF,
-\citet{Shahaf2026} obtained a precision of 0.1\mas{} for a companion at 75\mas{} with
-$f=0.2$. They also found errors of 10--25\mas{} for faint companions when the assumed
-colour was slightly wrong. On real windows of brighter stars, with an LSF that we had to calibrate ourselves, we
-reach about 2\mas. The difference is the price of an LSF known to a few parts in a thousand, with errors shared
-between windows. How closely the DR5 calibration will approach the ideal case remains to be seen. Repeated observations reduce photon noise very effectively.
-They do little to correct a common error in the shape of the profile.
+The precision of 0.1\mas{} obtained by \citet{Shahaf2026} for a simulated companion at
+75\mas{} with $f=0.2$ assumes a known LSF. Near their detection limit, an error of just
+$0.007\,\mu\mathrm{m}^{-1}$ in the effective wavenumber biased the fitted positions by
+11--14\mas{} at $G=16$ and 21--26\mas{} at $G=14$. Our comparison with visual orbits
+tests brighter stars and includes errors in the ephemerides. It cannot isolate the cost of
+calibrating the LSF ourselves. Repeated observations reduce photon noise very effectively,
+but do little to correct a common error in the shape of the profile.
 
 For faint companions we would also check the fraction of saturated
 or mixed-gate windows (\texttt{bad\_frac}). In the main sample it exceeds
@@ -1312,8 +1392,10 @@ orbits of widely different periods (Appendix~\ref{app:kepler}).
 The detection rule calibrates false alarms in the same way at every separation, and below 40\mas{}
 only about 4\,\% of the detections are likely to be false (Sect.~\ref{sec:disc_nulls}). The lower limit of
 the main sample is therefore not a limit of reliability. It marks where completeness falls steeply
-(Table~\ref{tab:qinj}), where faint companions are misplaced (\emph{faint\_close}), and where no real
-pair tests the positions: the closest visual orbit in our comparison is at 70\mas. We leave these
+(Table~\ref{tab:qinj}) and faint companions are misplaced (\emph{faint\_close}).
+For the 15 detections below 40\mas{} with SOAR separations of 40--250\mas{}
+(Sect.~\ref{sec:soar}), the median position difference is 16\mas. Selecting
+on opposite sides of the boundary favours discrepant pairs. We leave these
 detections out of the counts, but they can be used as individual pairs.
 
 Several nominally single stars in the same field appear to have companions at
@@ -1356,11 +1438,11 @@ stars, which change the flux ratio.
 \label{sec:disc_outlook}
 
 For solar-type dwarfs with $G<13$ the range 40--250\mas{} corresponds to about 5--125\,au. It lies between the
-photocentre orbits \citep{Arenou2026} and the resolved pairs \citep{Dsilva2026} of DR4 and overlaps with the latter
-from 160\mas. With the selection
+photocentre orbits \citep{Arenou2026} and resolved pairs \citep{Dsilva2026} of DR4, with
+some overlap at both ends. With the selection
 measured as above, the three could be joined into one separation distribution, whose shape across the gap has so
 far been interpolated between techniques with different biases \citep{MoeDiStefano2017,DucheneKraus2013}. The same
-sample could show at what separation the dependence of the binary fraction on metallicity disappears
+sample could show how the anticorrelation of binary fraction with metallicity weakens with separation
 \citep{ElBadryRix2019}. Pairs with a wider resolved neighbour or a close spectroscopic orbit
 (Sect.~\ref{sec:res_nss}) are candidate hierarchical triples, which are common among solar-type stars
 \citep{Tokovinin2010,Tokovinin2018}. Companions at these separations also suppress planet occurrence
@@ -1382,7 +1464,9 @@ calibration.
 The public \gdr{} images suffice to measure close pairs even when no individual
 transit shows two peaks. Single stars observed with the same instrument supply
 the required profile. The median position differences are 1.9\mas{} for 13 visual orbits
-and 0.6\mas{} for 66 resolved pairs in the same quadrant. Where DR4 measures a significant acceleration
+and 0.6\mas{} for 66 resolved pairs in the same quadrant. Propagating the
+fitted motion halves the median discrepancy with SOAR speckle measurements
+within the DR4 observing interval. Where DR4 measures a significant acceleration
 of the photocentre it mostly points towards the companion we find. The catalogue holds 183\,277
 candidate companions at 40--250\mas{} and 9693 closer ones. The null test suggests contamination
 below 1\,\% if the null rates transfer to unresolved targets at the same

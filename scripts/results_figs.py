@@ -2,10 +2,10 @@
 
     uv run scripts/results_figs.py [--cat data/catalogue/fullrun.parquet] [--ctl data/catalogue/control.parquet]
 
-Local files only (run after finalize.py). Writes paper/figs/{rho_f,sky,det_frac,consistency,separations,cmd,triples,nss_acc}.pdf,
+Local files only (run after finalize.py). Writes paper/figs/{rho_f,sky,det_frac,consistency,separations,cmd,triples,nss_acc,soar}.pdf,
 paper/figs/tab_nss_types.tex and the numbers as JSON next to the catalogue (results_numbers.json). Only the columns
 `detected` and `cls` define a detection, so the script does not depend on the detection rule.
-Inputs besides the catalogues: data/wds/wdsnewerweb*.txt (WDS, precise coordinates), data/xmatch/resolved_pair.parquet
+Inputs besides the catalogues: selections/*.ecsv (SOAR and calibration sets), data/wds/wdsnewerweb*.txt (WDS, precise coordinates), data/xmatch/resolved_pair.parquet
 (DR4 nss_resolved_pair rows of the targets, column `target`), data/xmatch/nss_acceleration.parquet (nss_acceleration_astro).
 """
 import argparse
@@ -25,6 +25,7 @@ from astropy.coordinates import SkyCoord
 from matplotlib.ticker import FixedLocator, NullLocator, ScalarFormatter
 
 sys.path.insert(0, str(Path(__file__).parent))
+import soar  # noqa: E402
 from ingest import FAINT_CLOSE, F_FAINT, NEAR_FLOOR_RHO, PAIR_MAX, POOR_FIT, RHO_MAX  # noqa: E402
 
 OUT = Path("paper/figs")
@@ -50,6 +51,36 @@ def save(fig, name):
     fig.tight_layout()
     fig.savefig(OUT / f"{name}.pdf", dpi=300)
     plt.close(fig)
+
+
+def fig_soar(t):
+    pairs, NUM["soar"] = soar.validation(t)
+    if pairs.empty:
+        return
+    blue, orange = "#176595", "#bd5000"
+    fig, (ax, cdf) = plt.subplots(1, 2, figsize=(TW, 2.45))
+    for poor, colour, marker, label in [(False, blue, "o", "Other fits"), (True, orange, "^", "Poor fit")]:
+        p = pairs[pairs.poor == poor]
+        ax.scatter(p.rho_mas, p.residual, c=colour, marker=marker, s=12 if poor else 6,
+                   alpha=0.95 if poor else 0.62, linewidths=0, label=f"{label} ({len(p)})")
+    ax.axhline(20, color="0.35", ls=":", lw=0.85)
+    ax.set_yscale("log")
+    ax.set(xlabel="SOAR separation [mas]", ylabel="Position difference [mas]",
+           xlim=(35, 225), xticks=[40, 80, 120, 160, 200], ylim=(0.025, 210))
+    ax.set_yticks([0.1, 1, 10, 100], ["0.1", "1", "10", "100"])
+    ax.legend(loc="lower right", frameon=False, fontsize=7, handletextpad=0.15, markerscale=1.35)
+
+    cdf.axhline(0.5, color="0.6", ls=":", lw=0.8)
+    for r, style, colour, label in [(pairs.residual, "-", "k", "With motion"),
+                                     (pairs.static, "--", "0.4", "Without motion")]:
+        cdf.ecdf(r, color=colour, lw=1.25, ls=style, label=label)
+        cdf.plot(r.median(), 0.5, "o", ms=3.4, color=colour)
+    cdf.set_xscale("log")
+    cdf.set(xlabel="Position difference [mas]", ylabel="Cumulative fraction",
+            xlim=(0.025, 210), ylim=(-0.025, 1.025))
+    cdf.set_xticks([0.1, 1, 10, 100], ["0.1", "1", "10", "100"])
+    cdf.legend(loc="lower right", frameon=False, fontsize=7)
+    save(fig, "soar")
 
 
 # ---------------------------------------------------------------- rho-f plane of the detections
@@ -458,6 +489,7 @@ def main():
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     t, c = load(a.cat), load(a.ctl)
+    fig_soar(t)
     fig_rho_f(t, c)
     fig_sky(t)
     fig_det_frac(t)
