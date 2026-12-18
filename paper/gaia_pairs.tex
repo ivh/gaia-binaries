@@ -1357,10 +1357,15 @@ power. We regard these masses as provisional.
 \subsection{Which position should one use?}
 \label{sec:disc_model}
 
-For comparison with a speckle observation within DR4 we would propagate the
-relative position to the speckle epoch and inspect the fit in the opposite
-quadrant, particularly for a poor fit (Sect.~\ref{sec:soar}). The visual orbits
-test this position mainly for bright companions. The DR4 comparison extends the
+To compare a pair with an observation made between 2014 and 2020, evaluate the fitted track, linear
+or quadratic (column \texttt{model}), at the epoch of that observation rather than taking the position at
+the mean epoch (\texttt{tref}). For the SOAR pairs this halves the median difference (Sect.~\ref{sec:soar}).
+If the observation disagrees, check how much worse the best fit in the opposite quadrant is
+(\texttt{mirror\_dchi2\_win}). This matters most for fits with the \emph{poor\_fit} warning, which account
+for many of the largest discrepancies with SOAR.
+
+How well these positions are tested depends on the companion. The visual orbits
+test them mainly for bright companions. The DR4 comparison extends the
 test to larger contrasts, but only at separations of 160\mas{} and above. The
 SOAR comparison includes only one pair below 60\mas{} with fitted $f<0.1$.
 The accuracy for a faint companion at 50\mas{} remains uncertain.
@@ -1373,10 +1378,9 @@ tests brighter stars and includes errors in the ephemerides. It cannot isolate t
 calibrating the LSF ourselves. Repeated observations reduce photon noise very effectively,
 but do little to correct a common error in the shape of the profile.
 
-For faint companions we would also check the fraction of saturated
-or mixed-gate windows (\texttt{bad\_frac}). In the main sample it exceeds
-1\,\% for 13\,511 of 72\,721 pairs with $f<0.1$. For a precise comparison
-we would repeat those fits without the affected windows (Sect.~\ref{sec:errors}).
+For faint companions, also check the fraction of saturated or mixed-gate windows
+(\texttt{bad\_frac}). In the main sample it exceeds 1\,\% for 13\,511 of 72\,721 pairs with $f<0.1$.
+For a precise comparison, repeat such fits without the affected windows (Sect.~\ref{sec:errors}).
 
 Extrapolating the position requires more care. BAG~7, one of the pilot controls
 (Appendix~\ref{sec:pilot}), completes nearly two revolutions during DR4. Putting
