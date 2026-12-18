@@ -1,9 +1,9 @@
 """Tier-1 release archive: everything except the epoch images, enough to rebuild the catalogue, the figures and the
 paper with scripts/finalize.py (no network access, no refitting). The epoch images are mirrored separately.
 
-    uv run scripts/make_release.py --server [OUT_DIR]   # where the full run lives: validation, fits_targets, fits_control
-    uv run scripts/make_release.py --local [OUT_DIR]    # where the final figures and numbers were made: all the rest, with the
-                                                        # files of --server copied into OUT_DIR first; writes SHA256SUMS
+    uv run scripts/make_release.py --server [OUT_DIR]   # where the full run lives: fits_targets, fits_control
+    uv run scripts/make_release.py --prepare [OUT_DIR]  # local files including validation, before server files arrive
+    uv run scripts/make_release.py --local [OUT_DIR]    # complete release, after copying both server files into OUT_DIR
 
 OUT_DIR (default data/release/archive) gets:
   catalogue/    gaia_pairs{,_control}.{parquet,csv.gz,fits}, qmap.npz, q_validate.json, results_numbers.json,
@@ -85,22 +85,55 @@ def catalogue(out):
     shutil.copytree("data/release/lsf", out / "lsf", dirs_exist_ok=True)
 
 
+def validation_files():
+    # Keep historical experiments and superseded fits out of the release.
+    root = Path("data/epoch_image")
+    paths = []
+    for lib in ("templates_all", "templates_faint_all", "templates_loo6", "templates_faint_loo"):
+        paths.append(str(root / f"{lib}_lsf.pkl"))
+        for image in sorted((root / lib).iterdir()):
+            image.resolve(strict=True)
+            paths.append(str(image))
+    dirs = ["nss_hosts", "nss_hosts_bright", "nss_orbit_test", "pilot_wings_boot",
+            "resolved_calib/images", "resolved_calib/lin", "resolved_calib/quad",
+            "inject_grid_v7", "faint_inject_v7", "inject_wide_std", "inject_wide_wide",
+            "inject_nss_faint", "inject_q_faint", "inject_q_bright"]
+    for sample in ("calib", "pilot", "faint_orb6", "nssnull", "faint_nulls"):
+        dirs.extend([sample, f"{sample}_v7_lin", f"{sample}_v7_quad"])
+        if sample in ("calib", "pilot", "faint_orb6"):
+            dirs.append(f"{sample}_v7_chosen")
+    for folder in dirs:
+        files = files_under(root / folder, (".ecsv", ".csv", ".parquet"))
+        if not files:
+            raise SystemExit(f"missing validation data in {folder}")
+        paths.extend(files)
+    paths.extend(str(root / "resolved_calib" / f) for f in ("targets.ecsv", "compare.ecsv"))
+    return sorted(paths)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out", nargs="?", default="data/release/archive")
     part = ap.add_mutually_exclusive_group(required=True)
     part.add_argument("--server", action="store_true"); part.add_argument("--local", action="store_true")
+    part.add_argument("--prepare", action="store_true")
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     if a.server:
-        tar(out / "validation.tar.zst", files_under("data/epoch_image"))
         for root, name in (("data/fullrun", "fits_targets"), ("data/fullrun_control", "fits_control")):
             fl = files_under(f"{root}/fetched")
             for sub in ("fits", "fits_wide"):
                 fl += files_under(f"{root}/{sub}", (".ecsv", ".failed", ".log"))
+            if not any(f.endswith("_joint.ecsv") for f in fl):
+                raise SystemExit(f"no fits in {root}")
             tar(out / f"{name}.tar.zst", fl, deref=False)
         return
-    big = ["validation", "fits_targets", "fits_control"]
+    big = ["fits_targets", "fits_control"]
+    if a.prepare:
+        if any((out / f"{f}.tar.zst").exists() for f in big):
+            raise SystemExit("use --local when server archives are present")
+        big = []
+    ZOPT[zstd.CompressionParameter.nb_workers] = 2
     if missing := [f for f in big if not (out / f"{f}.tar.zst").exists()]:
         raise SystemExit(f"run --server first and copy its files to {out}: {missing}")
     # the fits in the archive must not predate the ingest of the catalogue (later changes of classes or warnings do not matter)
@@ -117,6 +150,11 @@ def main():
     for name, need, have in (("astrometry.parquet", cat["ra"].notna(), astro), ("colours.ecsv", cat["bp_rp"].notna(), col)):
         if n := int((~cat["source_id"][need].isin(have)).sum()):
             raise SystemExit(f"data/{name} lacks {n} stars of the catalogue: copy the complete file from where the catalogue was built")
+    for name in ("bright", "faint"):
+        lib = Path("lsf") / f"gaia_dr4_empirical_lsf_{name}.fits"
+        if lib.read_bytes() != (Path("data/release/lsf") / lib.name).read_bytes():
+            raise SystemExit(f"release LSF differs from {lib}")
+    tar(out / "validation.tar.zst", validation_files())
     catalogue(out)
 
     inputs = [str(p) for p in sorted(Path("data").glob("*.ecsv"))] + ["data/orb6orbits.txt", "data/astrometry.parquet"]
@@ -126,7 +164,7 @@ def main():
     inputs += files_under("data/wds") + files_under("data/epoch_astrometry") + files_under("data/epoch_rv", (".csv",))
     # indexing a tile of the DZA mirror takes a minute, and a random sample needs about one tile per star
     inputs += [str(p) for p in sorted(Path("data/dza/index").glob("EpochImage-*.json"))] + ["data/dza/healpix-tiles-min-max-source-id.csv"]
-    inputs += files_under("data/gate_test", (".csv", "sample.parquet")) + [str(p) for p in sorted(Path("data/ac8").glob("*.csv"))]
+    inputs += files_under("data/gate_test", (".csv", "sample.parquet", "_joint.ecsv"), exclude_dirs=("local47",)) + [str(p) for p in sorted(Path("data/ac8").glob("*.csv"))]
     tar(out / "inputs.tar.zst", inputs)
     rev = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     code = subprocess.run(["git", "archive", "--format=tar", "--prefix=gaia/", "HEAD"], capture_output=True, check=True).stdout
@@ -142,7 +180,7 @@ def main():
                     h.update(chunk)
             sums.append(f"{h.hexdigest()}  {p.relative_to(out)}")
     (out / "SHA256SUMS").write_text("\n".join(sums) + "\n")
-    print(f"code {rev}; wrote {out}")
+    print(f"code {rev}; wrote {out}" + (" (partial, missing server fits)" if a.prepare else ""))
 
 
 if __name__ == "__main__":

@@ -6,6 +6,8 @@ The in-sample nulls are split into five folds; each fold is scored with a q map 
 judges itself. Per library and q cut: detections and FDR = (nulls passing / nulls) x targets / detections. Also the
 false detections predicted when the out-of-fold null detection rate is weighted with the A_h distribution of the targets
 (bins of A_h / selection cut), and the same for the superseded G-bin thresholds, re-derived per fold.
+For the main range also report a plug-in upper envelope using the count outside the accepted
+sample at all separations. The counting intervals condition on the fitted maps and target counts.
 """
 import json
 import sys
@@ -17,7 +19,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).parent))
 import det_threshold as DT  # noqa: E402
 import qvalue as Q  # noqa: E402
-from ingest import Q_DET  # noqa: E402
+from ingest import NEAR_FLOOR_RHO, PAIR_MAX, Q_DET  # noqa: E402
 
 K, SEED = 5, 1
 CUTS = [0.01, 0.02, 0.03, 0.04, 0.05]
@@ -33,6 +35,35 @@ def gbin_thresholds(g, f, d, mask):
             thr[((f < DT.F_FAINT) == faint) & (g >= lo) & (g < hi)] = max(np.quantile(d[s], 1 - DT.FAR), DT.THR_FLOOR[
                 "faint_companion" if faint else "bright_companion"])
     return thr
+
+
+def main_contamination(ok, null, accepted, held, rho, hr, g):
+    """Null odds of a main-sample detection versus failing selection at all separations."""
+    main = (rho >= NEAR_FLOOR_RHO) & (rho <= PAIR_MAX)
+    rng = np.random.default_rng(SEED)
+    draws = np.zeros(50000)
+    rows = []
+    for lib, group in (("bright", g < Q.G_SPLIT), ("faint", g >= Q.G_SPLIT)):
+        for lo, hi in zip(HB[:-1], HB[1:]):
+            m = ok & group & (hr >= lo) & (hr < hi)
+            sample = m & null
+            n = int(sample.sum())
+            k = int((sample & held & main).sum())
+            fail = int((sample & ~held).sum())
+            if not fail:
+                raise ValueError(f"No null failures in {lib} [{lo}, {hi})")
+            t, d = int(m.sum()), int((m & accepted).sum())
+            # Condition on these two outcomes, excluding accepted nulls outside the main range.
+            p = rng.beta(k + 0.5, fail + 0.5, len(draws))
+            draws += (t - d) * p / (1 - p)
+            rows.append(dict(library=lib, lo=lo, hi=hi, targets=t, accepted=d, nulls=n,
+                             main=k, fail=fail, all_null=t * k / n, envelope=(t - d) * k / fail))
+    if sum(r["targets"] for r in rows) != ok.sum():
+        raise ValueError("IPD bins do not cover all eligible targets")
+    return dict(bins=rows, detections=int((ok & accepted & main).sum()),
+                above200=int((ok & null & held & main & (rho > 200)).sum()),
+                all_null=sum(r["all_null"] for r in rows), envelope=sum(r["envelope"] for r in rows),
+                envelope_p16_50_84=np.percentile(draws, [16, 50, 84]).tolist())
 
 
 def main():
@@ -75,7 +106,13 @@ def main():
             res["ah_weighted"].setdefault(lib, {})[rule] = dict(
                 det=int(nd), null_rate=float(det_oof[null & ml].mean()), fdr_unweighted=float(det_oof[null & ml].mean() * N1 / nd),
                 false=float(nf), fdr=float(nf / nd), below60=float(nf60 / nf))
+    res["main_range"] = main_contamination(ok, null, ok & clean & (q_full < Q_DET),
+                                            null & clean & (q_cv < Q_DET), rho, hr, g)
     Path(out).write_text(json.dumps(res, indent=1))
+    main_range = res["main_range"]
+    print(f"Main range: {main_range['detections']} detections, all-null prediction "
+          f"{main_range['all_null']:.1f}, upper envelope {main_range['envelope']:.1f} "
+          f"(counting p16/50/84: {np.round(main_range['envelope_p16_50_84'], 1)})")
     for lib in libs:
         print(lib, " ".join(f"q<{r['cut']}: {r['det']} ({100 * r['fdr']:.2f} %, {r['nulls_passing']} nulls)" for r in res["cuts"][lib]))
         for rule, r in res["ah_weighted"][lib].items():

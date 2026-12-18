@@ -183,6 +183,8 @@ def chosen(d, sid):
     L_, Q_ = (Table.read(x)[0] for x in p)
     r, m = (Q_, "quad") if (L_["chi2"] - Q_["chi2"]) / L_["n_win"] > 0.5 else (L_, "lin")
     return dict(model=m, rho=r["rho"], pa=r["pa"], f=r["f"], x=r["dra*"], y=r["ddec"], ex=r["e_dra*"], ey=r["e_ddec"], d=(r["chi2_single"] - r["chi2"]) / r["n_win"],
+                tref=r["tref"], vx=r["mu_ra*"], vy=r["mu_dec"],
+                ax=r["acc_ra*"] if m == "quad" else 0., ay=r["acc_dec"] if m == "quad" else 0.,
                 red=r["chi2"] / r["dof"], n_win=r["n_win"])
 
 
@@ -198,8 +200,11 @@ def report(a):
             continue
         A = D["all"]; row = dict(source_id=r.source_id, g=r.g, sample=r.sample, f_sat=r.n_sat / r.n_win, f_bad=r.n_bad / r.n_win)
         for v, B in D.items():
-            # a near-equal pair may swap its components: compare the closer orientation and count swaps
-            same, opp = np.hypot(A["x"] - B["x"], A["y"] - B["y"]), np.hypot(A["x"] + B["x"], A["y"] + B["y"])
+            # Removing windows changes the mean epoch. Compare both orientations at the full fit's epoch.
+            dt = A["tref"] - B["tref"]
+            x = B["x"] + dt * B["vx"] + 0.5 * dt**2 * B["ax"]
+            y = B["y"] + dt * B["vy"] + 0.5 * dt**2 * B["ay"]
+            same, opp = np.hypot(A["x"] - x, A["y"] - y), np.hypot(A["x"] + x, A["y"] + y)
             row |= {f"{k}_{v}": x for k, x in B.items()} | {f"dpos_{v}": min(same, opp), f"swap_{v}": opp < same}
         rows.append(row)
     o = pd.DataFrame(rows); qm = qvalue.load(Q_MAP)
