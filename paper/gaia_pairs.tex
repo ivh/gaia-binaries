@@ -13,6 +13,15 @@
 \newcommand{\masyr}{\ensuremath{\,\mathrm{mas\,yr^{-1}}}}
 \newcommand{\dra}{\Delta\alpha^{*}}
 \newcommand{\dde}{\Delta\delta}
+% looser float limits, so that wide figures share pages with the text that cites them
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.8}
+\renewcommand{\dblfloatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{dbltopnumber}{3}
+\setcounter{totalnumber}{5}
 
 \begin{document}
 
@@ -496,6 +505,19 @@ images, allowing for this scale factor.
 \subsection{Detection and classification}
 \label{sec:detect}
 
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/thresholds.pdf}
+  \caption{The upper left panel gives the ratio of normalised densities of nulls and
+  targets at $G\geq11$. A ratio of unity means a fit is equally frequent in the
+  two groups. The upper right and lower left panels show the minimum gain per
+  window for $q<0.03$ at $G=12$--12.25 and 10--10.25. White regions admit no
+  detections. The lower right panel shows the fraction of nulls detected as a
+  function of $A_\mathrm{h}$ relative to the selection cut. Grey shows the
+  target distribution.}
+  \label{fig:thresholds}
+\end{figure*}
+
 We call a pair detected if its $q$-value, defined below, is below 0.03 and $40\leq\rho\leq250\mas$.
 
 The evidence for a pair is its gain per window,
@@ -530,7 +552,7 @@ reach it. Farther out, light from resolved neighbours often enters the window an
 poor fits rises steeply (Appendix~\ref{app:range}). We keep such fits as \emph{outside\_range}
 and do not count them. The extended search is kept so that light from a neighbour need not be
 fitted by a closer companion. The cut on $q$ is our choice. We report $q$, $d$ and the fitted
-parameters for every fit, and Table~\ref{tab:thr} gives the effect of other cuts.
+parameters for every fit, and Sect.~\ref{sec:disc_nulls} gives the effect of other cuts.
 
 \paragraph{Classes and warnings.}
 Figure~\ref{fig:classes_tree} shows how we classify the fits. We exclude suspect fits from the
@@ -542,7 +564,7 @@ Warnings leave the class unchanged. They mark the secondaries of DR4 resolved pa
 (\emph{dr4\_secondary}), stars with a DR4 neighbour within 1.6\arcsec{} whose light can enter
 the window at some scan angles (\emph{near\_neighbour}), fits with a reduced $\chi^2$ above 1
 (\emph{poor\_fit}), unreliable positions of faint companions near the floor
-(\emph{faint\_close}, Table~\ref{tab:faintinj}), and the remaining detections of red stars and
+(\emph{faint\_close}, Sect.~\ref{sec:faint}), and the remaining detections of red stars and
 long-period variables (\emph{red}, \emph{lpv}). The \emph{near\_neighbour} and \emph{poor\_fit}
 detections (0.5 and 0.7\,\%) should not be used without a look at the residuals.
 
@@ -615,8 +637,8 @@ position angle. None of the hosts alone gave a detection.
 These are favourable conditions. The hosts come from the template fields and contributed
 to the library used to draw the companions. The comparisons with real pairs below give a more realistic
 accuracy. We also used this grid to revise the detection
-rule (Appendix~\ref{app:thrG}). We reserved the later tests in Sect.~\ref{sec:faint} and
-Table~\ref{tab:qinj} for validation.
+rule (Appendix~\ref{app:thrG}). We reserved the later tests of
+Sects.~\ref{sec:faint} and \ref{sec:disc_nulls} for validation.
 
 \begin{table*}
   \caption{Number of detections in six trials per cell, with the median
@@ -650,6 +672,18 @@ acceleration. After recalibrating the detection map, the main sample grew from 1
 
 \subsection{Calibration against ORB6 orbits}
 \label{sec:calib}
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/faint_validation.pdf}
+  \caption{Recovery of injected companions around bright stars (open symbols, dashed lines)
+  and eight stars with $G=11$--13 (filled symbols, solid lines) on the left.
+  The right panel compares fractional separation errors for bright (blue) and red
+  (red) visual binaries as a function of period. We omit HU~1320. Filled symbols
+  mark systems for which the published orbit fits better than our catalogue model.
+  The dotted line marks 20\,yr.}
+  \label{fig:faint}
+\end{figure*}
 
 We compared the positions at the mean epoch of observation with ephemerides of 14 ORB6 orbits
 (Table~\ref{tab:calib}), 13 of them outside the template fields. We chose 16 by hand from the 133
@@ -812,6 +846,17 @@ compared with 10 of the other 431. The flagged pair BAG~7 disagrees by
 \subsection{Short periods and the DR4 photocentre orbits}
 \label{sec:calib_nss}
 
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/nss_orbits.pdf}
+  \caption{The left and middle panels use the 138 retained systems. The left panel compares mass
+  ratio (labelled $q$ here) with flux ratio. The middle panel compares the dynamical
+  mass with a main-sequence estimate where available. For all 279 detections the right panel shows how the period changes
+  when we free the elements of a fit started at the NSS orbit. Six periods exceed 12 yr. Blue points pass
+  the shape test of Sect.~\ref{sec:calib_nss}.}
+  \label{fig:nss_orbits}
+\end{figure*}
+
 Of 449 targets with a DR4 astrometric period of 2--6\,yr and an estimated relative
 semi-major axis of at least 40\mas, 279 are detected, 80 of them below 40\mas.
 We asked two questions about these systems.
@@ -899,19 +944,6 @@ $P=5.9$--20\,yr the discrepancies reach 15\,\%. In six cases the published orbit
 the images better than our quadratic track. A Keplerian search recovers seven of the
 nine tracks to within 14\mas{} (Appendix~\ref{app:kepler}).
 
-\begin{figure*}
-  \centering
-  \includegraphics[width=\textwidth]{figs/faint_validation.pdf}
-  \caption{Recovery of injected companions around bright stars (open symbols, dashed lines)
-  and eight stars with $G=11$--13 (filled symbols, solid lines) on the left.
-  The right panel compares fractional separation errors for bright (blue) and red
-  (red) visual binaries as a function of period. We omit HU~1320. Filled symbols
-  mark systems for which the published orbit fits better than our catalogue model.
-  The dotted line marks 20\,yr.}
-  \label{fig:faint}
-\end{figure*}
-
-\renewcommand{\dblfloatpagefraction}{0.55}
 \subsection{False alarms}
 \label{sec:disc_nulls}
 
@@ -930,19 +962,6 @@ than our earlier magnitude-dependent thresholds (Appendix~\ref{app:thrG}).
 We checked this gain by injecting companions at 35--60\mas{} into null stars.
 At 45\mas{} we recover most companions with $f\geq0.14$ around stars fainter than
 $G=11$, with median position errors of 4--6\mas{} (Table~\ref{tab:qinj}).
-
-\begin{figure*}
-  \centering
-  \includegraphics[width=\textwidth]{figs/thresholds.pdf}
-  \caption{The upper left panel gives the ratio of normalised densities of nulls and
-  targets at $G\geq11$. A ratio of unity means a fit is equally frequent in the
-  two groups. The upper right and lower left panels show the minimum gain per
-  window for $q<0.03$ at $G=12$--12.25 and 10--10.25. White regions admit no
-  detections. The lower right panel shows the fraction of nulls detected as a
-  function of $A_\mathrm{h}$ relative to the selection cut. Grey shows the
-  target distribution.}
-  \label{fig:thresholds}
-\end{figure*}
 
 \begin{table}
   \caption{Detections and all-null FDR against the cut on $q$.}
@@ -1076,6 +1095,15 @@ at 31.9\mas{} and none at or above 40\mas.
 \subsection{The catalogue}
 \label{sec:catalogue}
 
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/rho_f.pdf}
+  \caption{Separation at the mean epoch and flux ratio for detections in the
+  target list (left) and random control sample (right). The dashed line marks
+  40\mas{} and the orange outline marks the \emph{faint\_close} warning region.}
+  \label{fig:rho_f}
+\end{figure*}
+
 We fitted 353\,826 of the 353\,837 targets and excluded 5970 of them for their windows. Among the rest we detect
 192\,970 (55\,\%), of which 183\,277
 fall in the main sample and 9693 below 40\mas{} (Fig.~\ref{fig:classes_tree}).
@@ -1095,15 +1123,6 @@ out a fainter one becomes visible on one side, and it changes sides when the sca
 Figure~\ref{fig:breakdown} shows the same comparison down to and below the detection
 threshold. The website shows these maps for every star we fitted, detected or not (Sect.~\ref{sec:release}), so
 that readers can judge any entry of the catalogue, or a random one, for themselves.
-
-\begin{figure*}
-  \centering
-  \includegraphics[width=\textwidth]{figs/rho_f.pdf}
-  \caption{Separation at the mean epoch and flux ratio for detections in the
-  target list (left) and random control sample (right). The dashed line marks
-  40\mas{} and the orange outline marks the \emph{faint\_close} warning region.}
-  \label{fig:rho_f}
-\end{figure*}
 
 \begin{figure*}
   \centering
@@ -1157,20 +1176,21 @@ and shows no clear trend with $G$.
   \label{fig:sky}
 \end{figure*}
 
-\begin{figure*}
-  \centering
-  \includegraphics[width=\textwidth]{figs/separations.pdf}
-  \caption{Projected separations for pairs with parallax signal-to-noise ratio
-  $\varpi/\sigma_\varpi>5$ (left), with control counts multiplied by 100.
-  Here $\varpi$ is the parallax and $\sigma_\varpi$ its standard uncertainty.
-  For $\rho\geq60\mas$ we show the distribution of
-  flux ratios by projected separation (middle) and the fraction with $f>0.6$
-  as a function of RUWE (right).}
-  \label{fig:separations}
-\end{figure*}
-
 \subsection{Physical consistency of the whole sample}
 \label{sec:consistency}
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/consistency.pdf}
+  \caption{The left panel compares the magnitude offset of K dwarfs with
+  $\varpi/\sigma_\varpi>20$ to the expected $-2.5\log_{10}(1+f)$ (dashed).
+  The dotted line gives the median for undetected targets. The middle panel
+  shows the fraction exceeding a given multiple of the escape speed at the
+  projected separation for $3\,\mathrm{M}_\odot$. The right panel shows the
+  angle between the relative acceleration and the direction to the primary
+  for all quadratic fits and for those above $5\sigma$.}
+  \label{fig:consistency}
+\end{figure*}
 
 \paragraph{Brightness.}
 Adding a companion brightens a star by $2.5\log_{10}(1+f)$ magnitudes. We select K dwarfs
@@ -1212,21 +1232,20 @@ above $5\sigma$ and $\varpi/\sigma_\varpi>20$ leaves 21 such cases among
 2049 pairs, 11 with no catalogue warning. A significant quadratic term alone therefore gives little
 assurance that the measured curvature is orbital.
 
-\begin{figure*}
-  \centering
-  \includegraphics[width=\textwidth]{figs/consistency.pdf}
-  \caption{The left panel compares the magnitude offset of K dwarfs with
-  $\varpi/\sigma_\varpi>20$ to the expected $-2.5\log_{10}(1+f)$ (dashed).
-  The dotted line gives the median for undetected targets. The middle panel
-  shows the fraction exceeding a given multiple of the escape speed at the
-  projected separation for $3\,\mathrm{M}_\odot$. The right panel shows the
-  angle between the relative acceleration and the direction to the primary
-  for all quadratic fits and for those above $5\sigma$.}
-  \label{fig:consistency}
-\end{figure*}
-
 \subsection{Separations and flux ratios}
 \label{sec:dist}
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/separations.pdf}
+  \caption{Projected separations for pairs with parallax signal-to-noise ratio
+  $\varpi/\sigma_\varpi>5$ (left), with control counts multiplied by 100.
+  Here $\varpi$ is the parallax and $\sigma_\varpi$ its standard uncertainty.
+  For $\rho\geq60\mas$ we show the distribution of
+  flux ratios by projected separation (middle) and the fraction with $f>0.6$
+  as a function of RUWE (right).}
+  \label{fig:separations}
+\end{figure*}
 
 For pairs with $\varpi/\sigma_\varpi>5$ the median projected separation is 54\,au
 and the central 90\,\% span 12--241\,au (Fig.~\ref{fig:separations}). This is the peak of the
@@ -1255,6 +1274,16 @@ estimated a tertiary fraction of $63\pm5$\,\% for solar-type spectroscopic binar
 \input{figs/tab_nss_types.tex}
 
 \paragraph{Photocentre accelerations.}
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\columnwidth]{figs/nss_acc.pdf}
+  \caption{Angle between the DR4 photocentre acceleration and the direction
+  to the fitted companion for $\rho\geq40\mas$. The two samples have acceleration
+  significances above 5 and $20\sigma$. Zero means that the photocentre
+  accelerates towards the companion.}
+  \label{fig:nss_acc}
+\end{figure}
 We can check which side of the primary the companion lies on without fitting
 a second orbit. When $B_\mathrm{m}>\beta$, the photocentre should accelerate
 towards the companion (Eq.~\ref{eq:photo}). We take the position angle from the
@@ -1270,28 +1299,6 @@ as expected when the light and mass fractions are similar. For the 51 pairs
 with a quadratic image fit the median cosine of the angle between the two
 accelerations is $-0.98$. The centroids thus confirm the position angles that we derive from the shape
 of the images, for faint companions as well.
-
-
-\begin{figure}
-  \centering
-  \includegraphics[width=\columnwidth]{figs/nss_acc.pdf}
-  \caption{Angle between the DR4 photocentre acceleration and the direction
-  to the fitted companion for $\rho\geq40\mas$. The two samples have acceleration
-  significances above 5 and $20\sigma$. Zero means that the photocentre
-  accelerates towards the companion.}
-  \label{fig:nss_acc}
-\end{figure}
-
-\begin{figure*}
-  \centering
-  \includegraphics[width=\textwidth]{figs/nss_orbits.pdf}
-  \caption{The left and middle panels use the 138 retained systems. The left panel compares mass
-  ratio (labelled $q$ here) with flux ratio. The middle panel compares the dynamical
-  mass with a main-sequence estimate where available. For all 279 detections the right panel shows how the period changes
-  when we free the elements of a fit started at the NSS orbit. Six periods exceed 12 yr. Blue points pass
-  the shape test of Sect.~\ref{sec:calib_nss}.}
-  \label{fig:nss_orbits}
-\end{figure*}
 
 \paragraph{Wider companions.}
 For 8568 main-sample pairs DR4 resolves a neighbour at a median separation
