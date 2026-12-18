@@ -1462,23 +1462,38 @@ DR5 will bring 10.5 years of data and the DPAC LSF. The same fits will then foll
 calibration.
 
 \section{Conclusions}
+\label{sec:conclusions}
 
-The public \gdr{} images suffice to measure close pairs even when no individual
-transit shows two peaks. Single stars observed with the same instrument supply
-the required profile. The median position differences are 1.9\mas{} for 13 visual orbits
-and 0.6\mas{} for 66 resolved pairs in the same quadrant. Propagating the
-fitted motion halves the median discrepancy with SOAR speckle measurements
-within the DR4 observing interval. Where DR4 measures a significant acceleration
-of the photocentre it mostly points towards the companion we find. The catalogue holds 183\,277
-candidate companions at 40--250\mas{} and 9693 closer ones. The null test suggests contamination
-below 1\,\% if the null rates transfer to unresolved targets at the same
-magnitude and IPD amplitude. The most useful catalogue quantities are the relative
-position at the mean epoch and the flux ratio. For faint companions in particular,
-a convincing detection can accompany an implausible motion.
+The public \gdr{} epoch images are enough to measure binaries that \gaia{} does not resolve. The image of a
+pair at 40--250\mas{} changes its width with scan angle, and an LSF built from single stars observed with the same
+instrument describes the profile well enough to turn this change into a separation, position angle, flux ratio
+and relative motion. No transit needs to show a second peak. The method fills the gap between the photocentre orbits
+and the resolved pairs of DR4, across the peak of the separation distribution of solar-type binaries.
 
-We provide the fitted parameters for the target list and the random control
-sample, including non-detections. This allows the choice of a detection threshold and the cost
-of the target selection to be examined separately.
+Our main findings are the following.
+\begin{itemize}
+\item Of 353\,826 stars with $G<13$ selected for poor astrometry and scan-angle dependent image shapes,
+  183\,277 have a companion at 40--250\mas{} and 9693 a closer one. If the false-alarm rates of stars with small
+  astrometric orbits apply to the other targets, fewer than 1\,\% of the former and about 4\,\% of the latter are false.
+\item The relative positions agree with 472 speckle measurements to a median of 3.8\mas, with 13 visual orbits to
+  1.9\mas{} and with 66 pairs resolved by DR4 to 0.6\mas. Magnitude differences agree to about 0.2\,mag. Below 40\mas{}
+  the positions are good only to 10--20\mas.
+\item Independent \gaia{} data confirm the geometry. Significant DR4 photocentre accelerations point towards the
+  fitted companion, and fitted relative accelerations point back towards the primary. For short-period systems the
+  images follow the published photocentre orbits and give mass ratios and provisional dynamical masses from \gaia{}
+  data alone.
+\item The relative position at the mean epoch and the flux ratio are the robust quantities. Fitted motions of faint
+  companions are often implausible, 5.5 years of data do not fix the period of a long orbit, and orbits that close
+  within the observations are missed.
+\item The target selection keeps 73\,\% of the pairs we can detect at 40--200\mas{} but only 12\,\% at 200--250\mas,
+  and loses nearly equal pairs preferentially. Population studies, twin fractions in particular, should start from the
+  random control sample, which we fitted in the same way.
+\end{itemize}
+
+We release the fits of all targets and control stars, non-detections included, so that readers can choose their own
+detection threshold. The two LSF libraries allow pixel-level work on stars brighter than $G=13$ until the DPAC
+calibration appears with DR5. With 10.5 years of data, DR5 will also extend the arcs, settle many of the orbits that
+are now degenerate, and test our empirical calibration.
 %--------------------------------------------------------------------
 \section{Data and code release}
 \label{sec:release}
