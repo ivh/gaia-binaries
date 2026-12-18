@@ -97,10 +97,9 @@ The images contain a different measurement. The line spread function (LSF), the 
 source along the scan direction, has a full width at half maximum of about 110\mas.
 Each source crosses the focal plane tens to over a hundred times at different scan angles.
 During each crossing (transit), successive CCDs record small images (windows) around the source.
-As the scan direction changes, the
-projected separation of our example pair ranges from zero to almost the full width of
-the LSF, and the image broadens accordingly. Figure~\ref{fig:concept} shows this for B~1870, a known binary
-much like the example. DR4 lists it as a single source and finds no second peak in any transit. Hipparcos already decomposed its modulated detector signal
+For a pair at 0.1\arcsec{} the projected separation changes with the scan direction from zero to
+almost the full width of the LSF, and the image broadens accordingly. Figure~\ref{fig:concept} shows this
+for the known binary B~1870. DR4 lists it as a single source and finds no second peak in any transit. Hipparcos already decomposed its modulated detector signal
 into the components of pairs from 0.1\arcsec{} on \citep{Lindegren1997}.
 In \gaia{} the goodness of fit of the image parameter determination (IPD) varies with scan angle
 for close pairs \citep{Lindegren2021}. The published IPD statistics flag such sources, and the
@@ -1498,8 +1497,9 @@ The libraries are FITS tables with a short reader that needs only numpy and astr
 DPAC calibration appears with DR5 they allow pixel-level work on stars brighter than $G=13$ without
 building an LSF first.
 The catalogue tables are supplied in Parquet, FITS and CSV formats. The epoch
-images are distributed separately. The mirror holds 423\,161 files
-(453\,GB), counting the 3548 stars common to both samples once.
+images are distributed separately, from a mirror at \url{https://www.astro.uu.se/gaia-dr4-binaries/images/},
+with the DZA mirror as fallback. It holds 423\,161 files (453\,GB), counting the 3548 stars common to both
+samples once.
 We retain the 11 columns used by
 the fits, grouped by HEALPix tile. The images retain the ESA/\gaia{}/DPAC
 credit and the CC BY-NC 3.0 IGO licence.
@@ -1608,6 +1608,7 @@ epoch images and epoch astrometry. Particular thanks to Thomas Nordlander for pr
 and to Oleg Kochukhov, Ulrike Heiter and Andreas Korn for early feedback.
 This research has made use of the Washington Double Star Catalog and the Sixth Catalog of Orbits of Visual Binary
 Stars maintained at the U.S.\ Naval Observatory.
+This research has made use of the VizieR catalogue access tool, CDS, Strasbourg, France.
 \end{acknowledgements}
 
 \bibliographystyle{aa}
