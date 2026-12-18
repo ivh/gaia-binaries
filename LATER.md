@@ -15,7 +15,7 @@ GitHub repository public, main at c85a558.
 If the arXiv submission is pulled for edits before then: rebuild the release and upload it as a new Zenodo version.
 
 ## Later
-- Submit to A&A.
+- Submit to A&A. arXiv v1 and Zenodo v1 have the old postal box (516); the source has Box 524 since 8c4e6e8, so v2 carries it.
 - CDS at acceptance, then replace the `% TODO` in the paper's release section with the reference.
 - Ask J. A. Docobo for the 2023.6 measure of HU 1320: not published (circular 213 gives only the date, INT4 closed in 2018).
 
