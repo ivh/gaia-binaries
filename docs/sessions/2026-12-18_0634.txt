@@ -1,0 +1,624 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (paper readability)
+===============================================================================
+
+Session of 2026-12-18 (Fri), Thomas Marquart with Claude Code (Opus 5.5), in
+~/gaia (laptop). Making the methods section and the abstract easier to read,
+alternative titles, and the last open points. Edited from the raw Claude Code
+session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> pls take a fresh look at the paper, esp methods section. it is stil lquite
+> dense and hard to read. pls think about which numbres we really need to quote
+> in the text, and aslo if all figures are worth to keep
+
+[In between, condensed]
+  - Read the whole paper (2065 lines), rendered the 18 figures to PNG and
+    looked at each; also read the memory notes on paper style and LATER.md.
+  - Traced the error multiplier: ingest.py used 3.6, measured with the
+    previous LSF (commit 9d9ccca), while the bootstrap with the current LSF
+    gives 4.1. Checked which labels and scripts refer to the figures to be
+    removed.
+  - Rewrote the Method section as one block: numeric details (knot spacing,
+    wing penalty, fall-back rules, taper, time boundaries, noise coefficients,
+    seed grids, kernel widths, suspect and warning criteria, detection cut)
+    went into a new settings table. Moved the sign-check geometry and the
+    beyond-250-mas chi2 shares to Appendix A (a new "Sign convention"
+    subsection).
+  - Trimmed the Validation text where it repeated table cells, rewrote the
+    uncertainties and faint-target passages, moved rho_f and the two galleries
+    into Results, removed four figures (geom_076, inject_grid, calib_errors,
+    det_frac), shortened captions and the abstract.
+  - Compile: 25 to 24 pages, Data-to-Validation text 9253 to 8221 words, no
+    undefined references. Page render showed `\mas` in math mode set in
+    italics; fixed the macro to upright units. Committed as f6b3367.
+
+--- Claude (done Friday 6:43 AM) ---
+I've revised the paper and committed it as f6b3367. It's down from 25 to 24
+pages, and the main text from Data through Validation is 11% shorter (9250 →
+8220 words). It compiles with no undefined references.
+
+## Methods
+- **One table for the numbers that only matter for reproducing the fits** (new
+  Table 2). The knot spacing, wing penalty, fall-back rules, taper, time
+  boundaries, noise coefficients, seed grids, kernel widths, the criteria for
+  suspect fits and warnings, and the detection cut now sit there. The prose
+  says only what each step does and why: tie the wings to a common profile,
+  add corrections for gate, time and colour, start from many points, calibrate
+  the gain on the nulls.
+- **A short opening paragraph** names the three parts (LSF, joint fit,
+  detection rule).
+- **Detection** now opens with the rule itself (q < 0.03, 40–250 mas). The
+  reduced-χ² shares beyond 250 mas moved to Appendix A (upper separation
+  limit). "Classes and warnings" is half as long, because Fig. 5 already lists
+  every criterion with its count.
+- **The geometry subsection** (0.76″ pair, sign check) moved to Appendix A as
+  "Sign convention", without its figure. The 66 resolved pairs agreeing to
+  0.12° in position angle are much stronger proof of the signs.
+- Dropped details a reader doesn't need: evaluations to convergence, 100
+  concurrent fits, the 0.5 %/0.1 % window shares and so on.
+
+## Numbers in Validation
+I removed sentences that restate table cells: injection recovery, the
+faint-injection counts, the medians by ΔG bin for the resolved pairs, and the
+intermediate counts of the wide refit. Each test now quotes one or two
+headline numbers and points to its table. I also trimmed the abstract, which
+gave three medians for the resolved pairs; it now gives two.
+
+## Figures: four removed
+| Removed | Why |
+|---|---|
+| geom_076 | Fig. 1 (concept) already shows the broadening with scan angle; the resolved pairs check the signs |
+| inject_grid | Same content as Table 5, and the left panel is repeated in faint_validation |
+| calib_errors | \|Δpos\| is in Table 6, and the right-hand panel of faint_validation shows the same Δρ/ρ points |
+| det_frac | Three numbers in the text say it all |
+
+All the others carry weight. I moved rho_f and the two residual galleries from
+"False alarms" into Results, where they're first cited, and shortened both
+gallery captions.
+
+## Things you should check
+1. **The error multiplier is inconsistent, and the paper used to hide it.**
+   The bootstrap with the current LSF gives 4.1× the formal errors. The
+   catalogue still uses 3.6, which was measured with the previous LSF
+   (`ingest.py:52`, commit 9d9ccca). The text now says this plainly. The
+   cleaner fix would be to set 4.1 in `ingest.py` and rebuild; that changes
+   the count of accelerations above 5σ from 2175 to 2098 and nothing else in
+   the paper. I haven't done it.
+2. **faint_validation:** its left panel (eight faint hosts) is superseded by
+   the 120-host injection in Table 8. Reducing the figure to its right panel
+   (period vs Δρ/ρ) as one column would save more space. That means running
+   `paper_figs.py`, which I didn't want to do without you.
+3. **Table 2** takes a full column in the middle of the Methods. If you'd
+   rather keep that section completely clear of numbers, it could go to an
+   appendix.
+4. **A typographic bug, now fixed throughout:** `\mas` inside math mode
+   printed "mas" in italics. The macro now uses `\ensuremath{\mathrm{…}}`.
+
+Results and Discussion only got light trims. They're number-heavy too, but
+that's where the numbers belong. If you want, I'll do the same pass there
+next, mainly the false-alarm bound and the dynamical-mass paragraphs.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> looks good, thx. can you come up with 5 alternative titles? at least one
+> whimsy pls
+
+[In between, condensed]
+  - Checked whether the error-factor change had been made elsewhere meanwhile:
+    commit 63ad473 (revised LSF bootstrap calibration for the catalogue
+    uncertainties) had landed, so the earlier inconsistency was resolved. The
+    working tree also carried uncommitted edits from another session.
+
+--- Claude (done Friday 9:39 AM) ---
+Five options, with the current title for comparison: *Close pairs in Gaia DR4
+epoch images: Relative astrometry and flux ratios at 40–250 mas*
+
+1. **Binaries below the Gaia resolution limit from the shape of their epoch
+   images**
+   This puts the gap and the trick in the title, which the current one
+   doesn't.
+
+2. **Measuring close binaries from the scan-angle dependence of Gaia DR4 image
+   widths**
+   This is the most literal: a reader knows the method before opening the
+   paper.
+
+3. **Filling the gap between Gaia's photocentre orbits and resolved pairs: 183
+   000 companions at 40–250 mas**
+   This leads with the science. The number would have to follow any rebuild of
+   the catalogue.
+
+4. **An empirical line spread function for Gaia DR4 epoch images, and what it
+   reveals about close pairs**
+   This pushes the LSF release, which is probably what most people beyond
+   binary-star work will use first.
+
+5. *(whimsy)* **It takes two to broaden: close pairs hiding in Gaia DR4 epoch
+   images**
+   A runner-up whimsy: **Seeing double in single windows: close binaries in
+   Gaia DR4 epoch images**
+
+I'd go with 1, or with 5 if you want a title people remember. A&A accepts a
+light main title as long as the subtitle says what the paper does. So "It
+takes two to broaden" with the current subtitle would work well.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> ha. put in 5 pls. and take a look at the abstract, primary goal is
+> readability. once you are done, pls make a completely independent alterative
+> version.
+
+[In between, condensed]
+  - Looked for other places carrying the title (README.md, CLAUDE.md,
+    html/index.html, scripts/release_README.md). Set the new title and rewrote
+    the abstract with a helper script.
+  - Mistake: took a string index before swapping in the longer title, which
+    corrupted the `\date`/`\abstract` region; noticed, repaired, fixed the
+    helper. Staged only the title and abstract (not the other session's
+    edits), compiled, and committed as 308859e.
+  - Launched a general-purpose subagent to write an abstract from scratch from
+    the Introduction onward without seeing the title block or the existing
+    abstract. Its output (structured A&A form) came back at 09:46; its numbers
+    were checked against the paper. One loose spot: "about half of the nearly
+    equal pairs" comes from 60-200 mas (49 %), next to a 73 % that is for
+    40-200 mas.
+
+--- Claude (done Friday 9:44 AM) ---
+I've put in the new title and rewritten the abstract, and committed both
+(308859e). The commit contains only the title and abstract. Another session
+has uncommitted edits in `paper/gaia_pairs.tex`, `README.md`, `CLAUDE.md` and
+`scripts/release_README.md`, and I left those alone in the working tree.
+
+**Title:** "It takes two to broaden: Close pairs hiding in Gaia DR4 epoch
+images". I kept the subtitle "Relative astrometry and flux ratios at 40–250
+mas". The running head stays "Close pairs in Gaia DR4 epoch images".
+
+**Abstract**, aimed at readability:
+- It now says straight away why the photocentre isn't enough: it gives neither
+  the separation nor the flux ratio. It also defines LSF once and uses the
+  abbreviation afterwards.
+- The results take three sentences instead of five, with fewer numbers:
+  - median 1.9 mas against 13 of 14 visual orbits;
+  - 0.7 mas against the 71 resolved pairs, 1.1 mas for companions at least 2
+    mag fainter.
+- The contamination sentence is simpler: "Tests on stars with small
+  astrometric orbits suggest that fewer than 1 % of these are false." It
+  replaces "contamination ceiling of 0.7 % if the null rates apply to…". The
+  assumption is now only implied by "suggest", and the full condition is in
+  Sect. 4.7.
+- Selection now reads "keeps three quarters of the pairs we can detect at
+  40–200 mas, but misses many nearly equal pairs and most of those at 200–250
+  mas". The 73 % and 12 % are gone from the abstract.
+- I dropped the 9693 candidates below 40 mas and the per-step method details.
+
+It went from about 260 to 210 words. It compiles.
+
+**Independent version:** a fresh agent is writing it. It reads the paper from
+the Introduction on and has never seen either abstract. I've asked for A&A's
+structured form (Context / Aims / Methods / Results / Conclusions), which A&A
+normally expects; our current one is a single paragraph. I'll show it to you
+when it's back.
+
+The citation line in `scripts/release_README.md` (line 3) still has the old
+title. That file is the one the other session is editing, so update it after
+that work is committed.
+
+--- Claude (done Friday 9:46 AM) ---
+The independent version is back. I checked its numbers against the paper and
+they hold. The one loose spot is the claim that the selection keeps "about
+half of the nearly equal pairs", which comes from 60–200 mas (49 %), while the
+73 % next to it is for 40–200 mas; that's close enough for an abstract. I
+haven't put it into the paper; the LaTeX is in
+/private/tmp/claude-501/s/070594163870/scratchpad/abs.tex.
+
+**Context.** Binary separations peak at a few tens of au. At 100–500 pc this
+is close to 0.16″, the Gaia DR4 resolution limit. At smaller separations Gaia
+detects binaries only through the motion of the photocentre, which gives
+neither the separation nor the flux ratio. Gaia DR4 is the first release to
+publish the epoch images.
+
+**Aims.** We measure pairs at 40–250 mas in these images, even when no transit
+shows two peaks.
+
+**Methods.** An unresolved pair broadens the image along the scan by an amount
+that changes with scan angle. We derive the line spread function from single
+stars and fit all windows of a source with a moving pair. The centre of each
+window is left free, so only the image shape counts. We fit 3.5×10⁵ stars with
+G < 13 whose astrometry and image parameters suggest a companion. We also fit
+a random 1 % of all stars with G < 13 to measure what this selection misses.
+
+**Results.** We find 183 277 pairs. Positions agree to a median of 1.9 mas
+with 13 visual orbits, after we exclude one that differs by 26 mas. They agree
+to 0.6 mas with 66 of 71 pairs resolved by DR4 at 160–250 mas; the other five,
+all nearly equal, come out mirrored. Significant DR4 photocentre accelerations
+mostly point towards the fitted companion. If unresolved targets are falsely
+detected as often as stars whose DR4 orbits are too small to resolve, fewer
+than 1 % of the pairs are spurious. The selection keeps 73 % of the detectable
+pairs at 40–200 mas, but only about half of the nearly equal ones and 12 % of
+those at 200–250 mas.
+
+**Conclusions.** The public Gaia DR4 data are enough to measure pairs that
+Gaia does not resolve. Positions and flux ratios are the most reliable
+results; the fitted motions of faint companions often are not. We release the
+fits of the target and control stars, non-detections included.
+
+**How it compares with mine:**
+- It is in A&A's structured form, which the journal normally asks for; mine is
+  one paragraph.
+- It is longer, about 255 words against my 210.
+- It keeps three things mine left out:
+  - the photocentre-acceleration check, the strongest independent confirmation
+    of the position angles;
+  - the condition behind the contamination estimate, stated in full;
+  - the warning that fitted motions of faint companions are unreliable.
+- It opens with the science gap. Mine opens with what DR4 does and doesn't
+  deliver.
+- Mine has the mechanism sentence ("broader when Gaia scans along the line
+  joining the stars") and the 1.1 mas for companions at least 2 mag fainter.
+  It also states the selection loss more loosely ("three quarters").
+
+I'd take its structure and its acceleration and motion sentences, and add my
+1.1 mas line for faint companions. Should I merge the two into the paper that
+way, or put its version in as it stands?
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> do we need to emphasize the 40mas as the lower limit that strongly? most
+> detections below that are fine actually
+
+[In between, condensed]
+  - Question was whether 40 mas needs such strong emphasis as a lower limit.
+    Checked q_validate.json, the catalogue and results_numbers.json, then read
+    q_validate.py to reuse its held-out-null contamination logic.
+  - A scratch script reproduced the paper's main-sample estimate exactly
+    (183,277 detections, 0.7 %) and gave other ranges: < 30 mas about 10 %
+    (598 detections), 30-40 mas 3.9 %, < 40 mas 4.3 % (9,693 detections, 40
+    held-out nulls), 40-60 mas 1.9 %.
+  - NSS orbit test split at 40 mas: published orbit beats constant
+    acceleration for 75 % (80 detections) below vs 70 % (199) above; negative
+    photocentre scale 98 % vs 97 %. The reply proposed edits and a subtitle
+    change.
+
+--- Claude (done Friday 9:48 AM) ---
+You're mostly right: the detections below 40 mas are not much less reliable
+than the main sample. I ran the same held-out-null contamination estimate the
+paper uses for the main sample (0.7 %) on the other separation ranges. It
+reproduces the paper's main-sample numbers exactly:
+
+| ρ [mas] | Detections | Held-out nulls passing | Contamination estimate (paper's method) |
+|---|---|---|---|
+| < 30 | 598 | 4 | ~10 % |
+| 30–40 | 9 095 | 36 | 3.9 % |
+| **< 40 (near floor)** | **9 693** | 40 | **4.3 %** |
+| 40–60 | 36 354 | 61 | 1.9 % |
+| 40–250 (main) | 183 277 | 138 | 0.7 % |
+
+The orbit test with the DR4 2–6 yr astrometric orbits agrees. For the 80
+detections below 40 mas, the published orbit fits the images better than
+constant acceleration in 75 % of cases; for the 199 at 40 mas and above it's
+70 %. The photocentre scale comes out negative, as expected, in 98 % against
+97 %. Those binaries are real, and the images track their orbits just as well
+below the floor. The control sample points the same way: of 5457 control stars
+with small astrometric orbits, only one gave a detection, at 32 mas.
+
+So the q-value does its job at every separation. There's no sudden loss of
+reliability at 40 mas; contamination rises gradually, and 94 % of the
+near-floor detections are at 30–40 mas, where it is about 4 %.
+
+There are still real reasons to keep a boundary, but they're weaker than the
+current wording implies:
+- **Completeness falls off steeply.** At 35 mas we recover only 4–38 % of
+  injected companions with f = 0.1–0.2, so these detections are mostly bright
+  companions and are no good for counting pairs.
+- **No external check of positions below about 60 mas.** The closest visual
+  orbit is at 64 mas and the resolved pairs start at 160 mas. Only the
+  injections test positions down there.
+- **Faint companions near the floor are misplaced.** The `faint_close` warning
+  already marks them.
+- **Visit-to-visit changes in profile width** can imitate pairs at 20–30 mas
+  ("How close is too close?"). The < 30 mas bin, with about 10 %
+  contamination, is where that shows up.
+
+My suggestion: keep 40–250 mas as the range for counting and for the quoted
+statistics, but present the closer detections as usable. Concretely:
+1. Quote the 4 % contamination estimate for the near-floor detections in Sect.
+   4.7.
+2. Name the 9693 in the abstract again as detections at 30–40 mas with about 4
+   % contamination, with low and uneven completeness.
+3. In "How close is too close?", explain that the boundary is about
+   completeness and validation, not reliability. Drop the sentence that says
+   they are listed separately so they can be checked against other
+   observations.
+4. Possibly reword the subtitle "Relative astrometry and flux ratios at 40–250
+   mas" to "… below 250 mas". It's the most prominent place the floor appears.
+
+The catalogue class name `near_floor` also suggests "doubtful". Renaming it
+would change the released tables, so I'd leave it unless you want to.
+
+Should I make edits 1–3 and change the subtitle to "below 250 mas"?
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> yes, do edits 1-3 and change the subtitle. commit astra's changes first - she
+> ran out of tokens
+
+[In between, condensed]
+  - Reviewed the other (Codex) session's uncommitted changes in CLAUDE.md,
+    README.md, the paper and release_README.md, checked that the paper
+    compiled, and committed them. First commit carried a wrong co-author line;
+    amended to the correct attribution (final 8611bb0).
+  - Added a `near_floor` entry to q_validate.py (first attempt wrote the JSON
+    twice; duplicate removed and rerun) and a 40 mas split to the
+    nss_orbit_summary printout. Compared the regenerated NSS summary with the
+    old one: different row order only, no differing columns after sorting.
+  - Edited the paper: subtitle, abstract, new paragraph "Detections below 40
+    mas" in Sect. 4.7, "How close is too close?", Detection and Conclusions
+    wording; updated the title in release_README.md. Compiled and committed as
+    f7b3bed.
+
+--- Claude (done Friday 9:52 AM) ---
+I committed Astra's changes, then made edits 1–3 and changed the subtitle. The
+paper compiles cleanly.
+
+**Astra's changes (8611bb0):** these were the Zenodo DOI, the recorded compute
+times, the paper's reproduction seed and the image mirror size. I checked that
+the paper compiles before committing.
+
+**Near floor (f7b3bed):**
+- **Subtitle:** "Relative astrometry and flux ratios below 250 mas". The
+  citation line in `scripts/release_README.md` now has the new title and
+  subtitle.
+- **Abstract:** now says "pairs closer than 250 mas" and "183 277 have a pair
+  at 40–250 mas and 9693 a closer one … fewer than 1 % of the former and about
+  4 % of the latter are false."
+- **Sect. 4.7:** a new paragraph, "Detections below 40 mas". It gives 415
+  likely false out of 9693, which is 4.3 % (counting interval 4.2–6.3 %) and
+  six times the main-sample rate. Detections below 40 mas are still mostly
+  real. It adds the orbit test: of the 279 detected systems with 2–6 yr DR4
+  orbits, 80 are below 40 mas, and the published orbit fits their images as
+  often as for the wider ones (75 against 70 %).
+- **"How close is too close?":** now opens by saying 40 mas is not a
+  reliability limit. It marks:
+  - where completeness drops steeply;
+  - where faint companions are misplaced;
+  - where no real pair checks the positions (the closest visual orbit is at 70
+    mas).
+
+  The closing sentence ("listed separately so they can be checked against
+  other observations") is gone. It now says the visit-to-visit width effects
+  matter mostly below 30 mas.
+- **Smaller wording changes:** the Detection section now says near-floor
+  detections are "nearly as reliable, but far less complete". The Conclusions
+  mention the 9693 too.
+
+The new numbers come from the pipeline:
+- `q_validate.py` now also writes a `near_floor` entry, and its existing
+  output is unchanged.
+- `nss_orbit_summary.py` prints the orbit test split at 40 mas. Its summary
+  file comes out with the same content in a different row order.
+
+One number I kept out of the paper: contamination is about 10 % below 30 mas,
+but only 598 detections are that close. The paper says only that the false
+fits cluster there, because that 10 % came from my test script, not the
+pipeline. If you want it quoted, I can add it to `q_validate.py`.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> nah. repeat the alt abstract pls
+
+--- Claude (done Friday 10:02 AM) ---
+Here is the independent version again, unchanged. The agent wrote it before
+the near-floor change, so it still frames everything as 40–250 mas and doesn't
+mention the 9693 closer detections.
+
+**Context.** Binary separations peak at a few tens of au. At 100–500 pc this
+is close to 0.16″, the Gaia DR4 resolution limit. At smaller separations Gaia
+detects binaries only through the motion of the photocentre, which gives
+neither the separation nor the flux ratio. Gaia DR4 is the first release to
+publish the epoch images.
+
+**Aims.** We measure pairs at 40–250 mas in these images, even when no transit
+shows two peaks.
+
+**Methods.** An unresolved pair broadens the image along the scan by an amount
+that changes with scan angle. We derive the line spread function from single
+stars and fit all windows of a source with a moving pair. The centre of each
+window is left free, so only the image shape counts. We fit 3.5×10⁵ stars with
+G < 13 whose astrometry and image parameters suggest a companion. We also fit
+a random 1 % of all stars with G < 13 to measure what this selection misses.
+
+**Results.** We find 183 277 pairs. Positions agree to a median of 1.9 mas
+with 13 visual orbits, after we exclude one that differs by 26 mas. They agree
+to 0.6 mas with 66 of 71 pairs resolved by DR4 at 160–250 mas; the other five,
+all nearly equal, come out mirrored. Significant DR4 photocentre accelerations
+mostly point towards the fitted companion. If unresolved targets are falsely
+detected as often as stars whose DR4 orbits are too small to resolve, fewer
+than 1 % of the pairs are spurious. The selection keeps 73 % of the detectable
+pairs at 40–200 mas, but only about half of the nearly equal ones and 12 % of
+those at 200–250 mas.
+
+**Conclusions.** The public Gaia DR4 data are enough to measure pairs that
+Gaia does not resolve. Positions and flux ratios are the most reliable
+results; the fitted motions of faint companions often are not. We release the
+fits of the target and control stars, non-detections included.
+
+The LaTeX is in /private/tmp/claude-501/s/070594163870/scratchpad/abs.tex.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> I like yours more. just add a sentence at the end about the full data and code
+> release, fully reproducable
+
+[In between, condensed]
+  - Appended the release sentence to the abstract, compiled and committed as
+    5fd7ee2.
+
+--- Claude (done Friday 10:03 AM) ---
+I added this as the last sentence of the abstract, compiled the paper and
+committed it (5fd7ee2):
+
+> We release the catalogue, the LSF, all fits, the epoch images used and the
+code, from which every result in this paper can be reproduced.
+
+I listed the epoch images because the release mirrors them, which is why a
+reader can rerun the fits without downloading anything from ESA or the DZA
+mirror.
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> astra did the release checks, all is done. any outstanding todos in the paper
+> or later.md? or anything that strikes you should be done in the text ?
+
+[In between, condensed]
+  - Grepped the paper for TODOs (one left: CDS reference), read LATER.md, and
+    checked commit 63ad473 for the error-scale switch (propagated in paper,
+    ingest.py and build_site.py).
+  - Inspected data/release/archive: built from revision 63ad473 at 06:52, so
+    it lacks later paper commits and the q_validate change; its README still
+    has the old title. Docs/sessions ends at 2026-12-15, which contradicts the
+    AI section's claim that all session logs are in the release.
+  - Scanned for typos and stale labels, re-read the AI section; listed the
+    open items in the reply.
+
+--- Claude (done Friday 10:17 AM) ---
+The paper has one TODO left, and a few loose ends need settling before
+submission. Two of them affect the release, so I'll start there.
+
+**Release mismatches**
+1. **The archive was built before today's paper changes.** The archive in
+   `data/release/archive` was built from 63ad473 (06:52 this morning).
+   Everything since is missing from it: the new title and abstract, the
+   near-floor paragraph, and the `q_validate.py` change that produces the 4.3
+   %. If that archive is what went to Zenodo, running `reproduce.py --paper`
+   from it builds the old paper, and the near-floor numbers can't be
+   reproduced from it. The archived README also still has the old title and no
+   DOI. Before arXiv, rerun `make_release.py --local` at the current HEAD and
+   upload it as a new Zenodo version. The concept DOI stays the same.
+2. **The session logs stop on 2026-12-15.** The AI section says "The logs of
+   all sessions are included in the code repository that is part of the
+   release", but `docs/sessions/` ends at 2026-12-15_1958. That leaves out the
+   LSF wing fix, the refit, today's edits and Astra's release work. This is
+   LATER.md item 6. It has to be done before the new archive, or the sentence
+   isn't true.
+
+**Still open in the paper**
+3. `% TODO Add the CDS catalogue reference when assigned` (line 1407) can only
+   be done once CDS assigns a reference.
+4. The `\date` line still reads "Working draft, December 2026. Revised LSF
+   calibration and catalogue." For submission it becomes A&A's "Received …;
+   accepted …".
+5. The email in `\institute` is `thomas.marquart@astro.uu.se`, but your
+   account address is at physics.uu.se. Which one do you want in the paper?
+
+**Small fixes in the AI section**
+6. "three week's worth" should be "three weeks' worth". The sentence before it
+   is a comma splice ("…in detail, it is on the order of…"). Suggested
+   wording: "We did not track token use in detail; it amounts to about three
+   weeks of a Claude Team Standard seat."
+7. "The author has no reason to further doubt the validity of the results
+   presented" reads awkwardly. Suggested: "The author has found no reason to
+   doubt the results within the limitations stated above."
+8. Astra is credited only for reviewing and editing. It also packaged and
+   checked the release, which is worth half a sentence given the
+   reproducibility claim in the abstract.
+
+**From my earlier pass, not done yet**
+9. The left panel of the faint-validation figure (eight faint hosts) is
+   superseded by the 120-host injection table. Cutting the figure to its right
+   panel would save space, but needs a `paper_figs.py` run.
+
+**LATER.md is out of date**
+- Items 4 and 5 still describe the 12-16 state (423 GB, seed 1, "Open: upload
+  it, DOI, CDS").
+- Of those, only CDS and making the GitHub repository public look open now.
+- Items 7 (Docobo, HU 1320) and 8 (links once the paper is on arXiv) are still
+  pending.
+- The method and science lists are fine as they are.
+
+I can do 4, 6–8 and the LATER.md cleanup now if you tell me which email to
+use. Items 1 and 2 are your call: adding the logs means choosing which
+sessions to include and editing them as the earlier ones were.
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> 1 yes, we'll rebuild and updload after finishing the paper edits. 2 yes i'll
+> do that next. 3 sure. 4 pls repalce \date with the generic placeholder. 5
+> @astro is right. 6 yes pls replace sentece. 7 yes, replace. 8 I'll furher edit
+> the ai section yes. 9 leave it. and yes pls clean up later.md remove all done
+> items
+
+[In between, condensed]
+  - Replaced `\date` with the "Received ...; accepted ..." placeholder and
+    rewrote two AI-section sentences; compiled.
+  - Rewrote the LATER.md "Before publication" list without the done items
+    (kept the warning never to rsync the site with --delete). Committed as
+    93a948d.
+
+--- Claude (done Friday 10:26 AM) ---
+Done and committed (93a948d). The paper compiles.
+
+**Paper:**
+- `\date` is now `Received ...; accepted ...`.
+- AI section, token sentence: "We did not track token use in detail; it
+  amounts to about three weeks of a Claude Team Standard seat."
+- AI section, closing sentence: "The author has found no reason to doubt the
+  results within the limitations stated above, and takes responsibility for
+  the contents of the paper."
+- I didn't touch the email, the CDS TODO, the rest of the AI section or the
+  faint-validation figure.
+
+**LATER.md:** I removed the done items. The "Before publication" list now runs
+in this order:
+1. Session logs since 2026-12-16 into `docs/sessions/`.
+2. Finish the paper edits (Astra's release work in the AI section).
+3. Rebuild the release at the final revision and upload it as a new Zenodo
+   version.
+4. CDS submission and its reference in the paper; make the GitHub repository
+   public.
+5. Ask Docobo for the HU 1320 measure.
+6. Add the arXiv links.
+
+Item 4 still lists making the GitHub repository public because I couldn't tell
+whether Astra already did it; delete that if it's done. I also kept one line
+from the old item 4, because the warning isn't recorded anywhere else: never
+rsync the site with `--delete`, since the residual plots and the image mirror
+exist only on the web server.

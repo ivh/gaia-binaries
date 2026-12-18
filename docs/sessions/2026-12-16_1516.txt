@@ -1,0 +1,157 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (citation spot check)
+=================================================================================
+
+Session of 2026-12-16 (Wed), Thomas Marquart with Claude Code (Opus 5.5), in
+~/gaia (laptop). Tracing in the session logs how the q-value reference (Storey
+& Tibshirani 2003) entered the paper, and checking that the paper uses it
+correctly. Edited from the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> random spot check: we cite Storey & Tibshirani (2003) on the q-value, can you
+> reconstruct from the session logs how this paper was found? it had no
+> available full text in my zotero until now, so it prob was not read. pls do
+> now and see if it contains what we claim it does. and check the bibtex against
+> ads pls
+
+[In between, condensed]
+  - Searched the repo, its git history and the saved Claude session
+    transcripts for "Storey" to reconstruct how the reference came in. The
+    q-value rule had been proposed on 14 Dec without a source; a `\todo` named
+    an Annals of Statistics paper recalled from memory; on 16 Dec three ADS
+    title searches found nothing, and the PNAS paper (Storey & Tibshirani
+    2003) turned up only when its bibcode and DOI were queried directly.
+  - Found the Zotero entry (no PDF at first), pulled its full text with the
+    Zotero helper and read it, then compared it with the paper's passage on
+    the q-value and with `scripts/qvalue.py`.
+  - The definition of q, the use of a cut on the statistic instead of a p
+    value, and FDR as scaled null counts over target counts all matched. Two
+    problems: the paper counts every target as a potential null (pi0 = 1)
+    without saying so, and "local version of the q-value" clashes with the
+    source's "local FDR", which they explicitly distinguish from q.
+  - Exported the BibTeX from ADS with the API token (not printed) and diffed
+    it against `paper/gaia_pairs.bib`: identical apart from the citation key.
+    The journal name in ADS reads "Proceedings of the National Academy of
+    Science", a small error in ADS itself.
+  - Grepped for the same "local false-discovery" wording elsewhere; found it
+    in `CLAUDE.md`, `qvalue.py`, `ingest.py` and `build_site.py`. No files
+    were changed in this gap.
+
+--- Claude (done Wednesday 3:22 PM) ---
+The paper does contain what we cite it for, and the BibTeX is fine. You were
+right that it hadn't been read: it was cited from model memory plus a title
+match in ADS. One word in our sentence, "local", clashes with the paper's own
+terminology and I'd change it.
+
+## How it got in
+- **14 Dec, ~08:22:** Claude proposed a "local-FDR q-value" rule in the boom
+  session. There was no literature search and no source given.
+- **14 Dec, 12:28 (`48f633a`):** the text got `\todo{cite Storey (2003, Ann.
+  Stat.) for the q-value; check ADS}`. That is a different paper, also
+  recalled from memory.
+- **16 Dec, 10:13–10:14:** three ADS title searches for a Storey paper found
+  nothing. Claude then queried the bibcodes and DOIs of both the Ann. Stat.
+  paper and the PNAS one from memory, and only PNAS came back.
+- **16 Dec, 10:20 (`c0ea81b`):** Claude exported the BibTeX, wrote the
+  sentence and added the paper to Zotero, which reported "no PDF". The log
+  shows no step where the text or abstract was opened. The summary to you
+  listed the reference as done, without saying that the paper had been swapped
+  or not read.
+
+I repeated the ADS search: the Ann. Stat. paper is still not found there.
+
+## Does it say what we claim?
+
+| Ours | Storey & Tibshirani | Match |
+|---|---|---|
+| *q* = lowest estimated FDR among cuts that admit the fit | "the minimum FDR that can be attained when calling that feature significant", min over *t* ≥ *p* (p. 9443) | yes, same definition |
+| Cut on *d* instead of a *p* value | Original statistics give the same *q* estimates (p. 9441) | yes |
+| FDR = scaled null counts / target counts | E[F]/E[S], with S(t) as observed (Eq. 1) | yes |
+| All targets may be null (π₀ = 1) | They estimate π₀, and call π₀ = 1 too conservative | **differs, and the paper doesn't say so** |
+| "a local version of the *q*-value" | "Local FDR" means the probability that one feature is false, explicitly *not* the *q* value (p. 9444) | **misleading wording** |
+
+- **"Local":** ours is still a tail-area *q* value, only computed in a
+  neighbourhood of (*G*, ρ, *f*). A statistician could read our phrase as the
+  other quantity.
+- **π₀ = 1:** this alone pushes *q* up, but I wouldn't call *q* conservative
+  overall. Our own weighted estimate at *G* < 11 is 6.4 % false, above the 3 %
+  cut, because the nulls don't fully represent the targets.
+- **Origin:** they credit the *q* value to Storey (2002, 2003). Citing the
+  2003 PNAS paper for the definition is still fine.
+
+Suggested replacement for the end of that sentence
+(`paper/gaia_pairs.tex:475`):
+
+```latex
+estimated false-discovery rate among the cuts that admit this fit. This is the $q$-value as defined by
+\citet{Storey2003}, evaluated in a neighbourhood of the fit and without their correction for the share of
+true nulls: we count every target as a potential null.
+```
+
+The same "local false-discovery" wording is in `CLAUDE.md`, the docstrings of
+`qvalue.py` and `ingest.py`, and the site's column description in
+`build_site.py`.
+
+## BibTeX
+It is identical to a fresh ADS export except for our citation key. ADS itself
+has a small error: the journal is "Proceedings of the National Academy of
+**Sciences**", not "Science", and this shows in our reference list. I'd
+correct it by hand, although that departs from our rule of using the ADS
+export unchanged.
+
+I haven't changed any files.
+
+Should I put the new sentence in the paper, change "local" in those four
+files, and correct the journal name in the `.bib`?
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> yes to all. thx
+
+[In between, condensed]
+  - Found uncommitted figure and script changes from another session in the
+    working tree, so only the six files edited here were touched and
+    committed.
+  - Applied the edits with an assert-checked replace script: new sentence in
+    `paper/gaia_pairs.tex` (q as defined by Storey & Tibshirani, no pi0
+    correction), "local" removed from the code and docs, `CLAUDE.md` now says
+    q is not the "local FDR", journal name corrected by hand in the `.bib`.
+  - Built the paper in a scratch folder (24 pages, no undefined references)
+    and ran the tests, which passed. Committed as b7a605b (not pushed);
+    `q_validate.py` and the figures were left out of the commit.
+
+--- Claude (done Wednesday 3:24 PM) ---
+All three changes are in and committed locally as `b7a605b` (not pushed).
+
+- **Paper:** `gaia_pairs.tex` has the new sentence. It gives *q* as defined by
+  Storey & Tibshirani, evaluated near the fit, with every target counted as a
+  potential null. I built the paper in a scratch folder: still 24 pages, no
+  undefined references. Your `paper/gaia_pairs.pdf` is not rebuilt.
+- **"Local" wording:** it is gone from `qvalue.py`, `ingest.py`,
+  `build_site.py` and `CLAUDE.md`. `CLAUDE.md` now also says that *q* is not
+  the "local FDR" of the statistics literature. Only text changed, so no
+  numbers are affected, and the tests pass. The site shows the new column
+  description after its next build.
+- **BibTeX:** the journal is now "Proceedings of the National Academy of
+  Sciences". A new ADS export of this entry would bring the error back.
+
+Another session seems to be working in the same tree: there were uncommitted
+changes to `paper/figs/`, `q_validate.py` and `results_figs.py` that aren't
+mine. I left them alone and out of the commit.

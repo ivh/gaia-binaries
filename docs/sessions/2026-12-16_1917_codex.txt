@@ -1,0 +1,107 @@
+Gaia DR4 epoch-image pairs: Codex session log, edited (fit speed-up)
+====================================================================
+
+Session of 2026-12-16 to 2026-12-17 (Wed-Thu), Thomas Marquart with OpenAI
+Codex (GPT-6.3 Astra, desktop app), on the laptop in a separate folder with a
+copy of the code. Asked whether the fits could be made much faster, Codex
+wrote a native fit backend (branch speedup), later reviewed by Claude and
+merged. Edited from the raw Codex session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Codex (done <time>) ---" is Codex's reply, unedited. Where Codex
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> we might have to rerun all the fits, can you speed them up significantly?
+
+[In between, condensed]
+  - Read the project instructions, `LATER.md` and the fitting code
+    (`joint_fit.py`, `full_run.py`, `batch_fit.py`, `fit_errors.py`,
+    `lsf.py`). Noted that a separate worktree for the LSF investigation
+    existed in another thread, so the calibration was held fixed. Built a
+    scratch copy of the scripts outside the repo (old and new) and a benchmark
+    script on four local images: a large source (2062 windows, 265 transits),
+    a pair, a null and a wide-search case.
+  - Profiled the large source: window profiling took about 0.50 of 0.56 s in a
+    scan-and-fit sample, mostly repeated LSF interpolation. The original took
+    about 32 s for the linear model plus about 14 s for the quadratic one
+    (45.9 s for both).
+  - Moved the window profiling loop into C (`fit_windows.c`, called through
+    ctypes by `fit_native.py`, NumPy kept as the reference) and shared setup
+    and seed search between the linear and quadratic models (`--also-quad`).
+    The seed scan of the large source dropped from about 8 s to 2 s and the
+    first outputs matched byte for byte.
+  - Then moved the Jacobian and normal-equation accumulation to C. A
+    last-digit difference appeared in the first version: this NumPy build uses
+    fused multiply-add in `einsum`, while the first C code rounded twice. A
+    small test (`jac_test.py`) showed the cause; the C code was changed to
+    detect and mimic the behaviour, after which the intermediate matrices
+    matched exactly.
+  - Compared complete fits with the original code (large source, pair, null,
+    wide search; eight reference files) and found them byte-identical; the
+    large source took 10.8 s instead of 45.9 s. Added a batch path
+    (`fit_jobs.py`, largest sources first) and ran an eight-source, one-worker
+    comparison on 16 fits: 25.7 s against 116.5 s, all 16 files identical.
+    Also adapted `batch_fit.py` and `inject_grid.py` to the paired path; an
+    injection and null comparison went from 42.6 s to 9.1 s, again identical.
+  - Applied the tested patch to the repo checkout (nothing committed) and
+    built the accelerator there. A bug in the C code for NaN window
+    separations and loop bounds was fixed on the way. The offline release
+    check (`reproduce.py --sample`) on a null reproduced all catalogue
+    columns, and the 12 unit tests passed, including a new
+    `tests/test_fast_fit.py`.
+  - Found a bug while testing the batch path: a small negative colour in
+    scientific notation (for example -8.96e-05) was parsed by argparse as an
+    option. Fixed by passing the cached colour as `--cached-colour=SID,VALUE`.
+    Re-ran the 16 fits with the final code and confirmed they matched, and
+    that a resume with only the quadratic result missing matches.
+  - Checked a detected pair that needs the wide search with the release
+    pipeline. Everything matched except `mirror_dchi2_win`, which the original
+    code also reproduced differently. Temporary extracted inputs (about 830
+    MB) were deleted afterwards. In total 29 ECSV fit results were compared
+    and all were byte-identical.
+  - Edited `LATER.md` in the working tree: the "speed up the fitter first"
+    item was updated. No access to boom and no commit were made.
+
+--- Codex (done Wednesday 7:34 PM) ---
+**About 4× faster**, with no change to the fitting method. I’ve implemented
+and built the accelerator in `~/gaia`.
+
+| Benchmark | Original | Optimized | Speedup |
+|---|---:|---:|---:|
+| Eight sources, both models | 116.5 s | 25.7–32.9 s | 3.5–4.5× |
+| 265-transit source, both models | 45.9 s | 10.8 s | 4.2× |
+| Injection and null, both models | 42.6 s | 9.1 s | 4.7× |
+
+The main changes are compiled C window profiling and Jacobian calculations,
+shared seed searches between linear and quadratic fits, and scheduling the
+largest sources first.
+
+**All 29 comparisons against the original fitter were byte-identical.** All 12
+tests passed. One archived pair had a discrepant mirror statistic, which I
+confirmed also occurs with the original code.
+
+On boom, after transferring the changes, build once with:
+
+```bash
+uv run scripts/fit_native.py
+export GAIA_FIT_BACKEND=native
+```
+
+The existing `full_run.py fit` commands then use the accelerated path
+automatically.
+
+I would tentatively budget **3,000 core-hours instead of 11,000**, pending a
+benchmark on boom. I haven't accessed the server, changed the LSF calibration,
+started a catalogue rerun, or committed anything.

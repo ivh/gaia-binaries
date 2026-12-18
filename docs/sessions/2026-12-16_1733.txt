@@ -1,0 +1,324 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (website and detection limits)
+==========================================================================================
+
+Session of 2026-12-16 (Wed), Thomas Marquart with Claude Code (Opus 5.5), in
+~/gaia (laptop). Website changes (warnings on the source page, reference lines
+in the explorer) and a corrected flux-ratio limit in the paper. Edited from
+the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> in the webapp single source page, pls move the warnings from the bottom to
+> above the residual plot
+
+[In between, condensed]
+  - Read `html/source.html` and `html/js/source.js`, moved the warnings note
+    (`warnNote`) from the end of the caption paragraph to just after the fit
+    table, above the residual map. Checked the JavaScript syntax only;
+    committed as c91569a (not pushed).
+
+--- Claude (done Wednesday 5:34 PM) ---
+On the source page, the warnings list now comes right after the fit table,
+above the residual map. It's a small change in `html/js/source.js`, committed
+as c91569a and not pushed. I only checked the syntax and haven't looked at the
+page in a browser. Reload without cache if you still see the old order.
+
+The class caveats ("Suspect …", "Below 40 mas …", "Outside the catalogue
+range", "Not detected …") are still at the bottom, because they share a
+paragraph with the note on errors. They're arguably more important than the
+warnings, so I'd move them up too. Want me to do that?
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> thx, nice. in the default plot in explore, the solid and dashed line with the
+> detection limits are completely covered by the many dots. can you put it in
+> front but without affecting the point selection?
+
+[In between, condensed]
+  - Read `html/js/explore.js` (449 lines). The detection-limit contours were
+    drawn as an SVG `scatter` trace below the WebGL point cloud; changing the
+    contour traces to `scattergl` brought them in front, so the edit was one
+    word.
+  - Tested in headless Chrome (Playwright script in the scratchpad): hover and
+    click at all contour points still picked the star below, box select still
+    set the rho and f ranges, and light and dark themes looked fine.
+    Screenshots were inspected. Committed as 9fa6da6.
+  - Spotted that the label on the dotted f = 0.1 line was outdated, since
+    detection now uses q < 0.03.
+
+--- Claude (done Wednesday 5:45 PM) ---
+The solid and dashed detection contours in the explore plot are now drawn in
+front of the dots, and they don't get in the way of selecting stars. It's a
+one-word change in `html/js/explore.js`, committed as 9fa6da6 and not pushed.
+
+I tested it in headless Chrome:
+- **Hover and click:** at all 12 contour points, the star underneath is still
+  picked and its source page opens.
+- **Box select:** dragging a box across the contours still sets the ρ and f
+  ranges as before.
+- **Themes:** the lines are easy to see in both light and dark.
+
+The label on the dotted f = 0.1 line looks outdated. It says "Δχ²/N_win
+thresholds differ above and below (and with G)", but detection now uses q <
+0.03, and the per-G-bin threshold only survives as the `thr_det` column. The
+label is also hard to read over the dots.
+
+Want me to remove the f = 0.1 line and its label?
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> thx. good point, pls read the paper and see what other lines would make sense
+> to draw
+
+[In between, condensed]
+  - Read the whole paper with the rho-f plane in mind, then loaded the
+    injection-test grids and the catalogue to test candidate lines. Measured
+    the 50 % detection contour of the injections: rho^2 f/(1+f)^2 of about
+    155-285 mas^2 in every grid for f from 0.03 to 0.9.
+  - On the real fits the detected share passed 50 % at about 150-250 mas^2 for
+    rho of 40-130 mas but failed further out (near 300-400 at 130-180 mas,
+    400-600 at 180-250 mas), so the line was limited to 130 mas. A first
+    script used the wrong column name (`class` instead of `cls`); fixed.
+  - Rendered a preview image of the plot with the candidate lines. Candidates
+    rejected: red/LPV region, minimum-gain contours for q < 0.03.
+
+--- Claude (done Wednesday 6:01 PM) ---
+I'd drop the old f = 0.1 line and draw three other things. None of this is in
+the site yet. I made a preview:
+/private/tmp/claude-501/s/941036297879/scratchpad/preview.png
+
+**Worth drawing**
+
+1. **Equal broadening, ρ²f/(1+f)² = 200 mas²** (Sect. 3.1, Eq. 2). This shows
+   why the detection edge is slanted: a faint, wide companion broadens the
+   image as much as a bright, close one.
+   - **Injections:** the 50 % contour falls at 155–285 mas² in all five grids,
+     for f from 0.03 to 0.9.
+   - **Real fits:** the detected share passes 50 % at about 150–250 mas² for ρ
+     = 40–130 mas.
+   - **Limit:** it fails further out, with the 50 % point near 300–400 mas² at
+     130–180 mas and 400–600 at 180–250. The cloud flattens at f ≈ 0.01 there,
+     so I'd end the line at 130 mas (the preview draws it too far).
+2. **250 mas, vertical.** This is the upper limit of the catalogue, the
+   counterpart to the 40 mas line. Only 183 otherwise good fits lie beyond it.
+3. **Box at ρ < 60 mas, f < 0.1** (`faint_close`). This is where f = 0.1 still
+   matters: companions are detected, but their positions are unreliable. It
+   holds 3874 detections, and your ρ–f figure in the paper already outlines
+   it.
+
+**Better in the caption**
+- **The empty upper right** is mostly a selection effect: the multi-peak cut
+  removes 94 % of the control pairs at 200–250 mas. The edge is slanted, so a
+  line at DR4's 160 mas limit wouldn't match it.
+- **The injections stop at f = 0.03**, and 19,460 pairs are fainter than that.
+  The paper gives the limit as f < 0.02 (7885 detections), which understates
+  how many are untested.
+
+**I'd leave out**
+- **The red/LPV region** (ρ < 60 mas, f > 0.4), because it applies only to
+  those stars and would cast doubt on good pairs.
+- **Contours of the minimum gain for q < 0.03**, because they change with G
+  and the plot mixes all magnitudes.
+
+Equal broadening might also be worth a sentence in the paper, since Sect. 3.1
+gives the formula but never links it to the detection limit.
+
+Want me to put the three lines and the two caption notes into the explore
+plot, replacing the f = 0.1 line?
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> yes, put the three lines in, skip the caption notes, rather make it even
+> shorter since the inj lines are already explained in the legend. yes to the
+> sentence in paper.
+
+[In between, condensed]
+  - Replaced the f = 0.1 line in `explore.js` with the equal-broadening line
+    (200 mas^2, with legend entry, ending near 130 mas), a vertical 250 mas
+    limit, and a box for rho < 60 mas, f < 0.1 labelled "positions
+    unreliable". Shortened the plot caption as requested.
+  - Checked the result in headless Chrome (labels readable, clicks still reach
+    the stars) and added the two-sentence broadening statement to Sect. 5.1 of
+    the paper. Two commits: 1f0a3c3 (explore) and 939a102 (paper).
+
+--- Claude (done Wednesday 6:07 PM) ---
+The three lines are in the explore plot in place of the f = 0.1 line, and the
+sentence is in the paper. There's one commit for each (1f0a3c3 and 939a102),
+not pushed.
+
+**Explore plot**
+- **Equal broadening:** the line at 200 mas² has a legend entry and stops at
+  about 130 mas, where the detection edge stops following it.
+- **250 mas:** this is a vertical line matching the 40 mas one.
+- **Faint, close box:** it's labelled "ρ < 60 mas, f < 0.1: positions
+  unreliable".
+- **Caption:** it now only says what is plotted and how many selected sources
+  lie outside the axes.
+
+In headless Chrome, clicking on the contour points still opens the star
+underneath.
+
+**Paper**
+
+I put it in Sect. 5.1 (The catalogue), after "At wider separations we detect
+much fainter companions", because it relies on the injection results. It
+became two sentences, and the paper compiles:
+
+> Out to about 130 mas the limit follows a constant broadening (Eq. 2): in the
+injection tests half of the companions are detected at ρ²f/(1+f)² ≈ 150–300
+mas², whatever their flux ratio between 0.03 and 0.9. Farther out the limit
+flattens near f = 0.01.
+
+The flattening near f = 0.01 comes from the catalogue fits, since the
+injections don't go that faint.
+
+The next sentence in the paper still gives f < 0.02 as "outside the range of
+the injection tests", although the faintest injections in the grids I checked
+are at f = 0.03. I left it alone, but you may want to correct it.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> yes, correct it to f < 0.03 in the paper, amend
+
+[In between, condensed]
+  - Checked all injection sets with an `eval.ecsv`: the lowest injected flux
+    ratio was 0.03, so the paper's "f < 0.02 is outside the range of the
+    injection tests" looked inconsistent. Recomputed the counts for f < 0.03
+    from the catalogue (19,462 detections, 79 % of pairs at 200-250 mas) and
+    replaced the sentence; the old numbers were reproduced exactly at f <
+    0.02. Amended into the paper commit (ec44595).
+
+--- Claude (done Wednesday 6:09 PM) ---
+The paper now says f < 0.03, amended into the paper commit (now ec44595, not
+pushed). The counts had to change with the limit:
+
+> In 19 462 detections the fitted flux ratio is below 0.03, outside the range
+of the injection tests. This applies to 79 % of the pairs at 200–250 mas.
+
+Before, it was 7885 detections and 51 %. I recomputed both from the current
+catalogue, and the same calculation gives the old numbers at f < 0.02. I also
+checked every injection set, and none goes below f = 0.03. The paper compiles.
+
+This is a stronger caveat than before: about 10 % of all detections, and most
+of the pairs beyond 200 mas, are fainter than anything tested.
+
+`results_figs.py` still only writes the f < 0.02 counts to
+`results_numbers.json`, so the two new numbers aren't in that file and won't
+update with the next build. Want me to add the f < 0.03 counts there?
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> wait a sec take a step back, you sure these are just outdated numbers and you
+> havnt missd sth here?
+
+[In between, condensed]
+  - After the user questioned the change, re-examined it: the sentence refers
+    to the fitted flux ratio, the check had used the injected one. For the 721
+    detected companions injected at f = 0.03, the median fitted f was 0.028,
+    65 % came out below 0.03 and only 5 % (35 fits) below 0.02. The tests
+    therefore do cover f of 0.02-0.03, and the original numbers (7885
+    detections, 51 %) were correct.
+  - Mistake owned: the earlier "checked every injection set" had only covered
+    sets with an evaluation file; two folders have none (one with host stars
+    only, one a single early test). Restored the original numbers (commit now
+    599ae19) and withdrew the claims about 19,460 untested pairs.
+
+--- Claude (done Wednesday 6:12 PM) ---
+Yes, I missed something. The paper's numbers weren't outdated; my correction
+was wrong. I've restored f < 0.02, 7885 detections and 51 %, amended as
+599ae19 (not pushed).
+
+**What I got wrong:** the sentence is about the *fitted* flux ratio, and I
+compared it with the *injected* one. The faintest companions were injected at
+f = 0.03, but the fits scatter around that and come out slightly low. For the
+721 of them that were detected:
+
+| | |
+|---|---|
+| median fitted f | 0.028 |
+| fitted below 0.03 | 65 % |
+| fitted below 0.02 | 5 % (35 fits) |
+
+So a catalogue fit at f = 0.02–0.03 is just what an injected companion at 0.03
+looks like, and the tests do cover it. They run out at about 0.02, as the
+paper said. The numbers I should have paid attention to were the old ones:
+they came out exactly from the current catalogue, so nothing was outdated.
+
+**Please also disregard:**
+- my claim that 19,460 pairs are fainter than anything tested
+- my "stronger caveat" that 10 % of all detections are untested
+- my offer to add f < 0.03 counts to `results_numbers.json`
+
+I also said I'd checked every injection set, but I had only read those with an
+evaluation file. Two folders have none: one holds just the host stars, the
+other a single early test fit whose f I haven't checked. Neither changes the
+result.
+
+The new broadening sentence isn't affected, because it uses the injected ρ and
+f throughout. The paper compiles.
+
+The original wording is easy to misread, as I just did. If you want to prevent
+that, "outside the range of the injection tests" could become "lower than we
+recover for nearly all injected companions, the faintest of which have f =
+0.03".
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> yes, use the clearer wording, amend then squash the commits around this, so
+> that the same error does not surface again.
+
+[In between, condensed]
+  - Reworded the sentence to "lower than we recover for nearly all injected
+    companions, the faintest of which have f = 0.03", to avoid the misreading.
+    Confirmed nothing was pushed.
+  - Squashed the explore-line commit and the paper-sentence commit into one
+    (9a15c21). The two earlier site commits stayed separate because another
+    commit (d68af97, not made in this session) sat on top of them.
+
+--- Claude (done Wednesday 6:14 PM) ---
+The clearer wording is in, and the two commits are now one: 9a15c21, not
+pushed. The paper compiles, and the squash changed no content.
+
+> In 7885 detections the fitted flux ratio is below 0.02, lower than we
+recover for nearly all injected companions, the faintest of which have f =
+0.03. This applies to 51 % of the pairs at 200–250 mas.
+
+- **Squashed:** I combined the explore plot lines and the paper sentence,
+  since they cover the same topic. I left the two earlier site commits
+  (c91569a and 9fa6da6) separate, because "Paper: the reproduction was
+  tested…" (d68af97), which I didn't make, sits on top of them.
+- **The wrong numbers:** 19,462 and 79 % aren't in the paper or in any commit
+  on `main`. The old versions exist only in your local reflog, which isn't
+  pushed and expires by itself.

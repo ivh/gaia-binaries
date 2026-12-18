@@ -1,0 +1,925 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (the full refit)
+============================================================================
+
+Session of 2026-12-17 to 2026-12-18 (Thu-Fri), Thomas Marquart with Claude
+Code (Opus 5.5), on the server boom (~/gaia). The full refit with the native
+fit backend and the corrected LSF, then the NSS-orbit refits, the catalogue,
+figures, residual maps and release files, checked every few hours. Edited from
+the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> we gotta do a full refit. pls use
+>
+> [pasted text]
+> export GAIA_FIT_BACKEND=native
+> export GAIA_RELEASE_LSF="$PWD/lsf"
+> export GAIA_OFFLINE=1
+> export NUMPY_MADVISE_HUGEPAGE=0
+> [end of pasted text]
+>
+> and dont save the old fits first, can be discarded.
+
+[In between, condensed]
+  - Inspected boom (344 logical CPUs, another user already running ~90 niced
+    processes), the fit runner full_run.py and the old run scripts (wide2.sh,
+    wrapup.sh).
+  - Checked that the native fitter and both release LSF libraries in lsf/ load
+    before touching the old fits.
+
+
+##############################################################################
+### PROMPT 02  (sent while the agent was still working)
+##############################################################################
+
+> use -j 10 and nice 10 ps
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> use -j 100 and nice 10 ps
+
+[In between, condensed]
+  - Deleted the old `fits/` and `fits_wide/` of data/fullrun and
+    data/fullrun_control (about 1.8 M files; the delete ran past the command
+    timeout and went to the background, taking several minutes).
+  - Wrote and launched `data/fullrun/refit_v6.sh` at -j 100, nice 10 with the
+    four environment settings: targets (lin+quad), control, then wide linear
+    refits from the old frozen lists. Rewrote CODE_VERSION in both run
+    directories as v6.
+  - First rate check: about 250 sources/min per model, no failures, log
+    reports "Window profiler: native".
+
+--- Claude (done Thursday 6:38 AM) ---
+The full refit is running on boom: 100 parallel jobs, all at nice 10, with
+your four environment settings exported. The old `fits/` and `fits_wide/` in
+`data/fullrun` and `data/fullrun_control` are deleted without a copy.
+
+**Run order** (`data/fullrun/refit_v6.sh`, log in
+`data/fullrun/refit_v6.log`):
+1. Targets, both linear and quadratic models: 707,674 fits for 353,837
+   sources.
+2. Control sample, both models.
+3. Wide-seed linear refits, from the frozen lists `refit_wide_q.ecsv` and
+   `control_wide_q.ecsv`.
+
+**Checks so far:**
+- The log reports "Window profiler: native", so the compiled fitter is in use.
+- Both release LSF libraries in `lsf/` load and pass the compatibility check.
+- No failed fits yet.
+- In the first 5 minutes about 1,270 sources finished per model (~250/min).
+  The biggest images run first, so the target fits should take under a day;
+  the control and wide refits come after that.
+
+**Still to do once the script prints "REFIT_V6 DONE":**
+- The quadratic wide refits can't be in this script. Their list (`wide_list.py
+  quad`) is built from a catalogue made from the new fits.
+- After that list: `finalize.py --control`, then the quadratic wide refits,
+  then `finalize.py` again, and finally the site plots and galleries.
+
+I also rewrote `CODE_VERSION` in both run directories to describe this run as
+v6.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> nice, pls check in every 3h and give anupdated ETA
+
+[In between, condensed]
+  - Set up a recurring 3-hourly check-in (session-only cron job) and counted
+    progress: 2,358 targets done, no failures.
+
+--- Claude (done Thursday 6:41 AM) ---
+I've set up a recurring check-in every 3 hours at :43. The scheduler adds an
+offset, so the first one runs at 07:02. It only lives in this session: it
+stops if Claude exits here, and it expires after 30 days anyway.
+
+**Status at 06:41:** 2,358 target sources are done for both models, and none
+have failed. The rate is about 260 sources a minute.
+
+**First ETA**, an upper limit because the largest images are fitted first:
+
+| Stage | Size | ETA |
+|---|---|---|
+| Targets (lin + quad) | 354k sources | ≤ ~22 h, about 05:00 on Dec 18 |
+| Control (lin + quad) | 73k sources | about 4–5 h more |
+| Wide-seed linear refits | 98k + 3k sources | probably 3–6 h; wide-seed fits are slower |
+
+So everything should be done by around midday on Dec 18, probably earlier once
+the small images start. I'll update this at each check-in as the measured rate
+changes.
+
+[In between, condensed]
+  - Check-in 07:02: 8.7k targets done per model, no failures, ~307
+    sources/min.
+
+--- Claude (done Thursday 7:02 AM) ---
+The v6 refit is on schedule. It's still fitting the targets, and nothing has
+failed.
+
+| | Done | Failed |
+|---|---|---|
+| Targets, linear | 8,743 / 353,837 | 0 |
+| Targets, quadratic | 8,709 / 353,837 | 0 |
+
+Since 06:41 the rate has been about 307 sources per minute, a bit faster than
+at the start. All 100 fit processes are running. The machine load is about 190
+in total, from your 100 jobs plus [another user]'s ~90.
+
+Updated ETA, still an upper limit because the largest images go first:
+
+| Stage | Finished by |
+|---|---|
+| Targets | about 02:00 on Dec 18 |
+| Control (73k sources) | about 06:00 on Dec 18 |
+| Wide-seed linear refits (98k + 3k sources) | about 09:00–11:00 on Dec 18 |
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> new info from another you:
+>
+> [pasted text]
+> the last two steps of refit_v6.sh are wrong.
+> - They use the frozen wide-seed lists, which were selected from the old
+>   default fits. That "frozen" rule in CLAUDE.md was meant for one generation
+>   of default fits; a new LSF is a new generation.
+> - Only the linear wide refits run; the quadratic ones (about 15,000 targets,
+>   refit_wide_q_quad.ecsv) are missing.
+>
+> The safe fix is to stop the wrapper script and leave the running fits alone.
+> Don't edit the script while it runs, because bash reads it as it goes. Run
+> this on boom:
+>
+> pkill -f refit_v6.sh   # the running targets fit carries on; nothing new
+> starts afterwards
+>
+> When the targets finish, start the control fits by hand. Then build a
+> catalogue without the wide fits (Codex named finalize.py --control --no-wide
+> --no-paper; check the flags), regenerate the linear and quadratic wide lists
+> with wide_list.py, and run the four wide fits.
+> [end of pasted text]
+
+[In between, condensed]
+  - Pasted advice from another session said the last two steps of refit_v6.sh
+    were wrong: the frozen wide lists came from the old default fits, and the
+    quadratic wide refits were missing. Verified that `finalize.py` has
+    `--no-wide` and `--no-paper`.
+  - Killed only the wrapper script by PID (a pattern `pkill -f` would also
+    have matched its own shell); the 100 target fit jobs carried on, at 18,500
+    of 353,837.
+  - Backed up the four wide lists as `*_v5.ecsv` and wrote
+    `data/fullrun/refit_v6b.sh` (waits for targets, control fits, `finalize
+    --no-wide`, new wide lists, wide lin, wide quad lists and fits).
+  - Reworded the "frozen lists" rule in CLAUDE.md (commit 068409a on branch
+    speedup). Replaced the check-in cron job with one tracking the new stages.
+
+--- Claude (done Thursday 7:30 AM) ---
+I've fixed the run the way the other session suggested: the target fits kept
+running, and everything after them was replaced.
+
+**What changed on boom:**
+- I stopped the old `refit_v6.sh` wrapper by its PID. A plain `pkill -f` would
+  also have matched my own shell. The target fits (PID 754617) carried on
+  without a break: 18,500 of 353,837 sources were done, all 100 jobs were
+  still running, and nothing had failed.
+- A new script, `data/fullrun/refit_v6b.sh`, is waiting for those fits to end.
+  It writes to the same log, `data/fullrun/refit_v6.log`. It then runs, in
+  order:
+  1. Any target fits that are still missing, then the control fits.
+  2. `finalize.py --control --no-wide --no-paper`, which builds a catalogue
+     from the new default fits only. I checked that both flags exist.
+  3. New linear wide-seed lists from that catalogue, then the linear wide
+     refits for targets and control.
+  4. New quadratic wide-seed lists, then the quadratic wide refits.
+- The old wide-seed lists are kept as `data/targets/*_v5.ecsv` before the new
+  ones overwrite them.
+- I reworded the "frozen" rule in CLAUDE.md: the lists stay frozen within one
+  generation of default fits and are rebuilt from a `--no-wide` catalogue
+  after a refit. That edit is committed as 068409a on `speedup`.
+
+**ETA:** the targets should finish around 02:00 on Dec 18 and the control fits
+around 06:00. All the wide refits should be done around midday on Dec 18. The
+new lists may differ in size from the old ones, so that last time is rough.
+
+The 3-hourly check-in now tracks these new stages; the next one is at 09:45.
+When the log says "REFIT_V6 DONE", what remains is `finalize.py --control`
+with the wide fits adopted, then the site and gallery steps.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> ok, some more for after the fits. laptop branch is pushed to here but dont ff
+> yet.
+>
+>
+>
+>
+> [pasted text]
+> Committed as `02c115f` on `main`. Working tree clean, nothing pushed.
+>
+> **On the laptop:**
+>
+> ```bash
+> git push boom main:refs/heads/laptop
+> ```
+>
+> **On boom**, after both the default and wide refits are finished:
+>
+> ```bash
+> cd ~/gaia
+> git merge --ff-only laptop
+>
+> export GAIA_FIT_BACKEND=native
+> export GAIA_RELEASE_LSF="$PWD/lsf"
+> export GAIA_OFFLINE=1
+> export NUMPY_MADVISE_HUGEPAGE=0
+> export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+>
+> uv run scripts/finalize.py --control --no-paper
+> ```
+>
+> Then rerun the 449 NSS orbit fits. There isn't a batch driver for these yet,
+> so use this block. It selects the appropriate bright/faint library and the
+> adopted quadratic fit, including wide replacements.
+>
+> ```bash
+> uv run python - <<'PY'
+> from concurrent.futures import ThreadPoolExecutor
+> from pathlib import Path
+> import subprocess, sys
+> import pandas as pd
+>
+> d = Path("data/epoch_image/nss_orbit_test")
+> root = Path("data/fullrun")
+> ids = [int(p.stem) for p in d.glob("[0-9]*.ecsv")]
+> assert len(ids) == 449, len(ids)
+>
+> cat = pd.read_parquet("data/catalogue/fullrun.parquet",
+>     columns=["source_id", "tile", "g", "wide"]).set_index("source_id")
+>
+> def fit(sid):
+>     r = cat.loc[sid]
+>     lib = "templates_all" if r.g < 11 else "templates_faint_all"
+>     fits = "fits_wide" if "quad" in str(r.wide).split(",") else "fits"
+>     img = root / "images" / str(r.tile) / f"{sid}.parquet"
+>     seed = root / fits / "quad" / f"{sid}_joint.ecsv"
+>     with (d / f"{sid}.log").open("w") as log:
+>         result = subprocess.run([
+>             sys.executable, "scripts/nss_orbit_fit.py",
+>             str(img), f"data/epoch_image/{lib}", str(seed), str(sid),
+>             "--out", str(d / f"{sid}.ecsv")
+>         ], stdout=log, stderr=subprocess.STDOUT)
+>     print(sid, "OK" if result.returncode == 0 else "FAILED", flush=True)
+>     return result.returncode
+>
+> with ThreadPoolExecutor(32) as pool:
+>     failures = sum(bool(x) for x in pool.map(fit, ids))
+> assert not failures, f"{failures} failed"
+> PY
+> ```
+>
+> **Only once all 449 succeed**, regenerate the centroid responses and summary:
+>
+> ```bash
+> uv run scripts/nss_beta_eff.py -j 32 &&
+> uv run scripts/nss_orbit_summary.py &&
+> uv run scripts/paper_figs.py
+> ```
+>
+> The NSS orbit fits themselves use the accelerated window profiler. I've chosen
+> 32 parallel processes here.
+>
+> One important detail: keep the existing `nss_orbit_test` directory until
+> you've run the block, since its filenames define the original 449-source
+> validation sample.
+> [end of pasted text]
+
+[In between, condensed]
+  - Compared the pushed `laptop` branch (02c115f) with `speedup`: laptop does
+    not touch CLAUDE.md. Verified that the catalogue has the `g`, `tile` and
+    `wide` columns the pasted NSS refit block needs and that all 449 NSS files
+    are present.
+  - Wrote `data/fullrun/nss_refit.py` (the pasted block plus nice 10) and
+    `data/fullrun/refit_v6c.sh`, queued behind v6b: rebase onto laptop,
+    `finalize --control --no-paper`, 449 NSS refits, `nss_beta_eff`,
+    `nss_orbit_summary`, `paper_figs`. Chose `git rebase` instead of the
+    suggested ff-only merge, since the CLAUDE.md commit sits on speedup.
+    Updated the check-in job.
+
+--- Claude (done Thursday 7:40 AM) ---
+I've queued the steps from the laptop session as a third stage. It starts only
+after all the fits are done, so nothing is merged yet.
+
+**How it runs:** `data/fullrun/refit_v6c.sh` waits for `refit_v6b.sh` to end.
+If the refit log doesn't say "REFIT_V6 DONE", it stops without changing
+anything. Otherwise it does, in order:
+1. **Moves `speedup` onto `laptop`.** It uses `git rebase laptop` instead of
+   `git merge --ff-only laptop`. The fast-forward would fail because my
+   CLAUDE.md commit (068409a) sits on `speedup`, so the rebase puts that
+   commit on top of 02c115f instead. Nothing has been pushed, and laptop
+   doesn't touch CLAUDE.md, so there should be no conflict.
+2. Runs `finalize.py --control --no-paper`, which builds the catalogue with
+   the wide-seed fits adopted.
+3. Refits the 449 NSS orbits with your block, saved as
+   `data/fullrun/nss_refit.py`. I added only `nice -n 10`. It stops if any of
+   the 449 fails, so step 4 runs only after a clean pass.
+4. Runs `nss_beta_eff.py -j 32`, then `nss_orbit_summary.py`, then
+   `paper_figs.py`.
+
+I checked the NSS block against the current catalogue. `g`, `tile` and `wide`
+are all there, and `wide == "lin,quad"` means the quadratic wide-seed fit was
+adopted, so each source gets the right starting fit. The 449 filenames are
+still in `nss_orbit_test`.
+
+**Not covered by this chain.** Because of `--no-paper`, it skips
+`classes_tree`, `results_figs` and the LaTeX build. The site steps are also
+left: `results_gallery --redraw`, then `site_plots` (every plot is stale after
+the refit), then `build_site`.
+
+The log is `data/fullrun/refit_v6c.log`. The 3-hourly check-in now follows
+this stage too; the next one is at 10:13. If everything goes through, this
+stage should finish around midday on Dec 18, after the wide refits.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> pls rebase on laptop again, then do this:
+>
+> [pasted text]
+> GAIA_OFFLINE=0 DZA_MAX_MBPS=1.6 \
+>     uv run scripts/nss_beta_eff.py --fetch-factors
+> This is resumable. Existing images remain untouched.
+>
+> After the NSS orbit refits from my earlier instructions have finished:
+> export GAIA_OFFLINE=1
+> export GAIA_RELEASE_LSF="$PWD/lsf"
+>
+> uv run scripts/nss_beta_eff.py -j 32 &&
+> uv run scripts/nss_orbit_summary.py &&
+> uv run scripts/paper_figs.py
+> [end of pasted text]
+
+[In between, condensed]
+  - Checked the newer laptop commits: none touches code the running fits
+    re-read, so rebasing was safe. Rebased speedup onto laptop (3066534); the
+    CLAUDE.md commit became f5eead6.
+  - Started `nss_beta_eff.py --fetch-factors` (DZA, 1.6 MB/s, niced), log in
+    data/epoch_image/nss_fetch_factors.log.
+
+--- Claude (done Thursday 8:53 AM) ---
+I rebased onto the new `laptop`, the parallax-factor fetch is running, and the
+second part is already queued.
+
+- **Rebase:** `speedup` is now `laptop` (3066534) plus my CLAUDE.md commit on
+  top, as f5eead6. Before rebasing I checked that the new laptop commits don't
+  change any of the code the running fits re-read, so they carry on
+  unaffected.
+- **Factor fetch:** `nss_beta_eff.py --fetch-factors` is downloading from DZA
+  at 1.6 MB/s, niced, with the log in
+  `data/epoch_image/nss_fetch_factors.log`. Each request is about 0.3 MB and
+  takes about 0.5 s, and it should finish well before the NSS refits need it.
+- **Second part:** `refit_v6c.sh` already runs `nss_beta_eff.py -j 32`, then
+  `nss_orbit_summary.py`, then `paper_figs.py`, after the 449 NSS orbit
+  refits, with `GAIA_OFFLINE=1` and `GAIA_RELEASE_LSF` set. The chain is set
+  to stop if any step fails, so if the factors are missing, `nss_beta_eff`
+  stops with an error and nothing after it runs.
+
+The `git rebase laptop` inside `refit_v6c.sh` is now a no-op, unless you push
+`laptop` again before the fits finish. In that case it picks up the newer
+commits.
+
+[In between, condensed]
+  - Check-in 10:13: 88.8k targets done, ~420/min. NSS factor fetch ended with
+    "Verified 449/449 downloads".
+  - One failed source (2944434075525436544, both models): scipy "Residuals are
+    not finite in the initial point" aborts the fit instead of skipping the
+    seed. Fitter left alone because running fits re-read it.
+
+--- Claude (done Thursday 10:13 AM) ---
+The refit is going faster than expected: 88,799 of 353,837 target sources are
+done for both models. One source has failed, and that one is a fitter bug, not
+a pipeline problem.
+
+| | Done | Failed |
+|---|---|---|
+| Targets, linear | 88,799 / 353,837 | 1 |
+| Targets, quadratic | 88,776 / 353,837 | 1 |
+
+Since 07:02 the rate has been about 420 sources per minute, up from 307
+because the images are getting smaller. All 100 fit processes and both
+follow-up scripts are running, and `refit_v6c.sh` is still waiting as it
+should.
+
+The parallax-factor fetch finished cleanly: "Verified 449/449 downloads".
+
+**The failure** is source 2944434075525436544, in both models. The seed scan
+finished, then scipy's `least_squares` raised "Residuals are not finite in the
+initial point" and the whole fit exited. So one seed that gives non-finite
+residuals kills the fit, instead of that seed being skipped. It will stay
+without a fit unless that's fixed; for now it's a single source. I haven't
+touched the fitter, because the running fits re-read it. Want me to note it in
+LATER.md?
+
+**Updated ETA**, still an upper limit:
+
+| Stage | Finished by |
+|---|---|
+| Targets | about 21:00 today |
+| Control | about midnight |
+| `--no-wide` catalogue, wide-seed linear refits | about 04:00–05:00 on Dec 18 |
+| Wide-seed quadratic refits | about 06:00 on Dec 18 |
+| `refit_v6c.sh`: catalogue, NSS refits, summary and figures | about 07:00–08:00 on Dec 18 |
+
+[In between, condensed]
+  - Check-in 13:13: 206.8k targets done, ~655/min, still only that one
+    failure.
+
+--- Claude (done Thursday 1:13 PM) ---
+The target fits are well past half way and speeding up as the images get
+smaller. Nothing new has failed.
+
+| | Done | Failed |
+|---|---|---|
+| Targets, linear | 206,774 / 353,837 | 1 |
+| Targets, quadratic | 206,768 / 353,837 | 1 |
+
+Since 10:13 the rate has been about 655 sources per minute, up from 420. The
+one failure is still source 2944434075525436544, the non-finite-residuals
+crash from the last check-in. Both follow-up scripts are running;
+`refit_v6c.sh` is still waiting as it should, and its log is still empty.
+
+**Updated ETA:**
+
+| Stage | Finished by |
+|---|---|
+| Targets | about 17:00 today |
+| Control | about 19:00 |
+| `--no-wide` catalogue | about 19:30 |
+| Wide-seed linear refits | about 22:00 |
+| Wide-seed quadratic refits | about 23:00 |
+| `refit_v6c.sh`: catalogue, NSS refits, summary and figures | about 00:30 on Dec 18 |
+
+The wide-seed times are the least certain. The new lists don't exist yet, and
+wide-seed fits take longer per source.
+
+[In between, condensed]
+  - Targets finished 15:32 with 11 failures; control started (~575/min). Ten
+    failures are the deliberate "expects 2-D windows (18 AL samples) only"
+    assertion, one is the non-finite-residuals bug. Four of the 11 were
+    already status "failed" in the old catalogue.
+
+--- Claude (done Thursday 4:13 PM) ---
+The target fits finished at 15:32, and the control fits are now running. 11 of
+the 353,837 targets have no fit, and the old catalogue also marks the four I
+checked as failed.
+
+| Stage | Done | Failed |
+|---|---|---|
+| Targets, linear | 353,826 / 353,837 | 11 |
+| Targets, quadratic | 353,826 / 353,837 | 11 |
+| Control, linear | 23,353 / 72,872 | 0 |
+| Control, quadratic | 23,321 / 72,872 | 0 |
+
+**The 11 failures:**
+- **10 sources** stop on "expects 2-D windows (18 AL samples) only". Their
+  windows aren't the 2-D format the fitter needs, so the fitter refuses them
+  on purpose.
+- **1 source**, 2944434075525436544, is the non-finite-residuals crash from
+  earlier.
+- I checked four of the 11 in the old catalogue, including
+  2944434075525436544, and all four were already failed there. The 18-sample
+  message looks deliberate, so I'd expect the other seven to be old failures
+  as well.
+
+The control fits run at about 575 sources per minute. Both follow-up scripts
+are healthy, and `refit_v6c.sh` is still waiting.
+
+**Updated ETA:**
+
+| Stage | Finished by |
+|---|---|
+| Control | about 17:30 |
+| `--no-wide` catalogue and new wide-seed lists | about 18:00 |
+| Wide-seed linear refits | about 21:00 |
+| Wide-seed quadratic refits | about 22:00 |
+| `refit_v6c.sh`: catalogue, NSS refits, summary and figures | about 23:30 |
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> status? can you replace your timer by watchdogs on when the next step finishes?
+
+[In between, condensed]
+  - On request replaced the timer by a watchdog: deleted the cron job, wrote a
+    script that exits at the next stage boundary in the logs, on an error
+    pattern, or when the driver scripts are gone.
+  - Status 17:50: control done at 17:03 (16 failures, all the 2-D assertion);
+    the `--no-wide` catalogue ran at 17:22 and recalibrated thresholds; new
+    wide lists have 110,309 targets (97,736 in v5) and 3,173 control (2,850);
+    wide lin fits of targets running, ~380/min.
+
+--- Claude (done Thursday 5:50 PM) ---
+I've replaced the 3-hourly timer with a watchdog: it wakes me at the end of
+each step, or as soon as something goes wrong. As of 17:50, the target and
+control fits are done and the wide-seed linear refits of the targets are
+running.
+
+| Step | Finished | Result |
+|---|---|---|
+| Targets | 15:32 | 353,826 fitted, 11 failed |
+| Control | 17:03 | 72,856 / 72,872 fitted, 16 failed |
+| `--no-wide` catalogue | 17:22 | ran cleanly, thresholds recalibrated |
+| New wide-seed lists | 17:22 | 110,309 targets (97,736 in v5), 3,173 control (2,850 in v5) |
+| Wide-seed linear refits, targets | running | 10,626 / 110,309, no failures |
+
+**Failures:** all 16 control failures are the deliberate rejection of windows
+that aren't the 18-sample 2-D format. So of the 27 failures in all, only the
+single non-finite-residuals source among the targets is a real fitter bug.
+
+**ETA:** the wide-seed linear refits run at about 380 sources per minute.
+
+| Step | Finished by |
+|---|---|
+| Wide-seed linear refits, targets | about 22:00 |
+| Wide-seed linear refits, control | about 22:15 |
+| Wide-seed quadratic lists and refits | about 23:00 |
+| `refit_v6c.sh`: catalogue, NSS refits, summary and figures | about 00:30 |
+
+**The watchdog** is `/tmp/claude-1001/s/234561489605/scratchpad/next_step.sh`,
+running in the background. It stops and wakes me when either run log reaches
+the end of a step, when an error line appears (`Traceback`, `Error`, `FAILED`,
+a git conflict), or when both driver scripts have gone. Each time it fires
+I'll report and start it again.
+
+[In between, condensed]
+  - Watchdog fired 19:58: wide lin refits of targets done (110,309, no
+    failures); control wide lin started. Watchdog restarted.
+
+--- Claude (done Thursday 7:59 PM) ---
+The wide-seed linear refits of the targets finished at 19:58, two hours ahead
+of my estimate, with no failures among the 110,309 sources. The control
+wide-seed refits (3,173 sources) have started: 287 done and none failed.
+
+Updated ETA:
+
+| Step | Finished by |
+|---|---|
+| Wide-seed linear refits, control | about 20:10 |
+| New quadratic wide-seed lists and refits (about 15k sources) | about 21:00 |
+| `refit_v6c.sh`: catalogue, NSS refits, summary and figures | about 22:30 |
+
+The watchdog is running again for the next step.
+
+[In between, condensed]
+  - Control wide lin finished 20:02 (3,173, no failures). Watchdog restarted.
+
+--- Claude (done Thursday 8:03 PM) ---
+The control's wide-seed linear refits finished at 20:02. All 3,173 sources are
+fitted with no failures. That completes the linear wide-seed refits (110,309
+targets and 3,173 control).
+
+Next, `refit_v6b.sh` builds the quadratic wide-seed lists from the new fits
+and runs the quadratic refits; they should finish around 21:00. The watchdog
+is running again.
+
+[In between, condensed]
+  - Quadratic wide lists built: targets 6,837 (v5 13,958), control 909 (v5
+    1,243). Looked up the v5 numbers from old logs: wide seeds improved 5.9 %
+    of rule members (v5 13.6 %) and quad was chosen for 838 (v5 1,943).
+
+--- Claude (done Thursday 8:06 PM) ---
+The quadratic wide-seed lists are built and those refits are running. Both
+lists are much shorter than in v5. Probably the new LSF leaves less for wide
+seeds to fix, which is good news, but worth checking once the catalogue is
+built.
+
+| | v5 | v6 |
+|---|---|---|
+| Members of the linear wide-seed rule, targets | 97,736 | 110,309 |
+| …of those, wide-seed fit better by > 0.1 per window | 13,303 (13.6 %) | 6,551 (5.9 %) |
+| …of those, quadratic model chosen | 1,943 | 838 |
+| **Quadratic wide-seed list, targets** | 13,958 | **6,837** |
+| Same chain, control: members / gain / quad chosen | 2,850 / 1,218 / 356 | 3,173 / 831 / 353 |
+| **Quadratic wide-seed list, control** | 1,243 | **909** |
+
+**Reading:** more sources now pass the f < 0.1, q < 0.3 rule, but the wide
+seeds improve fewer than half as many of them, and the default fits pick the
+quadratic model less than half as often. That fits the default seeds now
+finding the right minimum more often. It also fits fewer spurious
+accelerations, plausibly from the fitter making up for errors in the LSF
+wings. I'll check both in the catalogue when it's built. In the control, the
+improved fraction falls less (43 % → 26 %) and the number of quadratic choices
+stays the same.
+
+**ETA:** about 7,700 quadratic wide-seed fits should be done by about 20:30.
+`refit_v6c.sh` then builds the catalogue with the wide-seed fits adopted and
+runs the NSS steps, finishing around 22:00. The watchdog is running again.
+
+[In between, condensed]
+  - Wide quad targets done 20:15 (6,837, no failures); control wide quad
+    running.
+
+--- Claude (done Thursday 8:15 PM) ---
+The quadratic wide-seed refits of the targets finished at 20:15: all 6,837
+fitted, none failed. The control's 909 quadratic wide-seed refits are running,
+with 166 done and no failures; they should finish in a few minutes. After
+that, `refit_v6b.sh` prints "REFIT_V6 DONE" and `refit_v6c.sh` takes over. The
+watchdog is running again.
+
+[In between, condensed]
+  - "REFIT_V6 DONE" at 20:16; git tree clean at f5eead6.
+
+--- Claude (done Thursday 8:16 PM) ---
+All fitting is done: `refit_v6b.sh` printed "REFIT_V6 DONE" at 20:16.
+
+| Fit set | Fitted | Failed |
+|---|---|---|
+| Targets, default fits | 353,826 | 11 |
+| Control, default fits | 72,856 | 16 |
+| Targets, wide-seed linear | 110,309 | 0 |
+| Control, wide-seed linear | 3,173 | 0 |
+| Targets, wide-seed quadratic | 6,837 | 0 |
+| Control, wide-seed quadratic | 909 | 0 |
+
+**Failures:** 26 of the 27 are the deliberate rejection of windows that aren't
+the 2-D format the fitter needs. The remaining one is the non-finite-residuals
+fitter bug in source 2944434075525436544.
+
+`refit_v6c.sh` will start within two minutes. It builds the catalogue with the
+wide-seed fits adopted, then runs the 449 NSS orbit refits, `nss_beta_eff`,
+the NSS summary and `paper_figs`. I expect it to finish around 21:30–22:00.
+The git tree is clean at f5eead6, so its rebase step has nothing to do. The
+watchdog is running again.
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> pls remind me, are the residual plots already part of the things that will get
+> run? and has the new script with the faster runner been merged here?
+
+--- Claude (done Thursday 8:17 PM) ---
+1. **Residual plots:** no, they aren't in the chain. `refit_v6c.sh` stops
+   after `paper_figs.py`. After that, `site_plots` still needs to run for both
+   catalogues. All the old plots in `html/plots` are stale, so they need
+   deleting or overwriting first. `build_site` and `results_gallery --redraw`
+   come after.
+
+2. **Faster runner:** yes, it's in. The rebase this morning brought in 102e8f7
+   ("Residual maps: long-lived workers (about 6x less CPU, identical maps),
+   same LSF as the fits, warning for stale fits"). It is in the current HEAD
+   on boom (f5eead6), so `scripts/site_plots.py` here already has it.
+
+Want me to add `site_plots` (targets and control), `build_site` and
+`results_gallery --redraw` as a stage after `refit_v6c.sh` finishes, with the
+old plots deleted first?
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> yes pls
+
+[In between, condensed]
+  - Asked whether residual plots were in the chain (no). Wrote
+    `data/fullrun/refit_v6d.sh`: waits for v6c and its "V6C DONE", moves aside
+    the stale html/plots (423k plots, 35 GB), `site_plots -j 100` for targets
+    then control, `build_site`, `results_gallery --redraw`. Extended the
+    watchdog to cover its log.
+
+--- Claude (done Thursday 8:18 PM) ---
+I've queued the site stage as `data/fullrun/refit_v6d.sh`. It waits for
+`refit_v6c.sh` to finish, and stops without doing anything unless that log
+says "V6C DONE". Then it:
+
+1. **Clears the old plots.** It moves `html/plots` (423k plots, 35 GB, all
+   from the v5 fits) aside, creates a new empty `html/plots`, and deletes the
+   old copy in the background.
+2. **Draws new residual maps:** `site_plots.py` with `-j 100`, first for the
+   targets and then for the control.
+3. **Rebuilds the site:** `build_site.py` on the target catalogue, with the
+   control as the second sample. The code version comes from `git rev-parse
+   --short HEAD`.
+4. **Redraws the galleries:** `results_gallery.py --redraw`, which keeps the
+   listed stars, so the caption of fig:breakdown still describes the right
+   one.
+
+It writes "V6D DONE" at the end, and its log is `data/fullrun/refit_v6d.log`.
+From the next trigger on, the watchdog also covers this log.
+
+`refit_v6c.sh` is starting now: its two-minute wait ran out at 20:18. With the
+faster runner I can't predict the plot stage well, since redrawing all ~426k
+maps is new; I'll give a time once the first rate is in.
+
+[In between, condensed]
+  - v6c started 20:18; its rebase step was a no-op ("up to date"). Watchdog
+    restarted.
+
+--- Claude (done Thursday 8:18 PM) ---
+`refit_v6c.sh` started at 20:18. Its rebase step did nothing ("up to date")
+because `speedup` was already on `laptop`, as expected. It is now running
+`finalize.py --control --no-paper` with the wide-seed fits adopted; the log is
+`data/catalogue/finalize_v6.log`. The NSS refits and figures come after that.
+The watchdog is running again and now covers the site stage too.
+
+[In between, condensed]
+  - v6 catalogue built (finalize log data/catalogue/finalize_v6.log); 169 of
+    449 NSS refits done at 20:42.
+  - Detections looked odd, so compared the v5 and v6 catalogues by separation
+    bin. In v6 nothing above 250 mas counts as detected (v5: 457 targets,
+    1,223 control), which explains most of the control drop (4,682 to 3,051);
+    within 40-250 mas the control lost about 11 %. Targets shifted outward
+    (150-250 mas: 16,177 to 25,537). Whether the >250 mas change is intended
+    was left open.
+
+--- Claude (done Thursday 8:42 PM) ---
+The v6 catalogue with the wide-seed fits adopted is built. The 449 NSS orbit
+refits are running: 169 had succeeded at 20:42 and none had failed.
+
+**Detections, v5 compared with v6:**
+
+| | v5 | v6 |
+|---|---|---|
+| Targets detected | 190,170 | 192,970 (54.5 %) |
+| Control detected | 4,637 (6.4 %) | 3,051 (4.2 %) |
+| Quadratic model chosen, targets | 6,008 | 5,720 |
+
+The control drop looks alarming, but it's mostly a change in what counts as a
+detection. Separations above 250 mas never count as detected in v6, even
+though 13,049 control sources sit there and some have q down to 1e-6. In v5
+they still counted.
+
+Detections by separation (mas):
+
+| | < 40 | 40–60 | 60–100 | 100–150 | 150–200 | 200–250 | > 250 |
+|---|---|---|---|---|---|---|---|
+| Control v5 | 210 | 528 | 917 | 744 | 550 | 510 | 1,223 |
+| Control v6 | 165 | 446 | 768 | 713 | 531 | 428 | 0 |
+| Targets v5 | 10,301 | 39,033 | 76,577 | 50,144 | 12,947 | 3,230 | 457 |
+| Targets v6 | 9,693 | 36,354 | 68,234 | 53,152 | 20,094 | 5,443 | 0 |
+
+The v5 control figures come from the pre-wrapup catalogue copy, which differs
+slightly from the final v5 (4,682 detections against 4,637).
+
+**What's real, beyond the definition change:**
+- **Control at 40–250 mas:** 2,886 detections against 3,249 in v5, about 11 %
+  fewer.
+- **Targets shift outward:** 150–250 mas grows from 16,177 to 25,537
+  detections, while 40–100 mas shrinks by about 11,000. That is a direct
+  effect of the new LSF wings. It matters for the paper, because the selection
+  is incomplete at 200–250 mas and the paper quotes that range separately.
+- **I haven't checked yet** whether the new 150–250 mas detections are real
+  pairs or something the new wings create. The q-value from the nulls should
+  guard against that, so this is a check, not an alarm.
+
+I'm not sure the > 250 mas change is intended; you'd know whether the laptop
+commits changed the detection rule.
+
+**Next:** the NSS refits, `nss_beta_eff`, the NSS summary and `paper_figs`
+should finish around 21:30. Then the site stage starts: about 426k residual
+maps, the site build and the galleries. The watchdog is running again.
+
+[In between, condensed]
+  - v6c finished 20:44 with all 449 NSS refits OK. v6d started 20:45 at about
+    8,600 maps/min (23k in 2.7 min), giving the ETA for 426k maps.
+
+--- Claude (done Thursday 8:47 PM) ---
+`refit_v6c.sh` finished at 20:44 ("V6C DONE"), well ahead of my estimate. All
+449 NSS orbit refits ran without a failure.
+
+**NSS results** (v5 for comparison where I have it):
+- β_eff/β median is 0.885 (10–90 %: 0.568–0.986).
+- 279 of the 449 are detected; in v5 it was 283. Among the detected ones, the
+  NSS orbit shape fits better than the quadratic model for 72 %, and the
+  companion's position angle has the physical sign for 97 %.
+- 269 candidates, 196 of which beat the quadratic model. 138 remain after the
+  period, shape and parallax checks; also requiring a free-fit gain ≤ 0.5 per
+  window leaves 94.
+- The 138 dynamical masses have a median of 1.23 M☉ (10–90 %: 0.78–2.31).
+  M_dyn/M_ms has a median of 1.20 (25–75 %: 1.01–1.35).
+- `paper_figs` rewrote all 21 figures in `paper/figs`, so `paper/figs` now has
+  uncommitted changes.
+
+**Site stage:** `refit_v6d.sh` started at 20:45 and is drawing residual maps
+with the faster runner. It is at about 8,600 maps a minute (23k in the first
+2.7 min), so all ~426k maps should be done around 21:35. The site build and
+galleries come after that, so I expect "V6D DONE" around 21:45–22:00. The
+watchdog is running again.
+
+[In between, condensed]
+  - All 353,826 target maps done 21:26 (42 min); no fit older than its LSF
+    library.
+
+--- Claude (done Thursday 9:27 PM) ---
+The residual maps for all 353,826 target sources finished at 21:26, after 42
+minutes. `site_plots` reported no fits older than their LSF library, so none
+of them came from the old LSF. Each map is 82 kB as WebP.
+
+The control maps (about 73k) are being drawn now and should be done around
+21:37. Then come `build_site` and `results_gallery --redraw`. The watchdog is
+running again.
+
+[In between, condensed]
+  - Control maps done 21:34: 69,308 new; the other 3,548 control sources are
+    also targets and already had maps. `build_site` started with code f5eead6.
+
+--- Claude (done Thursday 9:35 PM) ---
+The control residual maps finished at 21:34: 69,308 new maps. The control has
+72,856 fitted sources, but 3,548 of them are also targets and already had a
+map from the target pass, so nothing is missing. In total `html/plots` now
+holds 423,134 maps, all from the v6 fits.
+
+`build_site` has started, with code version f5eead6. `results_gallery
+--redraw` comes after it, then "V6D DONE". The watchdog is running again.
+
+[In between, condensed]
+  - Watchdog ended with exit 1 only because no driver scripts were left.
+    Checked `git status` (nine paper/figs PDFs modified, left uncommitted) and
+    BUILD_INFO (code f5eead6, thresholds recalibrated, control yes, wide fits
+    adopted).
+  - Checked file dates in data/epoch_image: only nss_orbit_test fits are newer
+    than the LSF file; resolved_calib, inject_* and *_v7_* are not, though the
+    LSF file date may only reflect checkout. Flagged as unresolved.
+
+--- Claude (done Thursday 9:37 PM) ---
+The whole chain has finished: "V6D DONE" at 21:36, with every stage clean. The
+watchdog's final "exit code 1" only meant that no driver scripts were left
+running.
+
+**What ran:**
+- **Default fits:** 353,826 targets and 72,856 control sources. 26 of the 27
+  failures are the deliberate rejection of windows that aren't the 2-D format
+  the fitter needs; the other is the fitter bug in 2944434075525436544.
+- **Wide-seed refits:** linear 110,309 + 3,173 and quadratic 6,837 + 909, from
+  lists rebuilt from the new fits, with no failures.
+- **Catalogues:** `fullrun.parquet` and `control.parquet` with the wide-seed
+  fits adopted. `BUILD_INFO` says code f5eead6, thresholds recalibrated.
+- **NSS:** all 449 orbit refits, `nss_beta_eff`, `nss_orbit_summary`,
+  `paper_figs`.
+- **Site:** 423,134 new residual maps (the old 35 GB is deleted),
+  `build_site`, and `results_gallery --redraw`.
+
+**Still to do:**
+- **Paper:** `classes_tree`, `results_figs` and the LaTeX build haven't run,
+  so the numbers and text in the paper are still from v5. They need updating:
+  target detections went from 190,170 to 192,970, detections moved outward in
+  separation, and the NSS numbers changed.
+- **Validation fits may be stale.** In `data/epoch_image`, none of the fits in
+  `resolved_calib`, `inject_*` or `*_v7_*` is newer than `lsf/`; only
+  `nss_orbit_test` is. Yet `paper_figs` redrew `calib_errors`, `inject_grid`,
+  `resolved_calib`, `faint_validation` and `thresholds` from them. The LSF
+  file's date may only be when git checked it out this morning, so this can't
+  prove those fits used the old LSF. Did your laptop session refit the
+  validation sets with the new LSF? If not, those five figures show the old
+  one.
+- **Uncommitted:** nine changed PDFs in `paper/figs`. I've left them
+  uncommitted because the paper text doesn't match them yet.
+- **To check:** whether the extra detections at 150–250 mas are real pairs,
+  and whether excluding everything above 250 mas from "detected" was intended.
+
+The view on boom: `cd html && python3 -m http.server 8765 --bind 127.0.0.1`.
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> fantastic, thx!
+
+--- Claude (done Friday 6:02 AM) ---
+You're welcome. Nothing of mine is still running on boom, and no timers or
+watchdogs are left.
+
+Two things remain open from last night. The paper text is still from v5 and
+needs updating. The validation fits are the other: if your laptop session
+didn't refit them with the new LSF, the five figures drawn from them still
+show the old one.

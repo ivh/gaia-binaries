@@ -1,0 +1,140 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (benchmark of the fit speed-up)
+===========================================================================================
+
+Session of 2026-12-16 to 2026-12-17 (Wed-Thu), Thomas Marquart with Claude
+Code (Opus 5.5), on the server boom (~/gaia). Benchmarking the speed-up branch
+on the server to estimate how long a full refit takes. Edited from the raw
+Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> we're on a speedup branch. pls benchmark the changes here on this server to
+> estimate how long a full refit would take at -j 100 . fit about 20 sources
+> with GAIA_FIT_BACKEND=numpy and again with native, using a different --fits
+> directory for each, and compare the .ecsv files. Then time a larger batch at
+> the production -j to get a realistic core-hour figure.
+
+[In between, condensed]
+  - Read the head commit of the speedup branch (optional C window profiling,
+    seeds shared by both models, largest sources first; "4x less CPU on the
+    laptop, not yet tested on boom"), the fit driver options and the
+    GAIA_FIT_BACKEND switch.
+  - Checked the machine: 344 logical CPUs, 2 sockets, load average already ~91
+    from another user's ~90 niced processes.
+  - Built the native fitter with `uv run scripts/fit_native.py` and ran
+    tests.test_fast_fit (2 tests OK). Drew a 20-source benchmark sample,
+    deliberately weighted to large sources.
+
+
+##############################################################################
+### PROMPT 02  (sent while the agent was still working)
+##############################################################################
+
+> yes, pls use nice too
+
+[In between, condensed]
+  - Ran the 20-source lin+quad fit at -j 20, nice 10, once per backend with
+    separate --fits directories: numpy 2m34 wall, native 31 s wall.
+  - Compared the logs: they differ only in timings (e.g. seed stage 12 s vs 2
+    s). Started 2000 random targets (lin+quad) and 1000 `--wide` refits at -j
+    100 with the native backend in the background.
+
+--- Claude (done Wednesday 8:04 PM) ---
+The large batches are running in the background: 2000 random targets (lin +
+quad), then 1000 `--wide` refits, both native at -j 100 and nice 10. I'm
+logging the machine load alongside.
+
+From the 20-source test (20 sources, lin + quad, -j 20):
+
+| Backend | Wall time | User + sys CPU | CPU per source |
+|---|---|---|---|
+| numpy | 154 s | 1270 s | 63 s |
+| native | 31 s | 252 s | 12.6 s |
+
+All 40 `.ecsv` files are byte-identical between the backends, including the
+five sources with more than 200 transits. Don't scale the 12.6 s to the full
+run, because I deliberately overweighted large sources in this sample. The
+random batch will give the figure to use, and I'll report when it finishes.
+
+[In between, condensed]
+  - Read the batch timings and compared the new fits against the production
+    files with a small script: positions, motions, flux ratios, errors and
+    pair chi2 identical; chi2_opp differs in a sizeable fraction, chi2_single
+    was NaN in three production files.
+  - Checked mirror_refit.py and its lists: none of the affected fits are in
+    them, so the known mirror fix does not explain it.
+  - Exported the pre-branch fitter (commit 9a15c21) with git archive and reran
+    24 affected fits. First attempt failed because it could not find
+    data/colours.ecsv; fixed by giving it a copy of the cache instead of a
+    symlink, so the real one stayed untouched. Pre-branch code reproduced the
+    new chi2_opp values exactly, so the branch is not the cause.
+  - Nothing in data/ was changed and nothing committed.
+
+--- Claude (done Wednesday 8:17 PM) ---
+**A full refit at -j 100 with the native backend should take about 17 h of
+wall time and 1600 core-hours.** The native and numpy backends gave
+byte-identical `.ecsv` files for all 20 test sources (40 fits), five of which
+have more than 200 transits.
+
+**Backend comparison** (20 sources, lin + quad, -j 20)
+
+| Backend | Wall time | CPU | CPU per source |
+|---|---|---|---|
+| numpy | 154 s | 1270 s | 63 s |
+| native | 31 s | 252 s | 12.6 s |
+
+Native uses 5.0x less CPU. This sample overweights large sources, so I scaled
+from the random batches below instead.
+
+**Full refit at -j 100** (native, nice 10, no failed fits)
+
+| Stage | Sources timed | CPU per source | Full list | Wall time | Core-hours |
+|---|---|---|---|---|---|
+| targets, lin + quad | 2000 | 11.1 s | 353,837 | 11.2 h | 1091 |
+| control, lin + quad | 1000 | 6.7 s | 72,872 | 1.4 h | 136 |
+| wide, lin | 1000 | 12.5 s | 100,586 | 3.6 h | 348 |
+| wide, quad | 1000 | 10.7 s | 15,201 | 0.5 h | 45 |
+| **Total** | | | | **16.7 h** | **~1620** |
+
+- **Shared machine:** core-hours here are CPU time on hyperthreaded logical
+  CPUs. During the target and wide-lin batches [another user] had 76–91 processes
+  running. That load seems to have dropped before the last two batches, so the
+  control figure may be somewhat optimistic.
+- **Wide stages:** I timed these on targets only and assumed the control
+  sources cost the same.
+- **Not included:** `finalize.py`, the site plots and the Keplerian fits.
+
+**`chi2_opp` in the production files is out of date**
+- **What matches:** in the 5000 batch fits I compared with production (targets
+  and wide lin), all positions, motions, flux ratios, errors and pair χ² are
+  identical.
+- **What differs:** `chi2_opp`, the χ² of the best mirror solution, differs in
+  16–17 % of the normal fits and 33 % of the wide ones. `chi2_single` was NaN
+  in three production files and now has a value.
+- **Not caused by this branch:** I reran 24 of the affected fits with the
+  pre-branch code, and it gives the new `chi2_opp` values exactly.
+- **Likely cause:** 5e16bb4 changed how the mirror χ² is computed, after most
+  production fits were made. The docstring of `mirror_refit.py` says the fix
+  only matters for the fits it lists, but none of these are in its lists.
+- **Size:** the median change is about 1 (lin), 4 (quad) and 28 (wide), but
+  some are in the thousands, and some values are now NaN. If the catalogue or
+  paper uses `chi2_opp`, for example for mirror ambiguity, check that before
+  publication. I haven't looked at where it is used.
+
+I changed nothing in `data/` and committed nothing. The compiled library is
+now in `scripts/__pycache__`, so fits on boom will use native by default. The
+test fits and logs are in `/tmp/claude-1001/s/931658704740/scratchpad`.

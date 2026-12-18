@@ -3,9 +3,9 @@ Gaia DR4 epoch-image pairs: Claude Code session log, edited (Hessian refresh on 
 
 Session of 2026-12-15 to 2026-12-16 (Tue-Wed), Thomas Marquart with Claude
 Code (Opus 5.5), on the server boom (~/gaia). Running the Hessian refresh of
-the older fits that was prepared on the laptop. One exchange about an
-unrelated process on the shared server is left out, as are later mentions of
-it. Edited from the raw Claude Code session log (not included).
+the older fits that was prepared on the laptop, and clearing up the server
+once it was done. One exchange about an unrelated process on the shared
+server is left out, as are later mentions of it. Edited from the raw Claude Code session log (not included).
 
 How to read this:
 - Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
@@ -172,3 +172,163 @@ chosen model before changing the caveat in the errors section.
 
 Please still hold off on `ingest.py` and `finalize.py` until the log says
 `ALL_FINISHED`.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> ok, eta now?
+
+[In between, condensed]
+  - Read the Hessian-refresh log: main run finished 12:16 (823,797 fits:
+    627,888 ok, 195,909 NaN, 0 failed); control run at about 14,200 of
+    149,801.
+  - Checked the git history since the run started. Morning merges changed
+    `lsf.py` only by adding an optional `ac_trim` setting, off by default;
+    `joint_fit.py`, `fit_errors.py` and `hessian_refresh.py` were unchanged,
+    so the refreshed errors are unaffected.
+
+--- Claude (done Wednesday 12:36 PM) ---
+**ETA for the control run is between about 15:45 and 17:00.** The main run is
+finished. The early figure assumes the control run's average rate so far
+(~44,000 fits/h), the later one its slower last 10 minutes (~30,000 fits/h).
+Load on boom has risen to ~240.
+
+| | Main | Control |
+|---|---|---|
+| Status | finished 12:16, exit 0 | ~14,200 of 149,801 done |
+| Failed | 0 | 0 |
+| Missing images | 0 | reported at the end |
+| Invalid Hessian (NaN) | 195,909 (23.8 %) | 3,640 of the first 10,000 (36 %) |
+
+**NaN rate:** 23.8 % is the final figure across all the main-run fits. The
+higher control rate isn't surprising, since only ~6 % of those stars are
+detected. The rate among detections still needs the re-ingest.
+
+**Merges during the run:** this morning's merges did change `lsf.py`, but only
+by adding an optional `ac_trim` setting that is off by default, so the refresh
+results aren't affected. `joint_fit.py`, `fit_errors.py` and
+`hessian_refresh.py` are unchanged.
+
+Hold off on `finalize.py --control` until the log says `ALL_FINISHED`. The
+main-run fit files are complete, so `ingest.py` on `data/fullrun` is safe now
+if you want the detection NaN rate sooner.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> load is 0, are we done?
+
+--- Claude (done Wednesday 2:51 PM) ---
+**Yes, both runs are done.** The control run finished at 14:44, about an hour
+earlier than my estimate. All 973,598 fit files carry the new marker, and
+nothing is still running.
+
+| | Main | Control |
+|---|---|---|
+| Fits refreshed | 823,797 | 149,801 |
+| Failed / missing images | 0 / 0 | 0 / 0 |
+| Valid errors | 627,888 | 93,666 |
+| Invalid Hessian (NaN) | 195,909 (23.8 %) | 56,135 (37.5 %) |
+
+The ~10 % in `LATER.md` came from small validation samples and is clearly too
+low for the full set. These rates include nulls and both models, so the paper
+still needs the rate for the chosen model of the detected pairs.
+
+**Next steps:**
+1. Run `finalize.py --control`, which puts the new errors into the catalogue
+   and rebuilds the statistics, figures and paper PDF.
+2. Measure the NaN rate among the pairs, split by separation, flux ratio and
+   model, then update the paper's caveat and `LATER.md`.
+3. Rebuild the website data.
+
+Keep the `prehessian/` backups (~8 GB) until the new catalogue has been
+checked.
+
+Want me to run `finalize.py --control` now, overwriting the current catalogue
+and figures on boom, and then work out the NaN rate for the pairs?
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> thx, I took over the finalize and the rest is done on laptop now, not here.
+> anything unnecessary here that we could remove to save space?
+
+[In between, condensed]
+  - Measured disk use (project 479 GB, of which data 443 GB; disk 13 % full)
+    and checked what still referred to the backup directories; only
+    `mirror_refit.py` mentioned `premirror`.
+  - Verified that every file in `html/images` is a hard link to the image in
+    `data/` (423,161 files, 2 links each), so deleting it would free nothing.
+  - Looked at the release archive and a stray directory holding session logs
+    copied from the laptop. Nothing was deleted at this point; the candidates
+    were listed for approval.
+
+--- Claude (done Wednesday 5:28 PM) ---
+Yes, but not much: **about 8 GB is clearly unnecessary**, and another 35 GB
+depends on your website plans. There's no pressure either, as the disk is 13 %
+full with 13 TB free.
+
+**Safe to remove once you're happy with the final catalogue**
+
+| What | Size | Why |
+|---|---|---|
+| `data/fullrun{,_control}/prehessian` | 7.6 GB | My backup from before the refresh. The refreshed fits are also in the release archives made at 15:40 today. |
+| `data/fullrun{,_control}/premirror` | 0.4 GB | Fits replaced by the mirror refit. Only `mirror_refit.py` mentions them, and that work is finished. |
+| `data/fullrun_v4view`, `~/foo` | ~0 | Leftover links and an empty directory. |
+
+**Your call**
+- **`html/plots` (35 GB):** 423,129 residual maps. They're still valid, since
+  the refresh only changed errors. Keep them if this is your only copy or boom
+  will serve the site, because redrawing them takes a lot of computing.
+- **Older parts of `data/release/archive` (up to ~0.9 GB):** `catalogue/`,
+  `code`, `inputs`, `README.md` and `SHA256SUMS` are from 15 December and out
+  of date. If the laptop has the final versions, remove these so they don't
+  get published by mistake. Keep the three large archives from today until
+  you've copied them.
+- **`~/-Users-tom-gaia` (92 MB):** looks like Claude session logs and memory
+  copied from your laptop. Check that the laptop still has them first.
+
+**Keep**
+- **`html/images`:** it looks like 423 GB, but every file is a hard link to
+  the same image in `data/`. Deleting it frees nothing.
+- **`data/fullrun*/images` (423 GB):** this is the only large item, but it's
+  needed for the mirror and any refits, and slow to download again.
+- **`fits` and `fits_wide` (~7.7 GB):** the actual results.
+
+The old web server on port 8765 is also still running, but it uses no
+meaningful space.
+
+Want me to delete the two `prehessian` directories, the two `premirror`
+directories, `data/fullrun_v4view` and `~/foo`?
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> kill the webserver, remove the three items in your table and leave the rest. thx
+
+[In between, condensed]
+  - Killed the local web server on port 8765 (after checking its command
+    line), removed the `prehessian` and `premirror` backups, the leftover
+    `data/fullrun_v4view` links and an empty directory, as approved.
+  - Verified afterwards that all fit files (707,646 + 116,351 main, 145,708 +
+    4,093 control) and 423,161 images were still present.
+
+--- Claude (done Wednesday 5:36 PM) ---
+Done. The web server on port 8765 is stopped, and the `prehessian` and
+`premirror` backups, `data/fullrun_v4view` and `~/foo` are gone, freeing about
+8 GB.
+
+Everything else is still in place: all 973,798 fit files and all 423,161 epoch
+images are there, and I left the residual maps, release archive and
+`~/-Users-tom-gaia` alone.
+
+With the backups gone, the fits from before the mirror and Hessian fixes no
+longer exist on boom.

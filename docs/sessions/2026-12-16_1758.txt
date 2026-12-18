@@ -1,0 +1,851 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (review of the fit speed-up)
+========================================================================================
+
+Session of 2026-12-16 to 2026-12-17 (Wed-Thu), Thomas Marquart with Claude
+Code (Opus 5.5), in ~/gaia (laptop). Review of the fit speed-up written by
+Codex, the decision for a full refit, faster residual maps, and the compute
+numbers in the paper. Edited from the raw Claude Code session log (not
+included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> pls review the uncommitted changes, conceptually at first. I'm pasting the
+> claim from the session that did this:
+>
+> [pasted text]
+> **About 4× faster**, with no change to the fitting method. I’ve implemented
+> and built the accelerator in `~/gaia`.
+>
+> | Benchmark | Original | Optimized | Speedup |
+> |---|---:|---:|---:|
+> | Eight sources, both models | 116.5 s | 25.7–32.9 s | 3.5–4.5× |
+> | 265-transit source, both models | 45.9 s | 10.8 s | 4.2× |
+> | Injection and null, both models | 42.6 s | 9.1 s | 4.7× |
+>
+> The main changes are compiled C window profiling and Jacobian calculations,
+> shared seed searches between linear and quadratic fits, and scheduling the
+> largest sources first.
+>
+> **All 29 comparisons against the original fitter were byte-identical.** All 12
+> tests passed. One archived pair had a discrepant mirror statistic, which I
+> confirmed also occurs with the original code.
+>
+> On boom, after transferring the changes, build once with:
+>
+> ```bash
+> uv run scripts/fit_native.py
+> export GAIA_FIT_BACKEND=native
+> ```
+>
+> The existing `full_run.py fit` commands then use the accelerated path
+> automatically.
+>
+> I would tentatively budget **3,000 core-hours instead of 11,000**, pending a
+> benchmark on boom. I haven't accessed the server, changed the LSF calibration,
+> started a catalogue rerun, or committed anything.
+> [end of pasted text]
+
+[In between, condensed]
+  - Read the whole uncommitted diff (batch_fit, full_run, inject_grid,
+    joint_fit, reproduce, plus the new fit_jobs.py, fit_native.py,
+    fit_windows.c and tests/test_fast_fit.py), the committed fitter, and the
+    scripts that execute or slice joint_fit.py. The test suite passed (12
+    tests).
+  - Built a baseline copy of the committed scripts from `git archive HEAD` and
+    ran old against new `full_run.py fit` on six local sources, both models,
+    comparing output files byte by byte. Result: 12 of 12 identical, CPU 92.9
+    s to 24.4 s.
+  - Separated the gains: shared seeds alone (NumPy backend) 1.5x, shared seeds
+    plus C 3.9x. `--wide` linear refits on three sources were identical at
+    2.8-3.8x. `hessian_refresh` NumPy against native on six fits was identical
+    and matched the stored errors.
+  - Checked that the text patches in `ac8_refit.py` still match; did not run
+    `ac8_refit.py` or `kepler_fit.py`. Compared the laptop (old code) with the
+    archived boom fits.
+  - Concerns found: the 3,000 core-hour estimate applies an idle-laptop ratio
+    to server-load-dominated numbers; byte identity on x86 untested; fit logs
+    do not name the backend; no mention of the accelerator in the READMEs.
+    Nothing in the repo was changed.
+
+--- Claude (done Wednesday 7:50 PM) ---
+**The design is sound and the claims hold on the laptop; I'd keep it.** My
+main doubts are the 3,000 core-hour estimate and when to commit. I changed
+nothing in the repo.
+
+## What I checked
+
+| Check | Result |
+|---|---|
+| Old vs new `full_run.py fit`, 6 sources (54–1911 windows), both models | 12/12 files byte-identical, 92.9 → 24.4 s CPU (**3.8×**) |
+| Shared seeds only (NumPy backend) | identical, 1.5× |
+| Shared seeds + C | identical, 3.9× (2.9× smallest, 4.3× largest source) |
+| `--wide`, linear only, 3 sources | identical, 2.8–3.8× (3.2× overall) |
+| `hessian_refresh` on 6 fits, NumPy vs native | identical, and matches the stored errors |
+| Test suite | 12/12 pass |
+
+The text replacements in `ac8_refit.py` still match; I didn't run that script
+or `kepler_fit.py`.
+
+## Why the concept works
+- The seed stage never uses the acceleration, so sharing it between the linear
+  and quadratic fits is exact.
+- The C code replaces only the window profiling and the Jacobian. The
+  optimiser, seeds, mirror logic and errors stay in Python.
+- Bit-for-bit agreement is a strict test, and NumPy stays as the reference.
+  The price is that any change to the window model must now be made twice.
+
+## Concerns
+1. **The 3,000 core-hours is weakly founded.** It applies an idle-laptop ratio
+   to a number dominated by server load. Table `tab:compute` gives 34 s per
+   default fit on boom, against your quoted median of 5 s on an idle core. The
+   C code uses far less temporary memory, so the gain under load could be
+   larger or smaller. Benchmark at the production `-j`, not with a single fit.
+2. **Byte identity is unproven on boom.** The C code copies NumPy's rounding,
+   which differs between ARM and x86. It tests for this when it builds, but
+   only the ARM case has been run. Run the test suite there, then compare
+   about 20 sources with both backends.
+3. **Committing now affects the release.** You tested the archive today with
+   the old fitter. Either hold this until after publication, or commit it,
+   rerun `make_release.py --local` and repeat the `--sample 100` test. I'd
+   hold it, since no refit is planned.
+4. **Editing `fit_windows.c` or the compiler flags during a run is
+   dangerous.** With `native` set, every remaining fit would be marked
+   `.failed`. With the default `auto`, it would silently fall back to NumPy.
+   Add `fit_native.py` and `fit_windows.c` to the "must not change" rule in
+   `CLAUDE.md`.
+
+## Minor
+- The fit logs don't say which backend ran; one printed line would fix that.
+- The new test allows 1e-8 differences in the fit tables, so it wouldn't catch
+  a loss of byte identity there.
+- `README.md` and `release_README.md` don't mention the accelerator. If it
+  ships, the 11,000 core-hours in `README.md` should be labelled as the NumPy
+  cost.
+- Progress now counts sources, largest first, so early time estimates will be
+  too pessimistic.
+
+I found no correctness bugs in the C code or the launchers. A line-by-line
+review is the next step if you want one, but I'd do the boom comparison first.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> what's still running?
+
+[In between, condensed]
+  - Listed processes after the user asked what was still running. None of the
+    review's own runs were left, but a `more.py` job (injection and control
+    runs, apparently LSF-wing tests) with five workers at about 100% CPU each
+    was running from a temp directory.
+
+--- Claude (done Wednesday 7:52 PM) ---
+**Nothing from me:** all my test runs have finished.
+
+Something else is running on the laptop, though, probably from another of your
+sessions:
+
+- **Command:** `/private/tmp/gaia-wings.o5Mslh/more.py inject_nss_faint
+  inject_q_bright extra control`
+- **Processes:** parent PID 43889 (started through `uv`, PID 43888), with five
+  workers at about 100% CPU each
+- **Running for:** 5 minutes when I checked
+
+It uses this project's `.venv`, but I didn't start it and haven't looked at
+what the script does, so I left it alone. It isn't running `joint_fit.py` or
+`full_run.py` as a command. I can't tell from the process list whether it
+loads the fitter code internally.
+
+The load was already about 6 while I was benchmarking. I compared CPU time
+rather than elapsed time, so the speedups should hold up, but they weren't
+measured on an idle machine.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> kill them pls
+
+[In between, condensed]
+  - Killed the `more.py` job. The first kill only removed the parent because
+    the child lookup failed (zsh did not split the PID list), which orphaned
+    the workers; those were then killed by explicit PID after checking their
+    command line.
+  - Traced the job to a Codex session running in ChatGPT.app, left that
+    process alone, and also stopped its wrapper shell. The user explained
+    afterwards that Codex had hit its session limit and would not continue
+    until the next day.
+
+--- Claude (done Wednesday 7:53 PM) ---
+**All stopped:** `more.py`, its `uv` parent and all the worker processes are
+gone.
+
+- **It belonged to a Codex session:** the job was launched by the Codex CLI
+  inside ChatGPT.app (PID 77007, up almost 8 h). I left Codex itself running,
+  so it may notice the job died and **start it again**. If you don't want
+  that, tell that session to stop.
+- **I also stopped its wrapper shell:** this was PID 41759, which I hadn't
+  listed for you. It was waiting for an earlier step to finish, and `more.py`
+  was running under it.
+- **The run was cut off partway:** it seems to have been testing changes to
+  the LSF wings on the injection and control sets, judging by the file names.
+  Its files are still in `/private/tmp/gaia-wings.o5Mslh`, but treat
+  `/private/tmp/gaia-wings.o5Mslh/local.log` as incomplete, since it was last
+  written around when I stopped the job.
+
+That folder is under `/private/tmp`, so copy out anything you want to keep
+before a reboot.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> yeah codex ran into session limit and wont cont until tomorrow, never mind.
+> pls repeat your concl oh the changes
+
+--- Claude (done Wednesday 7:54 PM) ---
+**The changes are good and worth keeping.** The fitter is about 4× faster on
+the laptop and gives exactly the same results. I found no correctness bugs,
+though this was a conceptual review, not a line-by-line one.
+
+**What I confirmed**
+- **Default fits:** 12 of 12 were byte-identical when run through
+  `full_run.py`, at 3.8× less CPU time.
+- **`--wide` refits:** 3 of 3 were identical, at about 3.2×.
+- **Source of the gain:** sharing the seeds between the linear and quadratic
+  fits gives about 1.5×, and the C code gives the rest.
+- **Method:** it is unchanged. Only the window profiling and the Jacobian
+  moved to C, and NumPy remains as the reference. The cost is that any change
+  to the window model must now be made in both.
+
+**What is still open**
+1. **Boom is untested.** x86 rounds differently from ARM, so run the test
+   suite there and compare about 20 sources with both backends.
+2. **3,000 core-hours is only a guess.** It applies a laptop ratio to run
+   times that were dominated by server load. Benchmark at the production `-j`
+   before relying on it.
+3. **Don't edit the C source or build flags during a run.** With `native` set,
+   all remaining fits would be marked failed; with `auto`, they would silently
+   fall back to NumPy. This belongs in `CLAUDE.md`.
+
+**When to commit:** I suggested holding this until after publication because
+no refit was planned. The Codex job makes me less sure, since its file names
+suggest it was testing a change to the LSF wings.
+- **If that leads to a new LSF and a full refit:** commit this first, after
+  the boom check. The speedup pays off there, and the release has to be
+  rebuilt anyway.
+- **If not:** hold it, so the release you tested today stays valid.
+
+Is a refit with new LSF wings on the table?
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> good point, commit it to a new branch "speedup" pls.
+
+[In between, condensed]
+  - Created branch `speedup` and committed the ten files as `62f27c8` (fitter
+    with optional C window profiling, shared seeds, largest sources first).
+    Nothing pushed; `main` stayed at `d68af97`.
+
+--- Claude (done Wednesday 7:56 PM) ---
+Committed as `62f27c8` on the new branch `speedup`, with all ten files and
+nothing pushed. `main` is still at `d68af97`, so the release you tested today
+is unaffected.
+
+**The repo is now on `speedup`.** Run `git switch main` before any paper or
+release work. That matters for Codex tomorrow too, as it will pick up
+whichever branch is checked out.
+
+I committed the code as reviewed, so the `CLAUDE.md` rule about not editing
+the C source during a run and the log line naming the backend are still to do.
+
+To test on boom, first run `git push boom speedup` from the laptop. Then, on
+boom, with no fits running:
+
+```bash
+cd ~/gaia && git switch speedup
+uv run scripts/fit_native.py
+uv run python -m unittest discover -s tests
+```
+
+If the tests pass, fit about 20 sources with `GAIA_FIT_BACKEND=numpy` and
+again with `native`, using a different `--fits` directory for each, and
+compare the `.ecsv` files. Then time a larger batch at the production `-j` to
+get a realistic core-hour figure.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> assessment on boom:
+>
+> [pasted text]
+> **A full refit at -j 100 with the native backend should take about 17 h of
+> wall time and 1600 core-hours.** The native and numpy backends gave
+> byte-identical `.ecsv` files for all 20 test sources (40 fits), five of which
+> have more than 200 transits.
+>
+> **Backend comparison** (20 sources, lin + quad, -j 20)
+>
+> | Backend | Wall time | CPU    | CPU per source |
+> | ------- | --------- | ------ | -------------- |
+> | numpy   | 154 s     | 1270 s | 63 s           |
+> | native  | 31 s      | 252 s  | 12.6 s         |
+>
+> Native uses 5.0x less CPU. This sample overweights large sources, so I scaled
+> from the random batches below instead.
+>
+> **Full refit at -j 100** (native, nice 10, no failed fits)
+>
+> | Stage               | Sources timed | CPU per source | Full list | Wall time  | Core-hours |
+> | ------------------- | ------------- | -------------- | --------- | ---------- | ---------- |
+> | targets, lin + quad | 2000          | 11.1 s         | 353,837   | 11.2 h     | 1091       |
+> | control, lin + quad | 1000          | 6.7 s          | 72,872    | 1.4 h      | 136        |
+> | wide, lin           | 1000          | 12.5 s         | 100,586   | 3.6 h      | 348        |
+> | wide, quad          | 1000          | 10.7 s         | 15,201    | 0.5 h      | 45         |
+> | **Total**           |               |                |           | **16.7 h** | **~1620**  |
+>
+> - **Shared machine:** core-hours here are CPU time on hyperthreaded logical
+>   CPUs. During the target and wide-lin batches [another user] had 76–91 processes
+>   running. That load seems to have dropped before the last two batches, so the
+>   control figure may be somewhat optimistic.
+> - **Wide stages:** I timed these on targets only and assumed the control
+>   sources cost the same.
+> - **Not included:** `finalize.py`, the site plots and the Keplerian fits.
+>
+> **`chi2_opp` in the production files is out of date**
+> - **What matches:** in the 5000 batch fits I compared with production (targets
+>   and wide lin), all positions, motions, flux ratios, errors and pair χ² are
+>   identical.
+> - **What differs:** `chi2_opp`, the χ² of the best mirror solution, differs in
+>   16–17 % of the normal fits and 33 % of the wide ones. `chi2_single` was NaN
+>   in three production files and now has a value.
+> - **Not caused by this branch:** I reran 24 of the affected fits with the
+>   pre-branch code, and it gives the new `chi2_opp` values exactly.
+> - **Likely cause:** 5e16bb4 changed how the mirror χ² is computed, after most
+>   production fits were made. The docstring of `mirror_refit.py` says the fix
+>   only matters for the fits it lists, but none of these are in its lists.
+> - **Size:** the median change is about 1 (lin), 4 (quad) and 28 (wide), but
+>   some are in the thousands, and some values are now NaN. If the catalogue or
+>   paper uses `chi2_opp`, for example for mirror ambiguity, check that before
+>   publication. I haven't looked at where it is used.
+>
+> I changed nothing in `data/` and committed nothing. The compiled library is
+> now in `scripts/__pycache__`, so fits on boom will use native by default. The
+> test fits and logs are in `/tmp/claude-1001/s/931658704740/scratchpad`.
+> [end of pasted text]
+
+[In between, condensed]
+  - Traced all uses of `chi2_opp`: only `mirror_dchi2_win` in catalogue and
+    site, no class, q value, figure or paper number. Read commit 5e16bb4 (Dec
+    15), which changed the mirror chi2 definition after most production fits
+    were made, and the matching paper passage.
+  - Quantified in the local catalogues: 277 targets and 161 control sources
+    flagged `no_single_chi2` (212 and 137 with no other flag), 837 target
+    pairs with a mirror value of essentially zero.
+  - Refitted the 89 catalogue pairs whose images were on the laptop: all 89
+    solutions reproduced, but the mirror column differed for 27 (30%).
+    Estimated about 6% of `reproduce.py --sample 100` runs would show a class
+    mismatch.
+  - Recommended one full native refit after settling the LSF wings, instead of
+    patching, because stale fits cannot be identified without refitting.
+
+--- Claude (done Wednesday 8:57 PM) ---
+**The speedup is ready, and both of my open points are settled.** On boom, all
+40 fits were byte-identical between the two backends. The cost was measured
+under real load at `-j 100`: about 17 h and 1,620 core-hours. The 3,000
+estimate was too pessimistic.
+
+**The `chi2_opp` finding is real, and it affects one published column plus a
+few hundred classes.**
+
+## The mirror column
+Before 5e16bb4, `chi2_opp` was the χ² wherever the mirror start ended, even if
+it fell back to the same orientation. It also ignored better opposite
+solutions from other seeds. The paper (l. 404–406) describes the new
+definition, but most of the catalogue still has the old one.
+
+- **Where it's used:** only in `mirror_dchi2_win`, in the catalogue and on the
+  site. No class, q value, figure or paper number uses it.
+- **How wrong it is for pairs:** I refitted the 89 catalogue pairs whose
+  images I have here. All 89 solutions reproduce, but the mirror column
+  differs for **27 (30%)**. This is not a random sample.
+- **Worst cases:** some pairs look ambiguous when they aren't. One goes from
+  0.00 to 1.47 per window, another from 0.02 to 0.54. In the full catalogue,
+  837 pairs have a value of essentially zero, which is suspicious.
+
+## The NaN `chi2_single` values
+This matters more, because those stars are classed as suspect:
+
+| | Targets | Control |
+|---|---:|---:|
+| Flagged `no_single_chi2` | 277 | 161 |
+| ...with no other flag, so the class could change | 212 | 137 |
+| All flagged, at 40–250 mas (possible new pairs) | 17 | 12 |
+
+Most of them are faint solutions beyond 250 mas, so few should become pairs.
+But if they all get a value now, as boom's three did, **about 6% of
+`reproduce.py --sample 100` runs would report a class mismatch**. Your seed 1
+test happened to pass.
+
+## Recommendation
+**Do one full refit with the native backend, but settle the LSF wings first**
+so you don't do it twice. At 17 h it's cheaper than patching: the stale fits
+can't be identified without refitting them. It also puts the whole catalogue
+on one code version. Afterwards, rerun `finalize.py`, update the paper numbers
+and compute table, and redo the release and its test.
+
+If you don't want a refit, drop `mirror_dchi2_win` from the catalogue and
+site, change that paper passage, and refit only the 438 flagged stars.
+
+Either way, the `mirror_refit.py` docstring is wrong to say that refitting its
+list is "the same as refitting everything".
+
+Are the LSF wings going into this version of the paper?
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> refit is underway, with the LSF fix. pls take a look at that and form an
+> opinion, also on the other issues that Astra found, see the codex session log
+> of still-ongoing session
+
+[In between, condensed]
+  - Looked at the repo state (main at c314ca6, branch codex/lsf-wings,
+    uncommitted Codex edits to paper and photocentre/NSS scripts, left
+    untouched) and found the ongoing Codex session log by file time. Extracted
+    only its user and assistant messages to read what Astra had found.
+  - Compared old and new released LSF libraries numerically: old wings had
+    profiles reaching -967 beyond 470 mas (33 bright, 58 faint with values
+    above 0.01), new wings all below 0.006. The core also changed: whole faint
+    library by up to 0.035 against a 0.43 peak, plus five bright FoV-2 CCDs. A
+    shift test showed it is a shape change, not an origin shift.
+  - Single-star fits of 24 held-out faint stars (12,811 windows) with both
+    libraries: median chi2 per window 0.934 to 0.712, mean 5.15 to 4.71, new
+    better in 63%.
+  - Read the committed photocentre and beta_eff code and the paper's FDR
+    statements to judge Astra's photocentre, NSS selection and FDR points.
+  - Read-only check of the boom refit: commit c314ca6, native backend, 707,674
+    fits for 353,837 sources, 52 min in, another user taking about 90 cores.
+    Read `refit_v6.sh` and found that its last steps use the frozen wide lists
+    from the old default fits and omit the quadratic wide refits.
+
+--- Claude (done Thursday 7:24 AM) ---
+**I agree with Astra (Codex) on the LSF fix, and I agree with nearly all of
+its other findings.** The refit is configured correctly, except for the
+wide-seed step at the end, which needs fixing before it starts.
+
+## 1. LSF wings: right diagnosis, sound fix
+- **Cause:** the old knots ran asymmetrically to −540/+500 mas, while the data
+  reach only about ±480 mas. The outermost basis functions were therefore
+  unconstrained: 33 bright and 58 faint profiles exceeded 0.01 beyond 470 mas,
+  up to −967. A faint companion at 100–250 mas is evaluated exactly there,
+  which explains why mainly f < 0.1 pairs suffered.
+- **New libraries:** the wings are smooth and positive, all below 0.006, about
+  0.3% of peak at 500 mas.
+- **The core changed too, and that was not reported.** The whole faint library
+  changed by up to 0.035 against a 0.43 peak, as did five bright FoV-2 CCDs.
+  This is a shape change, not a shift. I checked it against 12,811 windows of
+  held-out faint stars: the new core fits single stars better (median χ² per
+  window 0.93 → 0.71). The likely reason is that the bad wings had biased each
+  template's x0 and smeared the core.
+
+So it's an improvement, but the paper should not say that only the wings
+changed.
+
+## 2. Injections
+Fixed: invalid profiles now raise an error instead of being clipped. The grids
+still need rerunning with the new q map; so far Codex has used the old one.
+
+## 3. False-discovery rate: a valid point, but not an error
+The paper already says it counts every target as a potential null (l.
+486–488). The 2.7% is a conservative upper bound, not an inconsistency.
+Codex's per-bin correction is the standard Storey adjustment and gives a
+tighter bound under the same assumption that the nulls represent the targets.
+I'd adopt it after the refit, since the FDR is a headline number. The quoted
+19% and 9% counting uncertainties are wrong, though: with the weights they are
+about 30% and 15%.
+
+## 4. Photocentre factor and NSS selection: agree with both
+- **Photocentre factor:** the current Σcw/Σw² is valid only where the centroid
+  shift is linear in w. With fitted acceleration, the right factor is the
+  acceleration's response to the centroid shift. Codex is implementing this
+  now in your uncommitted working tree.
+- **NSS selection:** accepting an orbit because it beats a single star is not
+  enough. A scaled NSS orbit with χ² 27,786 against 3,055 for the quadratic
+  fit is rejected by the images. The test has to compare against the best free
+  model.
+
+## 5. Minimum masses above 100 M☉
+The formula is correct, so the accelerations are spurious. The LSF fix should
+remove most of them, since spurious quadratic solutions in the NSS injections
+fell from 32 to 1. Count them again after the refit. Any that remain should
+get a warning, not be quietly kept.
+
+## Refit on boom
+- **Correctly configured:** `c314ca6`, native backend, the committed FITS
+  libraries, no failures.
+- **Progress:** 16,000 of 353,837 sources after 52 min, largest first. That's
+  on track for roughly 11 h for the targets, even with another user
+  (`[another user]`) taking 90 cores.
+- **This also settles the earlier issues:** every fit is redone, so the stale
+  `chi2_opp` values and the 438 missing single-star χ² go away.
+
+**Problem: the last two steps of `refit_v6.sh` are wrong.**
+- They use the frozen wide-seed lists, which were selected from the *old*
+  default fits. That "frozen" rule in `CLAUDE.md` was meant for one generation
+  of default fits; a new LSF is a new generation.
+- Only the linear wide refits run; the quadratic ones (about 15,000 targets,
+  `refit_wide_q_quad.ecsv`) are missing.
+
+The safe fix is to stop the wrapper script and leave the running fits alone.
+Don't edit the script while it runs, because bash reads it as it goes. Run
+this on boom:
+
+```bash
+pkill -f refit_v6.sh   # the running targets fit carries on; nothing new starts afterwards
+```
+
+When the targets finish, start the control fits by hand. Then build a
+catalogue without the wide fits (Codex named `finalize.py --control --no-wide
+--no-paper`; check the flags), regenerate the linear and quadratic wide lists
+with `wide_list.py`, and run the four wide fits.
+
+Shall I update the "frozen lists" rule in `CLAUDE.md` and write the corrected
+wide step as a script for you to run?
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> yes pls do that. I tell other-you on boom about the last two steps.
+
+[In between, condensed]
+  - Read the usage of `wide_list.py` and `finalize.py` and how the previous
+    wide round was done (commit 2717929), then wrote `scripts/wide_round.sh`:
+    finish default fits, build a no-wide catalogue, make lin lists, run lin
+    wide fits, make quad lists, run quad wide fits. Safeguards: refuses to run
+    beside another fit, refuses if old `fits_wide` exists, renames old lists
+    to `*_prev`, backs up the catalogue, restart marker file.
+  - Dry-ran it with stubbed commands in scratch (syntax ok, correct command
+    order). Edited CLAUDE.md (wide-list rule, pipeline step 2, must-not-change
+    list incl. `fit_native.py`, `fit_windows.c`, `lsf/*.fits`).
+  - Committed only those two files as `9a8d61a`, leaving Codex's uncommitted
+    work alone.
+
+--- Claude (done Thursday 7:30 AM) ---
+I've committed `scripts/wide_round.sh` and the `CLAUDE.md` update as `9a8d61a`
+on `main`, nothing pushed. Codex's uncommitted changes are untouched. I've
+only dry-run the script here with stubbed commands; it hasn't run on boom.
+
+**`scripts/wide_round.sh`** runs these steps in order:
+1. **Default fits:** finishes any missing targets and control fits.
+2. **Catalogue of default fits only:** `finalize.py --control --no-wide
+   --no-paper`, which rebuilds the q map.
+3. **Linear wide round:** new linear lists from that catalogue, then the
+   linear wide refits.
+4. **Quadratic wide round:** new quadratic lists (they need the linear wide
+   results), then the quadratic wide refits.
+5. **Afterwards, by hand:** `finalize.py --control` builds the final
+   catalogue.
+
+Safeguards:
+- It refuses to start while another `full_run.py fit` is running.
+- On the first start it refuses if a `fits_wide` directory exists, because old
+  results there would be skipped instead of refitted.
+- On the first start it renames the old lists to `*_prev.ecsv` and copies
+  `data/catalogue` to `data/catalogue_prev`.
+- It can be restarted after an interruption. A marker file,
+  `data/fullrun/wide_round.started`, makes later starts skip the setup above.
+  Remove that file before the round after the next full refit.
+
+**`CLAUDE.md`:**
+- The "frozen lists" rule now says the lists are rebuilt from each new set of
+  default fits (using `wide_round.sh`), but never from a catalogue that
+  already includes wide fits. It also covers the quadratic lists.
+- Pipeline step 2 points to the script. I removed the note about
+  `mirror_refit.py` and `hessian_refresh.py`, since the full refit makes them
+  unnecessary.
+- The list of files that must not change during a run now includes
+  `fit_native.py`, `fit_windows.c` and `lsf/*.fits`.
+
+**To pass on to boom-Claude:**
+- **Before it can run there:** you'll need to run `git push boom
+  main:refs/heads/laptop`, then `git merge --ff-only laptop` on boom. The
+  merge only touches `CLAUDE.md` and the new script, so it's safe while fits
+  run.
+- **Stopping the current script:** stop only `refit_v6.sh` (`pkill -f
+  refit_v6.sh`) and let the targets fit finish.
+- **Starting the new one:** once that fit is done, start it with `J=100 nohup
+  scripts/wide_round.sh > data/fullrun/wide_round.log 2>&1 &`.
+- **If it stops at once:** `data/fullrun_control/fits_wide` may still exist
+  (`data/fullrun/fits_wide` is already gone). Move it aside and start again.
+- **Check `finalize.py`:** it needs the cross-match inputs (`data/xmatch*`,
+  `astrometry.parquet`, `colours.ecsv`) on boom. If any are missing, it stops
+  with a list of them before anything is written.
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> I think boom-claude just made these changes himself when I gave the info, so
+> pls stash yours for now, leave everythong else alone
+
+[In between, condensed]
+  - At the user's request, undid `9a8d61a` with `git reset --soft` and stashed
+    only `CLAUDE.md` and `scripts/wide_round.sh` as `stash@{0}`; `main` back
+    at c314ca6, Codex's files untouched. The "exit code 2" came from the final
+    check that `wide_round.sh` no longer exists.
+
+--- Claude (done Thursday 7:33 AM) ---
+My two changes are now in a stash, and `main` is back at `c314ca6`. The "exit
+code 2" in the output only came from my final check that
+`scripts/wide_round.sh` is gone, which it is.
+
+- **The stash:** `stash@{0}`, named "wide_round.sh + CLAUDE.md wide-list rules
+  (was 9a8d61a)". It holds `CLAUDE.md` and `scripts/wide_round.sh`.
+- **Untouched:** Codex's uncommitted work on the paper and the photocentre and
+  NSS scripts. Nothing was pushed, so boom only has what boom-Claude did.
+
+When boom-Claude's version reaches the laptop, compare it with mine using `git
+stash show -p stash@{0}`, then drop or apply the stash. Check that its version
+also covers the quadratic wide lists and moves old `fits_wide` results aside.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> thx. we'll also have to remake all the residual plots. can this be sped up ?
+
+[In between, condensed]
+  - Read `site_plots.py` and `pair_residuals.py` and profiled one residual
+    map: most of the time was Python start-up and imports (about 3 s of 4 s in
+    the profile), colour-table read and pickle spline evaluation, not the
+    model.
+  - Timed 30 local sources: one process per map 1.60 s CPU, persistent worker
+    with pickle caches 0.39 s, persistent worker with the released FITS
+    libraries 0.27 s.
+  - Noted that `site_plots.py` did not set `GAIA_RELEASE_LSF`, so maps could
+    use different libraries than the fits.
+
+--- Claude (done Thursday 7:56 AM) ---
+Yes, by about 6×, and without changing the maps. The model and binning were
+never the slow part; most of the time goes into setting up a new Python
+process for every map. I measured 30 local sources on the laptop:
+
+| How the maps are made | CPU per map |
+|---|---:|
+| As now: a new `uv run pair_residuals.py` per source | 1.60 s |
+| Long-lived worker, pickle caches | 0.39 s |
+| Long-lived worker, the released `lsf/*.fits` libraries | **0.27 s** |
+
+The saving comes from three costs paid once per worker instead of once per
+map:
+- starting Python and importing NumPy, SciPy, astropy and matplotlib;
+- reading the 420,000-row colour table (0.9 s);
+- evaluating the pickled splines; the FITS libraries are plain tables, so they
+  are faster to use.
+
+The last session spent about 190 core-hours on these maps; on this measurement
+that becomes about 30. At `-j 100` on boom that's well under an hour. These
+were mostly small sources and boom is loaded, so treat the factor as
+approximate.
+
+**There's also a correctness point.** `site_plots.py` doesn't set
+`GAIA_RELEASE_LSF`, while the refit uses `lsf/*.fits`. If it's started on boom
+without that variable, every worker loads the pickle caches there. If those
+caches are older than the new LSF, every process starts rebuilding them, which
+takes minutes each, and the maps wouldn't match the fits. Whatever we do, the
+maps must use the same libraries as the fits.
+
+The change itself is small: in `site_plots.py`, replace the subprocess per
+source with a pool of worker processes that call a rendering function from
+`pair_residuals.py`, and set `GAIA_RELEASE_LSF` by default. Codex isn't
+editing those two files.
+
+Do you want me to make the change in `scripts/site_plots.py` and
+`scripts/pair_residuals.py` on the laptop and check that the maps come out
+identical, with no commit, so you decide when it goes to boom?
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> yes pls, and check the maps are identical. bad idea to have the scipt set
+> GAIA_RELEASE_LSF itself and issue a warning if the fits seem outdated?
+
+[In between, condensed]
+  - Replied that defaulting `GAIA_RELEASE_LSF` in the script is fine as a
+    default only (empty value still selects pickles), and that a stale-fit
+    warning can only be a file-date heuristic.
+  - Built a 29-map test root (12 lin, 12 wide lin, 5 quad) and rendered
+    reference maps with the current code (about 23 s wall, 46 s CPU).
+  - Moved the plotting into a `plot()` function in `pair_residuals.py` and
+    rewrote `site_plots.py` with a pool of long-lived niced single-threaded
+    workers, per-source failure reporting, progress output and the LSF default
+    plus stale warning.
+  - New code gave 29/29 byte-identical WebP files (and pixel-identical), 6.4 s
+    wall. The stale warning flagged all 6 maps when tested against a newer
+    copy of the libraries; the test suite passed.
+
+--- Claude (done Thursday 8:01 AM) ---
+The new residual-map code is done on the laptop and not committed:
+`scripts/site_plots.py` and `scripts/pair_residuals.py`.
+
+**The maps are identical.** All 29 test maps (12 linear, 12 wide linear, 5
+quadratic) came out byte-identical to those from the current scripts, as WebP
+files and as pixels. There were no wide quadratic fits locally to test. The
+test suite passes (19 tests).
+
+**Speed:** about 6× less CPU per map (1.6 → 0.27 s). That should bring the
+~190 core-hours of last time down to roughly 30. The 29-map test fell from 52
+s to 14 s, a smaller gain because starting the workers still counts on so few
+maps.
+
+**What changed:**
+- **`site_plots.py`** runs `-j` long-lived worker processes, each
+  single-threaded and niced, instead of one `uv run` per source. A failing
+  source is reported as `failed` with its error and no longer stops the run.
+  It prints progress every 10,000 maps. The command line is unchanged.
+- **`GAIA_RELEASE_LSF`** now defaults to the checkout's `lsf/`, the same
+  libraries the fits use, and the run prints which libraries it uses. Setting
+  it to an empty value still selects the pickle caches.
+- **Stale-fit warning:** it counts maps whose fit file is older than its
+  library file and names the first five, but renders them anyway. When I
+  tested it with a newer copy of the libraries, it flagged all six maps.
+- **`pair_residuals.py`** gains a `plot()` function shared by the command line
+  and the workers. Its command-line output is unchanged.
+
+**Two limits:**
+- **The warning can give false alarms.** It goes by file dates, so a later
+  `git checkout` that rewrites `lsf/` would trigger it. On boom the library
+  files predate the refit, so it should stay quiet.
+- **`--code` needs a checkout from after this change,** because older
+  checkouts have no `plot()` function.
+
+Once the final catalogue exists, the boom command is unchanged:
+
+```bash
+uv run scripts/site_plots.py data/catalogue/fullrun.parquet data/fullrun html/plots -j 100
+```
+
+The existing maps in `html/plots` must be moved aside first, because the
+script skips any source that already has a map.
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> commit it pls. then in light of this and the fit speedup, pls revise the
+> numbers of compute in the paper, mentioning the ~5x gain for the most recent
+> iteration.
+
+[In between, condensed]
+  - Committed `site_plots.py` and `pair_residuals.py` as `102e8f7`.
+  - Checked that only the paper had uncommitted changes (Codex's `\todo`
+    notes), found all compute numbers in paper, README and release README, and
+    rewrote the implementation paragraph, Table tab:compute, the reproduction
+    bullet and the README refit line. The PDF built and the section was
+    checked in the extracted text.
+
+--- Claude (done Thursday 8:05 AM) ---
+I've committed the residual-map code as `102e8f7`. The compute numbers are
+revised in the paper and in `README.md`, but I haven't committed those,
+because the paper also holds Codex's uncommitted `\todo` notes. The PDF
+builds.
+
+**Implementation section (§3.10).** It now says that window profiling and the
+Jacobian run in compiled C, reproducing the NumPy version bit for bit, and
+that both motion models share one seed search. Together these cut the CPU time
+per source about fivefold, to 11 s for both models, with 100 fits running at
+once. Codex's `\todo` for this section is replaced by one for the actual wall
+time, which comes from the run log once the refit is done.
+
+**Table `tab:compute`** now shows the current run. These are estimates until
+the recorded times exist:
+
+| Stage | Fits | Core-h |
+|---|---:|---:|
+| Targets, default seeds | 707,674 | 1100 |
+| Control, default seeds | 145,744 | 140 |
+| Wide-seed refits, targets | `\todo` | 390 |
+| Wide-seed refits, control | `\todo` | 15 |
+| Injections and validation | `\todo` | 40 |
+| **Total** | | **1700** |
+
+The table note says the numbers come from timed batches of random sources and
+carries a `\todo` to replace them. It also says the NumPy version takes about
+five times as long, and that the previous complete run with it cost 11,200
+core-hours. The residual maps change from about 190 to about 30 core-hours.
+
+**Where the numbers come from:**
+- **"About fivefold":** boom's direct comparison, 1270 s against 252 s of CPU
+  for the same 20 sources.
+- **Targets and control:** boom's timed batches.
+- **The other rows are rougher:**
+  - **Targets, wide refits (390):** this assumes the old list sizes, which the
+    new wide lists will change.
+  - **Control wide refits (15) and injections (40):** these are only the old
+    NumPy figures divided by five.
+  - **Residual maps (30):** this comes from the laptop.
+
+**Also changed:**
+- **The reproduction bullet** for `reproduce.py --all` now adds that, without
+  the compiled profiler (`fit_native.py`), it takes five times longer.
+- **`README.md`** gave "about 11 000 core-hours" for a full refit. It now
+  reads "about 1700 core-hours after `uv run scripts/fit_native.py`, five
+  times more without".
+
+The 2,700 core-hour figure in Appendix A refers to the early discarded pass
+and stays as it is.
+
+Should I commit `README.md` and the paper now, including Codex's `\todo`
+notes, or wait until Codex has finished with the paper?
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> yes commit pls.
+
+[In between, condensed]
+  - Committed the README and paper changes as `8dcde60` on `main`, including
+    Codex's `\todo` notes, after the user confirmed.
+
+--- Claude (done Thursday 4:57 PM) ---
+I've committed the paper and README changes as `8dcde60` on `main`, together
+with Codex's `\todo` notes in the paper. Nothing is pushed, and nothing else
+is left uncommitted.
+
+When the refit on boom finishes, the paper still needs the recorded
+core-hours, the wide-seed and injection counts, and the wall time from the run
+log in place of the estimates.

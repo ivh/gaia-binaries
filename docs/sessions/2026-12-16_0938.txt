@@ -1,0 +1,2619 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (paper, website and data mirror)
+============================================================================================
+
+Session of 2026-12-16 (Wed), Thomas Marquart with Claude Code (Opus 5.5), in
+~/gaia (laptop). Restoring parts of the paper that an edit by Codex had cut,
+figure changes, the range limit at 250 mas, excluding saturated windows, the
+README and the website front page, adopting the refreshed Hessian errors, and
+setting up the public mirror of the epoch images. Edited from the raw Claude
+Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> I let openai Astra loose on the paper and I think it went a little too far in
+> cutting things down, esp the introduction. pls compare the tex to just before
+> and restore what you think makes sense. leave the AI section alone, I just
+> edited it.
+
+[In between, condensed]
+  - Looked for the baseline: the paper was cut from 147 kB (commit 6b920ff,
+    2081 lines) to 84 kB (a5e8952, 1626 lines) in one commit, so 6b920ff was
+    used as "just before". The working tree was clean because the AI-section
+    edit had just been committed.
+  - Read both versions in full (body and appendix), plus onepage.txt, memory
+    notes and the Codex review session log
+    (docs/sessions/2026-12-15_1032_codex.txt), to separate cuts that were mere
+    shortening from cuts that removed wrong statements. The cut had also
+    dropped 23 references.
+  - Checked some current values against the catalogue (results_numbers.json,
+    q_validate.json, ad-hoc pandas checks): factor 45 of nulls versus targets
+    at 40-60 mas, median reduced chi2 about 0.3, 90 % of nulls with P > 1 yr.
+  - Restored via scripted replacements (ed1-ed4): introduction, abstract
+    context, method reasons, validation (flux-ratio checks), a short
+    discussion of uses. The AI section was verified byte-identical afterwards.
+  - Checked the pilot star 1246037121434919552 against its epoch RV table. The
+    first sort used the wrong time column and was redone with obs_time_rv. The
+    line-broadening claim turned out overstated (14-20 km/s already at earlier
+    epochs), so the text was softened to "may separate".
+  - Rendered pages as contact sheets and inspected them, fixed two wording
+    slips (a clumsy sentence, "Penoyre describe" for a single-author paper),
+    built at 23 pages, committed as 11f9aaa.
+
+--- Claude (done Wednesday 9:49 AM) ---
+I've restored about 2,000 of the roughly 9,000 words Astra cut, and committed
+it as `11f9aaa` (not pushed). I compared against `6b920ff`, the last version
+before its edit. The paper builds cleanly at 23 pages, and the AI section is
+unchanged.
+
+You were right about the introduction. Most of the rest of Astra's edit was
+good, and it corrected real errors, so I kept its structure and corrections.
+
+**Restored**
+- **Introduction:**
+  - why this separation range matters, the gap between photocentre orbits and
+    resolved pairs, and the Hipparcos precedent
+  - why the missing LSF is the obstacle, and what earlier work did and didn't
+    do
+  - a section outline; Astra's 20 au at 200 pc opening and your AI sentence
+    stay
+- **Abstract:** two sentences of context, and the ~3 % false-detection
+  estimate.
+- **Method:** the reasons behind choices, such as why the gate matters most
+  and why Δχ² has to be calibrated on nulls. Table 1's pseudocolour columns
+  had lost their explanation.
+- **Validation:** the flux-ratio checks against ORB6 and DR4 had disappeared
+  entirely. The bias for faint companions, chance alignments and what each
+  selection cut loses are also back.
+- **Discussion:** a short "What the catalogue can be used for" instead of the
+  old long lists, aimed at people who pick up the science.
+
+**Corrected rather than pasted back**
+- **Missing twins:** the old text blamed only the multi-peak cut. With the 200
+  mas limit, the $A_\mathrm{h}$ cut contributes too.
+- **Pilot star 1246037121434919552:** the old claim that its line broadening
+  rises from ≲3 to 19–30 km/s was overstated. It already reaches 14–20 km/s at
+  several earlier epochs, so the text now says the lines *may* separate.
+
+**Left out:** the overview figure (its numbers are outdated), the run-size
+table, the colour–magnitude, triples and source-class figures, and the
+period-profile masses.
+
+**For you to check**
+- **Typos in your AI section:** "intial", "preseted", "the contents paper"
+  (missing "of the"), "the Claude Opus", and a double space in "part of  the
+  release".
+- **Numbers not in the scripts:** three came from one-off checks: the factor
+  45 for nulls, the median reduced χ² of 0.3, and 90 % of nulls with P > 1 yr.
+  They should go into `results_figs.py` if every number is to be reproducible.
+- **Title:** I kept Astra's. The old one, "Resolving 40–200 mas binaries below
+  the Gaia DR4 resolution limit with public epoch images", says more about
+  what is new, and I'd go back to it.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> I never liked the overv fig 1, can this be done better or should we simply
+> skip it?
+
+--- Claude (done Wednesday 9:52 AM) ---
+Skip it. It's already out of the current version (Astra dropped it and I
+didn't restore it), and I don't think a better drawing would save it. It shows
+how the paper is organised, not how the measurement works. The outline at the
+end of the introduction now does that job, and the classification tree (Fig.
+4) is already one flowchart. It also carries numbers that go stale with every
+rebuild: it still says "1–3 %", "error floor 1.9 mas" and "> 99 % new".
+
+What the paper does lack is an opening figure that shows the idea at a glance.
+The introduction describes it only in words, and the first picture of a pair
+broadening with scan angle is Fig. 3b, which is a pair DR4 already resolves.
+I'd use one full-width figure with real data for a known pair that DR4 does
+not resolve, in three panels:
+
+1. **On the sky:** the two stars at their ORB6 positions, with two scan
+   directions drawn in, one along the pair and one across it.
+2. **Profiles:** the stacked along-scan profiles from those two directions
+   over the single-star LSF. One is visibly broader and the other matches the
+   LSF.
+3. **Width against scan angle:** the excess width of every transit, with the
+   curve predicted from the published orbit. It is not a fit, so the reader
+   sees the signal before any of our modelling.
+
+FIN 348 looks like the best candidate: 120 mas, 122 transits, and our position
+agrees with the orbit to 0.2 mas. A 70–90 mas pair such as B 1870 would be
+more striking because it is well inside the LSF width, but the broadening is
+weaker. I'd plot both and pick by eye.
+
+It could also replace the draft A 1223 figure in the appendix (Fig. A.1),
+which makes much the same point less clearly and still has a TODO on it.
+
+Want me to make this figure as the new Fig. 1?
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> sounds good, pls do. also fix my typos pls.
+
+[In between, condensed]
+  - Typos in the AI section fixed (initial, presented, "the Claude Opus",
+    wording checked with a word diff).
+  - Surveyed fig_firstlook.py, orb6.py, lsf.py, joint_fit.py and the
+    calibration selections to reuse the window reader, LSF library and ORB6
+    code for a new concept figure. FIN 348 and B 1870 were candidates.
+  - Wrote scripts/fig_concept.py (explorer first, then the real script) for B
+    1870 (88 mas, 60 transits): geometry, stacked along/across profiles, width
+    against scan angle with the prediction from the ORB6 orbit and V
+    magnitudes only.
+  - Early run gave NaNs and a first draft figure.
+
+
+##############################################################################
+### PROMPT 04  (sent while the agent was still working)
+##############################################################################
+
+> also dont forget to remove the old fig1 files
+
+[In between, condensed]
+  - The NaNs came from the script itself: the peak finder clips at 1 electron
+    and was given a normalised model, so the model is now scaled to window
+    flux.
+  - Several redraws and layout fixes. The data in panel (b) sat about 0.03
+    above the predicted core; a check showed small centre shifts and a core
+    residual consistent with noise, and signed separation (phi is folded) was
+    fixed with cos(theta - PA). Final fit: measured/predicted slope 0.975, one
+    outlier transit (2017.22, only transit with gates 9 and 10) marked in the
+    figure.
+  - Compared against local ORB6 calibration fits to check what the figure is
+    consistent with.
+  - Added the figure to the introduction, removed the old flow chart files
+    (flow.pdf, .svg, .reladraw) and the draft A 1223 figure and its TODO,
+    added fig_concept.py to CLAUDE.md. Built at 24 pages; committed as
+    585569c.
+
+--- Claude (done Wednesday 10:00 AM) ---
+The new Fig. 1 is in, your typos are fixed, and the old Fig. 1 files are gone.
+It's all committed as `585569c`, not pushed, and the paper builds cleanly at
+24 pages.
+
+**The figure** shows B 1870 rather than FIN 348. It is 88 mas and about 21 au
+at 240 pc, so nearly the "20 au at 200 pc" pair your introduction opens with.
+DR4 lists it as a single source and reports no second peak in any transit
+(`ipd_frac_multi_peak` = 0).
+- **(a) Geometry:** the two stars on the sky, the two scan directions, the DR4
+  resolution limit and the LSF width.
+- **(b) Profiles:** scans across the pair look like a single star. Scans along
+  it are clearly broader and lopsided, so you can also see which star is
+  brighter. The lines are our fit.
+- **(c) Width of all 60 transits against scan direction:** the curve comes
+  only from the published orbit and *V* magnitudes, with nothing adjusted.
+  Measured over predicted is 0.98, leaving out the outlier below.
+
+**One outlier to know about:** a transit in 2017.22 is far too broad in all
+eight CCDs. It is the only one taken with gates 9 and 10, and its flat-topped
+profiles suggest saturation. The figure marks it with an arrow and the caption
+says so. Our pipeline doesn't reject such transits, so some bright stars may
+have a few bad ones in their fits. B 1870 itself is fine: it agrees with its
+orbit to 0.5 mas. I'd check how common this is at *G* < 9 before submission; I
+haven't done that.
+
+**Removed:** the three flow-chart files (`flow.pdf`, `flow.svg`,
+`flow.reladraw`) and the draft A 1223 figure from the appendix, along with its
+TODO. The appendix text now points to its table instead. I left
+`paper/figs/method.svg` alone; it's your separate method schematic and the
+paper doesn't use it.
+
+The figure is made by `scripts/fig_concept.py`, which I also added to the
+script list in `CLAUDE.md`. `finalize.py` doesn't run it, so rerun it by hand
+if the LSF library or the calibration fits change.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> very nice. I meanwhile had a look at the 200mas cutoff for our detections.
+> random-sampling the resid images I think we should make it 250mas instead. can
+> this be motivated well enough?
+
+[In between, condensed]
+  - Read why 200 mas was chosen (commit e4a74aa, Codex session) and tested the
+    200-250 mas fits with the same checks: reduced chi2 and DR4-secondary flag
+    per separation bin, f distribution, null counts, DR4 resolved-pair
+    calibration pairs, photocentre-acceleration agreement, and control-sample
+    selection.
+  - Main numbers: reduced chi2 > 1 for 1.0 % / 1.3 % / 5.3 % / 50 % / 93 % of
+    fits at 40-120 / 120-200 / 200-250 / 250-300 / 300-600 mas. Acceleration
+    test passes in 73 % of good fits below 200 mas, 4/6 at 200-250 for good
+    fits, 3/14 for flagged ones.
+  - Control pairs kept by the selection: 65 % at 40-200 mas but only 6 % at
+    200-250.
+
+--- Claude (done Wednesday 10:05 AM) ---
+Yes, 250 mas can be motivated, and arguably better than 200. Codex chose 200
+because the share of poor fits (reduced χ² > 2) jumps from 0.3 % to 2.8 %
+there. But that comes from a small, identifiable group; the real break is at
+about 250.
+
+| ρ [mas] | Fits passing the cuts | Reduced χ² > 1 | Poor fit or DR4 secondary |
+|---|---|---|---|
+| 40–120 | 142,666 | 1.0 % | 1.2 % |
+| 120–200 | 34,205 | 1.3 % | 1.4 % |
+| **200–250** | **2,639** | **5.3 %** | **5.7 %** |
+| 250–300 | 120 | 50 % | 52 % |
+| 300–600 | 244 | 93 % | 96 % |
+
+**For 250**
+- **Natural end:** 200 cuts through a smoothly falling distribution. By 250 it
+  has nearly run out, and what lies beyond is mostly neighbour light. 88 % of
+  the fits we now exclude are at 200–250.
+- **Already validated there:** 54 of the 71 DR4 calibration pairs lie at
+  200–250 mas, with median position errors of 1.4 mas (200–225) and 3.7 mas
+  (225–250). With the wide search, 96–100 % of injected companions with *f* =
+  0.03–0.05 at 250 mas are recovered.
+- **False detections:** about 1.4 % by the null-star test, similar to closer
+  pairs, though that rests on only two nulls.
+
+**Caveats to state in the paper**
+- **Very faint companions:** the median *f* is about 0.02, and 46 % are below
+  that, fainter than any injection. This is already true of 32 % at 180–200.
+- **Bad fits are really bad:** for poor fits and DR4 secondaries, the
+  photocentre acceleration points to the companion in only 3 of 14 cases. For
+  the rest it is 4 of 6, against 73 % below 200 mas. The numbers are small,
+  but this is why a flag is needed.
+- **Completeness:** the target selection keeps 65 % of control pairs at 40–200
+  mas but only 6 % at 200–250, because the multi-peak cut removes most of
+  them. The overall figure drops to 56 %, so I'd quote the two ranges
+  separately. At 200–250 we mainly add faint companions, not a census.
+
+**My recommendation:** go to 250 and add a `poor_fit` warning for reduced χ² >
+1 at *all* separations. It is useful below 200 too: for poor fits and
+secondaries there, the acceleration test drops from 73 % to 48 %. The main
+sample would grow from 176,871 to 179,510, with 141 of the new pairs flagged
+as poor fits.
+
+No refitting is needed, only a catalogue rebuild plus updates to the figures,
+paper numbers and website text.
+
+Shall I change the limit to 250 mas, add the `poor_fit` warning, and update
+the catalogue, paper and website to match?
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> sounds right, yes pls
+
+[In between, condensed]
+  - Surveyed all code and text that uses the 200 mas limit (ingest.py,
+    classes_tree.py, control_stats.py, build_site.py, results_figs.py,
+    release_README, explorer HTML/JS, tests).
+  - Changed PAIR_MAX to 250 and added the poor_fit warning (reduced chi2 > 1
+    at all separations) through scripted edits; the test
+    test_catalogue_range.py was updated. scripts/reclass.py applies the new
+    rules to a finished catalogue; the previous catalogue was saved in
+    data/catalogue/range200/.
+  - Only cls, detected and warn changed; no fits or q values.
+
+
+##############################################################################
+### PROMPT 07  (sent while the agent was still working)
+##############################################################################
+
+> update text and Fig 5 decision tree accordingly
+
+[In between, condensed]
+  - Regenerated control stats, the classes tree and the results figures from
+    the reclassified catalogue; Fig. 5 (decision tree) redrawn and checked
+    visually.
+  - Updated paper text: subtitle, abstract, detection-rule section, counts,
+    completeness (65 % vs 6 %), a paragraph on the photocentre test, the
+    faint-companion caveat (46 % with f < 0.02), appendix on why 200 mas was
+    first chosen. The three one-off numbers (factor 45, median reduced chi2,
+    share with P > 1 yr) were moved into results_figs.py. Two outdated website
+    texts corrected (error recipe, ORB6 accuracy).
+  - Tests passed, paper 24 pages, committed as 7b10d37; local site rebuilt
+    from the new catalogue.
+
+--- Claude (done Wednesday 10:11 AM) ---
+The main sample now runs to 250 mas, and the catalogue, paper, decision tree
+(Fig. 5) and local website all match. It's committed as `7b10d37`, not pushed.
+The tests pass and the paper builds cleanly at 24 pages.
+
+| Class | Before | Now |
+|---|---|---|
+| Pairs, main sample | 176,871 | **179,510** |
+| Near floor (< 40 mas) | 10,296 | 10,296 |
+| Outside range | 3,003 | 364 |
+
+No fits, *q* values or positions changed, only the classes and warnings. The
+new `poor_fit` warning is on 2,229 detections (1.2 %), and 141 of those are at
+200–250 mas.
+
+**In the paper**
+- **The limit is justified by fit quality:** reduced χ² > 1 for 1 % of fits at
+  40–200 mas, 5 % at 200–250, 50 % at 250–300 and 93 % beyond that.
+- **Completeness is given separately:** the target selection keeps 65 % of
+  control pairs at 40–200 mas and 6 % at 200–250. The abstract now says this
+  too.
+- **What the warnings are worth:** the photocentre test has its own short
+  paragraph, including the small numbers at 200–250 mas.
+- **Caveat on faint companions:** 46 % of the pairs at 200–250 mas have *f* <
+  0.02, which the injections don't test.
+- **Everything else:** all dependent counts and figures are updated, and the
+  appendix explains why the limit was first 200 mas.
+
+I also scripted the three one-off numbers I flagged earlier, so they now come
+out of `results_figs.py`. On the website I corrected two outdated texts: the
+error recipe and the ORB6 accuracy.
+
+**Still to do**
+- **Residual-map figures (12 and 13):** I couldn't redraw them because the
+  images are on boom. The sources shown are still typical, but a rerun of
+  `results_gallery.py` there may pick slightly different ones.
+- **boom and the public site:** both still have the 200 mas version. Once the
+  code is on boom, this updates its catalogues without refitting, and then the
+  site needs a rebuild there:
+  ```
+  uv run scripts/reclass.py data/catalogue/fullrun.parquet data/xmatch data/catalogue/control.parquet data/xmatch_control
+  ```
+- **Release archive:** it needs rebuilding before publication.
+
+The previous catalogue is saved in `data/catalogue/range200/`.
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> nice thx! the refits for the Hessians are still running on boom. meanwhile,
+> what's next?
+
+[In between, condensed]
+  - Reviewed LATER.md, the remaining paper TODOs, the git state relative to
+    origin and hessian_refresh.py to propose next steps while the Hessian
+    refits ran on boom.
+
+--- Claude (done Wednesday 10:12 AM) ---
+While boom is busy, I'd use the time on one data check and the paper's loose
+ends, then get it to outside readers. In this order:
+
+**1. Saturated transits in bright stars.** This is the only open question that
+could still change results. The B 1870 outlier shows that transits with
+unusually long exposures get into the fits unnoticed. I'd write a short script
+that counts them by magnitude and refits a few dozen affected stars without
+them. You'd run it on boom after the Hessians finish. If it matters, it's
+better to know before the final rebuild.
+
+**2. Paper TODOs I can clear now:**
+- **References:** Storey 2003, Tokovinin 2006, the *Gaia* mission paper and
+  the two model cards.
+- **Pilot period profiles:** I'd drop the planned table. Some profiles allow
+  physically impossible solutions, and the text already says why we give no
+  masses. That also closes the TODO.
+- **HU 1320:** the 2023.6 measure would show whether our fit or the published
+  orbit is right. If it isn't public, a short email to Docobo might be the
+  quickest way.
+
+**3. Outside readers.** I think this gains the most now. `paper/onepage.txt`
+is badly outdated: it has the old threshold, the old accuracy and a "run in
+progress". I'd rewrite it, and you'd send it with the draft to one speckle
+person and one *Gaia* instrument person. Their replies take time, so it pays
+to start early.
+
+**When the Hessians finish**
+1. Get the current code onto boom *before* rebuilding anything. Its version
+   still has the 200 mas limit, and this repo is 6 commits ahead of `origin`.
+2. Run `finalize.py --control --keep-thresholds`, then redraw the two
+   residual-map figures and rebuild the site.
+3. I then update the paper's error section and every number that uses a σ cut,
+   such as the 2σ escape-speed and 5σ acceleration fractions. The refresh
+   blanks *all* formal errors of a fit with a bad Hessian, so around 10 % of
+   sources may end up without errors, and the paper has to say so.
+4. Rebuild the release archive, test `reproduce.py` on a random subset, and
+   get the DOI.
+
+I'd leave the short-period orbit search and fainter stars for a later paper.
+
+Shall I start with the references, the pilot TODO and a new one-pager, and
+write the saturation script alongside?
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> ok, do 1 and 2 pls
+
+[In between, condensed]
+  - References: ADS searches found Tokovinin 2006 and the Gaia mission paper;
+    Storey & Tibshirani 2003 needed extra queries. BibTeX entries exported
+    from ADS and added with project keys. The Claude Opus 5.5 system card was
+    fetched via the web and its date (22 Sept 2026) verified from the PDF; the
+    Astra card entry was also added. A doubled "Anthropic, Anthropic 2026" was
+    fixed.
+  - HU 1320: two sub-agent searches found no published 2023.6 measure (several
+    astro.gsu.edu pages failed with certificate errors); the text now states
+    what is missing. The unconverged period-profile table was dropped. Paper
+    TODOs went from nine to three; committed as c0ea81b.
+  - Saturation: measured gate and core behaviour on the local images (291
+    stars, ~127k windows), checked the DR4 data-model documentation on the
+    gates field, and wrote scripts/saturation.py (count, refit, report). Refit
+    of 47 local stars with and without suspect windows ran in the background
+    (about 15 min).
+  - Result: saturated windows move detected companions by < 2 mas, but
+    mixed-gate windows matter above 5 % of a star's windows (reduced chi2 2.6
+    to 0.5 in the 5-10 % bin). Library templates are almost free of them
+    (0.1-0.2 %). Committed as 64ce22e.
+  - Wrong first column in a related check was not a problem; one transient
+    mistake: an early sort of an RV table used the wrong time column (see
+    G01).
+
+--- Claude (done Wednesday 10:35 AM) ---
+Both are done, and the first one turned up a real bug in our pipeline. It
+should be fixed before the final rebuild.
+
+## 1. Saturated transits
+**Saturation is harmless.** I refitted 47 local stars with and without the
+saturated windows. Detected companions move by less than 2 mas, except in one
+fit that was bad anyway. No cut is needed.
+
+**Mixed-gate windows are the real problem.** Gaia's gate number also carries
+flags, and our cut catches only one of them. Windows where the exposure
+changed partway through, usually because of a bright neighbour, still go into
+the fits. Dropping them made little difference below 2 % of a star's windows,
+but a lot above 5 %:
+
+| Share of mixed-gate windows | Pairs tested | Reduced χ² (median) | Moved > 3 mas | Detection lost |
+|---|---|---|---|---|
+| < 2 % | 9 | 0.30 → 0.25 | 1 | 0 |
+| 5–10 % | 8 | 2.6 → 0.5 | 6 | 1 |
+| > 10 % | 10 | 2.4 → 0.6 | 9 | 4 |
+
+- **Scale:** probably 1–3 % of the catalogue. Only 1 of 64 ordinary pairs has
+  more than 5 % of these windows, but 36 of the 41 `poor_fit` pairs I could
+  check do.
+- **What holds:** the LSF templates are almost free of them (0.1–0.2 %), so
+  only affected stars need refitting. The ORB6 calibration barely changes.
+- **What may change:** many `poor_fit` pairs could become good fits or
+  disappear. The case for the 250 mas limit rests on fit quality, so I'd
+  recheck it.
+
+## 2. Paper TODOs
+Nine are down to three, and those wait on boom or the release.
+- **References:** Storey & Tibshirani 2003, Tokovinin 2006, the *Gaia* mission
+  paper and both model cards are in. The two model cards replace your TODOs in
+  the AI section; I changed nothing else there.
+- **Period profiles:** no table. In three of five stars the fits clearly
+  haven't converged, and the text now says so.
+- **HU 1320:** I found no published 2023.6 position. Docobo's circular gives
+  only the date, and the public speckle catalogue closed in 2018. An email to
+  Docobo is the way to get it.
+
+## Next
+I haven't touched the fitting code, because the Hessian run uses it. This
+count is light enough to run alongside it. From the laptop:
+```
+scp ~/gaia/scripts/saturation.py boom:gaia/scripts/
+```
+Then on boom, in `~/gaia`:
+```
+nice uv run scripts/saturation.py count data/targets/targets.ecsv data/fullrun data/catalogue/gates_targets.parquet -j 8
+nice uv run scripts/saturation.py count data/targets/control_list.ecsv data/fullrun_control data/catalogue/gates_control.parquet -j 8
+```
+Send me the two tables it prints. They give the number of stars to refit, and
+I'll prepare the fix and the refit list to run once the Hessians finish. The
+refits compute their own errors, so the current run isn't wasted.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> nice. push top boom/laptop, so I can ff there, nstead of scp
+
+[In between, condensed]
+  - Checked that boom/main could fast-forward to the laptop's main and that
+    the 10 new commits do not change anything the Hessian job uses:
+    joint_fit.py is unchanged and lsf.py only gains an option (ac_trim, off by
+    default).
+  - Pushed main to boom's laptop branch (64ce22e); no push to GitHub.
+
+--- Claude (done Wednesday 11:43 AM) ---
+Pushed: boom's `laptop` branch is now at `64ce22e`. The fast-forward from
+`boom/main` is clean (10 commits), and it's safe while the Hessians are
+running. `joint_fit.py` is unchanged, and `lsf.py` only gains an option that
+is off by default.
+
+On boom:
+```
+cd ~/gaia
+git merge --ff-only laptop
+nice uv run scripts/saturation.py count data/targets/targets.ecsv data/fullrun data/catalogue/gates_targets.parquet -j 8
+nice uv run scripts/saturation.py count data/targets/control_list.ecsv data/fullrun_control data/catalogue/gates_control.parquet -j 8
+```
+
+If the merge complains about local changes, boom has uncommitted edits to the
+same files. Send me the message rather than forcing it.
+
+**Don't run `ingest.py`, `finalize.py` or `reclass.py` there yet.** The
+catalogue should be rebuilt once, after the Hessians and the mixed-gate refits
+are both done. I haven't pushed anything to GitHub.
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> [pasted text]
+>               sources  sat_src  sat_pct  sat_over5  sat_over20  multi_pct
+>               release_pct  ground_pct  bad_src  bad_over5  bad_over20
+> bin
+> [0.0, 7.0)        849      210     8.51         88          86       0.02
+> 0.00        0.03      237         88          86
+> [7.0, 8.0)       1618      302     0.28          9           1       0.01
+> 0.00        0.04      343         13           1
+> [8.0, 9.0)       6611      938     0.17          6           0       0.08
+> 0.01        0.03     1231         45           5
+> [9.0, 10.0)     14119     1445     0.11         27           8       0.15
+> 0.01        0.03     2493        165          23
+> [10.0, 11.0)    27821     7423     0.31         87          43       0.25
+> 0.02        0.03    10120        467         102
+> [11.0, 11.5)    29262     2690     0.24        209           8       0.36
+> 0.02        0.02     9079        602          67
+> [11.5, 13.1)   273557        0     0.00          0           0       0.56
+> 0.04        0.01    89226       4591         691
+> 72872 of 72872 sources have images
+>               sources  sat_src  sat_pct  sat_over5  sat_over20  multi_pct
+>               release_pct  ground_pct  bad_src  bad_over5  bad_over20
+> bin
+> [0.0, 7.0)        234       70     9.34         24          24       0.02
+> 0.00        0.03       78         24          24
+> [7.0, 8.0)        415       82     0.27          0           0       0.02
+> 0.01        0.02       89          1           0
+> [8.0, 9.0)       1131      189     0.21          0           0       0.10
+> 0.01        0.04      243          8           1
+> [9.0, 10.0)      2877      376     0.15          7           1       0.18
+> 0.01        0.03      587         30           8
+> [10.0, 11.0)     7491     1972     0.32         29           9       0.26
+> 0.02        0.03     2632        109          27
+> [11.0, 11.5)     7003      645     0.25         61           1       0.37
+> 0.02        0.02     2118        152          19
+> [11.5, 13.1)    53452        0     0.00          0           0       0.53
+> 0.03        0.01    16341        661         117
+> [end of pasted text]
+>
+>
+> pls fetch yourself the output files
+
+[In between, condensed]
+  - Fetched the two gates parquet files from boom by rsync and joined them to
+    the catalogue.
+  - Result: 1,763 detections (0.9 %) have more than 5 % flagged windows,
+    poor_fit share rises from 0.4 % to 68 % with flagged share, only 3 of 135
+    detected nulls are in that group. 146 targets have more than 20 %
+    saturated windows, 30 listed as pairs.
+  - Correction: the earlier statement that saturation is harmless held only
+    for test stars with at most 3 % saturated windows.
+
+--- Claude (done Wednesday 11:51 AM) ---
+I fetched both files and matched them to the catalogue. The problem is smaller
+than I feared, but I also need to correct something I told you about
+saturation.
+
+## Mixed gates: real, but about 1 % of the catalogue
+
+| Share of flagged windows | Targets | Detections | of those `poor_fit` |
+|---|---|---|---|
+| none | 252,021 | 138,659 | 0.4 % |
+| up to 1 % | 37,232 | 18,031 | 0.6 % |
+| 1–2 % | 42,476 | 22,637 | 2.1 % |
+| 2–5 % | 16,635 | 8,716 | 4.5 % |
+| 5–10 % | 2,802 | 1,146 | 21 % |
+| > 10 % | 2,662 | 617 | 68 % |
+
+- **Seriously affected:** 1,763 detections (0.9 %) have more than 5 % flagged
+  windows. Based on the local test, most of them will move and some will
+  disappear.
+- **False-detection estimate:** safe. Only 3 of the 135 detected null stars
+  are in that group.
+- **250 mas limit:** it holds, and more clearly. Among stars with at most 2 %
+  flagged windows, reduced χ² exceeds 1 in 0.6 % of fits at 40–200 mas, 1.8 %
+  at 200–250 and 21 % at 250–300.
+- **`poor_fit` still has a purpose:** about half of these fits have neither
+  problem.
+
+## Saturation: I was too quick to call it harmless
+My test stars had at most 3 % saturated windows, where it makes no difference.
+But 146 targets have more than 20 %, and for most of those it's *every*
+window. Stars brighter than *G* ≈ 4.9 saturate even with the shortest gate. 30
+of the 146 are listed as pairs, and I wouldn't trust any of them.
+
+## What I'd do
+Drop both kinds of window and refit **every** star that has any: 112,729
+targets and 22,088 control stars.
+- **Cost:** about 3,500 core-hours, or roughly a day on 140 cores, estimated
+  by scaling from the earlier runs.
+- **Cheaper option:** refitting only stars above 1 % would take a bit more
+  than half that. But then the paper would have to explain why some flagged
+  windows were kept. With the full refit it's one sentence: "we drop all
+  flagged and saturated windows".
+- **Fully saturated stars:** they get their own flag and no longer count as
+  detections.
+
+I'd prepare the code change, a resumable refit script and the follow-up for
+the wide-search list, and test it all on the local stars. Nothing goes to boom
+until the Hessians are done.
+
+Shall I prepare the full refit that way?
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> why even refit instead of just excluding saturated ? trying to rescue data
+> where some is satur and some not really worth it?
+
+[In between, condensed]
+  - Computed what excluding stars above a bad-window fraction would cost,
+    versus refitting: any saturated window 13,008 targets / 7,203 detections,
+    above 5 % bad 5,971 targets / 1,967 detections, above 2 % bad 25,044
+    targets.
+  - Recommendation changed from a full refit to excluding stars above 5 %,
+    with a 100-star test for the 1-5 % range.
+
+--- Claude (done Wednesday 11:55 AM) ---
+You're right, it isn't worth it, and the same argument covers the mixed gates.
+I'd change my recommendation: **exclude the bad stars and refit nothing.**
+
+The one thing to avoid is excluding every star with *any* saturated window.
+That would be 13,008 targets and 7,203 detections, most with around 1 % of
+windows affected, where my test showed no real effect. So I'd use a cut on the
+fraction, the same for both problems:
+
+| Exclude if more than 5 % of windows are saturated or mixed-gate | Targets | Control |
+|---|---|---|
+| Stars excluded | 5,971 (1.7 %) | 988 (1.4 %) |
+| Detections lost | 1,967 (1.0 %) | 122 (3.6 %) |
+| `poor_fit` detections removed | 696 of 2,229 | 111 of 469 |
+
+- **For:** it needs no day of computing and no change to the fitter. The paper
+  gets one simple sentence. The excluded stars stay in the table with a flag,
+  but don't count as detections.
+- **Against:** we lose some real pairs. In my local test, 13 of 18 pairs above
+  5 % were still detected after the bad windows were dropped, though usually
+  at a different position. For 1 % of the catalogue that's acceptable. The cut
+  also slightly favours stars without bright neighbours, which the paper
+  should mention.
+
+**The weak spot is the 34,382 detections with 1–5 % bad windows, which we'd
+keep.** I only tested two stars at 2–5 %. Both were fine, but that isn't
+enough to claim the effect is negligible. I'd test about 100 random ones on
+boom, fitted with and without those windows. That's about 600 short fits, well
+under an hour once the Hessians finish. If they barely move, 5 % stands. If
+the 2–5 % stars do move, we lower the cut to 2 %, which costs 6 % of the
+detections, or refit just those.
+
+Shall I add the 5 % exclusion to the catalogue code and set up that test for
+boom?
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> yes pls, add the exclusion and set up the test. we can run in parallel to the
+> hessians, boom is not overloaded atm
+
+[In between, condensed]
+  - Read qvalue.py, ingest.py and the site code to see how the exclusion
+    reaches null and target counts. Added BAD_MAX = 0.05 to qvalue.py, a
+    bad_windows suspect flag and bad_frac column to ingest.py, and a gate_test
+    sample mode and test mode to saturation.py. finalize.py, reclass.py,
+    build_site.py and the classes tree were updated.
+  - The first test run failed one of the unit tests (poor_fit handling); fixed
+    by moving the poor_fit logic and extending the test to eight cases, then
+    all passed. The full chain ran on four local stars, and on a copy of the
+    catalogue pair counts went 179,510 to 177,686.
+  - Frozen sample selections/gate_test.ecsv (120 detections), README and
+    LATER.md updated, committed as 6709431; not pushed.
+
+--- Claude (done Wednesday 12:00 PM) ---
+The exclusion and the test are ready and committed as `6709431`. I haven't
+pushed it, since you approved only that one earlier push. To send it to boom,
+type this here:
+
+```
+! git push boom main:refs/heads/laptop
+```
+
+Then on boom, in `~/gaia`:
+```
+git merge --ff-only laptop
+uv run scripts/saturation.py test selections/gate_test.ecsv data/fullrun data/gate_test -j 40
+```
+
+This is safe next to the Hessian run: nothing that job uses has changed, and
+the test writes only to `data/gate_test`. It makes 720 short fits at low
+priority, which I'd expect to take 10–20 minutes at `-j 40`. If it stops, the
+same command picks up where it left off. Tell me when it's done and I'll fetch
+the results.
+
+**The test:** 120 random detections with 1–5 % bad windows, each fitted three
+ways:
+- with all windows
+- without the bad ones
+- without the same number of randomly chosen *good* ones, which shows how much
+  a fit moves just from losing data
+
+If dropping the bad windows moves the 2–5 % stars clearly more than dropping
+random ones, I'd lower the cut to 2 % or refit only those.
+
+**The exclusion:** stars with more than 5 % bad windows become *suspect* with
+the flag `bad_windows`. They stay in the table with their bad-window share in
+a new column, `bad_frac`. They also no longer count as null stars, so they
+can't skew the detection rule. On a copy of the catalogue:
+
+| | Now | With exclusion |
+|---|---|---|
+| Pairs, 40–250 mas | 179,510 | 177,686 |
+| Near floor | 10,296 | 10,153 |
+| `poor_fit` detections | 2,229 | 1,533 |
+| Outside range (> 250 mas) | 364 | 133 |
+
+These will shift slightly once the detection rule is recalculated without the
+excluded stars.
+
+I haven't changed the real catalogue, the paper or the site yet. I'd update
+them once, when this test and the Hessians are done. The decision tree already
+has the new step, so it will be redrawn then too.
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> done.
+>
+>
+> [pasted text]
+> tom@boom:~/gaia$ uv run scripts/saturation.py test selections/gate_test.ecsv
+> data/fullrun data/gate_test -j 40
+> 120 sources, 720 fits
+>
+> strict against all windows (positions: detected in both)
+>        n  red_all  red_new  det_all  lost  gained  dpos_med  dpos_p90  gt3mas
+>        gt1sigma  gt3sigma  swapped
+> bin
+> 1-2%  40     0.40     0.32       40     0       0      0.36      2.29       3
+> 3         1        0
+> 2-3%  35     0.43     0.34       35     2       0      0.59      6.75       6
+> 0         0        0
+> 3-5%  45     0.38     0.29       45     1       0      1.08      4.54       7
+> 4         1        2
+>
+> random against all windows (positions: detected in both)
+>        n  red_all  red_new  det_all  lost  gained  dpos_med  dpos_p90  gt3mas
+>        gt1sigma  gt3sigma  swapped
+> bin
+> 1-2%  40     0.40     0.40       40     0       0      0.17      6.34       5
+> 3         0        0
+> 2-3%  35     0.43     0.44       35     1       0      0.18      7.19       6
+> 1         0        0
+> 3-5%  45     0.38     0.38       45     0       0      0.25      3.32       5
+> 2         1        0
+> [end of pasted text]
+
+[In between, condensed]
+  - Fetched compare.csv and sample.parquet from boom and compared dropping bad
+    windows ("strict") with dropping random good windows: 16 of 117 moved more
+    than 3 mas either way, no systematic change in rho or f (median f ratio
+    0.9996).
+  - Faint pairs with f < 0.1 account for 14 of 16 of the movers. LATER.md
+    updated; committed as 75dba06.
+
+--- Claude (done Wednesday 12:24 PM) ---
+**The 5 % cut stands, and nothing needs refitting.** Dropping the bad windows
+changes the fits no more than dropping the same number of random good ones:
+
+| 1–5 % bad windows, 120 detections | Without the bad windows | Without random good windows |
+|---|---|---|
+| Moved more than 3 mas | 16 of 117 | 16 of 119 |
+| Moved more than 1σ | 7 | 6 |
+| Detection lost | 3 | 1 |
+| Systematic change in separation or flux ratio | none | none |
+
+The bad windows do leave a trace: the typical shift is 0.4–1.1 mas instead of
+0.2, and reduced χ² improves a little. But that is well inside the errors we
+quote, about one tenth of σ.
+
+**A side result for the paper:** faint pairs are less stable than their errors
+suggest.
+- **How often:** with *f* < 0.1, 14 of 52 moved more than 3 mas when we
+  removed just 1–5 % of random windows, against 2 of 67 brighter ones.
+- **Are the errors enough?** Mostly, but in each variant one pair jumped by
+  more than 30 mas to a different solution. The quoted errors don't cover such
+  jumps.
+
+I'd add a sentence on this to the uncertainties section.
+
+## When the Hessians finish
+1. Get the current code onto boom. This needs a push from you: `! git push
+   boom main:refs/heads/laptop`, then the fast-forward merge there.
+2. On boom, copy the counts to where the catalogue build expects them, then
+   rebuild. The detection rule has to be recalculated this time, so leave out
+   `--keep-thresholds`:
+   ```
+   cp data/catalogue/gates_targets.parquet data/xmatch/gates.parquet
+   cp data/catalogue/gates_control.parquet data/xmatch_control/gates.parquet
+   uv run scripts/finalize.py --control
+   uv run scripts/results_gallery.py
+   ```
+3. I fetch the results and do one full pass through the paper: the window cut,
+   the gate description (currently incomplete), the error section, the
+   decision tree and all the numbers.
+4. Then the site and the release archive.
+
+In the meantime I can draft the paper text for the cut, the gates and the
+faint-pair stability, leaving only the final counts to fill in. Want me to do
+that now?
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> yeah, the errors will never carry all systematics, we're quite good already.
+> yes pls add the sentence and do what you just suggested.
+
+[In between, condensed]
+  - Computed overall window shares (mixed 0.52 %, saturated 0.08 %, 1.63 % of
+    stars excluded, including all 106 stars with G < 4.9) and rewrote the
+    paper's window-cut description, flags section and Appendix A with the B
+    1870 story and both tests. A visible TODO marks Results counts that
+    predate the exclusion.
+  - Mistake caught: the first count of big movers in the random test was one
+    pair, but three moved by 39-96 mas, and only pairs beyond their quoted
+    errors had been listed. Missing formal errors were not counted either (7
+    of the 14 had none). The sentence was corrected; committed as a5f878f.
+
+--- Claude (done Wednesday 12:28 PM) ---
+The text is in and committed as `a5f878f`; the paper builds cleanly at 24
+pages. Everything that doesn't depend on the rebuild is final.
+
+**One correction:** I told you the shifts of faint pairs are mostly within
+their errors. They aren't.
+
+| The 14 faint pairs (*f* < 0.1, of 52) that moved by more than 3 mas | Pairs |
+|---|---|
+| no formal error at all (my first count skipped these) | 7 |
+| moved by more than 1σ | 4 |
+| moved by less than 1σ | 3 |
+
+Three pairs jumped by 39–96 mas, not one as I said. The good news is that **a
+missing error is itself a warning**: the two that jumped farthest both have
+none, and both have *f* < 0.02. The Hessian run makes this more useful,
+because it blanks the errors wherever they aren't valid. The 5 % cut isn't
+affected.
+
+**What's new in the paper**
+- **Data:** the gate description is now correct. It explains saturated and
+  mixed-gate windows and the 5 % exclusion (1.7 % of targets, including every
+  star brighter than *G* = 4.9).
+- **Flags:** `bad_windows` is described, and those stars are also left out of
+  the nulls.
+- **Uncertainties:** the new sentences on faint pairs, including the
+  missing-error warning.
+- **Appendix A:** a short section on how the B 1870 outlier led to this, and
+  both tests.
+- **Fig. 1 caption:** it now says that transit is saturated rather than
+  "suggests" it.
+
+A visible TODO at the start of the Results says that the counts there predate
+the exclusion. I'll remove it after the rebuild.
+
+**Next:** tell me when the Hessians are done. Before rebuilding, boom needs
+the current code, so push it then with `! git push boom
+main:refs/heads/laptop`. After that, the rebuild steps are the ones from my
+last message.
+
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> will do. reading while we wait: what's the point of fig 2 ?
+
+--- Claude (done Wednesday 1:00 PM) ---
+It justifies one choice in the target selection: why we compare the IPD
+harmonic amplitude with single stars *at the same ecliptic latitude* instead
+of using a fixed cut.
+
+Near the ecliptic, Gaia scans a star from only a few directions, so even a
+perfectly single star gets a large amplitude. The median is 0.41 there,
+against 0.05 at high latitude. A fixed cut would therefore let in many single
+stars near the ecliptic and miss pairs near the poles. The grey band shows
+this trend. The dots show that the pilot detections mostly lie above it, and
+the null stars within or below it.
+
+**I don't think it earns its place, though.**
+- **The text already says it:** the two medians and the conclusion are in the
+  paragraph next to it.
+- **Table 1 makes the stronger point:** that the amplitude separates blended
+  images from real orbital motion.
+- **It comes too early:** the dots are the pilot detections and the bright
+  null stars, which are only explained in the appendices. A reader on page 3
+  can't know what they are.
+- **You had to ask.** A referee would probably wonder too.
+
+I'd drop it and keep the sentence with the two numbers. If you'd rather keep
+the evidence, it could move to the pilot appendix, where the dots make sense,
+but I wouldn't miss it.
+
+Shall I remove it?
+
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+> yes, remove it pls.
+> nitpick for fig 13: the horiz whitespace btw the two panels of each target
+> could be zeo. and the colorbars are tiny and at the same time take too much
+> horiz space - not sure how to solve that though
+
+[In between, condensed]
+  - Removed Fig. 2 (harmonic amplitude vs ecliptic latitude) with its file and
+    plotting code. Copied the 15 sources shown in the two residual-map figures
+    from boom (14 MB) to redraw them locally.
+  - Rewrote the draw function of results_gallery.py: touching panels, one
+    shared colour bar, per-source range printed in the title. Iterated on
+    spacing and linespacing; paper built at 24 pages, committed as 0f48f18.
+
+--- Claude (done Wednesday 1:05 PM) ---
+Both are done and committed as `0f48f18`.
+
+**Fig. 2 is gone**, along with its file and plotting code. The two medians
+(0.41 near the ecliptic, 0.05 at high latitude) stay in the text.
+
+**The residual maps** are now Figs. 11 and 12, because everything moved up by
+one. I gave both the same new layout:
+- **No gap:** the single-star and pair maps of each source now touch,
+  separated by one thin line.
+- **One colour bar for the whole figure.** Each source already had its own
+  colour range, so I scale every map to that range and print it in the title,
+  e.g. "±6.1 %" of the window flux. That replaces the nine tiny bars, and the
+  maps use the space.
+- **Easier to compare:** you can now see directly that the bright pair at 150
+  mas (±10.7 %) is a far stronger signal than the non-detections at about ±1
+  %. Before, you had to read that off tick labels.
+
+The sources shown are the same as before, and the caption explains the new
+scale and the grey areas.
+
+After the final rebuild, these two need redrawing on boom, where the sources
+are picked again from the new catalogue. If you'd rather keep exactly these 15
+stars, add `--redraw`:
+```
+uv run scripts/results_gallery.py --redraw
+```
+I'd let it pick again, so the figure really shows the typical sources the
+caption promises.
+
+
+##############################################################################
+### PROMPT 18
+##############################################################################
+
+> very nice. for the top right of now Fig 12 readers will wonder why this is not
+> a detection. do we know? add it to the caption if so
+
+[In between, condensed]
+  - Investigated the top-right star of the Fig. 12 (4040125037923627520): gain
+    1.72 per window versus 3.54 needed at its position (q = 0.124), a
+    comparable marginal star reaches 4.49 (q = 0.015), no transit within 40
+    degrees of the fitted pair direction.
+  - Added a caption sentence explaining the non-detection and a note in
+    LATER.md to redraw with --redraw (same 15 stars); committed as 9da722a.
+
+--- Claude (done Wednesday 1:09 PM) ---
+Yes, we know, and it's now in the caption (`9da722a`). The star may well be a
+real pair; the evidence just isn't strong enough.
+
+- **The signal is too weak for where the companion sits.** The pair fit
+  improves χ² by 1.7 per window, but a companion at 42 mas with nearly equal
+  brightness needs 3.5. Small errors in the LSF width also produce exactly
+  such fits. The marginal star next to it looks similar but reaches 4.5. Its
+  maps look equally strong only because each star has its own colour range:
+  ±1.5 % here, ±2.4 % there.
+- **The scans never hit the right direction.** None of its 76 transits runs
+  within 40° of the fitted pair direction, where a real pair would stand out
+  most. The observed broadening also varies a lot from scan to scan, so it
+  doesn't clearly follow the pattern a pair should give.
+
+Our estimate is that about 12 % of fits like this one are false, against the 3
+% we allow. So if you'd bet on it being a pair, the odds are on your side.
+
+The caption now says:
+
+> The star at the top right resembles the marginal detection beside it and may
+well be a pair. Its gain *d* is 1.7, however, where a fit at this position
+needs 3.5. Small errors in the LSF width also produce such close, nearly equal
+companions, and none of its scans comes within 40° of the fitted direction,
+where a real pair would stand out most.
+
+**This changes my earlier advice.** The caption now describes this particular
+star, so after the rebuild, redraw the figures *with* `--redraw` to keep the
+same 15 stars. All of them pass the new window cut, and this star's numbers
+barely change when I recalculate the detection rule without the excluded
+stars. I've noted it in `LATER.md`.
+
+
+##############################################################################
+### PROMPT 19
+##############################################################################
+
+> we could make fig 9 sources too? I still think it's these residual plots at
+> the webapp that sell the whole project.
+
+[In between, condensed]
+  - Read "fig 9" as the gallery (now Fig. 11) and extended it to 3 x 3 with a
+    middle column at f = 0.2-0.35, keeping the six old stars and choosing
+    three new typical ones by the same rule. Changed results_gallery.py, paper
+    caption and a sentence pointing readers to the website maps. Committed as
+    de0882e.
+
+--- Claude (done Wednesday 1:22 PM) ---
+The gallery (Fig. 11) now has nine sources in a 3 × 3 grid, matching Fig. 12.
+It's committed as `de0882e`, and the paper stays at 24 pages.
+
+- **New middle column:** companions of intermediate brightness (*f* =
+  0.2–0.35), filling the gap between faint (about 0.1) and bright (above 0.5).
+- **How the stars were chosen:** the six old ones are unchanged. The three new
+  ones follow the same rule, the typical source of each cell, not the
+  prettiest.
+- **What you can now see:** close companions only broaden the image. Further
+  out, the fainter star shows up on one side and swaps sides when the scan
+  turns by 180°. I added that to the text, because it's the most intuitive
+  evidence that these are real pairs.
+
+I agree that the plots sell the project, so the Results section now sends
+readers to the website right where the maps are discussed:
+
+> The website shows these maps for every star we fitted, detected or not, so
+that readers can judge any entry of the catalogue, or a random one, for
+themselves.
+
+This makes the website part of the argument, so two things need to be ready
+before anyone outside gets the link:
+- **The site needs rebuilding from the final catalogue**, so its classes match
+  the paper.
+- **Consider giving its plots the new layout:** touching maps and the range in
+  the title. I haven't checked how they are drawn now. All 423,000 would need
+  redrawing: the earlier run took about 190 core-hours, so a couple of hours
+  on 100 cores once the Hessians are done.
+
+Shall I check the website plots and prepare the new layout for them?
+
+
+##############################################################################
+### PROMPT 20
+##############################################################################
+
+> thx, fig 11 nice. no, the website plots are fine as they are
+
+--- Claude (done Wednesday 1:24 PM) ---
+Good, the website plots stay as they are. They won't need redrawing for the
+final build either: no fit has changed, only the classes, so the site just
+needs its data files rebuilt.
+
+That leaves nothing open on my side until the Hessians finish. When they do:
+
+1. **Push the code to boom:** `! git push boom main:refs/heads/laptop`, then
+   `git merge --ff-only laptop` there.
+2. **Rebuild on boom**, in `~/gaia`:
+   ```
+   cp data/catalogue/gates_targets.parquet data/xmatch/gates.parquet
+   cp data/catalogue/gates_control.parquet data/xmatch_control/gates.parquet
+   uv run scripts/finalize.py --control
+   uv run scripts/results_gallery.py --redraw
+   ```
+3. **Tell me it's done.** I'll fetch the results, update every number in the
+   paper, remove the remaining TODOs where I can, and check the Fig. 12
+   caption against the new detection rule.
+4. **Then** the site data and the release archive.
+
+Enjoy the rest of the read. If another figure makes you wonder what it's for,
+that's worth telling me.
+
+
+##############################################################################
+### PROMPT 21
+##############################################################################
+
+> eq 2, should that be rho instead of w ?
+
+--- Claude (done Wednesday 1:27 PM) ---
+No, *w* is right. Equation 2 describes a single image, and an image only sees
+the separation projected onto the scan direction, which is *w* from Eq. 1. A
+pair scanned exactly across gives *w* = 0 and no broadening at all, however
+large ρ is.
+
+ρ comes in when you combine scans. Putting the separation and position angle
+into Eq. 1 gives
+
+*w* = ρ cos(θ − PA)
+
+so the broadening is Δσ² = ρ² cos²(θ − PA) · *f*/(1+*f*)². That is what the
+sentence below the equation means by "varies as cos²(θ − PA)" with amplitude
+ρ² *f*/(1+*f*)².
+
+But if you stumbled over it, others will too: the paper never writes down *w*
+= ρ cos(θ − PA), and the reader has to work it out. I'd change that sentence
+from
+
+> For separation ρ and position angle PA the excess variance varies as cos²(θ
+− PA).
+
+to
+
+> For a pair with separation ρ and position angle PA, Eq. (1) becomes *w* = ρ
+cos(θ − PA), so the excess variance varies with scan angle as cos²(θ − PA).
+
+Shall I put that in?
+
+
+##############################################################################
+### PROMPT 22
+##############################################################################
+
+> yes pls, put that in
+
+[In between, condensed]
+  - Replaced the sentence under Eq. 2 with one that writes out w = rho
+    cos(theta - PA); verified by rebuild. Committed as dd1a35c.
+
+--- Claude (done Wednesday 1:27 PM) ---
+It's in, right below Eq. 2, and committed as `dd1a35c`. The next sentence
+already gives the amplitude as ρ² *f*/(1+*f*)², so the step from *w* to ρ is
+now written out in full.
+
+
+##############################################################################
+### PROMPT 23
+##############################################################################
+
+> thx. while I read on, pls take a cursory read of the old session logs on docs/
+> and tell me whether the AI section is a fair representation, or strongly
+> biased on some way, or missing some important aspect. (this session will be
+> added later to the collection)
+
+[In between, condensed]
+  - Read the sessions index, all prompts of the earlier session logs, the
+    Codex session log and the closing parts of a few sessions, plus a grep for
+    admitted mistakes, to judge the AI section.
+
+--- Claude (done Wednesday 1:46 PM) ---
+The AI section is honest in spirit, but not neutral. Its main bias is that it
+makes the errors sound smaller than they were. It also undersells your part
+and leaves out two things a referee will want to know.
+
+I read all ~370 of your prompts across the 22 logs, but only the key replies.
+And I'm the AI being described here, so weigh my view accordingly.
+
+## Too kind
+1. **"Several minor issues were found and addressed" isn't accurate.** Codex
+   said it "would hold off on submission". What it found:
+   - The fitter sometimes kept the worse of two solutions. Fixing that took
+     47,700 refits and removed about 2,500 detections.
+   - The inclination formula was wrong.
+   - The calibration numbers came from an older version of the method, and
+     looked better than the current ones.
+   - The headline NSS claim was 71 % where the data gave 55 %.
+2. **The limits of AI checking AI are missing.** The mixed-gate bug survived
+   every review, because paper and code agreed with each other and nobody had
+   checked the DR4 documentation. It surfaced today only because you
+   questioned Fig. 1.
+3. **"Without having to assess the competence of either" goes too far.**
+   Residual maps can show that a pair is real. They don't reveal a wrong
+   formula or an overstated percentage. That whole paragraph was also written
+   by Codex (you asked for it to go in), so an AI is vouching for AI work.
+
+## Undersells you
+"Loosely, mostly by nudging" is fair for the daily work, but several turning
+points were yours:
+- **The idea:** you rejected the first three suggestions as already obvious to
+  others. This project came from the second round, which you pushed for.
+- **The early-mission cut:** you noticed an orbit that "does not look like an
+  orbit at all".
+- **The detection rule:** you saw rejected stars that looked real.
+- **The bad fits beyond 400 mas:** you spotted those too.
+- **Restraint:** you stopped corrections that made the method less credible.
+
+## Missing
+- **You aren't a binary-star expert.** Earlier versions said so; it got lost
+  in the rewrite.
+- **What you checked yourself.** The logs show you judging plots, results and
+  plausibility. I saw no sign of a line-by-line code check. The reader should
+  know which it was.
+- **AI's share of the text** goes beyond "the first draft": Codex rewrote the
+  paper, and I restored and extended parts of it.
+
+## Small fixes
+- **Session logs:** "edited only for readability" is slightly off. Tool calls
+  were condensed (by AI), and names and one unrelated exchange were removed.
+- **Contradiction:** the release section still says only the logs of December
+  4–6 are included.
+
+## Suggested wording
+For the review paragraph:
+
+> These reviews found serious errors, among them a fitter that sometimes kept
+the worse of two solutions, which required 47 700 new fits, and an overstated
+orbit test. They did not find all: an incomplete rejection of unusable windows
+passed every review and came to light only when a figure was redrawn. Several
+other problems were first noticed by the author in the plots.
+
+And for the last paragraph:
+
+> The author works on instrumentation and data reduction, not on binary stars,
+and judged the work by its plots, tests and plausibility, not by checking the
+code line by line.
+
+Please check that last sentence; only you know whether it's true. The stronger
+version of this section is also the more convincing one: the errors were
+found, documented and fixed in the open. Do you want to edit it yourself, or
+shall I put these in?
+
+
+##############################################################################
+### PROMPT 24
+##############################################################################
+
+> fair. put them in.
+
+[In between, condensed]
+  - Edited the AI section: replaced "several minor issues" with a paragraph
+    naming the serious errors and what the reviews missed, added the author's
+    role statement, described what was done to the session logs, and fixed the
+    release-section contradiction about which logs are included. Built at 24
+    pages; committed as ca3586d.
+
+--- Claude (done Wednesday 1:49 PM) ---
+All in, committed as `ca3586d`.
+
+- **Errors:** "several minor issues" is replaced by a paragraph that names the
+  two serious ones, says what the reviews missed, and adds that you spotted
+  several other problems in the plots. Each points to the appendix that tells
+  the story.
+- **Your role:** the last paragraph now says you work on instrumentation, not
+  binary stars, and that you judged the work by plots, tests and plausibility,
+  not line by line.
+- **Session logs:** the text now says what was done to them: tool calls
+  condensed, names removed. I also fixed the contradiction in the release
+  section, which now says all sessions are included.
+
+That last point makes one thing a must before release: **this session has to
+be added to the logs.** Both the mixed-gate discovery and the rewritten AI
+section happened here.
+
+I left two sentences alone because they're yours to judge:
+- **"directed the work loosely, mostly by nudging"**: I still think this
+  undersells you. If you agree, one clause would do, such as "and chose the
+  project itself, after rejecting the first suggestions".
+- **"without having to assess the competence of either the author or the
+  software agent"**: it now sits close to a paragraph showing that some errors
+  couldn't be seen in the plots. "Much of the evidence" keeps it defensible,
+  so leaving it is fine.
+
+
+##############################################################################
+### PROMPT 25
+##############################################################################
+
+> leave it, iirc this was your fav suggestion and I only glanced at the others.
+>
+> in data and code release chapter, can we make it more clear that reproducing
+> is intentionally made easy, and in the AI section arege that this not only
+> should help weaken on-principle AI-skepticism, but also that this best
+> practice is only possible thanks to AI ?
+
+[In between, condensed]
+  - Checked what a reader can currently run (release section, release_README,
+    reproduce.py, LATER.md) so the text promises only what exists.
+  - Added four levels of checking to the release section and a paragraph to
+    the AI section on reproducibility and AI-skeptics, in the softer wording
+    "could not have afforded without them". Added a LATER.md item that none of
+    the reproduce modes has run with real refits. Committed as 8eda1f5.
+
+--- Claude (done Wednesday 2:11 PM) ---
+Both are in and committed as `8eda1f5`; the paper stays at 24 pages.
+
+**Data and code release** now says "We have made it deliberately easy to check
+this work, at whatever effort a reader is willing to spend", and gives four
+levels:
+- **Browser:** the maps of any star on the website.
+- **Laptop:** one command draws 100 random stars, downloads their images,
+  repeats the fits and shows the residuals. Readers choose the seed, so *they*
+  choose the stars.
+- **Saved fits:** one command rebuilds the catalogues, the detection rule and
+  the results figures.
+- **Server:** one command repeats every fit.
+
+The last three list every difference from the published catalogue.
+
+**The AI section** gets a new paragraph right after "lends itself particularly
+well":
+
+> This also matters to readers who are sceptical of AI on principle. They need
+not trust it. They can pick stars at random, repeat the fits and compare.
+Errors remain possible, as we show below, but anyone can look for them. That
+data, code and the full record of the work should be open and easy to rerun
+has long been regarded as best practice. It is often left undone, because
+documenting, packaging and testing every step costs time that few projects can
+spare. Here the agents did most of this work. For a side project of this size
+we could not have afforded it without them.
+
+**I toned down one claim.** You wanted "only possible thanks to AI". Plenty of
+groups publish reproducible work without it, and a sceptical referee would say
+so at once. "We could not have afforded it without them" makes your point and
+can't be disputed.
+
+**One thing has to happen before this is true:** none of the three commands
+has been run for real yet. The earlier checks reused saved fits or were dry
+runs. Since the paper now tells sceptics to try exactly this, it has to work
+first time. Once the final release archive is built, I'd run the 100-star test
+on a machine that has never seen the project. The TODO stays in the paper
+until then, and it's in `LATER.md`.
+
+
+##############################################################################
+### PROMPT 26
+##############################################################################
+
+> agreed. this info should also go into a README.md, why not write that now?
+> overview over the repo, how to use things, link to website etc.
+
+[In between, condensed]
+  - Collected repo layout, script docstrings, dependencies and licence status
+    for a README. Started a fresh-clone test of the single-star example
+    (clone, uv sync, dza.py fetch) in the background.
+
+
+##############################################################################
+### PROMPT 27  (sent while the agent was still working)
+##############################################################################
+
+> while your're at it, delete handoff.md, outstanding points into LATER.md . and
+> see if CLAUDE.md needs cleanup too
+
+[In between, condensed]
+  - Read handoff.md, LATER.md and CLAUDE.md. The fresh-clone download worked
+    (70 s, mostly indexing a remote tile) and the fit and residual maps then
+    gave rho = 88.8 mas, PA = 206.9 deg for B 1870.
+  - Wrote README.md (docs/images concept and gallery PNGs, an example section;
+    copied the two LSF files into lsf/), deleted handoff.md, reduced CLAUDE.md
+    from 28 kB to 16 kB and LATER.md to open points. One command failed on the
+    first try (exit 1) because lsf/ did not exist yet; fixed with mkdir and
+    copy. Committed as 2e63ce3.
+
+--- Claude (done Wednesday 2:21 PM) ---
+The README is written, `handoff.md` is gone, and `CLAUDE.md` and `LATER.md`
+are cleaned up. It's all in commit `2e63ce3`, not pushed.
+
+## README
+It opens with the idea and Fig. 1, then links the website and the paper, says
+openly how AI was used, and shows the residual gallery. After that come usage,
+a guide to the repo, and credit.
+
+**The centrepiece is "Try it on one star".** Five commands download B 1870's
+images, fit them and draw the residual maps. I ran them exactly as written in
+a fresh clone: they give 88.8 mas at 206.9°, our published result, against
+88.3 mas from the known orbit. It takes about two minutes. To make it work
+from the repo alone, I added the two LSF files (5 MB).
+
+Not yet tested: the bigger `reproduce.py` commands it describes. They need the
+final release.
+
+## Clean-up
+- **`handoff.md`:** nothing was outstanding, everything in it was done or
+  overtaken.
+- **`CLAUDE.md`:** from 28 kB to 16 kB. The project part had become a history
+  that contradicted itself, with several detection counts and two error
+  recipes. It now describes only the current method, the pipeline and the
+  rules for boom. The DR4 reference is kept, with the gate flags and
+  saturation limit added.
+- **`LATER.md`:** only open points now: a 7-step list up to publication, ideas
+  in case of another full refit, and science for follow-ups. The old versions
+  are in git.
+
+## Your call
+- **Licence for the code:** there is none, which legally means nobody may
+  reuse it. MIT or BSD-3 would suit "please check and reuse this". Which do
+  you want?
+- **Contact address:** the README gives your astro.uu.se address, the same as
+  in the paper. Tell me if you'd rather leave it out.
+
+
+##############################################################################
+### PROMPT 28
+##############################################################################
+
+> bad idea to remove current index.html and make explore.html the index/start
+> page?
+
+[In between, condensed]
+  - Read html/index.html, the top of explore.html, the cross-links between
+    pages and the size of the plotting library (about 5 MB) before answering.
+    No files changed.
+
+--- Claude (done Wednesday 2:25 PM) ---
+Yes, I think so, but you're right that the current start page is weak. It's a
+wall of text with four tiles of numbers, and it doesn't show a single one of
+the plots that sell the project.
+
+**Why not the explorer as the front door:**
+- **It assumes you know what you're looking at.** Newcomers would land on a
+  density plot of ρ against *f*, with a column of checkboxes and range
+  filters. That's great for you, but not for someone who just clicked the link
+  in the paper.
+- **The evidence stays hidden.** The residual maps only appear after clicking
+  on a dot.
+- **The caveats would go unread.** Some matter, such as "don't use the motions
+  of faint companions".
+- **It's heavy.** The plotting library alone is 5 MB, plus the catalogue
+  columns, so it's slow on a phone or a hotel network.
+
+**What I'd do instead:** keep `index.html`, but turn it into a page that shows
+the thing within ten seconds:
+
+1. **One sentence and Fig. 1:** the idea at a glance.
+2. **A live example:** the residual maps of one typical pair, single star next
+   to pair.
+3. **Three big buttons:**
+   - **Show me a random star**, which opens the page of a randomly drawn
+     detection. This is your best argument against sceptics: we don't choose
+     what they see.
+   - **Explore the catalogue**
+   - **Look up a star** by its source_id
+4. **The numbers** in one line, and the caveats cut to the three or four that
+   matter, with the rest on the method page.
+
+Regular users lose nothing: "Explore" stays one click away, and they can
+bookmark it.
+
+Shall I build that?
+
+
+##############################################################################
+### PROMPT 29
+##############################################################################
+
+> yes pls build that, and MIT license is fine if you think GPL is not right for
+> this
+
+[In between, condensed]
+  - Looked at site.css, common.js, source.js and the existing plots, then
+    copied a typical residual map (not a showpiece) from boom into
+    html/img/example.webp and rendered Fig. 1 of the paper to
+    html/img/concept.png.
+  - Wrote a new html/index.html: headline, three entries (random pair,
+    explorer, source_id lookup), Fig. 1, the example map with a plain-language
+    explanation, four warnings. The remaining caveats moved to about.html.
+    Added an "another random pair" button on the source page and a LICENSE
+    (MIT; the README states that the Gaia data keep CC BY-NC 3.0 IGO).
+  - Tested with Playwright in Chrome (light, dark, phone width): one 404 in
+    the light run, no overflow, random links resolved to different stars.
+    Committed as 9932ec2.
+
+--- Claude (done Wednesday 2:30 PM) ---
+The new start page is built, and the code is under MIT. Committed as
+`9932ec2`, not pushed. I tested it in Chrome: desktop, dark mode and a
+phone-sized screen, plus all the buttons.
+
+**The page, top to bottom**
+- **Headline:** "Stars that Gaia sees as one, but are two", with two sentences
+  on how it works and how many pairs there are.
+- **Three ways in:** *Show me a random pair* (the main button), *Explore the
+  catalogue*, and a field to look up a star by its ID.
+- **Fig. 1 of the paper.**
+- **One residual map**, explained in plain words. It's a typical star from
+  Fig. 11, not a showpiece, and it links to its own page.
+- **Four warnings** that matter before using the data. The others moved to the
+  method page.
+
+**The random button is the best part.** It draws from all the pairs, and a
+smaller link draws from *all* fitted stars, including non-detections. On the
+star's page there's an "another random pair" button, so a sceptic can click
+through dozens in a few minutes. It loads only a small part of the catalogue,
+so it's quick.
+
+**To see it locally**, then open http://127.0.0.1:8765/ :
+```
+cd ~/gaia/html && python3 -m http.server 8765 --bind 127.0.0.1
+```
+Most star pages will be missing their maps there, because only about 95 of the
+plots are on the laptop.
+
+**Going live:** the public site still has the old page and the 200 mas
+classes. I'd put both up together with the final catalogue, so visitors don't
+see numbers that change a few days later.
+
+The licence covers only the code. The *Gaia* data keep their own terms (CC
+BY-NC 3.0 IGO), and the README says so.
+
+
+##############################################################################
+### PROMPT 30
+##############################################################################
+
+> nice thx. except the two figs are huge for me. at the bottom link code to the
+> repo already now, it's still private but will be public.
+> https://github.com/ivh/gaia-binaries  . I rsynced from here to the live site,
+> it's not linked from anywhere yet and I dont care about early finders, plus
+> the few that know about it should always see the latest
+
+[In between, condensed]
+  - Shrank both figures on the start page (max 620 px) and narrowed the text
+    column, added the GitHub repository link on the start and download pages
+    and in the paper's release section.
+  - Checked the live site read-only: 12 of 12 sampled plots present, new start
+    page and 250 mas catalogue already served. Warned against rsync `--delete`
+    because the laptop holds only about 95 of 423,000 plots.
+  - A test server on port 8765 was already running since Dec 10 (not started
+    by this session); left alone, so the screenshots were taken from it.
+    Committed as ec40dc3.
+
+--- Claude (done Wednesday 2:36 PM) ---
+Done, committed as `ec40dc3` and ready for your next rsync.
+
+- **Figures:** both are now about two thirds of their old size (at most 620
+  pixels wide), and the text column is a bit narrower too. If that's still too
+  big for you, it's one number in `html/css/site.css`: `max-width: 620px`.
+- **Repo link:** at the bottom of the start page and on the download page. I
+  also put the address into the paper's release section, so only the DOI and
+  the CDS reference are still open there.
+
+**The live site looks good.** It already shows the new start page and the 250
+mas catalogue, and all 12 plots I checked at random are there. One habit to
+keep: don't add `--delete` to the rsync from the laptop. The laptop has only
+about 95 of the 423,000 plots, so that would wipe the rest from the server.
+
+By the way, a local web server from December 10 is still running on port 8765,
+serving this site folder. It's harmless and handy for previews, at
+http://127.0.0.1:8765/. To stop it: `kill 60034`.
+
+
+##############################################################################
+### PROMPT 31
+##############################################################################
+
+> nice, the button "show random" stays at "drawing a random.." after clicking
+> back from the source, at least sometimes. it does not need to change text at
+> all?
+
+[In between, condensed]
+  - The random button stayed on its "drawing a random..." text after browser
+    back because the page is frozen when leaving, so the reset timer never
+    ran. Removed the text change entirely; errors now appear in a line below.
+    Tested four back-and-forth round trips (labels unchanged, different star
+    each time). Commit 41db0a8.
+
+--- Claude (done Wednesday 2:40 PM) ---
+Fixed and committed as `41db0a8`. Neither random link changes its text any
+more. I tested going to a star and back four times in a row: the labels stayed
+put, and each click gave a different star.
+
+It goes live with your next rsync.
+
+
+##############################################################################
+### PROMPT 32
+##############################################################################
+
+> thx. maybe link the repo prominently from the Download page too?
+
+[In between, condensed]
+  - Added a "Code" section with a big repository button and the short recipe
+    to download.html. The screenshot also showed older flaws, which were
+    fixed: table overflowing its box, files in random order, outdated
+    "awaiting a fit" wording. Commit 61e416a.
+
+--- Claude (done Wednesday 2:42 PM) ---
+The Download page now has its own **Code** section: a short description, the
+two-minute recipe as a teaser, and a big blue button to the repo. It's
+committed as `61e416a`.
+
+While there I tidied the rest of the page:
+- **File table:** it no longer spills out of its box, and the main catalogue
+  comes first, the control sample last.
+- **Wording:** the outdated "awaiting a fit" is gone.
+
+Until the repo is public, the button shows a 404 to everyone but you. The
+README it points to isn't on GitHub yet either, because nothing from today has
+been pushed there. When you're ready: `! git push origin main`.
+
+
+##############################################################################
+### PROMPT 33
+##############################################################################
+
+> pls add to LATER.md to link to the paper on arxiv, after it's up and the link
+> is known.
+
+[In between, condensed]
+  - Added step 8 to LATER.md (link the arXiv paper from site, READMEs,
+    repository description). First version said about.html had two "in
+    preparation" mentions; it has one, so the note was corrected and the
+    commit amended (05341eb).
+
+--- Claude (done Wednesday 2:44 PM) ---
+Added as step 8, the last one on the "before publication" list in `LATER.md`
+(`05341eb`). It names every place that needs the link:
+
+- **Website:** the start page, the download page, and the method page, which
+  still says "in preparation".
+- **README:** it currently points to the draft's LaTeX file.
+- **Release README:** together with how to cite the paper.
+- **GitHub:** the repository description.
+
+
+##############################################################################
+### PROMPT 34
+##############################################################################
+
+> ok, i'm running out of excuses to continue reading...
+
+--- Claude (done Wednesday 2:45 PM) ---
+Ha, fair. You've fixed a website, retired two figures and rewritten the AI
+section instead of reading, so I'd call that productive procrastination.
+
+If it helps, you don't have to read all of it now. Some parts will change with
+the rebuild anyway:
+
+**Worth your time now** (the text is final, and it's where your judgement
+counts):
+1. **Abstract and introduction:** does it sound like you?
+2. **Sect. 4.2–4.5:** the comparisons with known pairs, and the errors. This
+   is what referees will go for first.
+3. **Discussion and conclusions:** do we claim anything you wouldn't defend in
+   a seminar?
+4. **Use of AI:** your name is on it, so every sentence should be true for
+   you.
+
+**Skip until the Hessians are done:** the Results section, the false-alarm
+section and Tables 7 and 9. Their numbers will shift slightly.
+
+**Skim at most:** Appendix A. It's the history, and you were there.
+
+As you go, just note where you stumble, like "what's the point of Fig. 2?" or
+"shouldn't that be ρ?". Both of those led to real improvements, and they're
+the one thing I can't do for you: read it as someone who hasn't seen it a
+hundred times.
+
+I have nothing left to distract you with. Enjoy the read!
+
+
+##############################################################################
+### PROMPT 35
+##############################################################################
+
+> what? the explorer shows me the old 200mas cutoff again, this was already 250
+
+[In between, condensed]
+  - The explorer showing 200 mas was a browser cache: live site and local
+    meta.json both served the 250 mas build (179,510 pairs).
+  - Changed common.js so that all data files are requested with the build time
+    of meta.json, which is always fetched fresh; committed as ed59eab. A first
+    suggestion (hard reload) was incomplete because the data files are fetched
+    by script afterwards, as explained in the next reply. Suggested a Caddy
+    `Cache-Control: no-cache` line for the pages and scripts.
+
+--- Claude (done Wednesday 2:48 PM) ---
+It was your browser's cache: the 250 mas catalogue is, and was, what the
+server sends. **Reload once with Cmd+Shift+R** and the explorer should show
+179,510 pairs again.
+
+I also fixed the cause (`ed59eab`), since it would have caught every returning
+visitor. The site now always checks for a new build first and loads only data
+files that belong to it. A browser can no longer show an old catalogue, or mix
+old classes with new values. I checked that the explorer and the random button
+still work.
+
+**One part I can't fix from here:** the pages and scripts themselves can still
+be cached. The server runs Caddy, so one line in its config takes care of
+that:
+```
+header /gaia-dr4-binaries/* Cache-Control "no-cache"
+```
+That doesn't switch caching off. Browsers still keep the files, they just ask
+first whether something changed. If the university proxy strips the
+`/gaia-dr4-binaries` part before passing requests on, use `header
+Cache-Control "no-cache"` inside the site's block instead.
+
+Until that's in and this version is rsynced, do the hard reload after each
+update. And after the final rebuild, trust the "Built …" line at the bottom of
+the start page: it tells you which version you're looking at.
+
+And now, back to the paper. 🙂
+
+
+##############################################################################
+### PROMPT 36
+##############################################################################
+
+> sure, I had done a hard reload, no help. an incog window shows it right
+> though. firefox being stupid?
+
+--- Claude (done Wednesday 2:49 PM) ---
+Not stupid, just literal, and my advice was incomplete. A hard reload
+refetches the page and its scripts. But the explorer loads its catalogue data
+*afterwards*, from inside the script, and Firefox may still take those files
+from its cache. A private window starts with an empty cache, so it gets it
+right.
+
+**To fix it now:** click the padlock next to the address, then "Clear cookies
+and site data…", and reload.
+
+**For good:** rsync the version I just committed (`ed59eab`), then do one more
+hard reload to pick up the new script. From then on the data files are
+requested fresh for every new build, whatever the browser has stored.
+
+If it still shows 200 mas in the normal window after both steps, tell me,
+because then it's something else.
+
+
+##############################################################################
+### PROMPT 37
+##############################################################################
+
+> hessians are done! pls push to boom/laptop and repeat the commands to run there
+
+[In between, condensed]
+  - Pushed main to boom's `laptop` branch (fast-forward from boom/main checked
+    first). Read-only look at boom's Hessian logs: both runs finished, exit 0,
+    973,828 fit files refreshed (targets ok 627,888 / nan 195,909; control ok
+    93,666 / nan 56,135), no failures, no missing images.
+  - A dry-run of finalize.py locally stopped at missing local inputs (fits are
+    on boom), so the build commands were handed to the user with a new
+    `--no-paper` option.
+
+--- Claude (done Wednesday 2:52 PM) ---
+The code is on boom's `laptop` branch, and the Hessian run is complete: all
+973,828 fit files refreshed, no failures, no missing images.
+
+**On boom**, in `~/gaia`:
+```
+git merge --ff-only laptop
+cp data/catalogue/gates_targets.parquet data/xmatch/gates.parquet
+cp data/catalogue/gates_control.parquet data/xmatch_control/gates.parquet
+uv run scripts/finalize.py --control --no-paper
+```
+
+**Two changes from what I gave you earlier:**
+- **`--no-paper` is new.** boom only builds the catalogues and recalculates
+  the detection rule. I'll make the figures, the paper and the null tests here
+  on the laptop. That way boom's git stays clean, with no new figure files to
+  merge back.
+- **No gallery step.** I have the images for those 18 stars here already.
+
+If it stops right away with "missing local inputs", send me the list. Nothing
+will have been changed by then.
+
+**When it's done, tell me,** and I'll fetch the results and do the full pass:
+figures, all numbers in the paper, the error section, the Fig. 12 caption,
+then the website data.
+
+**One thing to expect:** more fits than I thought have no valid errors, about
+24 % for the targets and 37 % for the control sample. My earlier estimate was
+one in ten. The check is stricter now, and it counts every fit, including the
+non-detections, where the pair parameters mean little anyway. What matters is
+the share among the *detections*, and I can only tell you that once the
+catalogue is rebuilt.
+
+
+##############################################################################
+### PROMPT 38
+##############################################################################
+
+> done, pls fetch the results and do the full pass.
+
+[In between, condensed]
+  - Backed up the local catalogue to data/catalogue/pre_final, fetched boom's
+    final catalogues and the gate files, then did the full pass on the laptop:
+    q_validate.py, classes_tree, nss_orbit_summary, figures, all paper
+    numbers, site data.
+  - q_validate.py needed a fix to count fits without errors correctly (a
+    statistic had treated them as not significant). The NSS acceleration test
+    with valid errors came out much stronger (81 % of significant
+    accelerations point the right way, was 61 %). Rewrote the passages on
+    twins, the 250 mas limit and missing errors (17 % of detections have none;
+    5 % bright, 31 % faint companions).
+  - Searched paper, HTML, README and CLAUDE.md for leftover old numbers and
+    fixed them; the paper builds (24 pages) with two TODOs left (DOI/CDS,
+    reproduction test). Final build: 178,775 pairs + 10,066 near floor.
+    Committed as 0d9fa20.
+
+--- Claude (done Wednesday 3:27 PM) ---
+The full pass is done. The paper has its final numbers, the figures are
+redrawn, and the website data are rebuilt and ready for your rsync. It's all
+committed (`0d9fa20`), not pushed. Only two TODOs remain, and both wait for
+the release (the DOI and the reproduction test).
+
+## The final catalogue
+
+| | Before | Final |
+|---|---|---|
+| Pairs, 40–250 mas | 179,510 | **178,775** |
+| Near floor (< 40 mas) | 10,296 | 10,066 |
+| Estimated false | 2.8 % | 2.7 % |
+| `poor_fit` warnings | 2,229 | 1,538 |
+| Kept by the target selection, 40–200 mas | 65 % | 67 % |
+
+## The waiting paid off
+**The acceleration test is now much stronger.** In a real binary, the
+companion must accelerate towards the primary. With valid errors, 81 % of the
+significant accelerations do, up from 61 %, and only 6 % point away, down from
+18 %. Much of the earlier mismatch came from fits whose errors meant nothing.
+
+## What changed in substance
+- **Missing errors:** 17 % of the detections now have none, more than the "one
+  in ten" we assumed. It's 5 % for bright companions but 31 % for faint ones.
+  The paper says so plainly.
+- **Twins:** we used to say many near-equal pairs hide at low RUWE. Without
+  the saturated stars, very few do. It's the multi-peak and image-shape cuts
+  that remove them, so I rewrote that paragraph.
+- **The 250 mas limit:** the main reason is now that our tests end there. Fit
+  quality still supports it, but less dramatically than before.
+
+I also fixed a bias in one of our statistics, which had counted fits without
+an error as "not significant".
+
+## Next
+1. **rsync the site.** The start page should then say 178,775 pairs.
+2. **Keep reading.** The Results and the false-alarm section are final now, so
+   nothing is off limits any more. Sorry.
+3. **Release:** I can prepare the archive whenever you like. It has to be
+   built on boom, where the fits are. Then comes the test on a machine that
+   has never seen the project.
+
+
+##############################################################################
+### PROMPT 39
+##############################################################################
+
+> push to boom/laptop and prepare the release archive pls
+
+[In between, condensed]
+  - Pushed to boom, read make_release.py, reproduce.py and the boom file
+    layout, and split the release into `--server` (fits and validation sets on
+    boom) and `--local` (catalogue, inputs, code, checksums here). Added a
+    check that refuses packed fits older than the catalogue (it correctly
+    flagged old files in a test). Copied the local47 gate test into
+    data/gate_test. Pushed d9d6589.
+
+--- Claude (done Wednesday 3:37 PM) ---
+Pushed: boom's `laptop` branch is at `d9d6589`. The release now comes together
+in two steps, because the fits are on boom but the final numbers are here.
+
+**Your part, on boom**, in `~/gaia`:
+```
+git merge --ff-only laptop
+uv run scripts/make_release.py --server
+```
+It packs three files: the validation sets, the target fits and the control
+fits (about 1.3 GB in all, yesterday's took a few minutes). It doesn't compute
+anything new.
+
+**Then tell me,** and I'll do the rest here:
+1. Fetch the three files and add the catalogue, inputs, code, README and
+   checksums. The script refuses yesterday's versions, so nothing outdated can
+   slip in.
+2. **Run the real test.** I'll unpack the archive in an empty folder, as a
+   stranger would, and run two of the commands the paper advertises:
+   - `--sample 100 --seed 1 --fetch`: downloads 100 random stars, refits them
+     and compares with the catalogue. That will take a while, as I'll run only
+     three fits at a time to spare your fan.
+   - `--paper`: rebuilds both catalogues, the detection rule, the null test
+     and the results figures from the saved fits.
+
+   If both reproduce the published results, the last technical TODO in the
+   paper can go.
+
+**New in the archive** compared with yesterday's version: the window counts,
+the pilot stars' radial velocities, and the results of the window and aperture
+tests.
+
+**Still to arrange after that:**
+- The epoch-image mirror (423 GB), which has to move from boom to the web
+  server.
+- The DOI.
+
+
+##############################################################################
+### PROMPT 40
+##############################################################################
+
+> meanwhile, I just now notice these three: 5244877280063292544
+> 3876454794936254336 5095438492897707136 . why did these fits make the cut?
+> residuals dont  seem to show big improvement, rather undetected wide companion
+
+[In between, condensed]
+  - Pulled the table rows and the residual image for the three stars: q =
+    0.029 against the cut 0.030, ruwe 1.6-3.1, all near_floor with
+    faint_close. The light comes from a known DR4 neighbour 1.3-1.4 arcsec
+    away.
+  - Counted detections by neighbour distance: 468 at 1.2-1.4 arcsec (27 % poor
+    fits), 593 at 1.4-1.6 arcsec (5 %), against 0.8 % beyond 1.6 arcsec; only
+    14 detections have rho < 30 mas and f < 0.1, 10 of them with such a
+    neighbour. Proposed a warning instead of exclusion.
+
+--- Claude (done Wednesday 3:41 PM) ---
+Your eye is right: these are not close pairs. The light comes from a **known
+DR4 neighbour** 1.3–1.4″ away, and the 16–17 mas "companion" is just the fit's
+attempt to absorb a bit of it. The streaks appear exactly at the scan angles
+where I'd expect that neighbour to cross the window.
+
+**Why they got through**
+- **They barely passed.** All three have *q* = 0.029 against the limit of
+  0.030. We accept about 3 % false detections, and they collect exactly there.
+- **The bar is low in that corner.** For a very faint companion that close, a
+  small improvement in χ² is enough to pass, because the null stars there show
+  even less. But the nulls rarely have such a neighbour, so they can't warn us
+  about this.
+- **They aren't in the main sample.** All three are *near floor* and carry the
+  warning `faint_close` ("position unreliable").
+
+**How common is it?**
+
+| DR4 neighbour at | Detections | Poor fits (reduced χ² > 1) |
+|---|---|---|
+| 1.2–1.4″ | 468 | 27 % |
+| 1.4–1.6″ | 593 | 5 % |
+| beyond 1.6″, or none | 187,726 | 0.8 % |
+
+- **This exact pattern is very rare:** only 14 detections are closer than 30
+  mas with *f* < 0.1, and 10 of them have such a neighbour.
+- **The wider group matters more:** about 1,100 detections, mostly in the main
+  sample, have a neighbour close enough to leak into the window. Many are
+  fine, but you can't tell from the table, only from the plot.
+
+**What I'd do:** add a warning, `near_neighbour`, for every star with a
+DR4-resolved companion within 1.6″. The classes and all the numbers in the
+paper stay as they are, apart from one line in the decision tree and one
+sentence on the flags. Excluding the stars would cost another round of number
+changes for 0.6 % of the detections, many of them good.
+
+The timing is fine: your packing job on boom isn't affected, because the
+warnings go into the part I build here.
+
+Shall I add it?
+
+
+##############################################################################
+### PROMPT 41
+##############################################################################
+
+> yes pls, add the near_neighbour warning. I was not suggesting to remove them,
+> we're clear there are some false ones.
+
+[In between, condensed]
+  - Added the `near_neighbour` warning (DR4 companion within 1.6 arcsec) in
+    ingest.py, classes_tree.py, results_figs.py, build_site.py, the site
+    source page, about.html, README, CLAUDE.md, release README and the paper
+    (0.6 % of detections placeholder filled in). Updated
+    tests/test_catalogue_range.py (8 tests passed).
+  - Class counts before and after were identical for targets and control;
+    1,115 target detections and 360 control detections carry the warning. The
+    decision-tree figure was inspected.
+
+
+##############################################################################
+### PROMPT 42  (sent while the agent was still working)
+##############################################################################
+
+> make_release on boom is done.
+
+[In between, condensed]
+  - The decision-tree line was too wide for its box and was shortened. Fetched
+    boom's three big release files (fits_targets, fits_control, validation)
+    and ran `make_release.py --local`: archive 2.2 GB, checksums correct.
+  - Built an empty "stranger" folder from the archive and started
+    `reproduce.py --sample 100 --seed 1 --fetch -j 3`. The fetch was slow per
+    star because the archive held no EpochImage tile indexes; the run was
+    stopped, the 1,788 EpochImage indexes were rsynced from boom into
+    data/dza/index and packed into inputs (inputs.tar.zst grew from 194 to
+    1,983 files), then restarted at about 3 s per star.
+
+--- Claude (done Wednesday 3:54 PM) ---
+The shipped index works: 3 seconds per star instead of over a minute, so all
+100 downloads take about 7 minutes. (The notification that just came in is
+from the first run, which I had stopped.)
+
+**Status**
+- **`near_neighbour` warning:** done. It marks 1,115 detections (0.6 %),
+  including your three stars, and is in the catalogue, the decision tree, the
+  paper and the website. No class or other number changed. The site data are
+  rebuilt, ready for your next rsync.
+- **Release archive:** complete, with correct checksums, in
+  `data/release/archive` (about 2.2 GB).
+- **The stranger test:** running now from an empty folder. Once the downloads
+  finish come the fits, three at a time, then the comparison with the
+  published catalogue. I expect 20–30 minutes.
+
+After that I'll start the full `--paper` rebuild the same way. I'll get back
+to you with the results of both, good or bad.
+
+
+##############################################################################
+### PROMPT 43
+##############################################################################
+
+> from where is it downloading now?
+
+--- Claude (done Wednesday 3:56 PM) ---
+From the DZA mirror in Germany (`xrootd01.desrc.tudastro.de`), the same source
+we used for the full run. Neither boom nor ESA's archive is involved.
+
+For each star it reads only the pieces of the big files that contain that
+star's images, about 3 MB each. So the whole test is around 300 MB, at one
+request stream and with a one-second pause between tiles.
+
+That's what `--fetch` does, and for small samples it's the best choice for
+readers too: nothing to install or host, and the images come from an
+independent source, not from us. A sceptic can't suspect we tampered with
+them.
+
+The flip side is that it depends on DZA staying online and keeping its files
+where they are. The index we ship stores exact file positions, so if they ever
+reorganise the mirror, `--fetch` breaks. Our own copy of the images (the 423
+GB) is the fallback, through `--images DIR`. That currently means downloading
+the files first. Once our mirror is up, I could teach `--fetch` to try it
+automatically when DZA fails, since we planned the same file layout.
+
+
+##############################################################################
+### PROMPT 44
+##############################################################################
+
+> cancel that pls.
+
+[In between, condensed]
+  - The user asked to cancel the test. Killed the stranger processes (none
+    left); 66 of 100 stars had been downloaded (about 200 MB), no fits
+    started. A stale `--paper` run was not started.
+
+--- Claude (done Wednesday 3:56 PM) ---
+It's stopped, and nothing is running any more. No more requests go to DZA. It
+had downloaded 66 of the 100 stars (about 200 MB) and hadn't started any fits,
+so **the test has no result yet**. (The "completed" notification is just the
+stopped run ending.)
+
+I haven't started the `--paper` test either, as I wasn't sure whether you
+meant only the download or the whole thing. The release archive isn't
+affected: it's complete, with correct checksums.
+
+**If it was the downloading that bothered you**, the same test works without
+DZA:
+- **Sample test with images from boom:** I copy the 100 stars' images from
+  there (about 100 MB, read-only) and run `--sample 100 --seed 1 --images …`.
+  That tests everything except the download itself, which clearly works, as 66
+  stars in a row came through.
+- **`--paper` test:** it needs no images at all, only the archive that's
+  already here. It does unpack about a million small files, so the laptop will
+  be busy for a while.
+
+Both matter before the release, because the paper invites sceptics to run
+exactly these commands, and neither has ever been run through to the end.
+
+Shall I run both that way, or leave the tests for another day?
+
+
+##############################################################################
+### PROMPT 45
+##############################################################################
+
+> let put up our own mirror first and let the script use that by default. what
+> do I have to sync from boom to the webserver?
+
+[In between, condensed]
+  - Looked on boom at the image tree (353,837 files in fullrun, 69,324 in
+    control of which 3,548 are links) and wrote a mirror-first fetch in
+    full_run.py: one file per star from the project's own web mirror, verified
+    for the right source_id, DZA only as fallback (`--source dza` forces DZA).
+  - Added tests/test_mirror.py using a local test server, covering a missing
+    file and a file with the wrong star (9 tests passed); the real mirror
+    returned 404 as expected. Commit 0b77002.
+
+--- Claude (done Wednesday 3:58 PM) ---
+The script now uses our mirror by default and is committed as `0b77002`. The
+mirror itself still answers 404, as it should until your sync runs.
+
+**How `--fetch` works now**
+1. It downloads one small file per star from
+   `https://www.astro.uu.se/gaia-dr4-binaries/images/`, about 1 MB each. No
+   index and no waiting between stars.
+2. It checks that each file really contains the star it asked for.
+3. Only what's missing or wrong comes from DZA. Readers who'd rather have an
+   independent source can fetch with `full_run.py fetch --source dza`.
+
+I tested this with a small local server, including a missing file and one with
+the wrong star in it.
+
+**You can't break anything by starting the sync now.** While it runs, some
+stars will be found and others not, and the fallback covers the gap.
+
+**When the sync is done, tell me,** and I'll:
+1. **Check the mirror:** the right number of files on a random sample, and
+   that they match boom's copies exactly.
+2. **Rebuild the local part of the archive** with this new code. boom's three
+   big files stay valid, so you don't need to run anything there again.
+3. **Run both tests from an empty folder:** the 100 random stars from our
+   mirror, then the full `--paper` rebuild.
+
+Then only the DOI and the CDS submission stand between you and arXiv. And, of
+course, your reading. 🙂
+
+
+##############################################################################
+### PROMPT 46
+##############################################################################
+
+> details on what to sync where pls
+
+--- Claude (done Wednesday 4:00 PM) ---
+There are two syncs, from two machines, into the **same folder on the web
+server**: the one that holds `index.html`, served as
+`https://www.astro.uu.se/gaia-dr4-binaries/`. I don't know its login or path,
+so put those in here:
+
+```
+WEB=user@webserver:/path/to/gaia-dr4-binaries
+```
+
+## 1. Images: from boom (423 GB, once)
+In tmux, because it takes hours. Set `WEB` there too, then:
+```
+cd ~/gaia
+rsync -a --chmod=D755,F644 --info=progress2 data/fullrun/images/ $WEB/images/
+rsync -a --chmod=D755,F644 --info=progress2 --no-links data/fullrun_control/images/ $WEB/images/
+```
+Run the second after the first has finished. Both go into the same `images/`
+folder, on purpose. The slashes at the end matter. Messages like "skipping
+non-regular file" in the second one are expected: those are the 3,548 links.
+
+## 2. Website: from the laptop (about 1 GB, again after each rebuild)
+```
+cd ~/gaia
+rsync -a --info=progress2 html/ $WEB/
+```
+This brings the final catalogue, the new start page and the `near_neighbour`
+warning. It can run at the same time as the images.
+
+## What the server folder should look like afterwards
+
+| On the server | Comes from |
+|---|---|
+| `index.html`, `explore.html`, `js/`, `css/`, `img/` … | laptop |
+| `data/`, `download/` (the catalogue) | laptop |
+| `plots/` (423,000 residual maps) | already there, leave it |
+| `images/<tile>/<source_id>.parquet` | boom |
+
+**Never use `--delete`** in either direction: `plots/` and `images/` exist in
+full only on the server and boom, and it would remove them.
+
+## Before and after
+- **Before:** check for 423 GB of free space on the web server: `df -h
+  /path/to/gaia-dr4-binaries`
+- **After:** this should say `200`:
+  ```
+  curl -sI https://www.astro.uu.se/gaia-dr4-binaries/images/0013/63081627786034816.parquet | head -1
+  ```
+
+**Nothing else needs to move.** The release archive stays on the laptop for
+now: I still have to rebuild its small part with the new download code and
+test it. Where it ends up (Zenodo for the DOI, or this server too) we can
+decide after that.
+
+
+##############################################################################
+### PROMPT 47
+##############################################################################
+
+> I have already synced the whole project dir to the other server occasionally.
+> can I just symlink into html/ ?
+
+[In between, condensed]
+  - Advised hard links instead of a symlink (two source folders must appear as
+    one), with expected count 423161 and cp -al / cp -aln commands. Added
+    `html/images/` to .gitignore and updated LATER.md; commit 3ea33e3.
+
+--- Claude (done Wednesday 4:02 PM) ---
+Git now ignores `html/images` (`3ea33e3`), so you can go ahead on the server.
+
+In short, in the project folder there:
+
+1. **Count the images.** It should say 423161:
+   ```
+   find data/fullrun/images data/fullrun_control/images -name '*.parquet' -type f | wc -l
+   ```
+2. **Link them into the site.** This takes no extra disk space:
+   ```
+   cp -al  data/fullrun/images html/images
+   cp -aln data/fullrun_control/images/. html/images/
+   ```
+3. **Check from anywhere.** It should say `200`:
+   ```
+   curl -sI https://www.astro.uu.se/gaia-dr4-binaries/images/0013/63081627786034816.parquet | head -1
+   ```
+
+If the count is lower, or `cp` complains about different disks, send me what
+it says.
+
+When the last check says 200, tell me. I'll then compare a random sample with
+boom's originals, rebuild the small part of the archive, and run both tests
+from an empty folder.
+
+
+##############################################################################
+### PROMPT 48
+##############################################################################
+
+> hardlinks survive rsync fine?
+
+--- Claude (done Wednesday 4:03 PM) ---
+Yes, for what you do, which is syncing *to* that server. The links only matter
+in these cases:
+
+| Situation | What happens |
+|---|---|
+| You sync again, images unchanged | Nothing. rsync skips them and the links stay. |
+| An image had changed on boom | rsync writes a new file in `data/`, and `html/images` keeps the **old** version. Our images never change, so this won't happen. |
+| You add new images to `data/` later | They don't appear in `html/images` by themselves. Rerun only the second `cp -aln` command, once for each of the two folders. |
+| You sync `html/` with `--delete` | The files vanish from `html/images`, but the originals in `data/` survive. You'd just link again. That's safer than a plain copy. (`plots/` would still be lost.) |
+| You copy the project **from** that server to another | Here it bites: without `-H`, rsync copies every image twice, an extra 423 GB. Use `rsync -aH`, or leave out `html/images` with `--exclude html/images`. |
+
+One more: the two names are the same file, so permissions are shared. If you
+change them in one place, they change in the other.
+
+For the third row, the commands are:
+```
+cp -aln data/fullrun/images/. html/images/
+cp -aln data/fullrun_control/images/. html/images/
+```
+
+
+##############################################################################
+### PROMPT 49
+##############################################################################
+
+> rsync -a copies hardlink or content ?
+
+--- Claude (done Wednesday 4:34 PM) ---
+Content. `-a` does **not** include hard links: it treats the two names as two
+independent files and copies the data twice. To keep them linked you have to
+add `-H`:
+
+```
+rsync -aH …
+```
+
+That only works if both names are part of the **same** rsync run, so you'd
+have to sync the whole project folder, not `html/` alone. With 423,000 files,
+`-H` also needs some extra memory and time.
+
+It's easy to confuse with symbolic links: those *are* included in `-a`
+(through `-l`) and are copied as links, not as content. That's why the second
+command in my first version needed `--no-links`.
+
+For you this matters only when copying *from* the web server to somewhere
+else. Syncing to it from boom or the laptop is fine with plain `-a`, because
+neither of them has an `html/images` folder.
+
+
+##############################################################################
+### PROMPT 50
+##############################################################################
+
+> mybad, I made the links on boom to continue using rsync --delete -a to the
+> other. how to safely delete the links on boom?
+
+[In between, condensed]
+  - Read-only check on boom after the user said they had made the links there:
+    html/images is a real directory with 423,161 files, all with a second name
+    in data/, so removing it would lose nothing. Advised keeping the links and
+    syncing with `rsync -aH` plus filters so the old html/data on boom does
+    not overwrite the new site.
+
+--- Claude (done Wednesday 4:36 PM) ---
+The links are set up perfectly, and deleting them would be safe: all 423,161
+files in `html/images` have a second name in `data/`, so nothing would be
+lost. The command would be `rm -r html/images` (in `~/gaia` on boom).
+
+**But you don't need to delete them.** For your way of syncing, boom is the
+better place for them. If the links existed only on the web server, your
+`--delete` would remove them at every sync. Keep them on boom and just add
+`-H`:
+
+```
+cd ~/gaia
+rsync -aH --delete --info=progress2 \
+  --include='/html/' --include='/html/images/***' --exclude='/html/*' \
+  ./ user@server:/path/to/gaia/
+```
+
+`-H` makes them links on the server too, so no image is copied or stored
+twice.
+
+**The extra filter is important.** It syncs `html/images` but leaves
+everything else in `html/` on the server alone, also from `--delete`. Without
+it, you'd **put the old website back online**: boom's `html/data` is still
+yesterday's build, with the old classes and without `near_neighbour`. The
+current site is only on the laptop.
+
+So the routine is:
+
+| From | What | Command |
+|---|---|---|
+| boom | project and images | the one above |
+| laptop | the website | `rsync -a html/ user@server:/path/to/gaia/html/` (no `--delete`) |
+
+Try the boom command with `-n` added first. It then only shows what it would
+do. Look for lines starting with "deleting": there should be nothing under
+`html/`.
+
+With 423,000 files, `-H` takes a little while to get going, so don't worry if
+nothing seems to happen at first.
+
+
+##############################################################################
+### PROMPT 51
+##############################################################################
+
+> target server is called neon. it pulls from boom, which has no access to neon.
+
+--- Claude (done Wednesday 4:39 PM) ---
+Then it runs on neon and pulls; only the direction changes. On **neon**,
+assuming the project is in `~/gaia` there too:
+
+```
+cd ~/gaia
+rsync -aH --delete --info=progress2 \
+  --include='/html/' --include='/html/images/***' --exclude='/html/*' \
+  boom:gaia/ ./
+```
+
+Try it with `-n -v` added first. It then changes nothing and only lists what
+it would do. If any line starts with `deleting html/`, stop and send it to me.
+
+**Two things to check before the real run, because `--delete` now acts on
+neon's own folder:**
+- **Anything that exists only on neon** inside `~/gaia` but outside `html/`
+  gets deleted, such as local notes, logs or a server config. The dry run
+  lists all of it.
+- **You have to be in the right folder:** the `./` at the end is the target.
+  With `cd` failing, you'd sync into wherever you happen to be, so check with
+  `pwd` first.
+
+**The website** still comes from the laptop, since the current version exists
+only there:
+```
+cd ~/gaia
+rsync -a --info=progress2 html/ neon:gaia/html/
+```
+Again without `--delete`.
+
+The order doesn't matter, as neither command touches the other's files. When
+both are through, this should say `200`:
+```
+curl -sI https://www.astro.uu.se/gaia-dr4-binaries/images/0013/63081627786034816.parquet | head -1
+```
+
+
+##############################################################################
+### PROMPT 52
+##############################################################################
+
+> mirror is up on neon, pls check and run the tests. (rsync started copying
+> again so I deleted html/images and made the same hardlinks as on boom)
+
+[In between, condensed]
+  - Checked the live mirror: 400 random images all returned 200 with correct
+    size, 60 compared byte for byte with boom (60 of 60 identical, including
+    some of the 3,548 linked ones). Image directory listing is 404, as
+    intended.
+  - Repacked the local archive with the new fetch code and started the
+    100-star sample test from an empty folder; all 94 stars seen by the first
+    check came from the mirror (no "not from" errors), 200 fits then started.
+
+--- Claude (done Wednesday 4:55 PM) ---
+All 100 stars came from our mirror in under a minute, without needing DZA
+once. (On DZA alone it would have been about 7 minutes with the index, and two
+hours without it.)
+
+It's now repeating the 200 fits, three at a time, then the extended searches,
+then the comparison with the published catalogue. I expect 10–20 minutes, and
+will report as soon as it's done. After that I'll start the full `--paper`
+rebuild.
+
+
+##############################################################################
+### PROMPT 53
+##############################################################################
+
+> what does the latter imply?
+
+--- Claude (done Wednesday 5:03 PM) ---
+It rebuilds everything that comes *after* the fits, starting from the saved
+fit results in the archive. **No fitting and no downloads.** It does this in a
+separate folder and doesn't touch your project.
+
+**What it does**
+1. Unpacks about a million small files: every saved fit for all targets and
+   control stars.
+2. Reads them into both catalogues again.
+3. Recalculates the detection rule and all classes and warnings.
+4. Repeats the five-fold null test and the control-sample statistics.
+5. Redraws the results and validation figures and compiles the paper.
+6. Compares all of it with the published version: the catalogues column by
+   column, and the numbers behind the Results section.
+
+**What it means for your laptop**
+- **Time:** the catalogue part took boom about 20 minutes. I'd guess 30–60
+  minutes here, as the Mac has to create all those files first.
+- **Load:** mostly one core and a lot of disk activity. Much gentler on the
+  fan than fitting.
+- **Space:** roughly 8–10 GB, which I delete afterwards.
+
+**Why it's worth it:** the sample test shows that the *fits* can be repeated.
+This one shows that the *published numbers* really follow from them. It's also
+where mistakes from a day like today would surface, such as a number made with
+an older version, or an input I forgot to pack.
+
+**What it doesn't check:** numbers typed into the text. If the abstract had a
+typo, this test wouldn't notice.
+
+If you'd rather not have it running while you work, I can start it later, or
+you can run it on boom. Otherwise I'll start it when the sample test is
+through.
+
+
+##############################################################################
+### PROMPT 54
+##############################################################################
+
+> sure do it, up to 4 cores is fine and this M4 is quite fast.
+
+[In between, condensed]
+  - The sample test fits finished in about five minutes (200 of 200); the full
+    `--paper` rebuild was started alongside. The sample comparison showed 60
+    of 60 detections reproduced, but one pair differed in model choice, and
+    the verdict "84 of 100 stars different" was misleading.
+  - Two release mistakes were found and corrected: (1) the packed
+    data/astrometry.parquet and colours.ecsv were old local versions (missing
+    66 stars in colours, partial astrometry); boom's complete files were
+    copied in and make_release.py now refuses incomplete ones; (2) the
+    released FITS LSF reader treated negative (ground-reconstructed) gate
+    values differently from the internal reader (max difference 8.6e-3 in the
+    profile for gate -118, group 4), which tipped one borderline pair. Fixed
+    in lsf.py, with a new tests/test_lsf_release.py (10 tests passed).
+  - reproduce.py's verdict was rewritten to report stars with the published
+    class and the maximum companion shift, ending in REPRODUCED or DIFFERS.
+    Repacked the archive and restarted both tests.
+
+--- Claude (done Wednesday 5:17 PM) ---
+The first run was a success in the sense that matters: **it found two mistakes
+in the release before a sceptic did.** Neither is in the catalogue or the
+paper.
+
+**The result for the stars was already good:** all 60 published detections
+came back, and all classes agree. Of the 60, one pair differed at all.
+
+**What was wrong**
+1. **I had packed an outdated file.** The coordinates and parallaxes on the
+   laptop were from December 10 and covered only part of the stars. The
+   release now contains boom's complete version, and the packing script
+   refuses incomplete ones.
+2. **The released LSF files didn't behave quite like our internal ones.** For
+   windows with a certain gate flag, about 7 per star in 1.2 % of the stars,
+   they gave a slightly different profile. The effect is about 0.04 mas, but
+   the one pair sat right on the borderline between two motion models and
+   tipped over. Both now agree for every gate number that occurs, and a new
+   test checks that.
+
+**I also changed the verdict message.** It said "84 of 100 stars different",
+which is true at the seventh decimal and completely misleading. Now it says
+how many stars have the published class and how far the detected companions
+moved, and ends with either REPRODUCED or DIFFERS.
+
+**Both tests are running again** from an empty folder with the corrected
+archive: 17 minutes last time for the 100 stars, probably somewhat longer for
+the full rebuild. I'll report when they're through.
+
+[In between, condensed]
+  - The second 100-star test finished: 100 of 100 published classes, 60
+    detections in both, companions moved by at most 0.0001 mas, 32 stars
+    differed beyond 1e-6 in some column (last digits and non-detection pair
+    parameters). The full rebuild was still running.
+
+--- Claude (done Wednesday 5:43 PM) ---
+**REPRODUCED.** The 100-star test passed, and more clearly than I'd hoped:
+
+- **100 of 100** stars get their published class.
+- **All 60 detections** come back, each with the same motion model.
+- **The companions move by at most 0.0001 mas**, against quoted errors of at
+  least 1.3 mas.
+
+And that on a completely different processor: an Apple M4 here, against the
+Intel server that made the catalogue. What still differs is the last digits,
+plus pair parameters of stars without a detection, which have no meaning
+anyway.
+
+It took 26 minutes with the other test running alongside: about half a minute
+to download from our mirror, the rest for fitting. So a sceptic with a laptop
+can do this over a coffee, as the paper promises.
+
+**The full rebuild is still running.** It has unpacked all the fits,
+recalculated the detection rule and is reading the catalogue for the second
+time. I'll report when it finishes. If that passes too, the last technical
+TODO in the paper can go.
+
+[In between, condensed]
+  - The `--paper` rebuild finished (exit 0, q_validate output shown). Removed
+    the reproduction TODO from the paper and added the sentence on the
+    empty-directory test on a different processor (24 pages, one TODO left:
+    DOI and CDS). Repacked the archive from the final code (d68af97, 2.2 GB)
+    and deleted the test folders. Commit d68af97.
+
+--- Claude (done Wednesday 5:53 PM) ---
+The release is ready and tested. The paper has **one TODO left**, and it only
+needs the DOI and the CDS reference.
+
+The paper now says what we did, and I think it's a strong sentence for
+sceptics:
+
+> We ran the second and the third from an empty directory on a laptop with a
+different type of processor than the server that made the catalogue. All 100
+random stars kept their class, and their 60 companions moved by less than 10⁻³
+mas. Rebuilding from the saved fits took half an hour and gave identical
+catalogues.
+
+**The archive** is in `data/release/archive`: 2.2 GB, repacked with this final
+text, all checksums correct. I've deleted the test folders.
+
+## What's left before arXiv
+1. **Upload the archive for a DOI.** Zenodo is the obvious place: 2.2 GB is
+   well below its limit, and it can reserve the DOI *before* publishing, so it
+   can already go into the paper.
+2. **Make the GitHub repo public.** Today's work isn't there yet: `! git push
+   origin main` first.
+3. **Add this session to the logs.** The AI section says all sessions are
+   included, and this is the one where most of it happened.
+4. **CDS** usually follows after acceptance, so that part of the TODO can
+   simply be phrased as "will be available at the CDS".
+5. **Email Docobo** about HU 1320. Nice to have, not a blocker.
+6. **Your read-through.**
+
+If the paper text changes after your reading, the archive's code part is out
+of date again. Repacking takes me a minute, so do the upload last.
+
+I can write the session log now, if you think this is a good point to stop for
+today. It's the only big item on that list I can do without you.

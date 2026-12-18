@@ -1,0 +1,1937 @@
+Gaia DR4 epoch-image pairs: Codex session log, edited (second Codex audit)
+==========================================================================
+
+Session of 2026-12-16 to 2026-12-18 (Wed-Fri), Thomas Marquart with OpenAI
+Codex (GPT-6.3 Astra, desktop app), in ~/gaia (laptop). Asked to break the
+project, Codex looked for conceptual errors, tested a correction in a separate
+worktree, merged it and the speed-up branch, and followed the full refit on
+the server through to the release checks. "Claude" in this log is a Claude
+Code session running at the same time, on the laptop or on boom. Edited from
+the raw Codex session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Codex (done <time>) ---" is Codex's reply, unedited. Where Codex
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> take a fresh look at this project and paper and try to break it. find large
+> conceptual errors, or wrong formulae used in a fit or things like that. no
+> nitpicks. go wild & dig in, feel free to run code locally but keep cpu on this
+> laptop not busy for longer than a few minutes at a time.
+
+[In between, condensed]
+  - Read CLAUDE.md, README, LATER.md, the whole paper (about 1900 lines) and
+    the main scripts (joint_fit, lsf, ingest, qvalue, q_validate,
+    nss_orbit_summary, photocentre, resolved_calib, injection and control
+    scripts). The checkout was kept read-only; scratch work went to a
+    temporary directory.
+  - The first `uv run` failed (nice not permitted, uv cache lock). It was
+    fixed by pointing UV_CACHE_DIR to a temporary directory and using the
+    project .venv offline, single-threaded.
+  - Reproduced the paper's false-alarm estimate from the catalogue with 5-fold
+    out-of-fold null scores. The scaled count of false detections came out at
+    5075, of which four stars in the weighting bins account for 1071.
+  - Inspected the injection, NSS-orbit and acceleration data. Found an LSF
+    spline problem, with wing values of the order of -967 and +193 against a
+    peak of about 0.44, in the released FITS libraries.
+  - Read the epoch-astrometry and pilot data to prepare the check of the
+    photocentre projection.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> I would consider "this claim is slightly too strong" a nitpick.
+
+[In between, condensed]
+  - After the user's remark that "slightly too strong" claims are nitpicks,
+    the bar was set to errors that change a fit, a catalogue quantity or an
+    inference.
+  - Reconstructed two bad bright-library spline fits (FoV 1, row 3, strips
+    AF8/AF9) from the template windows. The weighted design matrix has rank 39
+    of 40 with an all-zero column, no window reaches beyond about -489 mas,
+    and `make_lsq_spline` returns a result without raising. Of 110 CCD
+    profiles, 11 bright and 28 faint have extreme wings.
+  - Causal test: replaced only the outer wings by the library median profile,
+    blended between 470 and 500 mas, and restarted LM from the stored
+    solutions. A second variant that replaced only wing values outside [0,
+    0.01] agreed to 0.004 mas. For the 71 resolved pairs the median position
+    error fell from 1.71 to 0.61 mas.
+  - Repeated this on 182 local catalogue pairs. Of 82 unwarned pairs with f <
+    0.1, 56 moved by more than 5 mas, and the 31 invalid Hessians became
+    valid. The bright ORB6 comparison barely moved.
+  - Reconstructed the injected samples and found that negative wing values are
+    clipped but positive ones survive. At 180 mas, 20 of 36 bright and 42 of
+    48 faint injections contained a wing sample above half the primary flux.
+  - Re-derived the false-discovery estimate. The 5075 predicted false
+    detections come from multiplying a conditional null detection rate by all
+    targets per harmonic-amplitude bin. Bounding the nulls by the
+    non-detections gives 1761 (0.93 %); the quoted counting uncertainties are
+    also too small.
+  - Tested the photocentre response for the mass-ratio estimate. The
+    unweighted regression through the origin ignores that position, proper
+    motion and parallax absorb part of the shift. With the full astrometric
+    operator, three pilot sources changed their mass ratio (e.g. 1.16 to 0.99,
+    0.92 to 0.70).
+  - Of the 266 NSS orbits used for mass ratios, 72 have a scaled orbit fit
+    worse than the quadratic one; one case (q = 2.3e-6) implies 159 solar
+    masses. Also counted 1447 of 4013 adopted quadratic fits requiring more
+    than 100 solar masses at the projected separation.
+  - Files written outside the checkout: wings.py, checks.py and the result
+    CSVs in a temporary review directory, plus a figure of the pathology.
+
+--- Codex (done Wednesday 7:06 PM) ---
+**I would stop the release. I found a serious numerical defect in the LSF
+libraries that explains much of the high-contrast astrometric bias.** It also
+appears to explain a substantial part of the implausible relative motions and
+missing uncertainties.
+
+The encouraging part is that the underlying method works considerably better
+once this defect is removed.
+
+## 1. The LSF splines are catastrophically wrong in the wings
+
+[lsf.py, lines 157–197](/Users/tom/gaia/scripts/lsf.py#L157)
+
+The outer spline coefficients are sometimes completely unconstrained. I
+reconstructed two of the offending bright-library fits from the original
+template observations.
+
+| FoV, row, strip | Windows | Leftmost fitted sample | Design matrix rank | LSF at −599.5 mas |
+|---|---:|---:|---:|---:|
+| 1, 3, AF8 | 282 | −489.2 mas | 39/40 | **−967.16** |
+| 1, 3, AF9 | 282 | −482.4 mas | 39/40 | **+192.77** |
+
+The stellar peak is approximately **0.44** in these units. The physical wings
+should be around 0.003.
+
+Both design matrices have an entirely zero column. `make_lsq_spline` returns a
+result anyway, so your exception handling never triggers.
+
+In the released FITS libraries, 11 of 110 bright and 28 of 110 faint CCD
+profiles have absolute wing amplitudes exceeding 0.1 beyond 470 mas.
+
+This matters even for close companions. The shifted secondary LSF samples the
+pathological wings at perfectly ordinary positions within the primary window.
+The optimiser can avoid these enormous residuals by changing separation,
+motion and acceleration.
+
+### I tested the causal explanation
+
+I replaced the outer wings with the median CCD profile of the corresponding
+library, blending smoothly between 470 and 500 mas. Everything else stayed
+fixed, including the windows, weights, epoch and choice of motion model. I
+restarted LM from each saved solution.
+
+**Median position differences from DR4, in mas**
+
+| Calibration sample | Published fit | Restart unchanged | Modified wings |
+|---|---:|---:|---:|
+| All 67 retained pairs | 1.715 | 1.792 | **0.605** |
+| 27 at G ≥ 11 | 2.469 | 2.406 | **0.445** |
+| 11 with ΔG ≥ 2 | 8.187 | 6.597 | **1.128** |
+
+All eleven high-contrast pairs improved. Their median separation bias changed
+from −2.70% to +0.20%.
+
+The most spectacular case is **3395348295201131136**. DR4 gives 231.39 mas.
+Your fit gives 190.17 mas. Changing the wings gives 232.61 mas.
+
+A second experiment replacing *only* wing values outside [0, 0.01] reproduced
+those eleven modified positions to within 0.004 mas.
+
+![LSF pathology and its effect on fitted
+positions](/private/tmp/gaia-review.JITtc1/wings.png)
+
+### Impact on the actual catalogue
+
+I repeated the experiment on 182 locally available main-sample pairs. Among
+the 82 with \(f<0.1\) and no warnings:
+
+| Quantity | Result |
+|---|---:|
+| Median position shift | **9.19 mas** |
+| Median shift from restarting unchanged | 0.006 mas |
+| Positions moving by >5 mas | 56/82 |
+| Separation moving by >3 quoted σ | 14/51 |
+| Median relative motion | 6.18 → 3.11 mas/yr |
+| Invalid Hessians | **31 → 0** |
+
+For the 40 faint-companion cases at \(G\ge11\), the median position shift was
+**13.93 mas**.
+
+This is a selected convenience sample. I cannot extrapolate those fractions to
+the catalogue. But there are 66,267 main-sample pairs with \(f<0.1\).
+
+The bright ORB6 comparison largely survives. Its median position shift was
+0.11 mas. HU 1320 remains discrepant by 26 mas.
+
+## 2. The injection experiments contain artificial signals
+
+[joint_fit.py, lines 46–56](/Users/tom/gaia/scripts/joint_fit.py#L46)
+
+The injected companion is generated with the same defective wings. Negative
+samples are clipped before the Poisson draw, while positive excursions
+survive.
+
+I reconstructed the expected injected samples using the actual hosts and
+injection parameters.
+
+At 180 mas, the number of injections containing at least one **outer-wing
+sample exceeding half the entire primary flux** was:
+
+| Grid | Affected injections |
+|---|---:|
+| Bright | 20/36 |
+| Faint | 42/48 |
+
+The worst injected wing sample contained **119 times the primary's total
+fitted flux**.
+
+This compromises the recovery experiments. In particular, the injected
+companion can carry an exceptionally distinctive artificial signature shared
+with the fitting library.
+
+I would regenerate the injections after fixing the libraries, including the
+wide-seed experiments.
+
+## 3. The 2.7% false-discovery estimate is mathematically inconsistent with the observed detection fractions
+
+[q_validate.py, lines 66–77](/Users/tom/gaia/scripts/q_validate.py#L66)
+
+I reproduced the 5,075 predicted false detections exactly.
+
+The problem is multiplying the conditional null detection probability by the
+number of *all* targets in each harmonic-amplitude bin. Some of these bins
+consist overwhelmingly of detected pairs.
+
+Consider the bright bin \(3\le A_h/A_{90}<5\).
+
+- 10,443 targets, of which 8,368 are detected.
+- Four detections among 39 held-out nulls.
+- Your calculation predicts **1,071 false detections**.
+
+But if that null detection probability \(p=4/39\) is representative, the 2,075
+non-detections constrain how many true nulls the bin can contain.
+
+Writing \(T,D,N_0\) for targets, detections and true nulls, respectively, in
+expectation,
+
+\[
+T-D\geq N_0(1-p)
+\quad\Longrightarrow\quad
+F=N_0p\leq (T-D)\frac{p}{1-p}.
+\]
+
+That gives **237**, against the paper's 1,071.
+
+Applying this calculation across the twelve bins gives 1,761 instead of 5,075,
+or 0.93% instead of 2.69%, using the same empirical rates and pre-range-cut
+population.
+
+**I am not proposing 0.93% as the correct FDR.** This is a conditional
+consistency check with substantial sampling uncertainty. The bright
+highest-amplitude bin has only twelve nulls for 12,984 targets. The
+representativeness problem remains considerable.
+
+The weighting also makes the quoted counting uncertainties incorrect.
+Propagating the binomial variances with the actual weights gives approximately
+30% and 15% for the two libraries, against the quoted 19% and 9%.
+
+## 4. The photocentre correction uses the wrong projection
+
+[photocentre.py, lines 84–102](/Users/tom/gaia/scripts/photocentre.py#L84) and
+[nss_beta_eff.py, lines 50–62](/Users/tom/gaia/scripts/nss_beta_eff.py#L50)
+
+You calculate
+
+\[
+\beta_{\rm eff}=\frac{\sum c_iw_i}{\sum w_i^2}.
+\]
+
+That is the response of an unweighted regression through the origin. The
+astrometric fit simultaneously absorbs position, proper motion and parallax.
+Those terms can absorb most of the centroid response.
+
+For the acceleration experiment, let \(A\) be the two acceleration rows of the
+weighted astrometric least-squares operator. The correction consistent with
+your estimator of \(k\) is
+
+\[
+\beta_{\rm acc}=
+\frac{\boldsymbol a_{\rm rel}^{T}A\boldsymbol c}
+     {|\boldsymbol a_{\rm rel}|^2}.
+\]
+
+I evaluated this using matched image and epoch-astrometry windows, retaining
+your centroid model.
+
+| Pilot source | Original response | Acceleration response | Inferred mass ratio |
+|---|---:|---:|---:|
+| 4437544958802101376 | 0.0421 | 0.0025 | 1.16 → 0.99 |
+| 1670777776049708416 | 0.0212 | 0.0553 | 0.91 → 1.04 |
+| 929455872320756736 | 0.0236 | **−0.0449** | 0.92 → 0.70 |
+
+The negative response is quite possible because the regression measures
+curvature after removing the nuisance terms.
+
+The same conceptual problem affects the 266 NSS mass ratios. I haven't
+quantified it there because the corresponding epoch astrometry is unavailable
+locally.
+
+There is an additional problem with that sample.
+[nss_orbit_summary.py](/Users/tom/gaia/scripts/nss_orbit_summary.py#L40)
+accepts an orbit if it improves sufficiently over a single star, even when the
+images strongly reject that particular orbit.
+
+For example, **6832480291404495360** passes with \(q=2.3\times10^{-6}\).
+
+| Model | χ² |
+|---|---:|
+| Single | 31,108 |
+| Scaled NSS orbit | 27,786 |
+| Quadratic | 3,055 |
+
+Its inferred dynamical mass is **159 solar masses**, at \(M_G=8.51\). The free
+fit runs to a period of 568 years. This object contributes to the published
+mass statistics.
+
+Of the 266 retained systems, 72 have a scaled NSS fit worse than the quadratic
+fit, including 19 worse by over five χ² units per window.
+
+## 5. The acceleration catalogue has a second, physically impossible population
+
+The minimum-mass equation itself is correct. Its distribution is alarming.
+
+Of 4,013 adopted quadratic main-sample fits:
+
+- **1,447 require more than 100 solar masses** at the projected separation.
+- 175 of those have nominal acceleration significance above \(5\sigma\).
+- 79 survive both \(5\sigma\) acceleration and parallax S/N above 20.
+
+Among quadratic pairs with \(f<0.1\), 798 of 945 require more than 100 solar
+masses.
+
+The median lower bound of 3.2 solar masses quoted in the paper conceals this
+population almost completely. I suspect the LSF defect contributes
+substantially, given the Hessian and motion experiments above.
+
+## What I would do now
+
+1. **Fix the spline construction first.** Require actual support for every
+   fitted basis function, check conditioning, and regularise the outer wings
+   towards a pooled profile. Explicitly validate amplitude and positivity.
+2. Repeat the resolved-pair comparisons and injections. The crude wing
+   replacement above is a diagnostic, not yet a production calibration.
+3. Refit a representative sample of targets and nulls before deciding the
+   extent of the full rerun. I would currently budget for a complete rerun,
+   including the detection map.
+4. Redo the mass inference through the astrometric measurement operator and
+   require evidence that the imposed orbit actually describes the images.
+
+The basic image geometry, flux-ratio parametrisation, acceleration factor of
+one half, Thiele–Innes convention and projected minimum-mass formula survived
+my inspection.
+
+**I think the central scientific result survives. The present catalogue and
+injection-based validation need rebuilding.**
+
+I left the repository completely untouched. The reproducible experiments and
+individual results are in [this temporary
+directory](/private/tmp/gaia-review.JITtc1), particularly
+[wings.py](/private/tmp/gaia-review.JITtc1/wings.py),
+[checks.py](/private/tmp/gaia-review.JITtc1/checks.py),
+[resolved.csv](/private/tmp/gaia-review.JITtc1/resolved.csv) and
+[field.csv](/private/tmp/gaia-review.JITtc1/field.csv). All computations were
+local, single-threaded and split into short runs.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> interesting, thx. pls dig into #1 some more, make a worktree and do the
+> changes there. run the fits on the data that we have here, 5 in parallel. If
+> possible with local data also check out #2
+
+[In between, condensed]
+  - Created a worktree and branch `codex/lsf-wings` from main (9a15c21) in the
+    Codex worktrees folder, and linked the local data, venv and template sets
+    into it.
+  - Located the cause again in the template data (weighted basis columns with
+    no support at the edges). Rewrote the fit in lsf.py with symmetric knots,
+    an explicit conditioning check, shrinkage of poorly sampled wings toward
+    the pooled profile, the same safeguard for the additive corrections, and a
+    smooth cutoff to 650 mas.
+  - Held-out tests showed that CCD-specific wings carry real information, so
+    pooling all wings was rejected and the pooled curve is used only to
+    constrain gaps. A few large spikes in the raw detector samples were noted
+    separately from the spline failure.
+  - Rebuilt all four libraries (templates_all, templates_faint_all and the two
+    leave-hosts-out sets) with noise recalibration. The worst bright profiles
+    went from -967 and +193 to 0.0019 at -599.5 mas, and all profiles stay
+    below 0.0065 beyond 470 mas. The FITS exports match the caches on 548 real
+    windows. Added tests/test_lsf_wings.py.
+  - Wrote a local refit driver with a small C profiling kernel. A first
+    benchmark disagreed in the last digits; the fix was to use fused
+    multiply-add in the C code. Python and C results then agreed to 0 to
+    1e-12.
+  - Hosts of the NSS injection sets were broken symlinks to boom paths; all
+    170 images were recovered from data/release/archive/validation.tar.zst.
+  - Ran blind refits, five workers at a time, niced, of the resolved, calib,
+    ORB6, null, pilot, field (182) and bright grid sets. Resolved pairs:
+    median position error 1.82 to 0.66 mas, 11 high-contrast pairs 8.19 to
+    1.13 mas, quadratic model preferred for 2 of 71 instead of 15. One further
+    near-equal pair (dG 0.004) flipped quadrant.
+  - Of the 48 null stars none passed the existing cut. For the 82 unwarned f <
+    0.1 pairs: 56 moved by more than 5 mas, relative motion 6.18 to 3.18
+    mas/yr, all 31 missing errors finite. Bright injection grid: detections
+    148 to 147 of 216, worst injected wing 119 times to 0.0044 times the
+    primary flux.
+  - Began editing the paper (method, ORB6 table, resolved-pair table and
+    figure, date line); compiled with latexmk.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> continue, but try to wrap it up, arriving at some assessment how much this
+> changes things.
+
+[In between, condensed]
+  - Resumed the next morning. All batches had finished (resolved, calib, faint
+    ORB6, nulls, pilot, field, injection grids, wide injections); the 15
+    remaining NSS injection trials were run last.
+  - Bootstrap and the chosen-model tables were redone for the ORB6
+    calibration. The error factor against formal errors went from 3.6 to 4.1,
+    with the same 1.3 mas floor.
+  - NSS injections at 180 mas into 120 real hosts: detections at f = 0.03 and
+    0.05 rose from 109 and 118 to 114 and 120, median position error for 226
+    companions detected in both runs fell from 28.9 to 3.8 mas, spurious
+    quadratic solutions 32 to 1. Faint template grid: 198/288 in both.
+  - Wide-search check at 350 mas and f = 0.1: in the standard grid only part
+    of the six were recovered at the right place, all six by the extended
+    search.
+  - Updated paper text, tables and figures (calib_errors, inject_grid,
+    resolved_calib) in the worktree, stating which tests still use the old
+    fits and the old q map. Local non-pair and control fits were not run to
+    wrap up. All 15 tests passed.
+
+--- Codex (done Thursday 5:49 AM) ---
+**This changes the astrometry substantially, especially for faint companions.
+The basic detection method survives.** I would adopt the fix and rerun the
+catalogue before publication.
+
+Everything is in the [lsf-wings
+worktree](/Users/tom/.codex/worktrees/lsf-wings/gaia), branch
+`codex/lsf-wings`. The original checkout is untouched.
+
+## 1. Real binaries
+
+These are fresh blind fits, including model selection.
+
+| Comparison | Original | Revised |
+|---|---:|---:|
+| DR4 resolved pairs, median position error, all 71 | 1.82 mas | **0.66 mas** |
+| 11 pairs with ΔG ≥ 2 | 8.19 mas | **1.13 mas** |
+| Median separation bias for those 11 | −2.70% | **+0.20%** |
+| Resolved pairs preferring acceleration | 15 | **2** |
+| Bright ORB6, excluding HU 1320 | 1.72 mas | 1.87 mas |
+| Faint ORB6, 15 pairs | 7.65 mas | 6.81 mas |
+
+All eleven high-contrast pairs improved. The worst separation measurement went
+from 190.2 to 232.5 mas, against 231.4 mas in DR4.
+
+One additional nearly equal pair reversed quadrant. Its ΔG is 0.004 mag.
+
+## 2. Injections
+
+The most convincing result comes from injecting faint companions at 180 mas
+into 120 real NSS hosts, using the default search.
+
+| | Original | Revised |
+|---|---:|---:|
+| Detected at f = 0.03 | 109/120 | 114/120 |
+| Detected at f = 0.05 | 118/120 | 120/120 |
+| Detected with position error >54 mas | 78 | **6** |
+| Spurious quadratic solutions among detections | 32 | **1** |
+| Median position error for the same 226 detections | 28.88 mas | **3.83 mas** |
+
+The original template-host grids also survive surprisingly well in detection
+counts.
+
+| Grid | Original | Revised |
+|---|---:|---:|
+| Bright | 148/216 | 147/216 |
+| Faint | 198/288 | 198/288 |
+
+The worst artificial injected wing went from 119 times the primary flux to
+0.0044 times.
+
+The extended search still earns its keep. At 350 mas and f = 0.1, the default
+search recovered three of six accurately. The extended search recovered all
+six.
+
+**All detection comparisons use the existing q map**, held fixed to isolate
+the effect of the LSF change.
+
+## 3. Actual catalogue impact
+
+I blindly refitted the 182 locally available catalogue pairs. For the 82
+previously unflagged pairs with f < 0.1:
+
+| Quantity | Result |
+|---|---:|
+| Median position change | **9.55 mas** |
+| Position changes >5 mas | 56/82 |
+| Separation changes >3 quoted σ | 14/51 |
+| Median relative motion | 6.18 → 3.18 mas/yr |
+| Missing formal errors | 31 → **0** |
+
+For the 78 unflagged brighter companions the median position change was only
+0.59 mas.
+
+This is a selected local sample, so I would resist extrapolating its
+fractions. Nevertheless, with 66,267 catalogue pairs below f = 0.1, the
+potential impact is enormous.
+
+## 4. What I changed
+
+- [lsf.py](/Users/tom/.codex/worktrees/lsf-wings/gaia/scripts/lsf.py) now uses
+  symmetric knots, explicit conditioning checks, regularisation toward the
+  pooled empirical wings, and a smooth outer cutoff.
+- Rebuilt both complete libraries and both host-excluded libraries, including
+  noise recalibration.
+- Regenerated the FITS libraries and added regression tests.
+- Made injections reject invalid profiles.
+- Updated the paper's method, calibration tables and relevant figures.
+
+All 15 tests pass. I also checked the accelerated local fitting calculations
+against 32 ordinary Python fits. The largest numerical difference was
+\(4.6\times10^{-13}\).
+
+The revised bootstrap calibration gives a factor of **4.1 instead of 3.6**,
+with the same 1.3 mas systematic floor.
+
+[Fit results and comparison
+tables](/Users/tom/.codex/worktrees/lsf-wings/gaia/data/epoch_image/wing_refits)
+
+The revised working draft is here.
+
+:codex-file-citation{path="/Users/tom/.codex/worktrees/lsf-wings/gaia/paper/gaia_pairs.pdf"
+purpose="output"}
+
+## Verdict
+
+I think the apparent systematic underestimation of high-contrast separations
+was largely a numerical artefact. So was a substantial part of the implausible
+motion and acceleration problem.
+
+The catalogue needs a full refit, new q map, renewed wide-seed selection and
+updated uncertainty calibration. I stopped short of the remaining local
+non-pair and control fits to wrap this up. The full catalogue, remaining
+injection grids and dependent paper statistics are still outstanding, and the
+draft identifies that limitation.
+
+No commits or remote operations. No fits are still running.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> ok fine. pls merge into main in \~/gaia . also merge the speedup branch
+> (consider it validated), in what order makes most sense
+
+[In between, condensed]
+  - Found main and the worktree both at 9a15c21. The `speedup` branch is one
+    commit (C window profiling, shared seeds, largest sources first) touching
+    joint_fit.py among others.
+  - Committed the LSF branch after removing a trailing blank line in a test
+    file, then fast-forwarded main to speedup and merged the LSF branch.
+  - One conflict, in the grid definition in joint_fit.py, resolved by keeping
+    the native fitter import and the new grid extent. Built the native
+    accelerator; the 17 tests passed.
+  - Merge commit c314ca6 on main, three commits ahead of origin; the old LSF
+    caches were backed up before the rebuilt ones were activated. Nothing
+    pushed.
+
+--- Codex (done Thursday 6:07 AM) ---
+Merged both branches into `main` in [~/gaia](/Users/tom/gaia), speedup first,
+then the LSF fix.
+
+- Merge commit `c314ca6`
+- Native accelerator built
+- Revised LSF caches installed, originals backed up
+- All 17 tests passed
+- Both working trees clean
+
+Local `main` is three commits ahead of `origin/main`. Nothing pushed.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> anything else to do before starting the refit on boom?
+
+[In between, condensed]
+  - Reviewed the merged code for stale-cache hazards: fit_jobs.py, full_run.py
+    skip logic, wide_list.py, finalize.py and LATER.md.
+  - Smoke test on the hardest resolved pair (3395348295201131136) with the
+    native backend and the released FITS: linear and quadratic fits matched
+    the validation refits to machine precision (separation 232.49 mas).
+  - Found that existing fit files and `.failed` markers would silently
+    suppress refitting on boom, hence the advice to rename fits and fits_wide.
+
+--- Codex (done Thursday 6:09 AM) ---
+**I'd start the refit.** I don't see another methodological change worth
+delaying it for.
+
+I just ran the merged native fitter with the revised FITS library on the worst
+resolved-pair case. Both linear and quadratic solutions reproduce the
+validation fits to machine precision.
+
+### Before launching
+
+1. **Get `main` (`c314ca6`) onto boom** and compile the accelerator there.
+2. **Use the committed FITS libraries.** This guarantees the same calibration
+   as the laptop and avoids hundreds of workers simultaneously rebuilding
+   stale pickle caches.
+3. **Preserve the previous fits** by renaming both `fits` and `fits_wide`
+   under `fullrun` and `fullrun_control`. Existing results and `.failed`
+   markers silently suppress refitting.
+4. **Keep the old catalogue and q map** for a proper before/after comparison.
+
+On boom, after merging:
+
+```bash
+uv run scripts/fit_native.py
+
+export GAIA_FIT_BACKEND=native
+export GAIA_RELEASE_LSF="$PWD/lsf"
+export GAIA_OFFLINE=1
+export NUMPY_MADVISE_HUGEPAGE=0
+```
+
+I'd check the first few hundred fits for failures before leaving it
+unattended.
+
+### After the default fits
+
+- Rebuild the q map using `finalize.py --control --no-wide --no-paper`.
+- Regenerate both wide-selection lists from the **new default fits**.
+- Run the wide refits and rebuild the final q map.
+- Revisit the error multiplier (4.1 versus 3.6), acceleration threshold and
+  detection statistics.
+
+The FDR calculation and photocentre projection issues can be addressed
+independently of the pixel refit.
+
+I would leave the gate cuts and optimiser alone for this run. Keeping
+everything else fixed gives us a particularly clean experiment on what the LSF
+correction actually changed.
+
+Nothing pushed or run on boom yet.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> why keep the old fits? for the  appendix chapter for dev history you have
+> enough info already, no?
+
+--- Codex (done Thursday 6:14 AM) ---
+Yes, we have enough for the development-history appendix. I suggested keeping
+the old fits for source-by-source regression analysis if anything surprising
+turns up in the refit.
+
+Given the existing comparisons, I'd keep the old catalogue and q-map and
+discard the individual fits. No compelling reason to spend the disk space on
+them.
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> ok, pls remind me how to push our main to remote boom's branch laptop?
+
+--- Codex (done Thursday 6:16 AM) ---
+```bash
+cd ~/gaia
+git push boom main:refs/heads/laptop
+```
+
+Then on boom:
+
+```bash
+git merge --ff-only laptop
+```
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> ok, refits underway. remind me of your orig points 3 & 4 from above, still
+> worth looking into?
+
+--- Codex (done Thursday 7:00 AM) ---
+**Yes, both. I'd prioritise #4 while the refits are running.**
+
+### #3 — False discovery rate
+
+The calculation assumes that every target is a potential null, even in bins
+where nearly all targets are detected as binaries.
+
+Using the original catalogue and exactly the same control rates:
+
+| | Paper | Accounting for observed detections |
+|---|---:|---:|
+| Expected false positives | 5,075 | ≤1,761 |
+| FDR | 2.69% | ≤0.93% |
+
+The latter is a plug-in upper bound under the same null-transfer assumption,
+with substantial sampling uncertainty. Some important bins have only a few
+dozen controls.
+
+Worth revisiting after the refit, when we have the new catalogue and control
+rates. The methodological issue is independent of the LSF.
+
+### #4 — Photocentre and dynamical masses
+
+Two distinct problems here.
+
+**The effective photocentre coefficient is projected onto the wrong
+quantity.** We currently calculate
+
+\[
+\beta_{\rm eff}=\frac{\sum_i c_i w_i}{\sum_i w_i^2}.
+\]
+
+But Gaia fits acceleration simultaneously with position, proper motion and
+parallax. We should propagate the simulated centroid shifts through that same
+astrometric fit and extract the acceleration response.
+
+On three actual pilot systems, using identical centroid simulations:
+
+| Source ID | Old β | Corrected β | Old mass ratio | Corrected mass ratio |
+|---|---:|---:|---:|---:|
+| 4437544958802101376 | .042 | .002 | 1.164 | .993 |
+| 1670777776049708416 | .021 | .055 | .907 | 1.039 |
+| 929455872320756736 | .024 | −.045 | .920 | .697 |
+
+That's a substantial effect, including a sign reversal.
+
+**The NSS orbit mass selection admits incompatible solutions.** Of 266
+accepted systems, 72 fit worse than the quadratic model, 19 by more than five
+χ² per window. One accepted system yields a dynamical mass of **159 M☉ at
+\(M_G=8.51\)**. The selection tests whether the imposed orbit beats a single
+star, which doesn't establish that the orbit describes the binary.
+
+Both issues can be investigated independently of the ongoing refit. I'd tackle
+the acceleration projection first, then establish a defensible
+orbit-compatibility criterion.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> ok, pls go ahead
+
+[In between, condensed]
+  - Read the photocentre and NSS scripts, the pilot table and the paper text
+    on the acceleration projection. Found that the quantity used so far
+    (projection of the centroid shifts on the weights) ignores that Gaia fits
+    position, proper motion and parallax together with the acceleration.
+  - Wrote scripts/centroid_response.py (linear response of the fitted
+    astrometric parameters to simulated AL centroids) and
+    tests/test_centroid_response.py. Changed scripts/photocentre.py and
+    scripts/nss_beta_eff.py to use it. Image files carry parallax factors, so
+    the five-parameter fit also works without epoch astrometry, but with equal
+    CCD weights.
+  - The first local `uv` runs failed on the cache lock (sandbox); a separate
+    UV cache directory fixed this. The five pilot systems were refitted one at
+    a time with 100 transit bootstraps each; the sign reversal for
+    929455872320756736 was confirmed (mass ratio 0.92 -> 0.68 with identical
+    windows and LSF).
+  - Tested the NSS compatibility selection on the existing orbit fits
+    (summary.ecsv). The six largest masses all came from tracks that fit worse
+    than constant acceleration. Requiring the scaled NSS orbit to beat
+    constant acceleration, the free-fit period within 10 % and |Thiele-Innes
+    correlation| > 0.9 leaves 136 of 266. Median mass 1.34 -> 1.24, maximum
+    159 -> 4.61 solar masses. The extra cut of at most 0.5 chi2 per window
+    leaves 94 (median 1.12).
+  - Updated scripts/nss_orbit_summary.py, scripts/paper_figs.py, the NSS
+    figure and the pilot table of the paper. The NSS mass ratios were marked
+    provisional because the 449 source images are not on the laptop. The 19
+    tests passed.
+
+--- Codex (done Thursday 7:22 AM) ---
+**Both problems are real. The orbit selection matters more for the paper.**
+
+### 1. Photocentre acceleration
+
+Implemented the corrected projection through the weighted astrometric fit,
+including position, proper motion and parallax. Refit all five pilot systems
+with the revised LSF and 100 transit bootstraps each.
+
+| Source ID | Original \(q\) in paper | Revised \(q\) | \(q_\mathrm{MS}\) |
+|---|---:|---:|---:|
+| 1246037121434919552 | 0.98 | 0.95 | 0.94 |
+| 412879539795591552 | 0.82 | 0.76 | 0.83 |
+| 4437544958802101376 | 1.16 | 1.07 | 0.58 |
+| 1670777776049708416 | 0.94 | 1.00 | 0.64 |
+| 929455872320756736 | 0.91 | 0.68 | 0.56 |
+
+The last system has an acceleration response of −0.052 despite a positive
+centroid slope of +0.023. The qualitative conclusions survive, although the
+evidence for excess mass weakens.
+
+### 2. NSS dynamical masses
+
+I adopted three compatibility requirements, using the existing period and
+shape criteria from the paper.
+
+- The scaled NSS orbit beats constant acceleration.
+- The free fit recovers the period to within 10%.
+- The absolute Thiele–Innes correlation exceeds 0.9.
+
+Applied to the existing orbit fits:
+
+| | Original | Revised |
+|---|---:|---:|
+| Systems | 266 | 136 |
+| Median \(M_\mathrm{dyn}\) | 1.34 | 1.24 |
+| Maximum \(M_\mathrm{dyn}\) | 159.3 | 4.61 |
+| Median \(M_\mathrm{dyn}/M_\mathrm{MS}\) | 1.22 | 1.17 |
+| Median mass ratio | 0.71 | 0.73 |
+
+Masses in solar units. All six largest original masses disappear.
+
+An additional requirement that freeing the orbit improves χ² by at most 0.5
+per window leaves 94 systems with median mass 1.12. I've included this
+sensitivity test in the paper.
+
+One interesting survivor is **4962351960500431488**. Its dynamical mass is
+3.42 M☉ against an expected 0.76 M☉, despite excellent orbital agreement.
+Worth investigating after the refit.
+
+### What's done
+
+Updated the scripts, both pilot tables, NSS figure and
+[paper](/Users/tom/gaia/paper/gaia_pairs.pdf). All 19 tests pass.
+
+**Outstanding on boom:** rerun the NSS orbit fits and `nss_beta_eff.py` with
+the revised LSF. I've implemented the five-parameter correction for the
+orbital centroid response using image parallax factors and equal CCD weights.
+The 449 images aren't available locally, so the NSS mass ratios above still
+use the old centroid responses.
+
+Changes are uncommitted on local `main`. Nothing touched on boom. #3 (FDR) can
+wait for the new catalogue.
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> ok, pls commit. what commands do I need to run on boom for the NSS refits once
+> the main refit is done?
+
+[In between, condensed]
+  - Checked the NSS fit scripts and how finalize.py chooses fits, to give
+    correct commands for boom (library by G, quadratic fit from `fits` or
+    `fits_wide`). Confirmed that all 449 NSS sources are in the catalogue.
+  - Committed the reviewed changes as 02c115f ("Project blend shifts through
+    astrometric fits and screen NSS dynamical masses"); nothing pushed.
+
+--- Codex (done Thursday 7:35 AM) ---
+Committed as `02c115f` on `main`. Working tree clean, nothing pushed.
+
+**On the laptop:**
+
+```bash
+git push boom main:refs/heads/laptop
+```
+
+**On boom**, after both the default and wide refits are finished:
+
+```bash
+cd ~/gaia
+git merge --ff-only laptop
+
+export GAIA_FIT_BACKEND=native
+export GAIA_RELEASE_LSF="$PWD/lsf"
+export GAIA_OFFLINE=1
+export NUMPY_MADVISE_HUGEPAGE=0
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+
+uv run scripts/finalize.py --control --no-paper
+```
+
+Then rerun the 449 NSS orbit fits. There isn't a batch driver for these yet,
+so use this block. It selects the appropriate bright/faint library and the
+adopted quadratic fit, including wide replacements.
+
+```bash
+uv run python - <<'PY'
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import subprocess, sys
+import pandas as pd
+
+d = Path("data/epoch_image/nss_orbit_test")
+root = Path("data/fullrun")
+ids = [int(p.stem) for p in d.glob("[0-9]*.ecsv")]
+assert len(ids) == 449, len(ids)
+
+cat = pd.read_parquet("data/catalogue/fullrun.parquet",
+    columns=["source_id", "tile", "g", "wide"]).set_index("source_id")
+
+def fit(sid):
+    r = cat.loc[sid]
+    lib = "templates_all" if r.g < 11 else "templates_faint_all"
+    fits = "fits_wide" if "quad" in str(r.wide).split(",") else "fits"
+    img = root / "images" / str(r.tile) / f"{sid}.parquet"
+    seed = root / fits / "quad" / f"{sid}_joint.ecsv"
+    with (d / f"{sid}.log").open("w") as log:
+        result = subprocess.run([
+            sys.executable, "scripts/nss_orbit_fit.py",
+            str(img), f"data/epoch_image/{lib}", str(seed), str(sid),
+            "--out", str(d / f"{sid}.ecsv")
+        ], stdout=log, stderr=subprocess.STDOUT)
+    print(sid, "OK" if result.returncode == 0 else "FAILED", flush=True)
+    return result.returncode
+
+with ThreadPoolExecutor(32) as pool:
+    failures = sum(bool(x) for x in pool.map(fit, ids))
+assert not failures, f"{failures} failed"
+PY
+```
+
+**Only once all 449 succeed**, regenerate the centroid responses and summary:
+
+```bash
+uv run scripts/nss_beta_eff.py -j 32 &&
+uv run scripts/nss_orbit_summary.py &&
+uv run scripts/paper_figs.py
+```
+
+The NSS orbit fits themselves use the accelerated window profiler. I've chosen
+32 parallel processes here.
+
+One important detail: keep the existing `nss_orbit_test` directory until
+you've run the block, since its filenames define the original 449-source
+validation sample.
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> ok, will do. This covers your findings?
+
+--- Codex (done Thursday 7:46 AM) ---
+It covers **#1, #2 and #4**, with two remaining investigations once the refit
+finishes.
+
+| Finding | Status |
+|---|---|
+| #1 Unstable LSF wings | Fixed. Full refit underway. |
+| #2 Unphysical injected profiles | Fixed. Validation grids need regenerating with the revised LSF. |
+| #3 FDR calculation | Outstanding. Revisit with the new catalogue and controls. |
+| #4 Photocentre projection and NSS masses | Fixed in code. The commands above complete the numerical reassessment. |
+| #5 Implausible quadratic accelerations | Outstanding. Check how many survive the LSF correction. |
+
+I'm particularly curious about **#5**. Originally, 1,447 of 4,013 quadratic
+pairs implied minimum dynamical masses above 100 M☉, including 798 of 945
+faint companions. The local refits suggest the LSF correction may eliminate a
+substantial fraction of these.
+
+One caveat on #4: the NSS centroid correction still approximates Gaia's
+orbital fit using equal CCD weights and fixed orbital shape. The pilot
+acceleration correction uses the actual epoch astrometric uncertainties.
+
+So yes, you're running everything needed for the main refit and NSS
+reassessment. We should revisit #3 and #5 when the results are back, and
+regenerate the injection grids before release.
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> I'm gonna read the paper meanwhile, pls mark the things that will change with
+> todos
+
+[In between, condensed]
+  - Listed the paper sections and marked the places that will change after the
+    refits with 28 `\todo` notes, now drawn in dark red (xcolor added). The
+    development appendix was left unchanged. PDF rebuilt.
+  - While reading the image-loading code, found a mistake in the earlier boom
+    instructions: the 11-column image files that the pipeline stores omit
+    `parallax_factor_al`, which the new nss_beta_eff.py needs. The main and
+    NSS orbit refits are unaffected; the centroid step has to wait.
+
+--- Codex (done Thursday 7:49 AM) ---
+Done. [Updated paper PDF](/Users/tom/gaia/paper/gaia_pairs.pdf) with 28
+visible, dark-red TODOs marking pending revisions throughout. Historical
+results in the development appendix are left intact.
+
+**One correction to my earlier instructions:** the reduced images on boom lack
+the parallax factors needed by `nss_beta_eff.py`. The main and NSS orbit
+refits can proceed as planned. Hold off on the centroid correction until we
+address that.
+
+Paper changes are uncommitted.
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> ok, pls sort out the missing parallax factors for the NSS fits and let me know
+> what I need to run on boom
+
+[In between, condensed]
+  - Added a `--fetch-factors` mode to scripts/nss_beta_eff.py. It downloads
+    only source_id, transit_id and parallax_factor_al from the DZA mirror,
+    caches them separately and checks that every retained transit is covered.
+  - Tested on a real pilot source with local data in place of the mirror:
+    reduced image plus cached factors reproduced the full-image centroid
+    response exactly, and a second run used the cache. Added
+    tests/test_nss_factors.py (21 tests passed). Checked that all 449 NSS
+    sources fall in tiles that are already indexed.
+  - Committed as 3066534. The live mirror was not contacted.
+
+--- Codex (done Thursday 8:48 AM) ---
+Fixed and committed as `3066534`. The script fetches only `source_id`,
+`transit_id` and `parallax_factor_al` from DZA for the 449 NSS sources. It
+caches them separately and verifies coverage of every retained transit.
+
+**On the laptop:**
+
+```bash
+git push boom main:refs/heads/laptop
+```
+
+**On boom, anytime, even while the main refit is running:**
+
+```bash
+cd ~/gaia
+git merge --ff-only laptop
+
+GAIA_OFFLINE=0 DZA_MAX_MBPS=1.6 \
+    uv run scripts/nss_beta_eff.py --fetch-factors
+```
+
+This is resumable. Existing images remain untouched.
+
+**After the NSS orbit refits from my earlier instructions have finished:**
+
+```bash
+export GAIA_OFFLINE=1
+export GAIA_RELEASE_LSF="$PWD/lsf"
+
+uv run scripts/nss_beta_eff.py -j 32 &&
+uv run scripts/nss_orbit_summary.py &&
+uv run scripts/paper_figs.py
+```
+
+All 21 tests pass. On a real pilot source, the separately fetched factors
+reproduced the full-image centroid response exactly. I tested the download
+logic against local Parquet data, without contacting the live mirror.
+
+Nothing pushed or run on boom.
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> can you set watchdogs or timer for yourself? eg to check on the status of
+> things on boom over ssh (read only!) and then start with the todo's once its
+> done?
+>
+> current status there: I've replaced the 3-hourly timer with a watchdog: it
+> wakes me at the end of each step, or as soon as something goes wrong. As of
+> 17:50, the target and control fits are done and the wide-seed linear refits of
+> the targets are running.\
+> \
+> \| Step                             | Finished | Result
+> |\
+> \| -------------------------------- | -------- |
+> ----------------------------------------------------------- |\
+> \| Targets                          | 15:32    | 353,826 fitted, 11 failed
+> |\
+> \| Control                          | 17:03    | 72,856 / 72,872 fitted, 16
+> failed                           |\
+> \| \`--no-wide\` catalogue            | 17:22    | ran cleanly, thresholds
+> recalibrated                        |\
+> \| New wide-seed lists              | 17:22    | 110,309 targets (97,736 in
+> v5), 3,173 control (2,850 in v5) |\
+> \| Wide-seed linear refits, targets | running  | 10,626 / 110,309, no failures
+> |\
+> \
+> \*\*Failures:\*\* all 16 control failures are the deliberate rejection of
+> windows that aren't the 18-sample 2-D format. So of the 27 failures in all,
+> only the single non-finite-residuals source among the targets is a real fitter
+> bug.\
+> \
+> \*\*ETA:\*\* the wide-seed linear refits run at about 380 sources per minute.\
+> \
+> \| Step                                                       | Finished by |\
+> \| ---------------------------------------------------------- | ----------- |\
+> \| Wide-seed linear refits, targets                           | about 22:00 |\
+> \| Wide-seed linear refits, control                           | about 22:15 |\
+> \| Wide-seed quadratic lists and refits                       | about 23:00 |\
+> \| \`refit_v6c.sh\`: catalogue, NSS refits, summary and figures | about 00:30 |\
+> \
+> \*\*The watchdog\*\* is
+> \`/tmp/claude-1001/s/234561489605/scratchpad/next_step.sh\`, running in the
+> background. It stops and wakes me when either run log reaches the end of a
+> step, when an error line appears (\`Traceback\`, \`Error\`, \`FAILED\`, a git
+> conflict), or when both driver scripts have gone. Each time it fires I'll
+> report and start it again.
+
+[In between, condensed]
+  - Looked for scheduling tools and found the app's automation function. Its
+    first call failed for a missing thread target; a 30-minute heartbeat
+    automation in this conversation was then created.
+  - Read-only ssh to boom showed the wide linear refits at about 16,500 of
+    110,309, both driver scripts (refit_v6b, refit_v6c) running, and all 449
+    parallax-factor files already present after Thomas ran the fetch. The
+    other watchdog (Claude's) was left alone.
+
+--- Codex (done Thursday 6:02 PM) ---
+Yes. I've set up a **30-minute watchdog** in this conversation.
+
+- Strictly read-only SSH access to boom.
+- Check both driver logs for progress, failures and completion.
+- Once `V6C DONE` is confirmed, start working locally on the paper TODOs,
+  prioritising #3 (FDR), #5 (implausible accelerations), then NSS and
+  catalogue results.
+- Stop polling once the follow-up work begins.
+
+I just checked boom. The wide linear refits are at **16,500 / 110,309**, and
+all 449 parallax-factor files are present.
+
+The watchdog is active. It's device-local, so keep the laptop awake and Codex
+running overnight.
+
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> good, I gave claude your instructions above. fetch the relevant files to here
+> when things are done on boom, and work through your own todos in the paper
+
+[In between, condensed]
+  - Extended the automation prompt: once the drivers finish, fetch the
+    finished files from boom read-only into a separate local directory under
+    data/, keep the previous run, check checksums and provenance, then work
+    through the paper TODOs without touching Claude's timing-table edits.
+  - Listed the remaining TODO lines in the paper (46, 429, 494, 505 and
+    others) and the local commits (8dcde60 from Claude).
+
+--- Codex (done Thursday 6:03 PM) ---
+Done. The watchdog will fetch the completed results from boom, preserve the
+old catalogue for comparison, and work through my paper TODOs locally.
+
+I'll leave Claude's timing-table edits alone, rebuild the PDF, and report the
+scientific changes and any unresolved items. Everything on boom stays
+read-only.
+
+[In between, condensed]
+  - The heartbeat fired every 30 minutes and polled boom read-only. Progress
+    of the wide linear refits: 35,500 (18:32), 57,000 (19:02), 82,000 (19:32)
+    of 110,309; the control part and the wide quadratic part followed.
+    REFIT_V6 DONE appeared at 20:16 and V6C started the final catalogue build.
+    One poll command failed once because `tail` did not accept several files
+    with `-5`; rewritten with `-n`.
+  - Finalize log on boom: 188,181 of 353,826 detected before the second pass,
+    33,042 nulls for the q map. At 21:02 both completion markers were present
+    and the NSS tables had fresh timestamps.
+  - Fetched the results into data/boom_v6_20261217 (catalogues, control, q
+    map, build info, logs, wide lists, NSS ecsv files, figures; 66,000-line
+    checksum list, all verified), plus the parallax files and the nowide log
+    as a baseline, and the 120 gate-test images.
+  - Started the local validation fits in the existing LSF worktree (first
+    launch failed for a missing numpy environment; relaunched with the main
+    project's environment), at low priority.
+  - Paper updates from the new catalogue: counts and control (72,856 fitted,
+    2,886 pairs at 40-250 mas, 73 % retained at 40-200 mas and 12 % at
+    200-250), the q-map and class counts, NSS masses and quadratic pairs
+    (those implying more than 100 solar masses fell from 1,447 to 118). The
+    plug-in contamination estimate on the new catalogue: 3,660 predicted false
+    pairs if all targets are null, 1,332 (0.73 %) with the observed detections
+    accounted for. Added that estimate to scripts/q_validate.py with a test
+    (tests/test_q_validate.py).
+  - Regenerated the injection-grid and other paper figures locally; the figure
+    PDFs changed accordingly.
+
+--- Codex (done Thursday 9:09 PM) ---
+<heartbeat>
+  <automation_id>9f89a290-ecf2-4dca-b95b-d38b0c7c3d0a</automation_id>
+  <decision>NOTIFY</decision>
+  <message>The refit and NSS analysis finished. I verified the downloads and
+  rebuilt the [paper](/Users/tom/gaia/paper/gaia_pairs.pdf). The catalogue now
+  has 183,277 main-sample pairs. The estimated contamination ceiling is 0.73%
+  if the null rates transfer. Quadratic pairs implying over 100 solar masses
+  fell from 1,447 to 118. Injection tests, window-removal checks and galleries
+  are still pending. I’ll continue automatically.</message>
+</heartbeat>
+
+[In between, condensed]
+  - Next heartbeat at 21:32. Boom's residual-map run was at 50,000-60,000
+    maps, so the galleries were not yet done. Close-injection results (bright
+    and faint) were scored against the new q map: at 60 mas the recovery is
+    97-100 %, at 35 mas about 4-23 %. The injection table and the median
+    position errors (now 4-6 mas) were updated in the paper.
+  - Reselected the gallery and breakdown example stars on the new fits
+    (checked that the 18 stars matched their fit files), fetched their 36
+    input files, redrew both figures and rewrote the breakdown caption (gains
+    2.87 and 1.85 per window against thresholds 2.23 and 3.54; no scan within
+    40 degrees of the fitted axis for one star). The drawn figures were viewed
+    as images.
+
+--- Codex (done Thursday 9:34 PM) ---
+<heartbeat>
+  <automation_id>9f89a290-ecf2-4dca-b95b-d38b0c7c3d0a</automation_id>
+  <decision>DONT_NOTIFY</decision>
+  <message>The close-injection table and both reselected galleries are updated
+  in the PDF. The remaining validation fits and boom’s residual maps are
+  progressing normally.</message>
+</heartbeat>
+
+[In between, condensed]
+  - Boom's residual-map run finished (V6D). Fetched the redrawn gallery files
+    from boom for comparison (checksums verified); the local reselection was
+    kept because none of the old gallery stars matched.
+  - Checked the remaining validation log (3,697 lines, inject_nss_faint still
+    running at about 3,470 s) and that all 120 gate-test stars had images
+    locally. Prepared a faint-injection summary script.
+
+--- Codex (done Thursday 10:03 PM) ---
+<heartbeat>
+  <automation_id>9f89a290-ecf2-4dca-b95b-d38b0c7c3d0a</automation_id>
+  <decision>DONT_NOTIFY</decision>
+  <message>Boom finished successfully. The remote galleries and log passed
+  checksum verification. The local paper retains the reselected examples, and
+  the remaining validation fits are progressing.</message>
+</heartbeat>
+
+[In between, condensed]
+  - The remaining validation fits finished (done 3610). Ran the window-removal
+    comparison (saturation.py report, strict against all windows, random
+    against all) on the 120 stars. First pass gave small shifts; after a patch
+    to saturation.py that compares both fits at the same epoch (tref, mu), 13
+    of 118 positions moved by more than 3 mas with saturated or mixed-gate
+    windows removed, and none with the same number of random windows removed
+    (maximum 12.3 mas). All 13 affected stars have 1.4-4.5 % bad windows, so
+    they are under the 5 % exclusion limit.
+  - Rewrote the relevant paper text: even below the 5 % cut affected windows
+    can shift a faint companion by several mas; the catalogue was left
+    unchanged. Reworded the contamination sentence ("contamination ceiling of
+    0.7 %" conditional on the null rates transferring).
+  - Ran the full test suite (22 tests passed), rebuilt the 25-page PDF and
+    deleted the watchdog automation. All edits uncommitted.
+
+--- Codex (done Thursday 10:34 PM) ---
+The [updated paper](/Users/tom/gaia/paper/gaia_pairs.pdf) is ready. All 22
+tests pass.
+
+**One new substantive finding:** even below the 5% exclusion threshold,
+removing saturated or mixed-gate windows shifted 12 of 54 faint companions by
+more than 3 mas, versus zero for random removal. The largest shift was 12.3
+mas. I've revised the paper accordingly and left the catalogue unchanged.
+
+The full injection grids, NSS analysis, contamination estimates, acceleration
+checks and galleries are complete. Only Claude's timing entries and the
+release-related TODOs remain. All changes are local and uncommitted.
+
+<heartbeat>
+  <automation_id>9f89a290-ecf2-4dca-b95b-d38b0c7c3d0a</automation_id>
+  <decision>NOTIFY</decision>
+  <message>Paper follow-up complete. The rebuilt PDF includes the new
+  window-removal finding. I deleted the watchdog because its work is
+  finished.</message>
+</heartbeat>
+
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+> nice, thx! summary of what changed with the rerun and new LSF pls
+
+--- Codex (done Friday 5:49 AM) ---
+**The new LSF made a substantial difference.** The catalogue grew by only
+2.5%, but the reliability of the fitted parameters improved dramatically,
+particularly for faint companions.
+
+## 1. Catalogue
+
+| | Original | Revised |
+|---|---:|---:|
+| Main sample (40–250 mas) | 178,775 | **183,277** |
+| Below 40 mas | 10,066 | 9,693 |
+| 200–250 mas | 2,771 | 5,443 |
+| Beyond 250 mas | 183 | 1,188 |
+| Detections with \(f<0.02\) | 7,885 | 11,072 |
+| Missing formal errors | 17% | **0.19%** |
+| Quadratic pairs | 4,013 | 2,320 |
+
+The increase towards large separations and high contrasts makes sense given
+where the original LSF was defective. The disappearance of almost all invalid
+Hessians is particularly reassuring.
+
+## 2. External astrometric validation
+
+Median position differences in mas:
+
+| Validation sample | Original | Revised |
+|---|---:|---:|
+| 13 bright ORB6 binaries | 1.72 | 1.87 |
+| 15 fainter ORB6 binaries | 7.65 | 6.81 |
+| 71 DR4 resolved pairs | 1.82 | **0.66** |
+| 11 DR4 pairs with \(\Delta G\geq2\) | 8.19 | **1.13** |
+
+All eleven high-contrast pairs improved. Their median relative separation bias
+went from −2.7% to +0.2%.
+
+The bright ORB6 calibration is essentially unchanged. The systematic floor of
+1.3 mas per coordinate survives.
+
+## 3. Physical plausibility
+
+This is arguably the most convincing result of the entire exercise.
+
+| | Original | Revised |
+|---|---:|---:|
+| Faint companions exceeding escape speed | 67% | 53% |
+| Same, by more than \(2\sigma\) | 19% | **4.2%** |
+| Quadratic pairs requiring \(M>100\,M_\odot\) | 1,447 | **118** |
+| Same, among \(f<0.1\) | 798/945 | **27/88** |
+| Same, acceleration \(>5\sigma\), parallax S/N >20 | 79 | 27 |
+| Median minimum mass, all quadratic pairs | 3.2 | 1.24 |
+
+Of the original 1,447 absurdly massive systems, **1,325 are now ordinary
+linear-motion pairs**.
+
+That strongly implicates the original LSF wings as the source of spurious
+curvature.
+
+## 4. Injection tests
+
+The most dramatic improvement is again at high contrast and large separation.
+
+At 180 mas, among 120 faint NSS hosts:
+
+| | Original | Revised |
+|---|---:|---:|
+| Recovered, \(f=0.03\) | 109 | 114 |
+| Recovered, \(f=0.05\) | 118 | 120 |
+| Position wrong by >54 mas, combined | 78 | **6** |
+
+For the 226 companions recovered in both runs using the original detection
+map, median position error fell from **28.9 to 3.8 mas**.
+
+Close companions remain difficult. At 60 mas and \(f=0.05\), recovery actually
+fell from 52% to 34% with the recalibrated detection rule.
+
+## 5. Selection and contamination
+
+| | Original | Revised |
+|---|---:|---:|
+| Control pairs, 40–250 mas | 3,129 | 2,886 |
+| Selection completeness, 40–200 mas | 67% | 73% |
+| Selection completeness, 200–250 mas | 6% | 12% |
+
+The FDR reassessment is a separate methodological improvement. On the revised
+catalogue, scaling the empirical null rates to every target predicts 3,660
+false main-sample pairs. Accounting for the observed detection fractions gives
+an estimated upper envelope of **1,332, or 0.73%**.
+
+That's conditional on the null rates transferring to the targets.
+Representativeness remains the dominant uncertainty.
+
+## 6. NSS dynamical masses
+
+With the revised orbit compatibility criteria and centroid projection:
+
+| | Original paper | Revised |
+|---|---:|---:|
+| Retained systems | 266 | 138 |
+| Median total mass | 1.34 | 1.23 |
+| Maximum total mass | 159 | 4.64 |
+| Median mass ratio | 0.71 | 0.72 |
+
+Interestingly, the five-parameter centroid correction changes the NSS mass
+ratios by a median absolute amount of only 0.007. It matters considerably more
+for the pilot acceleration analysis.
+
+## 7. One remaining concern
+
+The new window-removal experiment uncovered something previously hidden by the
+LSF problems.
+
+Among 54 faint companions with 1–5% saturated or mixed-gate windows, removing
+those windows shifted **12 positions by more than 3 mas**, versus zero when
+removing the same number of randomly chosen good windows. The largest shift
+was 12.3 mas.
+
+I'd seriously consider excluding those windows individually in a subsequent
+refinement.
+
+---
+
+**My assessment:** the paper is substantially stronger now. The original
+catalogue was already effective at detecting binaries, but a significant
+fraction of its faint-companion astrometry and accelerations was compromised
+by the spline pathology. The independent DR4 comparison, injection tests,
+Hessian behaviour and dynamical consistency all point in the same direction.
+
+The main scientific conclusions survive. We can now defend them considerably
+better.
+
+[Updated paper PDF](/Users/tom/gaia/paper/gaia_pairs.pdf)
+
+
+##############################################################################
+### PROMPT 18
+##############################################################################
+
+> all plots etc are re-built locally, also the release files on boom (syncing
+> html/ to webserver now)? anything else missing to run?
+
+[In between, condensed]
+  - Compared timestamps locally and on boom (read-only). Boom's catalogue
+    (built 2026-12-17 20:41, code f5eead6), website data and 353,826 residual
+    plots were current; the release archive on boom and the local one still
+    dated from Dec 15-16.
+  - Found stale text in the website: index.html and about.html still quoted 3
+    % and 2.7 % contamination, and img/example.webp predated the refit.
+
+--- Codex (done Friday 6:06 AM) ---
+**The website data are current. The reproducibility archive is still old.** I
+checked boom directly.
+
+| Product | Status |
+|---|---|
+| Target and control fits | ✅ |
+| Wide-seed and quadratic refits | ✅ |
+| Catalogue and detection thresholds | ✅ |
+| NSS refits | ✅ |
+| All 423,134 website residual maps | ✅ |
+| Website explorer and downloadable catalogues | ✅ |
+| Local paper figures and PDF | ✅ |
+| Website explanatory text | ⚠️ Stale |
+| Release archive on boom | ❌ Dec 15–16 |
+| Local release archive | ❌ Dec 16 |
+
+**Two things to fix on the website you're syncing now.**
+
+- `index.html` and `about.html` still quote 3% and 2.7% contamination. The
+  revised paper gives a conditional ceiling of 0.73%.
+- `img/example.webp` still predates the refit.
+
+**For the release**, we need to consolidate the new validation fits and
+injection results from the local worktree, update the local default catalogue
+from the staged results, commit the paper and code changes, then rebuild the
+archives with `make_release.py --server` and `--local`. Running `--server`
+immediately would package some obsolete validation results.
+
+The computationally expensive work is finished. **I see no reason to rerun any
+of the main fits.** What remains is synchronization, packaging, and a
+reproduction smoke test.
+
+
+##############################################################################
+### PROMPT 19
+##############################################################################
+
+> ok, pls fix the website and commit everything. sort out the release files
+> locally, and let me know what I need to run on boom
+
+[In between, condensed]
+  - Fetched the rebuilt example plot from boom (checksum matched on both
+    sides) and copied it to html/img/example.webp. Found two more stale
+    numbers on the site: the example companion moved from 104 to 115.5 mas,
+    and the share of detections with missing errors fell from 17 % to 0.19 %.
+    Patched index.html and about.html, and copied the new classes_tree.svg
+    into paper/figs and html/data.
+  - Staged the new results as the local default: moved the old local files
+    into data/release/pre_v6, put the boom v6 catalogues, NSS files, LSF and
+    validation fit directories in place, and recovered the original injection
+    host images from the old validation archive (the laptop's links pointed to
+    boom). Re-ran choose_model and pilot_summary and inject_eval on all
+    injection sets; the eval tables matched those used for the paper (0
+    differences in rho, f, det, q, dpos).
+  - Changed scripts/make_release.py so that `--server` packs only the fits
+    (the validation files are made on the laptop) and added a `--prepare`
+    option. Built the paper figures in a scratch check directory and ran the
+    tests there; thresholds.pdf came out empty (0 bytes) in that check run.
+    Moved html/data and html/download to data/release/pre_v6 and started
+    build_site.py on the new catalogue (code version f5eead6); the transcript
+    ends before it finished.
+
+
+##############################################################################
+### PROMPT 20
+##############################################################################
+
+> also pls run the reproduction test with 100 random, for funsies
+
+[In between, condensed]
+  - Picked 100 random targets with the documented seed 1 from
+    data/targets/targets.ecsv and rsynced their epoch images read-only from
+    boom, using short batches to keep laptop CPU use down. The local unit
+    tests still had a failing test_mirror (the localhost HTTP server could not
+    be created in the sandbox). The reply that follows redirected the plan.
+
+
+##############################################################################
+### PROMPT 21
+##############################################################################
+
+> use 100 new ones, also tests our data mirror, i'll let you know when sync is
+> done
+
+[In between, condensed]
+  - Switched to 100 different targets (seed 20261218) so the test exercises
+    the public image mirror instead of the boom copy. The 22 unit tests then
+    passed, including the localhost mirror test (rerun with escalated
+    permission).
+  - Rescored five injection tables agree with the paper inputs. The website
+    and release catalogues agree on IDs, classes, q-values and positions.
+    Local archive checksums passed.
+  - Committed the pending paper, website, figure and release-packaging changes
+    as aeef795 "Update paper, site and release packaging for the revised LSF
+    refit" (30 files). Rebuilt the local release archive (partial, without
+    server fits) and sent the user the push and boom commands.
+  - Unpacking the archive and running paper_figs.py failed once because
+    data/catalogue was a broken symlink in the unpacked tree. Relinked it to
+    the release catalogues, after which validation figures were rebuilt and
+    q_validate.json came out byte for byte identical.
+
+
+##############################################################################
+### PROMPT 22
+##############################################################################
+
+> any reason to not ff on boom?
+
+[In between, condensed]
+  - Checked boom read-only: its checked-out branch was still speedup, with one
+    unique CLAUDE.md commit and nine modified generated PDFs, so `git merge
+    --ff-only laptop` would have failed. A stash-and-merge recipe was sent
+    instead, but it was superseded in the next gap.
+
+
+##############################################################################
+### PROMPT 23
+##############################################################################
+
+> ok, I forgot to switch from speedup to main there, after speedup was merged.
+> lets do that now to get main here and there in sync again
+
+[In between, condensed]
+  - Fetched boom's branch tips. Merged boom's single CLAUDE.md commit
+    (wide-seed note) into local main as ca1d48e, so that both boom branches
+    could fast-forward. New push and boom commands were sent to the user.
+  - Rebuilt the local release code archive at ca1d48e (18 files verified).
+    Boom packed the fit archives while this ran.
+  - Fetched fits_targets (415 MB) and fits_control (70 MB) from boom and
+    checked them against the server's SHA-256 values, then merged the sums
+    into the local SHA256SUMS. A check of every archived fit ID against the
+    catalogue and wide-seed lists across eight sets found 0 missing and 0
+    extra (targets 353,826 lin and quad; wide 110,309 lin and 6,837 quad).
+  - Both machines were confirmed on main at ca1d48e.
+
+
+##############################################################################
+### PROMPT 24
+##############################################################################
+
+> boom should be done. sync to webserver still running
+
+[In between, condensed]
+  - Boom was done and the archives were already fetched. Waited for the web
+    sync; nothing else was run.
+
+
+##############################################################################
+### PROMPT 25
+##############################################################################
+
+> while we wait, pls gimme 5 new title suggestions. at least one whimsy
+
+[In between, condensed]
+  - Waited while the web sync ran. The reply gives five title suggestions.
+
+
+##############################################################################
+### PROMPT 26
+##############################################################################
+
+> thx, I'll think about it. Claude found a minor issue: The bootstrap with the
+> current LSF gives 4.1× the formal errors. The catalogue still uses 3.6, which
+> was measured with the previous LSF.
+>
+> do you agree to fix ingest.py and rerun? if so pls do
+
+[In between, condensed]
+  - Checked how the bootstrap factor was measured (boot_summary.py on the 14
+    ORB6 calibration pairs): median ratio 4.05 to 4.1, floor still 1.30 mas
+    per axis. Agreed with Claude's finding that the catalogue used 3.6 from
+    before the last LSF revision.
+  - Changed BOOT_FACTOR to 4.1 in scripts/ingest.py and the matching text in
+    scripts/build_site.py, CLAUDE.md and the paper.
+  - Reingested both samples from the archived fits with a throwaway script in
+    data/boot41 (an exact-equality guard first failed at the 1e-3 percent
+    level on some derived columns and was relaxed to rtol 1e-12). Checked that
+    only the error columns changed: no class, q-value or position changed. The
+    5-sigma accelerations fell from 2175 to 2098, the median separation error
+    rose from 2.17 to 2.36 mas, and escape-speed excess fractions changed from
+    4.2 to 3.2 % (f<0.1) and from 2.8 to 2.4 % (f>0.6).
+  - Regenerated the paper figure consistency.pdf and the results numbers,
+    rebuilt the paper, and committed as 63ad473 "Use the revised LSF bootstrap
+    calibration for catalogue uncertainties". Swapped the new catalogues into
+    data/catalogue with a BUILD_INFO note.
+  - Rebuilt the release archive (all 20 checksums passed) and the website data
+    locally (meta rule boot 4.1, code 63ad473). Website and release parquet
+    files agreed exactly on all shared columns. Sent the user commands to
+    refresh boom and the web server.
+
+
+##############################################################################
+### PROMPT 27
+##############################################################################
+
+> webserver synced. pls run the 100 repr, and try some spot checks that the
+> right data and resid plots are served
+
+[In between, condensed]
+  - Started the 100-star reproduction from the unpacked release (seed
+    20261218, public mirror, 3 workers). Downloads came from the public
+    mirror.
+  - Spot-checked the public website against local and boom data: metadata,
+    eight source rows, eight residual maps, five download sizes. Everything
+    still matched the old 16 December build (code 00e174f, factor 3.6). The
+    user was asked which sync command was used.
+
+
+##############################################################################
+### PROMPT 28
+##############################################################################
+
+> [answer to a question from Codex] rsync -a  boom:gaia/html gaia/
+
+[In between, condensed]
+  - The user's sync was `rsync -a boom:gaia/html gaia/`. All 100 downloaded
+    images were byte-identical to boom's. The public metadata was confirmed
+    byte-identical to the archived 16 December copy.
+
+
+##############################################################################
+### PROMPT 29
+##############################################################################
+
+> it serves html
+
+[In between, condensed]
+  - Checked DNS and IPv4/IPv6 for the public host: one address, no redirect,
+    same stale metadata. After the user said the server serves html/, asked
+    them for the realpath, metadata head and a plot hash on the web server.
+  - Found a second problem on boom: build_site.py also reads the five
+    injection grids, and boom still had old versions, so its explorer
+    completeness curves differed from the laptop's. Sent a scp fix for
+    meta.json.
+  - The NumPy fit stage proved slow. Stopped only its own process group and
+    restarted the fit stage with the release's compiled fitter on the already
+    verified images. All 100 default and 32 wide fits finished.
+  - Result: 100/100 classes, model choices and warnings identical; max
+    position difference 2.3e-8 mas for the 44 main-sample pairs and 0.0171 mas
+    over all 47 detections. 21 stars differed beyond the tolerance in some
+    column, 18 of them non-detections.
+
+--- Codex (done Friday 9:05 AM) ---
+**Reproduction passed. The public website is still serving the old
+catalogue.**
+
+### Reproduction of 100 random stars
+
+Seed `20261218`, using the released code, LSFs and public image mirror.
+
+| Check | Result |
+|---|---:|
+| Images downloaded directly from our mirror | 100/100 |
+| Byte-identical to boom | 100/100 |
+| Successful fits | 100/100 |
+| Identical classifications | 100/100 |
+| Identical model choices and warnings | 100/100 |
+| Maximum position difference, 44 main-sample pairs | 0.000000023 mas |
+| Maximum position difference, all 47 detections | 0.0171 mas |
+
+21 stars differed in some numerical column beyond the comparison tolerance,
+including 18 non-detections. The reproduction verdict is **REPRODUCED**.
+
+[Residual
+gallery](/Users/tom/gaia/data/reproduced/sample-100-20261218-native/index.html)
+· [Comparison
+report](/Users/tom/gaia/data/reproduced/sample-100-20261218-native/comparison.json)
+
+### Public website
+
+| Check | Live | Expected |
+|---|---:|---:|
+| Build | Dec 16 | Dec 18 |
+| Revision | `00e174f` | `63ad473` |
+| Pairs | 178,775 | 183,277 |
+| Error multiplier | 3.6 | 4.1 |
+| Matching source records | 0/8 | 8/8 |
+| Matching residual maps | 0/8 | 8/8 |
+
+All five downloadable files also have the old sizes. The [live
+metadata](https://www.astro.uu.se/gaia-dr4-binaries/data/meta.json) is
+byte-identical to our archived Dec 16 copy, even bypassing caches.
+
+For example,
+[5482810698654924160](https://www.astro.uu.se/gaia-dr4-binaries/source.html?id=5482810698654924160)
+still shows 103.7 mas instead of 115.5 mas.
+
+I'd check the actual Caddy document root against the rsync destination. The
+raw image mirror works perfectly. The catalogue deployment remains unresolved.
+
+
+##############################################################################
+### PROMPT 30
+##############################################################################
+
+> i'm an idiot, I was in gaia/ already when I ran the rsync, should be fixed now
+
+[In between, condensed]
+  - After the user found they had run rsync from inside gaia/ (a nested copy),
+    the live site was rechecked: code 63ad473, 183,277 pairs, factor 4.1, 8/8
+    source rows and 8/8 residual maps identical to boom, five download sizes
+    and 15 sampled byte ranges matching. Only the completeness curves were
+    still old, because of the boom injection grids.
+
+--- Codex (done Friday 9:11 AM) ---
+**Fixed!** The [live website](https://www.astro.uu.se/gaia-dr4-binaries/) now
+serves `63ad473`.
+
+| Check | Result |
+|---|---|
+| 183,277 pairs, error multiplier 4.1 | ✅ |
+| Source records | ✅ 8/8 identical |
+| Residual maps | ✅ 8/8 byte-identical to boom |
+| Downloads | ✅ All five sizes and 15 sampled byte ranges match boom |
+| Static pages, example and decision tree | ✅ |
+| Completeness curves | ⚠️ Still old on boom |
+
+The only outstanding issue is the five injection grids mentioned earlier. Once
+those are updated, only `data/meta.json` needs re-syncing to the webserver.
+
+
+##############################################################################
+### PROMPT 31
+##############################################################################
+
+> ok, pls remind me what to run here and on boom to fix the completeness curves
+
+--- Codex (done Friday 9:12 AM) ---
+**On the laptop**, copy the updated injection results to boom:
+
+```bash
+cd ~/gaia
+rsync -avR data/epoch_image/{inject_grid_v7,faint_inject_v7,inject_nss_faint,inject_q_faint,inject_q_bright}/eval.ecsv boom:gaia/
+```
+
+**On boom**, rebuild the site data:
+
+```bash
+cd ~/gaia
+uv run scripts/build_site.py data/catalogue/fullrun.parquet \
+    --code-version "$(git rev-parse --short HEAD)"
+```
+
+**On the webserver**, assuming you're already in `gaia/`:
+
+```bash
+rsync -av boom:gaia/html/data/meta.json html/data/
+```
+
+That's it. No refits, residual maps or bulk transfers needed. Let me know when
+done and I'll verify all five live completeness grids against the paper.
+
+
+##############################################################################
+### PROMPT 32
+##############################################################################
+
+> ok, done. pls verify the live completeness curves now
+
+[In between, condensed]
+  - Read build_site.py and the explorer JavaScript, then compared every live
+    completeness grid cell (110 cells in five grids) with the archived
+    injection results: all matched. Live metadata equals the release apart
+    from the build time.
+
+--- Codex (done Friday 9:16 AM) ---
+**All five live completeness grids verified.** Every one of the 110 cells
+matches the archived injection results exactly.
+
+| Grid | Cells | Result |
+|---|---:|---|
+| Bright | 36 | ✅ |
+| Faint | 36 | ✅ |
+| Faint companions, NSS hosts | 20 | ✅ |
+| Faint, 35–60 mas | 9 | ✅ |
+| Bright, 35–60 mas | 9 | ✅ |
+
+The [live explorer](https://www.astro.uu.se/gaia-dr4-binaries/explore.html)
+code also matches locally. The entire metadata file agrees with the release
+apart from the build timestamp.
+
+**Website and release are now in sync.**
+
+
+##############################################################################
+### PROMPT 33
+##############################################################################
+
+> ok, oustanding todos in the paper?
+
+[In between, condensed]
+  - Grepped the paper for TODOs, placeholders and quoted figures. Found seven
+    explicit TODOs in three topics (compute times and fit counts, archive DOI
+    and CDS reference, reproduction text). Noticed that the reproduction
+    paragraph still quoted the previous run and that 357 GB and 423 GB appear
+    in different sections.
+
+--- Codex (done Friday 9:17 AM) ---
+**Seven explicit TODOs remain, covering three topics.**
+
+| Topic | Status |
+|---|---|
+| [Computing time and fit counts](file:///Users/tom/gaia/paper/gaia_pairs.tex#L547) | Five TODOs. Replace estimated CPU times with recorded times, add wall time and fit counts. |
+| [Archive DOI and CDS reference](file:///Users/tom/gaia/paper/gaia_pairs.tex#L1388) | Awaiting publication/deposition. |
+| [Release and reproduction](file:///Users/tom/gaia/paper/gaia_pairs.tex#L1390) | Synchronisation complete. Update reproduction results and remove TODO. |
+
+**Two things to watch:**
+
+- The reproduction paragraph still quotes the previous run's 60 companions
+  moving by less than 0.001 mas. Our latest test had 47 detections, maximum
+  shift 0.0171 mas. The full `--paper` reproduction still needs repeating
+  against the final archive.
+- The paper quotes 357 GB of retained windows in Methods and 423 GB in Data
+  availability. Presumably targets alone versus targets plus control, worth
+  making explicit.
+
+We already have the exact wide-seed fit counts from the archive: **117,146
+targets and 4,082 control**, counting linear and quadratic separately.
+
+No outstanding scientific TODOs marked in the manuscript.
+
+
+##############################################################################
+### PROMPT 34
+##############################################################################
+
+> ok, pls run the full --paper reproduction and sort out the remaining todos as
+> far as possible. data/release on boom is what should go on zenodo, right?
+
+[In between, condensed]
+  - Started the full `--paper` reproduction from the packaged code (offline,
+    reduced priority, scheduled CPU pauses).
+  - On boom, read run scripts, listings and fit-log timestamps read-only.
+    Counted 423,161 image files totalling 452.8 GB (421.7 GiB). Reconstructed
+    worker hours from log creation and write times: targets 867 h in 8 h 59
+    min, control 145 h in 1 h 31 min, wide targets 267 h in 2 h 45 min, wide
+    control 9 h in 6 min, with up to 100 workers on a two-socket Xeon server.
+    Fit counts: 707,674 and 145,744 default, 117,146 and 4,082 wide.
+  - Concluded that the Zenodo upload should be the laptop's
+    data/release/archive (boom's archive was the 15-16 December build and v6
+    holds only the fit archives).
+  - Edited paper/gaia_pairs.tex (compute table with fit counts, elapsed time
+    and worker-hours; wording on the retained windows) and README.md
+    (reproduction commands, seed 20261218, one worker). The paper compiled;
+    the full reproduction was still unpacking fits.
+
+
+##############################################################################
+### PROMPT 35
+##############################################################################
+
+> putting **`release/archive/`** into a tar and upload that is the right way?
+> files are already compressed and zenodo does not like subdirs, it seems
+
+[In between, condensed]
+  - Researched Zenodo's file guidance (limit of 100 files and 50 GB, ZIP
+    recommended for 20 or more files) and prepared a script for a single
+    uncompressed top-level tar of the archive directory, verified against
+    SHA256SUMS. Asked the user which paper version to include. The tar was not
+    yet built.
+
+
+##############################################################################
+### PROMPT 36
+##############################################################################
+
+> [answer to a question from Codex] should the paper really go into that
+> archive? I reserved this DOI 10.5281/zenodo.25374000
+
+[In between, condensed]
+  - The user had reserved the Zenodo DOI. Replied that the LaTeX source stays
+    inside code.tar.zst for the --paper workflow and the compiled PDF stays
+    out. Put the DOI into the paper's data-availability text and README, and
+    removed the \todo macro; the CDS reference was left out. The paper rebuilt
+    without TODO markers.
+
+
+##############################################################################
+### PROMPT 37
+##############################################################################
+
+> I'll spend the day reading and editing the paper still, so lets hold off on
+> the tar
+
+[In between, condensed]
+  - On the user's request the tar, the commit and the release rebuild were
+    held back while the reproduction and paper checks continued.
+
+
+##############################################################################
+### PROMPT 38
+##############################################################################
+
+> commit and build the paper when you are done pls
+
+[In between, condensed]
+  - Built the paper again (24 pages, one small overfull box). The full --paper
+    reproduction was in its catalogue-rebuild stage: the first ingest found
+    the same 33,042 nulls, and both rebuilt q-value grids matched the release
+    except two arrays differing by at most 7e-15. The second pass finished
+    with 192,970 of 353,826 detected (54.5 %), and the control ingest was
+    starting when the transcript ends. The commit asked for was not made in
+    this part.

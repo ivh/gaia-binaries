@@ -1,0 +1,160 @@
+Gaia DR4 epoch-image pairs: Codex session log, edited (questions while reading)
+===============================================================================
+
+Session of 2026-12-17 (Thu), Thomas Marquart with OpenAI Codex (GPT-6.3 Astra,
+desktop app), in ~/gaia (laptop). Questions while reading the paper, then
+defining symbols at their first use. Edited from the raw Codex session log
+(not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Codex (done <time>) ---" is Codex's reply, unedited. Where Codex
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> project is on-going, dont touch anythng pls. i'm reading the paper and have a
+> few stupid questions. eq 8, is that omega-bar or average? and what is it?
+
+[In between, condensed]
+  - Read CLAUDE.md and grepped the paper source for the equations and for
+    varpi and overline, without changing anything. The final reply answers the
+    question.
+
+--- Codex (done Thursday 6:08 PM) ---
+It’s \(\varpi\) (`\varpi` in LaTeX), the variant lowercase Greek pi,
+conventionally used for **trigonometric parallax** in astrometry. Neither
+omega-bar nor an average.
+
+In Eq. 8, \(\rho/\varpi\) gives the projected separation in au when both
+quantities are in mas. The third power of \(\varpi\) comes from converting
+both the angular acceleration and the squared angular separation into physical
+units.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> is it defined at first use?
+
+--- Codex (done Thursday 6:09 PM) ---
+No. It first appears in the figure caption at [line
+1127](paper/gaia_pairs.tex#L1127) as \(\varpi/\sigma_\varpi>5\), without
+definition. Even after Eq. 8, only its units are specified.
+
+I'd define it at first use, despite the notation being standard in Gaia
+papers.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> so that >5 is basically a SNR ?
+
+--- Codex (done Thursday 6:10 PM) ---
+Yes, exactly. \(\varpi/\sigma_\varpi > 5\) is a parallax S/N cut,
+corresponding to a formal relative parallax uncertainty below 20%.
+
+Likewise, the \(>20\) cut corresponds to below 5%.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> ok, forget my "dont touch anything" above, pls edit the .tex file. define
+> \varpi and look for any other such things, acronyms or symbols or jargon that
+> a reader not working in the field would stumble over.
+
+[In between, condensed]
+  - Read the paper in reading order and grepped for acronyms (RUWE, IPD, FDR,
+    AGIS, BP, DZA, PA, ...) and for Greek symbols to find terms a reader
+    outside the field could stumble over.
+  - Checked in the repo's selection README and fetch script what the
+    multi-peak (IPD) cut means before explaining it.
+  - Applied one patch to paper/gaia_pairs.tex (65 insertions, 40 deletions):
+    short inline definitions of parallax and its S/N cut (in caption and main
+    text), RUWE, IPD, pseudocolour, transit versus window, Delta G, position
+    angle, flux ratio and mirror solution.
+  - Built the paper in a temporary directory (bibliography step vetoed,
+    existing .bbl reused): compiled without unresolved references or overfull
+    boxes. A last wording pass added a further patch around the Delta G
+    definition.
+  - Only the .tex file showed as modified in git status.
+
+--- Codex (done Thursday 6:14 PM) ---
+Edited [gaia_pairs.tex](paper/gaia_pairs.tex) throughout, assuming a reader
+familiar with astronomy but unfamiliar with Gaia processing.
+
+Added or clarified definitions for:
+
+- **Parallax** \(\varpi\), its uncertainty, the S/N cuts and its role in Eq.
+  8.
+- **Gaia terminology** including RUWE, IPD, pseudocolour, transits, windows
+  and gates.
+- **Notation** including \(\Delta G\), \(\Delta\alpha^*\), position angles,
+  flux ratios and orbital parameters.
+- **Method-specific jargon** including mirror solutions, quadrants and
+  false-discovery rates.
+
+Kept the explanations short and inline. No scientific results or numerical
+values changed.
+
+The paper compiles successfully. Only the `.tex` file was modified. The
+existing PDF and ongoing analysis are untouched.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> nice, thx. except photocenter is obv and M_G too
+
+[In between, condensed]
+  - Removed the explanations of photocentre (abstract and introduction) and of
+    M_G (the mass example) with one patch, leaving the other edits in place.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> commi
+
+[In between, condensed]
+  - Rebuilt the paper in the temporary directory and ran git diff --check. The
+    first commit attempt failed because the sandbox could not create the git
+    index lock.
+  - Retried with escalated permission and committed only paper/gaia_pairs.tex
+    as e589d10 "Clarify Gaia terminology and notation in the paper" (72
+    insertions, 45 deletions).
+
+--- Codex (done Thursday 7:00 PM) ---
+Committed as `e589d10` — Clarify Gaia terminology and notation in the paper.
+
+Removed the photocentre and \(M_G\) explanations. Build passes, working tree
+clean.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> forgot above, how does one say varpi when talking about it? parallax?
+
+--- Codex (done Thursday 7:36 PM) ---
+Yes, just say **“parallax”** in conversation.
+
+If reading the symbol itself aloud, “var-pie” is common. For
+\(\varpi/\sigma_\varpi\), I'd simply say “parallax signal-to-noise.”

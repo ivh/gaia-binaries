@@ -1,7 +1,7 @@
 # Edited AI session logs
 
-One file per session, named by its start time (Europe/Stockholm). All are Claude Code sessions except the one marked
-`_codex`, in which a second AI (OpenAI Codex, GPT-6.3 Astra) reviewed the work. Prompts verbatim, the AI's replies
+One file per session, named by its start time (Europe/Stockholm). All are Claude Code sessions except those marked
+`_codex`, in which a second AI (OpenAI Codex, GPT-6.3 Astra) reviewed or changed the work. Prompts verbatim, the AI's replies
 unedited, tool calls condensed; grep for `PROMPT` to jump between prompts. Prompts numbered like `06b` were sent while
 Claude was still working. Names of other users of the shared server are removed, and so is one exchange unrelated to
 the project (marked in 2026-12-15_1958). "Active" sums the time between log entries, leaving out gaps longer than one
@@ -31,4 +31,15 @@ server.
 | [2026-12-14_0820.txt](2026-12-14_0820.txt) | Mon 12-14 08:20 – Tue 12-15 19:57 | 12.4 | 36 | boom | Q-value detection, results, release, review fixes |
 | [2026-12-14_0842.txt](2026-12-14_0842.txt) | Mon 12-14 08:42 – 13:10 | 0.8 | 4 | laptop | Paper structure, simple statistics, handoff |
 | [2026-12-15_1032_codex.txt](2026-12-15_1032_codex.txt) | Tue 12-15 10:32 – Wed 12-16 07:36 | 5.6 | 39 | laptop | Codex (Astra): paper audit, rewrite, 200-mas limit |
-| [2026-12-15_1958.txt](2026-12-15_1958.txt) | Tue 12-15 19:58 – Wed 12-16 06:04 | 0.2 | 4 | boom | Hessian error refresh |
+| [2026-12-15_1958.txt](2026-12-15_1958.txt) | Tue 12-15 19:58 – Wed 12-16 17:36 | 0.4 | 8 | boom | Hessian error refresh, clean-up |
+| [2026-12-16_0914.txt](2026-12-16_0914.txt) | Wed 12-16 09:14 – 09:47 | 0.5 | 1 | laptop | Updating the session logs |
+| [2026-12-16_0938.txt](2026-12-16_0938.txt) | Wed 12-16 09:38 – 17:58 | 7.2 | 54 | laptop | Paper restored, figures, 250 mas, gates, data mirror |
+| [2026-12-16_1516.txt](2026-12-16_1516.txt) | Wed 12-16 15:16 – 15:24 | 0.1 | 2 | laptop | Citation spot check (q-value) |
+| [2026-12-16_1733.txt](2026-12-16_1733.txt) | Wed 12-16 17:33 – 19:41 | 0.7 | 7 | laptop | Website lines, flux-ratio limit fix |
+| [2026-12-16_1758.txt](2026-12-16_1758.txt) | Wed 12-16 17:58 – Thu 12-17 16:57 | 2.1 | 13 | laptop | Speed-up review, refit plan, residual maps |
+| [2026-12-16_1851_codex.txt](2026-12-16_1851_codex.txt) | Wed 12-16 18:51 – Fri 12-18 09:44 | 10.5 | 38 | laptop | Codex (Astra): second audit, LSF fix, release checks |
+| [2026-12-16_1917_codex.txt](2026-12-16_1917_codex.txt) | Wed 12-16 19:17 – Thu 12-17 06:58 | 0.3 | 1 | laptop | Codex (Astra): native fitter speed-up |
+| [2026-12-16_2000.txt](2026-12-16_2000.txt) | Wed 12-16 20:00 – Thu 12-17 06:17 | 0.8 | 2 | boom | Benchmark of the fit speed-up |
+| [2026-12-17_0621.txt](2026-12-17_0621.txt) | Thu 12-17 06:21 – Fri 12-18 06:23 | 3.5 | 11 | boom | Full refit with the new LSF |
+| [2026-12-17_1807_codex.txt](2026-12-17_1807_codex.txt) | Thu 12-17 18:07 – 19:36 | 1.5 | 7 | laptop | Codex (Astra): reading questions, symbols |
+| [2026-12-18_0634.txt](2026-12-18_0634.txt) | Fri 12-18 06:34 – 10:26 | 0.9 | 9 | laptop | Paper readability, titles, abstract |
