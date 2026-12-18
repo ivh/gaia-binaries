@@ -25,7 +25,7 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
   (> 5 % of the windows saturated or mixed-gate, also out of the nulls and the q map; counts in `data/xmatch*/gates.parquet` from `saturation.py count`),
   no single-star chi2, runaway, red/LPV stars with rho < 60 and f > 0.4. Warnings leave the class: poor_fit (reduced chi2 > 1), dr4_secondary, near_neighbour (DR4 companion < 1.6"),
   faint_close, faint_wide, red, lpv. `reclass.py` re-applies the window and range rules to a finished catalogue.
-- **Errors**: 3.6 x formal, plus 1.3 mas per axis in quadrature for positions. NaN where the Hessian is not positive definite; for faint pairs a missing error
+- **Errors**: 4.1 x formal, plus 1.3 mas per axis in quadrature for positions. NaN where the Hessian is not positive definite; for faint pairs a missing error
   is a warning sign in itself.
 - **Control sample**: random 1 % of G < 13, fitted alike. The selection keeps 73 % of its pairs at 40-200 mas but 12 % at 200-250 (multi-peak cut): quote
   the two ranges separately. Twin fractions only from the control.
