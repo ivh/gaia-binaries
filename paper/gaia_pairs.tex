@@ -13,8 +13,6 @@
 \newcommand{\masyr}{\ensuremath{\,\mathrm{mas\,yr^{-1}}}}
 \newcommand{\dra}{\Delta\alpha^{*}}
 \newcommand{\dde}{\Delta\delta}
-\definecolor{draftnote}{HTML}{A03212}
-\newcommand{\todo}[1]{{\color{draftnote}\textbf{[TODO #1]}}}
 
 \begin{document}
 
@@ -537,32 +535,38 @@ detections (0.5 and 0.7\,\%) should not be used without a look at the residuals.
 
 We tabulate each window's LSF and its derivative at intervals of 0.5\mas{} and interpolate during
 the fit. The profiling of the windows and the Jacobian run as compiled C code, which reproduces
-our NumPy implementation bit for bit. A source takes 11\,s of CPU time for both motion models
-(Table~\ref{tab:compute}).
-\todo{Wall time of the default fits from the run log.}
-We retained the windows (357\,GB), so the fits can be repeated without further archive access.
+our NumPy implementation bit for bit. On a shared server with two Intel Xeon
+6787P processors we ran up to 100 single-threaded workers. Fitting both
+motion models with the default starting points took 8.8\,s per target on
+average, or about nine hours for the target list (Table~\ref{tab:compute}).
+We retained the windows for both samples (Sect.~\ref{sec:release}).
 \begin{table}
-  \caption{Computing time for the catalogue and calibration samples.}
+  \caption{Computing time for the catalogue fits.}
   \label{tab:compute}
   \centering
-  \begin{tabular}{lrr}
+  \begin{tabular}{@{}lrrr@{}}
   \hline\hline
-  Stage & Fits & Core-h \\
+  Sample and seeds & Fits & Elapsed & Worker-h \\
   \hline
-  Targets, default seeds (both models)      & 707\,674 & 1100 \\
-  Control sample, default seeds             & 145\,744 & 140 \\
-  Wide-seed refits, targets                 & \todo{n} & 390 \\
-  Wide-seed refits, control sample          & \todo{n} & 15 \\
-  Injections and validation samples         & \todo{n} & 40 \\
+  Targets, default & 707\,674 & 8\,h 59\,min & 867 \\
+  Control, default & 145\,744 & 1\,h 31\,min & 145 \\
+  Targets, wide    & 117\,146 & 2\,h 45\,min & 267 \\
+  Control, wide    &   4\,082 & 6\,min       & 9 \\
   \hline
-  Total                                     &          & 1700 \\
+  Total & 974\,646 & 13\,h 21\,min & 1288 \\
   \hline
   \end{tabular}
-  \tablefoot{CPU time on the shared server, estimated from timed batches of 1000--2000 random sources
-  \todo{replace by the recorded times and fill in the wide-seed and injection counts}. The NumPy
-  implementation takes about five times as long: our previous complete run with it took 11\,200 core-hours.
-  Residual maps for the website (about 30 core-hours) and the catalogue builds are not included.}
+  \tablefoot{We count the linear and quadratic models separately, including
+  failed attempts. The default fits share the initial search. Elapsed time
+  runs from the first to the last job in each batch. Worker-hours sum the
+  elapsed times of individual jobs, measured from the creation and last
+  write of their logs. Both measures exclude catalogue assembly, validation
+  and residual maps.}
 \end{table}
+The validation runs included 9980 fits on the injection grids (including
+zero-flux controls), 348 fits to calibration, null and pilot stars and
+720 fits for the window rejection test. These counts exclude bootstrap
+resampling and the separate orbit tests on 449 NSS sources.
 
 %--------------------------------------------------------------------
 \section{Validation}
@@ -1379,34 +1383,41 @@ The catalogue explorer is at \url{https://www.astro.uu.se/gaia-dr4-binaries/}.
 For each source it shows the relative track and the residuals of the single-star
 and pair fits on the same scale. The target and control tables include the
 classification, flags, $q$, and the parameters and errors of both motion models.
-The code is at \url{https://github.com/ivh/gaia-binaries}.
-\todo{Insert archive DOI and CDS reference.}
+The catalogue, saved fits and code for this analysis are archived at
+\url{https://doi.org/10.5281/zenodo.25374000}. The development repository
+is at \url{https://github.com/ivh/gaia-binaries}.
+% TODO Add the CDS catalogue reference when assigned.
 
-\todo{Synchronise the release, residual maps and reproduction examples with the final fits and detection map.}
 The release includes the two LSF libraries, the $q$-value map,
 the input lists and cross-matches, the validation samples and the saved fits.
 The libraries are FITS tables with a short reader that needs only numpy and astropy. Until the
 DPAC calibration appears with DR5 they allow pixel-level work on stars brighter than $G=13$ without
 building an LSF first.
 The catalogue tables are supplied in Parquet, FITS and CSV formats. The epoch
-images are distributed separately (423\,GB). We retain the 11 columns used by
+images are distributed separately. The mirror holds 423\,161 files
+(453\,GB), counting the 3548 stars common to both samples once.
+We retain the 11 columns used by
 the fits, grouped by HEALPix tile. The images retain the ESA/\gaia{}/DPAC
 credit and the CC BY-NC 3.0 IGO licence.
 
 We have made it deliberately easy to check this work, at whatever effort a reader is willing to spend.
 \begin{itemize}
 \item With a browser: the website shows the data and both fits for any star, detected or not.
-\item With a laptop: \texttt{reproduce.py -{}-sample 100 -{}-seed 1 -{}-fetch} draws 100 random targets, downloads their images (about 1\,MB each), repeats
+\item With a laptop: \texttt{reproduce.py -{}-sample 100} with
+\texttt{-{}-seed 20261218 -{}-fetch} draws 100 random targets, downloads their images (about 1\,MB each), repeats
 the fits and shows the residuals. The reader chooses the number and the seed, and so the stars.
 \item From the saved fits: \texttt{reproduce.py -{}-paper} rebuilds both catalogues, the detection rule, the test of the false-discovery rate and
 the figures of the results, without downloading any images.
-\item With a computing server: \texttt{reproduce.py -{}-all} repeats every fit (Table~\ref{tab:compute}). Without the compiled
+\item With a computing server: \texttt{reproduce.py -{}-all} repeats the catalogue fits (Table~\ref{tab:compute}). Without the compiled
 profiler (\texttt{fit\_native.py}) it takes five times longer.
 \end{itemize}
-The last three compare their results with the published catalogue column by column and list every difference. We ran the second and the
-third from an empty directory on a laptop with a different type of processor than the server that made the catalogue. All 100 random stars kept their class, and
-their 60 companions moved by less than $10^{-3}$\mas. Rebuilding from the saved fits took half an hour and gave identical catalogues. All access to the archives is
-kept separate, and the epoch images are mirrored with the release, so that checking our results puts little load on them.
+The last three compare their results with the catalogue column by column.
+On a laptop with a different processor architecture from the server we
+refitted the 100 targets drawn with the seed above, using the mirrored
+images and the compiled profiler. All retained their class, motion model
+and warnings. The largest position difference among the 44 main-sample
+pairs was below $10^{-6}$\mas. Including the three detections below
+40\mas{} raised it to 0.017\mas.
 
 The version history starts on 2026 December 6. The repository also holds
 the edited logs of all sessions with the AI agents, from December 4 on (Sect.~\ref{sec:ai}). Appendix~\ref{app:history} records the principal

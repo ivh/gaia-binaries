@@ -1,7 +1,8 @@
 # Close pairs in Gaia DR4 epoch images
 
 Release for *Close pairs in Gaia DR4 epoch images. Relative astrometry and flux ratios at 40–250 mas*.
-The paper source is in `paper/gaia_pairs.tex` at revision `{REV}`.
+Catalogue and software DOI [10.5281/zenodo.25374000](https://doi.org/10.5281/zenodo.25374000).
+The code archive includes the manuscript source and figures at revision `{REV}` for the paper reproduction test.
 [Website, explorer and image mirror](https://www.astro.uu.se/gaia-dr4-binaries/)
 
 Use `cls == "pair"` for the main sample (40–250 mas inclusive). `detected` also includes
@@ -29,6 +30,7 @@ windows (`bad_frac`) are `suspect` with the flag `bad_windows`. Empty errors mea
 
 ## Reproducing the results
 
+After extracting the outer tar file, enter the directory containing this README and `SHA256SUMS`.
 Keep the archives together. Unpack only the code first. Install [uv](https://docs.astral.sh/uv/).
 The two modes that build the paper also need `latexmk` and a LaTeX installation with the paper's packages.
 
@@ -40,14 +42,14 @@ Run any of the following from `gaia/`. Add `--dry-run` to check the required rel
 `SHA256SUMS` without extracting them or running the fits. Use `--archive DIR` if the archives are elsewhere.
 
     uv run --locked scripts/reproduce.py --paper
-    uv run --locked scripts/reproduce.py --sample 100 --seed 1 --images /path/to/data
+    uv run --locked scripts/reproduce.py --sample 100 --seed 20261218 --fetch
     uv run --locked scripts/reproduce.py --all --images /path/to/data -j 1
 
 * **Paper.** Rebuild both catalogues from saved fits, derive the q map, repeat the five-fold null test,
   regenerate the catalogue and validation figures and compile the paper. The galleries, diagrams, other
   fixed illustrations and validation fits come from the release. No epoch-image download or refitting is needed.
   Allow room for about a million small fit files.
-* **Sample.** Draw targets without replacement from the full list, including non-detections. Refit the
+* **Sample.** The seed above selects the paper's 100 test targets, drawn without replacement from the full list including non-detections. Refit the
   images and classify them with the published q map. Open `index.html` in the output directory to inspect
   the residuals and `fullrun.csv` to compare each source with the release.
 * **All.** Refit the targets and controls before rebuilding the catalogues and paper. This is a large
@@ -58,7 +60,7 @@ The image directory contains `fullrun/images/<tile>/<source_id>.parquet` and, fo
 `fullrun_control/images/<tile>/<source_id>.parquet`. It defaults to `gaia/data`. To download
 them instead (about 1 MB per star), replace `--images /path/to/data` with `--fetch`. It takes them from
 https://www.astro.uu.se/gaia-dr4-binaries/images/ and, for files that are missing there, from the DZA mirror.
-All images together are 423 GB. A missing image stops the run. The scripts use cached colours only.
+The mirror holds 423,161 distinct images (453 GB). A missing image stops the run. The scripts use cached colours only.
 
 Each command creates a new directory below `data/reproduced/`. Use `--out DIR` for another destination.
 `run.json` records the inputs, code fingerprint and arguments. `comparison.json` counts discrepancies

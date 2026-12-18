@@ -44,13 +44,15 @@ whether it is a detection is decided by `scripts/qvalue.py`.
 
 The revised LSF libraries require fresh fits. Use the matching version of the code and libraries to reproduce an older archive.
 
-With the release archive next to the code:
+Extract the [Zenodo release](https://doi.org/10.5281/zenodo.25374000) and follow its README to unpack the code.
+From the resulting `gaia/` directory, choose a reproduction mode.
 
-    uv run --locked scripts/reproduce.py --sample 100 --seed 1 --fetch   # refit 100 random stars, compare with the catalogue
+    uv run --locked scripts/reproduce.py --sample 100 --seed 20261218 --fetch   # refit the paper's random sample
     uv run --locked scripts/reproduce.py --paper                         # rebuild catalogues, figures and paper from the saved fits
-    uv run --locked scripts/reproduce.py --all --images DIR              # refit everything (about 1700 core-hours after `uv run scripts/fit_native.py`, five times more without)
+    uv run --locked scripts/reproduce.py --all --images DIR -j 1         # repeat the catalogue fits, one worker
 
-Choose your own number and seed. Each run lists every difference from the published catalogue. Details:
+Choose your own number, seed and worker count. With the compiled profiler (`uv run scripts/fit_native.py`),
+the catalogue fits took about 1,290 worker-hours. Each run lists differences from the published catalogue. Details:
 [`scripts/release_README.md`](scripts/release_README.md).
 
 ## Use the data
