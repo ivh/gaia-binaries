@@ -17,7 +17,7 @@ orbit predicts.*
 
 An AI agent (Claude Opus 5.5, in Claude Code) developed most of the method and did the analysis under the direction of Thomas Marquart; a second one
 (OpenAI Codex) reviewed it. The paper says who did what, which serious errors were found and how. All sessions are in
-[`docs/sessions/`](docs/sessions/sessions.md), prompts and replies unedited. You do not have to trust any of us:
+[`docs/sessions/`](docs/sessions/sessions.md), prompts and replies unedited.
 
 ![Residuals of nine typical detections](docs/images/gallery.png)
 
