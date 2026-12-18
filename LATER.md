@@ -3,17 +3,16 @@
 Done items are removed; see git history (last long version: 8eda1f5).
 
 ## Before publication, in this order
-(Steps 1-3, the final catalogue, all paper numbers and the site data, were done on 2026-12-16. Final build: 178,775 pairs + 10,066 near the floor.)
-
-4. (done) Image mirror: `data/fullrun/images/` and `data/fullrun_control/images/` (the latter with `--no-links`: 3548 links to the former) as `html/images/` on the
-   web server, 423 161 files, 423 GB: hard links from its copy of the project (`cp -al data/fullrun/images html/images; cp -aln data/fullrun_control/images/. html/images/`). `reproduce.py --fetch` uses it first, then DZA. Never rsync the site with `--delete` (plots and images live only there).
-5. Release: done and tested on 2026-12-16 from an empty directory (`--sample 100 --seed 1 --fetch` and `--paper`: both reproduced). The archive is in
-   `data/release/archive` (laptop). After any commit that should be in it: `make_release.py --local` again. Open: upload it, DOI, CDS; then the last `\todo`
-   in the paper and the GitHub repository public.
-6. Add the sessions since 2026-12-16 to `docs/sessions/`.
-7. Ask J. A. Docobo for the 2023.6 measure of HU 1320: not published (circular 213 gives only the date, INT4 closed in 2018).
-8. Once the paper is on arXiv: link it from the site (`html/index.html`, "in preparation" in `html/about.html`, `html/download.html`), from
+1. Add the sessions since 2026-12-16 to `docs/sessions/` (the AI section says the release holds all logs).
+2. Finish the paper edits (AI section: Astra's release work).
+3. Rebuild the release at the final revision (`make_release.py --local`) and upload it as a new version of the Zenodo record
+   (10.5281/zenodo.25374000). The current archive is from 63ad473 and lacks the new title, abstract and the near-floor numbers of `q_validate.py`.
+4. CDS: submit the catalogue, then replace the `% TODO` in the paper's release section with the reference. Make the GitHub repository public.
+5. Ask J. A. Docobo for the 2023.6 measure of HU 1320: not published (circular 213 gives only the date, INT4 closed in 2018).
+6. Once the paper is on arXiv: link it from the site (`html/index.html`, "in preparation" in `html/about.html`, `html/download.html`), from
    `README.md` and `scripts/release_README.md` (with the citation), and from the GitHub repository description.
+
+Never rsync the site with `--delete`: the residual plots and the image mirror (`html/images/`) live only on the web server.
 
 ## Method, if there is ever another full refit
 - Benchmark the compiled fitter on boom before budgeting a full run. Build with `uv run scripts/fit_native.py`, use `GAIA_FIT_BACKEND=native`
