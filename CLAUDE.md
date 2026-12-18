@@ -17,7 +17,8 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
   flux of each window profiled out, so only the image shape counts. Levenberg-Marquardt from many seeds incl. the mirror solution. Acceleration kept if
   chi2 drops by > 0.5 per window. x0 warm starts only from the best point so far; the reported chi2 is the per-window minimum of warm and cold profiling.
 - **Wide seeds** (`--wide`): refit for f < 0.1 and q < 0.3 in the *default* fit (`wide_list.py`), nulls included. The lists
-  `data/targets/{refit,control}_wide_q.ecsv` are frozen: never regenerate them from a catalogue that has adopted the wide fits.
+  `data/targets/{refit,control}_wide_q.ecsv` are frozen within one generation of default fits: never regenerate them from a catalogue that has adopted the wide fits.
+  After a refit of the default fits (e.g. a new LSF), regenerate them (lin and quad) from a `finalize.py --no-wide` catalogue.
 - **Detection** (`qvalue.py`): q-value (tail-area false-discovery rate, not the "local FDR" of the statistics literature) near (G, rho, f) from in-sample nulls (targets with an astrometric NSS orbit, a(1+e) < 10 mas);
   q < 0.03. Null fits pile up at rho < 30 mas and f < 0.06. The older threshold per G bin is only kept as column `thr_det`.
 - **Classes** (`ingest.py`): pair (40-250 mas), near_floor (< 40), outside_range (> 250, mostly neighbour light), null, suspect. Suspect = bad_windows
