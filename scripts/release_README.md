@@ -1,6 +1,6 @@
 # Close pairs in Gaia DR4 epoch images
 
-Release for *It takes two to broaden: Close pairs hiding in Gaia DR4 epoch images. Relative astrometry and flux ratios below 250 mas*.
+Release for *It takes two to broaden: Close pairs in Gaia DR4 epoch images. Relative astrometry and flux ratios below 250 mas*.
 Catalogue and software DOI [10.5281/zenodo.25374000](https://doi.org/10.5281/zenodo.25374000).
 The code archive includes the manuscript source and figures at revision `{REV}` for the paper reproduction test.
 [Website, explorer and image mirror](https://www.astro.uu.se/gaia-dr4-binaries/)
