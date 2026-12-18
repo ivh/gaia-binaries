@@ -17,7 +17,7 @@
 \begin{document}
 
 \title{It takes two to broaden: Close pairs hiding in \gdr{} epoch images}
-\subtitle{Relative astrometry and flux ratios at 40--250\mas}
+\subtitle{Relative astrometry and flux ratios below 250\mas}
 \titlerunning{Close pairs in \gdr{} epoch images}
 
 \author{Thomas Marquart\inst{1}\,\orcidlink{0000-0002-2244-9920}}
@@ -37,11 +37,12 @@ DR4 is also the first release to publish the individual images from each transit
 function (LSF) needed to analyse them.
 The image of an unresolved pair is broader when \gaia{} scans along the line joining the stars than when it scans
 across it. We use this change of shape to measure the separation, position angle, flux ratio and relative motion of
-pairs at 40--250 milliarcseconds (mas). We derive the LSF from single stars and fit all images of a source together.
+pairs closer than 250 milliarcseconds (mas). We derive the LSF from single stars and fit all images of a source together.
 The fitted positions agree to a median of 1.9\mas{} with 13 of 14 visual orbits, and to 0.7\mas{} with 71 pairs
 resolved by DR4 (1.1\mas{} for companions fainter by at least 2\,mag in $G$).
 Of 353\,826 stars brighter than $G=13$ whose astrometry and image shape suggest a companion, 183\,277 have a pair
-at 40--250\mas. Tests on stars with small astrometric orbits suggest that fewer than 1\,\% of these are false.
+at 40--250\mas{} and 9693 a closer one. Tests on stars with small astrometric orbits suggest that fewer than 1\,\% of the
+former and about 4\,\% of the latter are false.
 A random control sample shows that the selection keeps three quarters of the pairs we can detect at 40--200\mas,
 but misses many nearly equal pairs and most of those at 200--250\mas.}
 
@@ -500,7 +501,8 @@ without their correction for the share of true nulls: we count every target as a
 Section~\ref{sec:disc_nulls} constrains the null population from the observed counts. The two
 libraries are calibrated separately.
 
-Detections closer than 40\mas{} are listed separately as \emph{near floor}. The upper limit of
+Detections closer than 40\mas{} are listed separately as \emph{near floor}. They are nearly as
+reliable, but far less complete, and no real pair tests their positions (Sect.~\ref{sec:disc_scanlaw}). The upper limit of
 250\mas{} is where our tests end. Both the extended search and the comparison with resolved pairs
 reach it. Farther out, light from resolved neighbours often enters the window and the share of
 poor fits rises steeply (Appendix~\ref{app:range}). We keep such fits as \emph{outside\_range}
@@ -950,6 +952,13 @@ inflate the rates. Image-quality cuts in the NSS processing
 \citep[Appendix~B]{Arenou2026} could reduce them. Counting errors do
 not cover either effect.
 
+\paragraph{Detections below 40\mas.}
+The same estimate gives 415 false pairs among the 9693 detections below 40\mas, or 4.3\,\% (counting
+interval 4.2--6.3\,\%). This is six times the rate of the main sample, but most of these detections are
+genuine. Real binaries agree. Of the 279 detected systems with a DR4 orbit of 2--6\,yr
+(Sect.~\ref{sec:calib_nss}), 80 lie below 40\mas. The published orbit fits their images better than
+constant acceleration as often as for the wider ones (75 against 70\,\%).
+
 \paragraph{Very red stars and long-period variables.}
 Colour and photocentre can change over a pulsation cycle. The scanning law maps such changes onto scan
 angle, where they can imitate a pair. At $\rho<60\mas$ and $f>0.4$ these stars pass the rule eight times as often as
@@ -1298,6 +1307,13 @@ orbits of widely different periods (Appendix~\ref{app:kepler}).
 \subsection{How close is too close?}
 \label{sec:disc_scanlaw}
 
+The detection rule calibrates false alarms in the same way at every separation, and below 40\mas{}
+only about 4\,\% of the detections are likely to be false (Sect.~\ref{sec:disc_nulls}). The lower limit of
+the main sample is therefore not a limit of reliability. It marks where completeness falls steeply
+(Table~\ref{tab:qinj}), where faint companions are misplaced (\emph{faint\_close}), and where no real
+pair tests the positions: the closest visual orbit in our comparison is at 70\mas. We leave these
+detections out of the counts, but they can be used as individual pairs.
+
 Several nominally single stars in the same field appear to have companions at
 much the same position angle. The stars share the same visits, and the scanning
 law ties the direction of a scan to its date. A change of focus can therefore
@@ -1312,8 +1328,8 @@ As a test we corrected each window by the mean residual of the other templates
 observed in the same field on the same visit. The positions of injected companions
 improved at 25--60\mas, but the smallest separation at which we could recover
 them changed little. We lack simultaneous templates for most targets and have
-kept the simpler calibration. We list detections below 40\mas{} separately so that
-they can be checked against other observations.
+kept the simpler calibration. Such effects matter most below 30\mas, where the null fits pile up
+(Sect.~\ref{sec:detect}).
 
 \subsection{Counting pairs}
 \label{sec:disc_stats}
@@ -1366,7 +1382,7 @@ transit shows two peaks. Single stars observed with the same instrument supply
 the required profile. The median position differences are 1.9\mas{} for 13 visual orbits
 and 0.6\mas{} for 66 resolved pairs in the same quadrant. Where DR4 measures a significant acceleration
 of the photocentre it mostly points towards the companion we find. The catalogue holds 183\,277
-candidate companions at 40--250\mas. The null test suggests contamination
+candidate companions at 40--250\mas{} and 9693 closer ones. The null test suggests contamination
 below 1\,\% if the null rates transfer to unresolved targets at the same
 magnitude and IPD amplitude. The most useful catalogue quantities are the relative
 position at the mean epoch and the flux ratio. For faint companions in particular,

@@ -63,6 +63,9 @@ for name, m in (("detected", r.det), ("not detected", ~r.det)):
           f"{np.mean(x.det_fix):.2f}; physical sign {np.mean(x.s < 0):.2f}; negative scale and detected {len(y)}: free-fit shape "
           f"|corr|>0.9 {np.mean(y.ti_corr.abs() > 0.9):.2f}, |dP|<10% {np.mean(y.dP.abs() < 0.1):.2f}; q median {y.q.median():.2f} "
           f"(10-90% {y.q.quantile(.1):.2f}-{y.q.quantile(.9):.2f})")
+for name, m in (("detected below 40 mas", r.det & (r.rho < 40)), ("detected at 40 mas and above", r.det & (r.rho >= 40))):
+    x = r[m]
+    print(f"{name}: {len(x)}; NSS shape beats quad {np.mean(x.gain_fix > 0):.2f}; physical sign {np.mean(x.s < 0):.2f}")
 g = r[r.good]
 strict = g[g.loss_free <= 0.5]
 print(f"{r.candidate.sum()} candidates, {(r.candidate & (r.gain_fix > 0)).sum()} beat quadratic, "

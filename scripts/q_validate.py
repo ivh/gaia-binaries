@@ -6,8 +6,8 @@ The in-sample nulls are split into five folds; each fold is scored with a q map 
 judges itself. Per library and q cut: detections and FDR = (nulls passing / nulls) x targets / detections. Also the
 false detections predicted when the out-of-fold null detection rate is weighted with the A_h distribution of the targets
 (bins of A_h / selection cut), and the same for the superseded G-bin thresholds, re-derived per fold.
-For the main range also report a plug-in upper envelope using the count outside the accepted
-sample at all separations. The counting intervals condition on the fitted maps and target counts.
+For the main range, and separately for the near-floor detections, also report a plug-in upper envelope
+using the count outside the accepted sample at all separations. The counting intervals condition on the fitted maps and target counts.
 """
 import json
 import sys
@@ -37,9 +37,10 @@ def gbin_thresholds(g, f, d, mask):
     return thr
 
 
-def main_contamination(ok, null, accepted, held, rho, hr, g):
-    """Null odds of a main-sample detection versus failing selection at all separations."""
-    main = (rho >= NEAR_FLOOR_RHO) & (rho <= PAIR_MAX)
+def main_contamination(ok, null, accepted, held, rho, hr, g, main=None):
+    """Null odds of a detection in the range `main` (default: main sample) versus failing selection at all separations."""
+    if main is None:
+        main = (rho >= NEAR_FLOOR_RHO) & (rho <= PAIR_MAX)
     rng = np.random.default_rng(SEED)
     draws = np.zeros(50000)
     rows = []
@@ -108,6 +109,8 @@ def main():
                 false=float(nf), fdr=float(nf / nd), below60=float(nf60 / nf))
     res["main_range"] = main_contamination(ok, null, ok & clean & (q_full < Q_DET),
                                             null & clean & (q_cv < Q_DET), rho, hr, g)
+    res["near_floor"] = main_contamination(ok, null, ok & clean & (q_full < Q_DET),
+                                            null & clean & (q_cv < Q_DET), rho, hr, g, main=rho < NEAR_FLOOR_RHO)
     Path(out).write_text(json.dumps(res, indent=1))
     main_range = res["main_range"]
     print(f"Main range: {main_range['detections']} detections, all-null prediction "
