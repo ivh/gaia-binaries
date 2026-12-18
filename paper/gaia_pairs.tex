@@ -38,11 +38,12 @@ function (LSF) needed to analyse them.
 The image of an unresolved pair is broader when \gaia{} scans along the line joining the stars than when it scans
 across it. We use this change of shape to measure the separation, position angle, flux ratio and relative motion of
 pairs closer than 250 milliarcseconds (mas). We derive the LSF from single stars and fit all images of a source together.
-The median position difference is 1.9\mas{} for 13 of 14 visual orbits, 0.7\mas{} for 71 pairs
-resolved by DR4, and 3.8\mas{} for 472 pairs measured by speckle interferometry during the DR4 observations.
-Of 353\,826 stars brighter than $G=13$ whose astrometry and image shape suggest a companion, 183\,277 have a pair
-at 40--250\mas{} and 9693 a closer one. Tests on stars with small astrometric orbits suggest that fewer than 1\,\% of the
-former and about 4\,\% of the latter are false.
+We apply this to 353\,826 stars brighter than $G=13$ whose astrometry and image shape suggest a companion,
+and find a pair at 40--250\mas{} for 183\,277 of them and a closer one for 9693.
+Tests on stars with small astrometric orbits suggest that fewer than 1\,\% of the former and about 4\,\% of the
+latter are false. The fitted relative positions differ from independent measurements by a median of 1.9\mas{}
+for 13 of 14 visual orbits, 0.7\mas{} for 71 pairs resolved by DR4, and 3.8\mas{} for 472 pairs measured by
+speckle interferometry during the DR4 observations.
 A random control sample shows that the selection keeps three quarters of the pairs we can detect at 40--200\mas,
 but misses many nearly equal pairs and most of those at 200--250\mas.
 We release the catalogue, the LSF, all fits, the epoch images used and the code, from which every result in this paper
@@ -1574,14 +1575,17 @@ In addition, OpenAI Codex with Astra 6.3 \citep{AstraCard2026} also reviewed
 the methods, code and saved results and edited the manuscript. Asked to speed up the fits, it wrote
 the compiled profiler that made them five times faster with identical results (Sect.~\ref{sec:impl}).
 
-These reviews found serious errors, among them a fitter that sometimes kept the worse of two solutions, which required
-about 47\,700 new fits (Appendix~\ref{app:converge}), undetermined outer spline coefficients of the LSF, found by Astra,
-which required a refit of the whole sample (Appendix~\ref{app:wings}), and an overstated orbit test. They did not find all. An incomplete rejection of
-unusable windows passed every review and came to light only when we drew a new figure (Appendix~\ref{app:windows}). Several
-other problems were first noticed by the author in the plots.
+These reviews found serious errors, among them a fitter that sometimes kept the worse of two
+solutions, which required about 47\,700 new fits (Appendix~\ref{app:converge}), undetermined outer
+spline coefficients of the LSF, found by Astra, which required a refit of the whole sample
+(Appendix~\ref{app:wings}), and an overstated orbit test. They did not find all. An incomplete
+rejection of unusable windows passed every review and came to light only when we drew a new figure
+(Appendix~\ref{app:windows}). Several other problems were first noticed by the author in the plots.
 
-The logs of all sessions are included in the code repository that is part of the release. Prompts and replies are unedited,
-tool calls are condensed, and names of third parties are removed. We did not track token use in detail; for both agents together it amounts to about three weeks of a Claude Team Standard seat.
+The logs of all sessions are included in the code repository that is part of the release. Prompts
+and replies are unedited, tool calls are condensed, and names of third parties are removed. We did
+not track token use in detail; for both agents together it amounts to about three weeks of a Claude
+Team Standard seat.
 
 The author works on instrumentation and data reduction, not on binary stars, and judged the work by
 its plots, tests and plausibility, not by checking the code line by line. For the same reason, the
