@@ -3,7 +3,9 @@ Gaia DR4 epoch-image pairs: Claude Code session log, edited (paper readability)
 
 Session of 2026-12-18 (Fri), Thomas Marquart with Claude Code (Opus 5.5), in
 ~/gaia (laptop). Making the methods section and the abstract easier to read,
-alternative titles, and the last open points. Edited from the raw Claude Code
+alternative titles and the last open points, then the final edits before the
+arXiv submission: the SOAR validation from Codex, the AI section, a new
+conclusions section and the figure order. Edited from the raw Claude Code
 session log (not included).
 
 How to read this:
@@ -622,3 +624,1139 @@ whether Astra already did it; delete that if it's done. I also kept one line
 from the old item 4, because the warning isn't recorded anywhere else: never
 rsync the site with `--delete`, since the residual plots and the image mirror
 exist only on the web server.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> thx. pls remove the senctence You do not have to trust any of us from the repo
+> readme. cringe.
+
+[In between, condensed]
+  - Searched the repo for the sentence to be removed. It appeared once, at the
+    end of the AI paragraph in `README.md`. Neither the release README nor the
+    website had it.
+  - Deleted it and committed as 06161cd.
+
+--- Claude (done Friday 10:47 AM) ---
+I removed the sentence from `README.md` and committed it (06161cd). The
+paragraph now ends "…prompts and replies unedited.", and the gallery image and
+its caption follow straight after. That was the only place the sentence
+appeared; neither the release README nor the website has it.
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> astra just added another validation, pls take a look. is it and its plot part
+> of reproduction already ?
+
+[In between, condensed]
+  - Looked at the commits made meanwhile by Astra (the Codex agent): 4fbc870
+    (full reproduction reported in the paper) and 5b80603 (literature review
+    and the SOAR speckle validation, with `scripts/soar.py`,
+    `selections/soar.ecsv`, a figure and about 280 new bibliography lines).
+  - Read `soar.py`, the figure code and the SOAR section of the paper, and
+    viewed the plot. Traced whether it is part of the reproduction:
+    `finalize.py` runs `results_figs.py`, which draws the figure and writes
+    the SOAR numbers into `results_numbers.json`, and `reproduce.py --paper`
+    compares that file. The existing archive predates it.
+  - Checked the paper's SOAR numbers against `results_numbers.json`. All agree
+    except the hand-quoted 91 mas for BAG 7. Noted that the SOAR input tables
+    are downloaded by hand, not through `fetch_inputs.py`.
+  - Found that the near-floor statistic (median 16 mas for detections below 40
+    mas) is biased by construction, because `soar.py` keeps only SOAR
+    companions at 40-250 mas. Re-ran the selection in a scratch script with
+    SOAR companions from 15 mas (no pipeline change): SOAR does resolve
+    companions around near-floor detections, but their separations scatter by
+    10-20 mas, against about 5 mas from 40-60 mas.
+  - The final reply proposes adding that test properly, simplifying the heavy
+    abstract sentence on SOAR, and adding the VizieR downloads.
+
+--- Claude (done Friday 1:02 PM) ---
+The new validation is a speckle comparison: 535 targets matched to SOAR
+measurements from 2016–2018, 472 of them in the main sample. It and its plot
+are already part of the reproduction, but only once you rebuild the release,
+which is planned anyway.
+
+**Reproduction**
+- `finalize.py` runs `results_figs.py`, which now calls `fig_soar`. That draws
+  `paper/figs/soar.pdf` and writes the SOAR numbers into
+  `results_numbers.json`.
+- `reproduce.py --paper` compares `results_numbers.json` with the released
+  copy, so the SOAR numbers are checked as well.
+- The matched sample is frozen in `selections/soar.ecsv`, which is tracked in
+  git and so goes into `code.tar.zst`. The paper build doesn't need any
+  download.
+- The archive you have now is from 63ad473, so none of this is in it yet.
+- One gap is that `soar.ecsv` itself can't be regenerated from the release.
+  That needs three VizieR tables in `data/soar/` (two SOAR catalogues and the
+  Hipparcos reduction). The docstring explains how to get them, but
+  `fetch_inputs.py` doesn't download them, although CLAUDE.md says all network
+  access goes through it. I can add that.
+
+**Numbers:** everything in the text matches `results_numbers.json`: 472 pairs,
+3.8 mas median, 7.7 mas without the fitted motion, 362 improved, 18 of 41 poor
+fits and 10 of 431 others off by more than 20 mas. The exception is BAG 7's 91
+mas, which is quoted by hand and isn't in the JSON. It's a good test: 472
+pairs, mostly at 40–150 mas, the range the other comparisons barely cover.
+
+**The near-floor statistic is biased by construction.** Section 6.2 now says
+the 15 detections below 40 mas differ from SOAR by a median of 16 mas. But
+`soar.py` only keeps SOAR companions at 40–250 mas. A fit below 40 mas
+compared with a SOAR companion beyond 40 mas is off by at least the gap
+between them. Astra notes the bias, but the number says little about our
+near-floor positions.
+
+I reran the same selection allowing SOAR companions from 15 mas, as a scratch
+test without changing the pipeline:
+
+| SOAR separation [mas] | Our class | n | Median difference [mas] | Fitted ρ (median) [mas] |
+|---|---|---|---|---|
+| 15–30 | near floor | 7 | 7.3 | 31 |
+| 30–40 | near floor | 4 | 9.8 | 34 |
+| 15–40 | pair (fitted ≥ 40) | 9 | 13–24 | ~50 |
+| 40–60 | near floor | 10 | 17 | 38 |
+| 40–60 | pair | 85 | 5.4 | 55 |
+
+The samples are small, but the picture is consistent. SOAR does see companions
+to our near-floor detections, so they are real. Near 40 mas, though, our
+separations scatter by about 10–20 mas in both directions, compared with about
+5 mas from 40–60 mas onward. That matches my earlier edit ("can be used as
+individual pairs") but adds a caveat it needs: the positions near the floor
+are only good to about 10 mas. My suggestion:
+- Add this comparison to `soar.py` as a separate near-floor test, alongside
+  the main-sample selection and leaving it unchanged.
+- Replace the biased 16 mas sentence with these numbers.
+
+**Abstract:** Astra changed it. "propagating the fitted motion … halves the
+median difference from 7.7 to 3.8 mas modulo a quadrant reversal" is the
+heaviest sentence in the abstract now. Since readability was the goal, I'd
+write "For 472 pairs measured by speckle interferometry during the DR4
+observations, the median difference is 3.8 mas." The halving is a secondary
+point and fits better in the Results and Conclusions.
+
+Should I add the near-floor SOAR test, simplify that abstract sentence and add
+the VizieR downloads to `fetch_inputs.py`?
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> yes, do all three pls
+
+[In between, condensed]
+  - Added a near-floor SOAR test to `scripts/soar.py`, writing
+    `selections/soar_close.ecsv` (28 targets with one SOAR companion below 40
+    mas). The main selection was regenerated and came out byte-identical. The
+    results go into `results_numbers.json` under `soar.floor_test`; the other
+    SOAR numbers did not change.
+  - Re-running `results_figs.py` rewrote nine figure PDFs. A pixel comparison
+    showed only metadata changes, so they were restored with git checkout.
+  - Added a `soar fetch` step to `soar.py` and `fetch_inputs.py` that
+    downloads the three VizieR tables with the requests recorded in their
+    headers. A fresh download matched the stored one apart from the date
+    stamp.
+  - Replaced the biased 16 mas sentence in the paper by the new numbers
+    (positions near the floor good to 10-20 mas), simplified the abstract
+    sentence on SOAR, ran the tests (22 passed) and committed as 974450e.
+
+--- Claude (done Friday 1:05 PM) ---
+All three are done and committed in 974450e. The tests pass and the paper
+compiles.
+
+**1. Near-floor SOAR test**
+- `soar.py` now also writes `selections/soar_close.ecsv`: one SOAR companion
+  below 40 mas per target, 28 targets in all. It uses the same blind matching
+  rules as the main sample, which I regenerated and which came out
+  byte-identical.
+- The results go into `results_numbers.json` under `soar.floor_test`, so
+  `reproduce.py --paper` checks them too. The other SOAR numbers didn't
+  change.
+
+| Test | n | Median difference [mas] | Fitted ρ (median) [mas] |
+|---|---|---|---|
+| SOAR < 40 mas, near-floor detections | 11 | 8.2 (all within 20) | 34 |
+| SOAR < 40 mas, fitted as main-sample pairs | 9 | 13.4 | 52 |
+| SOAR 40–60 mas, near-floor detections | 10 | 17.1 | 38 |
+| SOAR 40–60 mas, main-sample pairs | 85 | 5.4 | 55 |
+
+- Of the 28 targets SOAR resolves below 40 mas, we detect 20. The other six
+  are nulls and two are suspect.
+- In "How close is too close?" the biased 16 mas sentence is gone. In its
+  place the text now says positions near the floor are good to 10–20 mas, not
+  a few mas. The SOAR section points to the second selection.
+- It's still a small sample, but it backs up both points: the near-floor
+  detections are real, and their positions are coarse.
+
+**2. Abstract**
+The sentence now reads: "The median position difference is 1.9 mas for 13 of
+14 visual orbits, 0.7 mas for 71 pairs resolved by DR4, and 3.8 mas for 472
+pairs measured by speckle interferometry during the DR4 observations." The
+halving through the fitted motion is still stated in Sect. 4.4 and in the
+Conclusions.
+
+**3. VizieR downloads**
+- `soar.py fetch` downloads the three tables with the exact requests recorded
+  in their headers.
+- `fetch_inputs.py` runs it as a new step `soar`, and its docstring lists it.
+- A fresh download matched the stored file except for VizieR's date stamp.
+
+Rerunning `results_figs.py` also rewrote nine figure PDFs. Their rendered
+pages matched the committed ones pixel for pixel, so the only change was
+metadata, and I restored them. The release still needs rebuilding as planned;
+the new `soar_close.ecsv` will be in the code archive.
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> does it make sense to freeze a release now, DOI on zenodo, with the paper that
+> goes up on astro-ph, or better only do that later when the paper gets
+> submitted, or even published ?
+
+[In between, condensed]
+  - Queried the Zenodo API for the DOI reserved in the paper: 404, so the
+    record is an unpublished draft.
+  - The reply recommends freezing and publishing the release together with the
+    astro-ph submission, with the order of steps, the question of version
+    versus concept DOI, and the caveat that the 453 GB of epoch images live
+    only on the Uppsala server.
+
+--- Claude (done Friday 4:08 PM) ---
+The Zenodo record isn't public yet: the API returns 404 for 25374000. So the
+DOI in the paper is presumably reserved in an unpublished draft, which is the
+right state for what I'd recommend.
+
+**My recommendation: freeze and publish with the astro-ph submission, not
+later.**
+
+- **The paper's main selling point needs it.** The abstract now says "every
+  result in this paper can be reproduced", and the AI section tells sceptical
+  readers to check for themselves. If the archive appears only on submission
+  or publication, the arXiv version makes a promise readers can't check, and
+  the people who read arXiv v1 are the ones who matter most for a DR4 paper.
+- **Zenodo is built for exactly this.** The reserved DOI becomes the DOI of
+  the version that matches arXiv v1. The concept DOI always resolves to the
+  latest version. Referee changes become a new Zenodo version together with
+  arXiv v2, and the old version stays citable and reproducible. Updating the
+  record's metadata, for example to link the arXiv ID or later the journal
+  DOI, doesn't need a new version.
+- **There's no reason to hold back.** The data are public DR4 products, the
+  website is already online, and a DOI dated at arXiv submission adds to the
+  priority the preprint already gives you.
+- **CDS is different.** A&A sends catalogues to CDS at acceptance, so the CDS
+  TODO stays until then, and that's normal.
+
+**Order:**
+1. Finish the paper edits (Astra's part of the AI section).
+2. Rebuild the release at that HEAD.
+3. Run `reproduce.py --paper` on the archive, or `--dry-run` at least for the
+   checksums.
+4. Publish the reserved Zenodo draft and make the GitHub repository public.
+5. Submit to arXiv.
+6. Add the arXiv ID to the Zenodo metadata and the website, which is LATER
+   item 6.
+
+**One question to settle before you publish: version DOI or concept DOI in the
+paper?** If the reserved DOI is a version DOI (most likely), the paper points
+to exactly the archive that reproduces it, which suits a reproducibility
+claim. Zenodo shows the concept DOI on the record page once it's published.
+You could name both in the release section, the version DOI for "this paper"
+and the concept DOI for "latest".
+
+**A caveat for the long term.** The epoch images (453 GB) live only on the
+Uppsala web server, not on Zenodo, because of its 50 GB limit. "Every result
+can be reproduced" therefore rests on that server, with the ESA archive and
+the DZA mirror as fallbacks; `reproduce.py --fetch` already uses those. That's
+fine for arXiv. For the journal version it may be worth saying how long the
+mirror will be kept up.
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> right, makes sense. I added to the AI section, what do you think?
+
+[In between, condensed]
+  - Read the diff of Tom's new AI-section paragraphs and began checking the
+    new claims about Astra against `docs/sessions` (which Codex session found
+    the LSF wing problem and which wrote the compiled profiler). Tom
+    interrupted with a remark that the latest logs are not in the repo yet;
+    the reply confirms both claims and lists comments on content and wording.
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> very last session logs might not be in repo yet, but will be ofc
+
+--- Claude (done Friday 4:50 PM) ---
+The logs confirm both claims. The 2026-12-16_1851 Codex session found the
+undetermined spline wings (wing values of about −967 and +193, and a causal
+test that swapped in the median profile). The 2026-12-16_1917 Codex session
+wrote the native backend. That's noted; the latest logs will follow.
+
+Overall the additions are good. They're honest, they name concrete
+contributions, and the literature-check paragraph covers a real weak point. My
+comments:
+
+**Substance**
+1. **"independently it found a verified fivefold speedup"** isn't quite
+   accurate. The log shows you asked for it ("can you speed them up
+   significantly?"), and it wrote compiled code that gives bit-identical
+   results. Suggested wording: "…and, asked to speed up the fits, wrote the
+   compiled profiler that made them five times faster with identical results
+   (Sect.~\ref{sec:impl})."
+2. **"the bug in the LSF fit"** is vague. Say which one and point to it: "the
+   undetermined outer spline coefficients of the LSF
+   (Appendix~\ref{app:wings}), which required a refit of the whole sample".
+   The next paragraph lists the serious errors the reviews found. This one
+   belongs there too, otherwise that list looks Claude-only.
+3. **Token use** covers only Claude. Add Astra's share, even roughly, or say
+   it wasn't tracked.
+4. **Order:** "The author … takes responsibility for the contents of the
+   paper" is now in the middle. It works best as the closing sentence of the
+   section, after the two new paragraphs.
+5. **Overlap:** the first paragraph already says Claude "wrote the first
+   draft", and the last paragraph returns to it. You could drop "and wrote the
+   first draft" from the first paragraph, or fold the last paragraph into it.
+
+**Wording and typos**
+- "reesults" → "results"; "transparancy" → "transparency"; "AI-rewrites" → "AI
+  rewrites".
+- "`--`" with double spaces: use `---` without spaces, or `~--` consistently.
+- Suggested rewrite of the literature paragraph: "The author is not a
+  specialist in binary stars, so the parts of the paper that place the results
+  in context are the hardest for him to check. Separate sessions with Claude
+  and Astra were therefore devoted to the literature, checking that each
+  citation says what we claim it says, a weak point of human-written papers
+  too. The session logs record these checks."
+- Suggested rewrite of the last paragraph: "Much of the text was also written
+  by AI, though it has changed a great deal since the first draft. The author
+  directed the rewrites and edited the final text for readability. The paper
+  source and its full revision history are part of the code release."
+- "independent and automatic verification": "automatic" is a little unclear.
+  "independent verification, much of it automated" would be clearer.
+
+Should I apply these, including moving the responsibility sentence to the end?
+
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> yes apply all, and move the responsibility sentence to the end. Astra is
+> incuded in the 3 weeks' worth
+
+[In between, condensed]
+  - Applied all the suggested AI-section edits: dropped "and wrote the first
+    draft", reworded the speed-up claim and added the undetermined spline
+    wings among the serious errors, merged the literature-check sentences into
+    the paragraph on Tom's background, fixed typos and dashes, restated token
+    use for both agents together, and moved the responsibility sentence to the
+    end.
+  - Compiled and committed as 7a83db9; the commit also contained Tom's own
+    edits to the same file.
+
+--- Claude (done Friday 4:52 PM) ---
+I applied all of the edits, compiled the paper and committed it (7a83db9). The
+commit also includes your own changes to the same file: "AI agents" in the
+introduction and the reflowed paragraph.
+
+- **First paragraph:** "and wrote the first draft" is gone, since the
+  paragraph about the text now covers it.
+- **Verification:** the sentence now reads "unusually accessible to
+  independent verification, much of it automated".
+- **Astra:** "Asked to speed up the fits, it wrote the compiled profiler that
+  made them five times faster with identical results (Sect. 3.9)."
+- **Serious errors:** the list now includes "undetermined outer spline
+  coefficients of the LSF, found by Astra, which required a refit of the whole
+  sample (Appendix A.9)".
+- **Token use:** "for both agents together it amounts to about three weeks of
+  a Claude Team Standard seat."
+- **Literature checks:** this is now part of the paragraph on your background.
+  I used "the author" instead of a pronoun, and fixed the typos and the dash.
+- **Text authorship:** "Much of the text was also written by AI, though it has
+  changed a great deal since the first draft. The author directed the rewrites
+  and edited the final text for readability. The paper source and its full
+  revision history are part of the code release."
+- **Ending:** the section now closes with "The author has found no reason to
+  doubt the results within the limitations stated above, and takes
+  responsibility for the contents of the paper."
+
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+> thx. pls take a look at the whole. which parts should I read again before the
+> arxiv upload ? any more comments on your onwn?
+
+[In between, condensed]
+  - Reviewed what had changed in the paper since the morning read (a diff of
+    about 380 lines: Astra's introduction and literature edits, the SOAR
+    section, the release text). Read the introduction and abstract, skimmed
+    the rest, and checked that the 14 new bibliography entries are ADS
+    exports.
+  - Found three small defects: a back-reference to "our example pair" six
+    paragraphs after its introduction, an image mirror named without its URL,
+    and a missing VizieR acknowledgement. Noted that the reproduction
+    paragraph refers to an archive built before the SOAR and near-floor
+    changes.
+  - The final reply gives a prioritised reading list for the arXiv upload and
+    these comments, and offers to fix three of them.
+
+--- Claude (done Friday 4:54 PM) ---
+I read everything that changed since my full pass this morning and
+spot-checked the rest. The paper compiles cleanly and is now 26 pages, up from
+24, because of the SOAR section, the literature additions and the reproduction
+report. The 14 new bibliography entries are ADS exports, as the project rule
+requires. I didn't check whether they are also in Zotero.
+
+**What to reread before the upload.** These are the parts that are new or
+rewritten today, in order of priority:
+
+1. **Introduction, paragraphs 2 and 7–8.** Astra added the literature here:
+   Ziegler et al. on the recovery limits of DR4, Holl et al. 2023, Söderhjelm
+   and Arenou's simulations from before launch, SEAPipe and Harrison et al.
+   This is where the paper characterises other people's work and claims what
+   is new, so it's the part most likely to draw comments, from referees or
+   from colleagues on the DR4 teams.
+2. **Discussion 6.1, "Which position should one use?"** The comparison with
+   Shahaf et al. has been rewritten and now quotes specific numbers from their
+   paper (positions biased by 11–26 mas for a wavenumber error of 0.007 µm⁻¹).
+3. **Abstract and Conclusions.** Several hands edited them today.
+4. **Sect. 4.4 SOAR** with its figure, **4.7** "Detections below 40 mas", and
+   **6.2** "How close is too close?". All three are new, and together they
+   carry the near-floor story.
+5. **Sect. 3, Methods.** My restructuring from this morning, with the settings
+   table. Check that nothing you consider essential ended up only in the
+   table.
+6. **The opening of Sect. 5.6.** It now cites Pérez-Couto et al. 2024 and
+   Babusiaux et al. 2026.
+7. **The release and AI sections**, and their reproducibility claims in
+   particular; see point 1 of my comments below.
+
+The Data section, Validation 4.1–4.3 and 4.5–4.6, most of the Results, and the
+appendices haven't changed in substance since you last read them.
+
+**My own comments**
+
+1. **The reproduction report must describe the archive you actually upload.**
+   The release section says that rebuilding from the saved fits gave identical
+   catalogues and the same numerical summaries. That test was run on an
+   archive built before the SOAR test, the near-floor numbers and the
+   `q_validate.py` change. After rebuilding, run `reproduce.py --paper` on the
+   new archive. `--sample` isn't needed again, because the fitting code hasn't
+   changed. Then the paragraph is literally true for the version with the DOI.
+2. **A dangling reference in the Introduction.** "the projected separation of
+   our example pair ranges from zero…" points back to the 20 au pair at 200 pc
+   from paragraph 1, six paragraphs earlier. It would read better as "for a
+   pair at 0.1″".
+3. **The image mirror is undefined in the release section.** "The epoch images
+   are distributed separately. The mirror holds 423 161 files…" never says
+   where. Give the URL (…/gaia-dr4-binaries/images/), and mention the ESA/DZA
+   fallback.
+4. **Acknowledgements.** You now use VizieR, for the SOAR tables and
+   Hipparcos. CDS asks for its standard sentence ("This research has made use
+   of the VizieR catalogue access tool, CDS, Strasbourg, France").
+5. **The visual-orbit test is now the weakest of the three, and the text still
+   leads with it.** The abstract and the Conclusions open with 1.9 mas for 13
+   visual orbits. SOAR, with 472 pairs at the separations that matter, is the
+   strongest test for most of the catalogue. Abstract readers may never get
+   past the first number, so leading with SOAR might be better. That's a
+   judgement call, and fine to leave.
+
+I can fix 2–4 right away. They're small edits. Point 1 belongs to the release
+rebuild.
+
+
+##############################################################################
+### PROMPT 18
+##############################################################################
+
+> yes, do 2-4. sure on 1, the order is reproduce, upload paper, upload zenondo,
+> right?
+
+[In between, condensed]
+  - Fixed the three items: the intro sentence now speaks of a pair at 0.1
+    arcsec, the release section gives the mirror URL with the DZA mirror as
+    fallback, and the VizieR acknowledgement was added. Compiled; committed as
+    6b785b5.
+  - The reply discusses the order Zenodo, arXiv, repository and recommends
+    publishing the Zenodo record before the arXiv announcement.
+
+--- Claude (done Friday 4:57 PM) ---
+Points 2–4 are done and committed (6b785b5); the paper compiles cleanly.
+
+- **Intro:** the sentence now reads "For a pair at 0.1″ the projected
+  separation changes with the scan direction from zero to almost the full
+  width of the LSF, and the image broadens accordingly. Figure 1 shows this
+  for the known binary B 1870."
+- **Release section:** the epoch images now come "from a mirror at
+  https://www.astro.uu.se/gaia-dr4-binaries/images/, with the DZA mirror as
+  fallback". The file count and size follow.
+- **Acknowledgements:** I added the VizieR sentence.
+
+**On the order: almost, but put Zenodo before arXiv.** The DOI is already in
+the paper, and a submitted preprint is public by the next announcement. If the
+Zenodo record isn't published by then, the DOI returns "not found" right when
+people first look. Publishing on Zenodo can't be undone either: once it's out,
+its files are fixed and any change means a new version. So:
+
+1. Finish all edits. The code archive contains the paper source, so whatever
+   is in it is what the DOI points to.
+2. Rebuild the release at that HEAD (`make_release.py --local`).
+3. Run `reproduce.py --paper` on the new archive. The release section reports
+   this test, so it should pass on the exact files you upload.
+4. Publish the reserved Zenodo draft and make the GitHub repository public.
+5. Submit to arXiv.
+6. Once you have the arXiv ID, add it to the Zenodo metadata as a related
+   identifier. That edits metadata only, so no new version is needed. Then add
+   it to the website and READMEs (LATER item 6).
+
+Steps 4 and 5 can be on the same day. What matters is only that the DOI
+resolves before the preprint is announced.
+
+
+##############################################################################
+### PROMPT 19
+##############################################################################
+
+> sure, but upload is tonight friday , first readers see it monday morning
+
+--- Claude (done Friday 4:58 PM) ---
+Then the order hardly matters: nothing on arXiv is public before the
+announcement, so publishing Zenodo any time this weekend is early enough.
+
+One thing to check on timing: arXiv's daily cutoff is 14:00 US Eastern, which
+is 20:00 Swedish time.
+- Submitted before 20:00 tonight, it's announced Sunday evening US time, so
+  readers in Europe see it Monday morning.
+- Submitted after 20:00, it goes into Monday's batch and appears Tuesday
+  morning in Europe.
+
+If Monday matters to you, submit before 20:00. arXiv also changes its schedule
+around Christmas, so check https://info.arxiv.org/help/availability.html for
+any announcement breaks.
+
+
+##############################################################################
+### PROMPT 20
+##############################################################################
+
+> good. aim is indeed tonight to get it out of mind for the WE
+
+--- Claude (done Friday 4:58 PM) ---
+Sounds doable. Work back from 20:00:
+
+- `reproduce.py --paper` took about half an hour last time.
+- The release build comes before that.
+- Then come the Zenodo publish and the arXiv submission form.
+
+So your read-through should be done by around 18:30. That leaves the rebuild
+and the reproduction test with time to spare if something fails.
+
+To save time, I could start a trial run now in the background: rebuild at the
+current HEAD and run `reproduce.py --paper` on it. Any problem with the new
+SOAR files or the near-floor numbers would show up while you read. If you only
+change wording afterwards, the final rebuild just repackages the code archive.
+The fits archives and the reproduced numbers stay the same, so the long test
+needn't run again.
+
+Want me to start that trial rebuild and reproduction run now?
+
+
+##############################################################################
+### PROMPT 21
+##############################################################################
+
+> sure, do it
+
+[In between, condensed]
+  - Read `make_release.py` and the previous release logs and rebuilt the
+    release archive at HEAD 6b785b5 in the background (nice).
+
+--- Claude (done Friday 4:59 PM) ---
+I've started the release build at the current HEAD (6b785b5) in the
+background. Once it finishes, I'll unpack the code archive into a fresh
+directory and run `reproduce.py --paper` against the new archive, which should
+take about half an hour. You can start reading in the meantime.
+
+
+##############################################################################
+### PROMPT 22
+##############################################################################
+
+> and on toming still: the repo becoming publich and adding the latest session
+> logs can be done last, right?
+
+--- Claude (done Friday 5:00 PM) ---
+Making the repository public: yes, that can go last. Any time before the
+announcement on Monday morning is fine.
+
+The session logs are different, because they're inside the Zenodo archive.
+`code.tar.zst` is a `git archive` of HEAD and includes `docs/sessions/`, and
+the AI section says the logs of all sessions are in the release. So whatever
+logs are committed at the final rebuild are the ones the DOI version contains.
+You have two clean options:
+
+1. **Add the logs before the final rebuild.** Adding only logs doesn't change
+   any code or numbers, so the reproduction test doesn't need to run again;
+   the code archive just gets repackaged. The current session and Astra's run
+   until the very end, so they'd be included up to the point of the freeze.
+2. **Add them afterwards to GitHub only.** Then the Zenodo version lacks
+   today's sessions: the SOAR test, the near-floor changes, and this one. The
+   sentence in the paper would be slightly untrue for that version until a
+   second Zenodo version follows.
+
+I'd do option 1, with the final rebuild as the last step before uploading.
+Order for tonight:
+1. Your read-through and edits.
+2. Export and commit the logs.
+3. Final rebuild.
+4. Publish on Zenodo.
+5. Submit to arXiv.
+6. Make GitHub public, tonight or over the weekend.
+
+The trial run that's going now checks everything except the logs.
+
+[In between, condensed]
+  - The build finished in a few minutes; the archive README carried the new
+    title, the DOI and the revision.
+  - Unpacked the new `code.tar.zst` into a fresh directory and started
+    `reproduce.py --paper` there against the new archive, in the background.
+  - Before that, the reply on making the repository public and adding the
+    latest session logs explained that the logs are inside the Zenodo archive,
+    so they must be committed before the final rebuild.
+
+--- Claude (done Friday 5:01 PM) ---
+The rebuild is done. It took only a few minutes, so the final rebuild after
+you add the logs will be quick. The archive's README already carries the new
+title, the DOI and revision 6b785b5.
+
+`reproduce.py --paper` is now running in the background on a fresh unpack of
+the code archive against the new release. It will take about half an hour, and
+I'll report back when it finishes.
+
+
+##############################################################################
+### PROMPT 23
+##############################################################################
+
+> towd the end if introd, the sentence "here we show that the public images
+> suffice" to do this gt replaced by a weaker one. can you bring it back? liked
+> that
+
+[In between, condensed]
+  - Restored the introduction sentence "Here we show that the public DR4 data
+    suffice to measure such pairs", in a form that keeps Astra's "even when no
+    transit shows a second peak". Compiled; committed as 7c1f8a3. The running
+    reproduction test is unaffected by the wording change.
+
+--- Claude (done Friday 5:06 PM) ---
+I brought the sentence back in a slightly longer form, so that it also keeps
+"no second peak", which Astra's version added:
+
+> Here we show that the public DR4 data suffice to measure such pairs, even
+when no transit shows a second peak.
+
+The paper compiles, and the change is committed (7c1f8a3).
+
+The paragraph before it now ends with SEAPipe and Harrison et al., not with
+Shahaf et al. not yet having applied their method to real data. Even so, the
+claim still works as an answer to "the obstacle is the LSF" earlier in the
+introduction and to Söderhjelm's finding that the separation limit depended on
+the profile calibration.
+
+This changes only wording, so the reproduction test running now remains valid;
+the final rebuild will pick up the new text.
+
+
+##############################################################################
+### PROMPT 24
+##############################################################################
+
+> pls repeat the things to read from abov e
+
+--- Claude (done Friday 5:08 PM) ---
+These are the parts that are new or rewritten today, in order of priority:
+
+1. **Introduction, paragraphs 2 and 7–9.** Astra added the literature: Ziegler
+   et al. on DR4's recovery limits, Holl et al. 2023, Söderhjelm and Arenou's
+   simulations from before launch, SEAPipe and Harrison et al. This is where
+   the paper describes other people's work and stakes out what is new, so it's
+   the most sensitive part. The "public data suffice" sentence you just
+   restored sits at the end of it.
+2. **Discussion 6.1, "Which position should one use?"** The comparison with
+   Shahaf et al. was rewritten and now quotes their numbers: positions biased
+   by 11–26 mas for a wavenumber error of 0.007 µm⁻¹.
+3. **Abstract and Conclusions.** Several hands edited them today.
+4. **Sect. 4.4 (SOAR, with its figure), 4.7 ("Detections below 40 mas") and
+   6.2 ("How close is too close?").** All three are new; together they make
+   the near-floor argument.
+5. **Sect. 3, Methods.** My restructuring from this morning, with the settings
+   table. Check that nothing you consider essential ended up only in the
+   table.
+6. **The start of Sect. 5.6.** It now cites Pérez-Couto et al. 2024 and
+   Babusiaux et al. 2026.
+7. **The release section and the AI section.** These contain the
+   reproducibility claims, the image-mirror URL and your additions to the AI
+   section.
+
+You can skip the Data section, Validation 4.1–4.3 and 4.5–4.6, most of the
+Results and the appendices. They haven't changed in substance since you last
+read them.
+
+
+##############################################################################
+### PROMPT 25
+##############################################################################
+
+> opinions on the license that arxiv asks for?
+>
+> [pasted text]
+> CC BY: Creative Commons Attribution
+> CC BY-SA: Creative Commons Attribution-ShareAlike
+> CC BY-NC-SA: Creative Commons Attribution-Noncommercial-ShareAlike
+> CC BY-NC-ND: Creative Commons Attribution-NonCommercial-NoDerivatives
+> arXiv.org perpetual, non-exclusive license
+> CC Zero: No Rights Reserved
+> [end of pasted text]
+
+--- Claude (done Friday 5:17 PM) ---
+I'd pick **CC BY 4.0**:
+
+- **It matches the rest of the release.** The code is MIT, and the paper's
+  pitch is "take it, rerun it, check it". CC BY lets anyone reuse the text and
+  figures, in teaching, reviews, slides or Wikipedia, on one condition: they
+  credit you.
+- **It doesn't get in the way of A&A.** A&A accepts arXiv preprints whatever
+  their licence, and A&A articles are now published under CC BY 4.0 anyway
+  (Subscribe to Open). The preprint and the journal version would then carry
+  the same licence.
+- **The other options are worse:**
+  - The arXiv non-exclusive licence lets only arXiv distribute the paper.
+    That's the most restrictive choice and buys you nothing here.
+  - The NC and ND variants stop people building on the paper, which goes
+    against the openness you emphasise.
+  - ShareAlike forces anyone reusing it to adopt the same licence, which can
+    clash with publishers' terms.
+  - CC0 drops attribution, which a scientific paper needs.
+
+The epoch images keep their own licence (ESA/Gaia/DPAC, CC BY-NC 3.0 IGO, as
+the release section says). The paper's licence doesn't relicense them. Figures
+derived from Gaia data are normal in scientific publications and fine under
+ESA's terms.
+
+The arXiv licence can't be changed after submission, so choose now. CC BY is
+the usual choice for exactly this reason.
+
+
+##############################################################################
+### PROMPT 26
+##############################################################################
+
+> [Image #2] methods?
+> [image]
+
+--- Claude (done Friday 5:19 PM) ---
+I'd choose **Solar and Stellar Astrophysics (astro-ph.SR)** as the primary
+class and **cross-list to Instrumentation and Methods (astro-ph.IM)**.
+
+- **The readers are binary-star people.** The catalogue and the science
+  (separations, twins, masses, the gap between photocentre orbits and resolved
+  pairs) are what most readers will come for. Binary-star papers on arXiv
+  usually go to SR, and that's the listing the people who'd use the catalogue
+  read.
+- **The method still reaches its audience.** A cross-listed paper appears in
+  the IM listing as well, so instrument and data-reduction readers will see
+  it, including people working on Gaia and DPAC.
+- **What you give up is small.** The primary class mainly decides where the
+  paper is filed. The method is half the paper, but readers come for the
+  pairs.
+
+Galactic Astrophysics (astro-ph.GA) isn't needed; the population side isn't
+developed enough here to justify it.
+
+[In between, condensed]
+  - The background reproduction run finished. Its output file was in the task
+    folder, not where first looked for. Result: all 353 837 targets and 72 872
+    control stars have the published class with identical columns, and
+    `results_numbers.json` (with the SOAR floor test) and `q_validate.json`
+    (with the near-floor estimate) are identical to the release copies.
+  - Between the earlier replies, Tom asked about the licence arXiv asks for
+    (the reply recommends CC BY) and about the arXiv subject class (primary
+    astro-ph.SR, cross-list astro-ph.IM).
+
+--- Claude (done Friday 5:21 PM) ---
+The trial reproduction passed. Starting from a fresh unpack of the new archive
+(code at 6b785b5), `reproduce.py --paper` gave:
+
+- **Targets:** all 353 837 stars have the published class, and every column is
+  identical.
+- **Control:** all 72 872 stars have the published class, and every column is
+  identical.
+- **Numbers files:** `results_numbers.json`, which now includes the SOAR
+  near-floor test, and `q_validate.json`, which now includes the near-floor
+  estimate, are both identical to the release copies.
+
+So the claims in the release section hold for this archive. Your intro
+sentence (7c1f8a3) and the session logs still need to go into the final
+rebuild. Neither touches code or numbers, so this test doesn't need to run
+again; a rebuild of a few minutes is enough.
+
+
+##############################################################################
+### PROMPT 27
+##############################################################################
+
+> abstract: btw these two senteces "and fit all images of a source together. The
+> median" there is a large non-sequitur, jumping directly to validation without
+> first mentioning what the fits give.
+
+[In between, condensed]
+  - Reordered the abstract so that it first states what the fits give (353 826
+    stars fitted, pairs and closer ones found, false-positive rates), and only
+    then the accuracy comparisons. Compiled; committed as 97f5cdf.
+
+--- Claude (done Friday 5:27 PM) ---
+You're right, the abstract jumped from method to validation. I reordered it so
+it runs method → catalogue → reliability → accuracy → selection → release. The
+paper compiles, and the change is committed (97f5cdf). The middle part now
+reads:
+
+> …We derive the LSF from single stars and fit all images of a source
+together. **We apply this to 353 826 stars brighter than G = 13 whose
+astrometry and image shape suggest a companion, and find a pair at 40–250 mas
+for 183 277 of them and a closer one for 9693.** Tests on stars with small
+astrometric orbits suggest that fewer than 1 % of the former and about 4 % of
+the latter are false. **The fitted relative positions differ from independent
+measurements by a median of** 1.9 mas for 13 of 14 visual orbits, 0.7 mas for
+71 pairs resolved by DR4, and 3.8 mas for 472 pairs measured by speckle
+interferometry during the DR4 observations. A random control sample shows…
+
+The phrase "differ from independent measurements" also makes clear what the
+medians compare against, which the old "The median position difference is…"
+left open.
+
+The order of the three comparisons (visual orbits, resolved pairs, speckle) is
+unchanged. Whether to put SOAR first is still open.
+
+
+##############################################################################
+### PROMPT 28
+##############################################################################
+
+> the conclusions secion is short and kinda sucks, start over?
+
+[In between, condensed]
+  - Read the existing Conclusions and the preceding outlook subsection, then
+    rewrote the Conclusions from scratch as an opening claim, five findings
+    (catalogue, accuracy, independent Gaia checks, what to trust, selection)
+    and a closing paragraph on the release and DR5. Compiled; committed as
+    bca1023.
+
+--- Claude (done Friday 5:32 PM) ---
+I rewrote the Conclusions from scratch, compiled the paper and committed it
+(bca1023). The section now has an opening claim, five findings as a list, and
+a closing paragraph.
+
+**Opening.** The public DR4 images are enough to measure binaries that Gaia
+doesn't resolve. An LSF built from single stars turns the change of width with
+scan angle into separation, position angle, flux ratio and motion, with no
+second peak needed. This fills the gap between photocentre orbits and resolved
+pairs.
+
+**Findings:**
+1. **Catalogue:** 183 277 pairs at 40–250 mas and 9693 closer ones. Fewer than
+   1 % and about 4 % respectively are false, with the assumption behind those
+   numbers stated.
+2. **Accuracy:** median 3.8 mas against 472 speckle pairs, 1.9 mas against 13
+   visual orbits and 0.6 mas against 66 DR4 pairs. Magnitude differences agree
+   to about 0.2 mag. Below 40 mas positions are good only to 10–20 mas.
+3. **Independent Gaia checks:** photocentre accelerations point towards the
+   fitted companion, and relative accelerations point back towards the
+   primary. The images follow the 2–6 yr DR4 orbits, which gives mass ratios
+   and provisional dynamical masses.
+4. **What to trust:** the position at the mean epoch and the flux ratio are
+   robust. Motions of faint companions often aren't. 5.5 years don't fix the
+   period of long orbits, and orbits that close within the observations are
+   missed.
+5. **Selection:** it keeps 73 % of detectable pairs at 40–200 mas but 12 % at
+   200–250 mas, and loses nearly equal pairs. Twin fractions should therefore
+   come from the control sample.
+
+**Closing paragraph.** The fits are released including non-detections, so
+readers can set their own threshold. The LSF libraries are usable until DR5.
+With 10.5 years of data, DR5 will extend the arcs and test our calibration.
+
+This version leads with SOAR, which settles that question for the Conclusions.
+The abstract still lists the visual orbits first. If you'd like both in the
+same order, that's a one-line change.
+
+
+##############################################################################
+### PROMPT 29
+##############################################################################
+
+> that's more liek it! sure, put SOAR first in the abstract too.
+
+[In between, condensed]
+  - Moved SOAR to the front of the abstract's validation sentence, to match
+    the Conclusions. Compiled; committed as 654f0f9.
+
+--- Claude (done Friday 5:34 PM) ---
+I moved SOAR to the front of the abstract's validation sentence, compiled the
+paper and committed it (654f0f9). It now reads:
+
+> The fitted relative positions differ from independent measurements by a
+median of 3.8 mas for 472 pairs measured by speckle interferometry during the
+DR4 observations, 1.9 mas for 13 of 14 visual orbits, and 0.7 mas for 71 pairs
+resolved by DR4.
+
+The abstract and the Conclusions now give the three comparisons in the same
+order.
+
+
+##############################################################################
+### PROMPT 30
+##############################################################################
+
+> the start of 6.1 is cryptic, what does "we wold propagate" mean? rewrite pls
+
+[In between, condensed]
+  - Read Sect. 6.1 and checked the released column names (`model`, `tref`,
+    `mirror_dchi2_win`) before rewriting its opening as direct advice to
+    catalogue users: evaluate the fitted track at the epoch of the observation
+    and check the opposite-quadrant fit. The `bad_frac` paragraph got the same
+    wording treatment.
+  - Compiled; committed as 0eb7745.
+
+--- Claude (done Friday 5:37 PM) ---
+I rewrote the opening of Sect. 6.1 as direct advice to catalogue users, naming
+the released columns. The paper compiles, and the change is committed
+(0eb7745). It now reads:
+
+> To compare a pair with an observation made between 2014 and 2020, evaluate
+the fitted track, linear or quadratic (column `model`), at the epoch of that
+observation rather than taking the position at the mean epoch (`tref`). For
+the SOAR pairs this halves the median difference (Sect. 4.4). If the
+observation disagrees, check how much worse the best fit in the opposite
+quadrant is (`mirror_dchi2_win`). This matters most for fits with the
+*poor_fit* warning, which account for many of the largest discrepancies with
+SOAR.
+>
+> How well these positions are tested depends on the companion. The visual
+orbits test them mainly for bright companions. …
+
+The rest of that paragraph is unchanged: the DR4 pairs only from 160 mas, SOAR
+with only one faint pair below 60 mas, and so a faint companion at 50 mas
+still uncertain. I gave the `bad_frac` paragraph the same treatment: "For
+faint companions, also check…" in place of "we would also check…". The
+extrapolation paragraph (BAG 7) already fits as the advice for epochs outside
+2014–2020.
+
+
+##############################################################################
+### PROMPT 31
+##############################################################################
+
+> table 3 is the timings for the final fit alone? do we mention the total icl
+> refits after speedup ?
+
+[In between, condensed]
+  - Grepped the paper and the session logs for compute-time statements. Table
+    3 covers only the final catalogue run (1288 worker-hours). The 11 200
+    core-hours of the NumPy run had been dropped in a rewrite of the table
+    note, and the discarded first pass (2700 core-hours) appears only in
+    Appendix A. No measured time was found for the mirror refits and Hessian
+    refreshes.
+  - The reply proposes two sentences giving at least 15 000 core-hours in
+    total, with the caveat that worker-hours and core-hours are slightly
+    different units.
+
+--- Claude (done Friday 5:55 PM) ---
+Yes, Table 3 covers only the final catalogue run: the default and wide-seed
+fits of targets and controls, 1288 worker-hours in total. That was the only
+complete run made with the compiled fitter.
+
+Everything before it is barely mentioned now:
+- **The discarded first pass** (before the decontamination cut): 2700
+  core-hours for 312 000 fits. Only Appendix A gives this.
+- **The previous complete run with the NumPy fitter:** 11 200 core-hours. The
+  old table footnote said so, but Astra's rewrite of the table dropped it, so
+  the paper no longer mentions it anywhere.
+- **The 47 700 mirror refits and the Hessian refreshes:** their numbers of
+  fits are given, but no times. The refresh was estimated at about 1600
+  core-hours beforehand; I found no measured value.
+- **Validation:** only the counts of fits, without times.
+
+So the paper gives no project total. Adding up what is recorded gives at least
+15 000 core-hours, nearly all of it before the speed-up. A reader may well ask
+about this, especially alongside the token figure in the AI section.
+
+One caveat: Table 3 counts worker-hours of single-threaded jobs on
+hyperthreaded cores, while the older numbers are core-hours of CPU time.
+They're close, but not strictly the same unit.
+
+I'd add two sentences after the table:
+
+> Table 3 covers the final run only. With the earlier NumPy implementation a
+complete run took 11 200 core-hours, and including a discarded first pass
+(Appendix A.12) and partial refits the project used at least 15 000
+core-hours.
+
+Should I add those two sentences after Table 3?
+
+
+##############################################################################
+### PROMPT 32
+##############################################################################
+
+> yes, add those two sentences, maybe to the table caption?
+
+[In between, condensed]
+  - Added the two sentences to the note below Table 3 rather than the caption.
+    Compiled; committed as 41ecb65.
+
+--- Claude (done Friday 5:56 PM) ---
+I added the two sentences to Table 3's footnote rather than the caption. A&A
+keeps captions short and puts detail in the table notes, and the existing note
+already explains how the times were measured. The paper compiles, and the
+change is committed (41ecb65).
+
+> …Both measures exclude catalogue assembly, validation and residual maps. The
+table covers the final run only. With the earlier NumPy implementation a
+complete run took 11 200 core-hours, and including a discarded first pass
+(Appendix A.12) and partial refits the project used at least 15 000
+core-hours.
+
+
+##############################################################################
+### PROMPT 33
+##############################################################################
+
+> earlier you mentioned start of Sect. 5.6. It now cites Pérez-Couto et al.. is
+> that still there at all? what page? the many clumed figures make reading
+> difficult, can you spread the m out better, closer to the corresp text ?
+
+[In between, condensed]
+  - Located Pérez-Couto et al. (cited at the start of Sect. 5.5, not 5.6 as
+    had been said earlier) and mapped the pages of all figures and tables.
+  - Rendered pages as contact sheets and wrote a small script that compares
+    each float's page with that of its first citation. Loosened the float
+    limits in the preamble, moved each figure's source to the start of the
+    subsection that first cites it, and fixed several figures and tables that
+    were numbered out of citation order (including three early forward
+    references in the Methods, now pointing to sections).
+  - The paper went from 26 to 25 pages and the summed distance between floats
+    and citations from 51 to 20 pages. Compiled without warnings; committed as
+    cf36eac. A first version of the script missed "Figure N" citations and was
+    corrected.
+
+--- Claude (done Friday 6:03 PM) ---
+**Pérez-Couto et al.:** they're still cited, at the start of **Sect. 5.5**,
+"Mass ratios and dynamical masses from photocentre orbits", on page 14. I
+wrote 5.6 earlier; that number was wrong.
+
+**Figure layout:** I fixed it, compiled the paper and committed it (cf36eac).
+It's now 25 pages instead of 26.
+- **Float settings:** LaTeX's defaults pushed full-width figures onto pages
+  without text, and the paper had overridden one limit with a value that made
+  this worse. I relaxed the limits in the preamble, so a page can now take up
+  to 90 % figures and still carry text.
+- **Positions in the source:** each figure now sits at the start of the
+  subsection that first cites it, so it lands at the top of the next page.
+- **Numbering, a bonus fix:** figures and tables were numbered out of citation
+  order, which A&A's copy editors would have flagged. The thresholds figure
+  was cited in the Methods but numbered 7. The NSS-orbit figure was cited in
+  Sect. 4.5 but numbered 15. Three tables were cited early from the Methods.
+  Now:
+  - the thresholds figure sits in the Methods (Sect. 3.8), where it explains
+    the detection rule;
+  - the faint-validation figure sits in the ORB6 section, which cites it
+    first;
+  - the NSS-orbit figure sits in Sect. 4.5;
+  - three early forward references in the Methods now point to sections
+    instead of tables.
+
+  Both numbering sequences now run 1, 2, 3, … in citation order.
+- **Distance:** the total distance between figures and their first citation
+  dropped from 51 to 20 pages. Pages 9–19 used to have long runs of
+  figure-only pages. Now every page has text except two: pp. 15–16 each hold
+  one of the two full-page residual galleries.
+
+Even so, the sky, consistency and separations figures still come 2–3 pages
+after their text, because the galleries take those two pages. The fix would be
+to move the gallery paragraph to the end of Sect. 5.1, so that those three
+figures come first. That's purely cosmetic and can wait.
+
+The figure numbers in this chat no longer match the paper: for example, the
+SOAR figure is now Fig. 7. The paper itself is consistent.
+
+
+##############################################################################
+### PROMPT 34
+##############################################################################
+
+> can we move the two large gallery figs further up. they sell the whole thing
+
+[In between, condensed]
+  - Moved the two large residual galleries up: the introduction now cites the
+    gallery of typical detections (Fig. 2, page 4), and the detection section
+    cites the gallery across the threshold (Fig. 5, page 8). The first caption
+    got a pointer to Sect. 3.8. Re-checked the page distances (total down from
+    20 to 9) and the figure order on contact sheets. Committed as 9d6db2e.
+
+--- Claude (done Friday 6:04 PM) ---
+I moved both galleries up. The paper compiles at 25 pages, and the change is
+committed (9d6db2e).
+
+- **Fig. 2, page 4: the gallery of typical detections.** It comes right after
+  the concept figure. The introduction now cites it at the end of the
+  paragraph that says what we do: "Figure 2 shows typical detections: the
+  residuals that a single star leaves in the images, and what remains after
+  adding a companion." Its caption mentions q, so I added a pointer to Sect.
+  3.8, where q is defined.
+- **Fig. 5, page 8: the gallery across the detection threshold.** It now sits
+  in the detection section, next to the thresholds figure (Fig. 4). The
+  citation is "Figure 5 shows fits on either side of the threshold."
+- **Sect. 5.1** still explains how to read both galleries, now as a reference
+  back to the figures.
+
+A side effect is that the results figures moved up with the text, because the
+galleries no longer take two pages in the middle of the Results. Every figure
+now appears within one or two pages of its first citation, down from 20 pages
+of total distance to 9. Figures and tables are still numbered in citation
+order.
+
+
+##############################################################################
+### PROMPT 35
+##############################################################################
+
+> nice. skip "hiding" in the title would make it fit the line and not lose
+> anythng?
+
+[In between, condensed]
+  - Dropped "hiding" from the title in the paper and in the release README's
+    citation line, and checked that the title fits on one line in the PDF.
+    Committed as 3652547.
+
+--- Claude (done Friday 6:06 PM) ---
+Agreed: "hiding" added nothing the pun and "no second peak" don't already say.
+The title is now **"It takes two to broaden: Close pairs in Gaia DR4 epoch
+images"**, and it fits on one line. I made the same change in the release
+README's citation line; nothing else carried "hiding". Committed (3652547).
+
+The citation line in the release README changed, so this needs the final
+rebuild too, along with the session logs. That's only a repackaging; the
+reproduction test stays valid.

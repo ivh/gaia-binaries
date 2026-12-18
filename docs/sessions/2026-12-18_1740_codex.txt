@@ -1,0 +1,150 @@
+Gaia DR4 epoch-image pairs: Codex session log, edited (spot check of the SOAR matching)
+=======================================================================================
+
+Session of 2026-12-18 (Fri), Thomas Marquart with OpenAI Codex (GPT-6.3 Astra,
+desktop app), in ~/gaia (laptop). Checking that the SOAR section of the paper
+describes what the code does, and fixing two points in the text. Edited from
+the raw Codex session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Codex (done <time>) ---" is Codex's reply, unedited. Where Codex
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> spot check, in the paper we write "Without Hip-
+>
+> parcos astrometry we matched at J2000, using the Gaia proper
+>
+> motion where available. "
+>
+> pls point me to the code where this happens
+
+[In between, condensed]
+  - Searched the paper for the sentence and read `scripts/soar.py`, which
+    holds the matching in `select()`. Checked the frozen sample
+    `selections/soar.ecsv` against the Gaia catalogue: 453 of the 535 matches
+    used Hipparcos, 82 used J2000, and all 82 have both Gaia proper-motion
+    components.
+
+--- Codex (done Friday 5:41 PM) ---
+[scripts/soar.py, lines 73–80](/Users/tom/gaia/scripts/soar.py#L73), in
+`select()`:
+
+```python
+else:
+    ref = SkyCoord(group.RAJ2000, group.DEJ2000, unit="deg")
+    gaia = positions(targets.ra, targets.dec, targets.pmra.fillna(0), targets.pmdec.fillna(0), -17.5)
+index, dist, _ = ref.match_to_catalog_sky(gaia)
+```
+
+The [positions() helper](/Users/tom/gaia/scripts/soar.py#L46) propagates Gaia
+coordinates backwards by 17.5 years, substituting zero for missing proper
+motions.
+
+I also checked the frozen sample. Of the 535 matches, 453 used Hipparcos and
+**82 used J2000, all 82 with both Gaia proper-motion components available**.
+The paper's wording is accurate.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> so the whole section on SOAR represents well what was done?
+
+[In between, condensed]
+  - Read the whole SOAR subsection against `scripts/soar.py`,
+    `scripts/results_figs.py`, the frozen samples and the VizieR tables.
+    Regenerated both selections from the original tables and recomputed the
+    residuals independently; all counts and medians in the text reproduced
+    (535 matches, 472/15/25/23 by class, 362 improved, 7.66 to 3.79 mas).
+  - Read the Ziegler et al. paper (arXiv 2612.17811) to confirm it also uses
+    the measurement closest to J2017.5.
+  - Re-ran the BAG 7 quadratic fit with the released LSF in a scratch
+    directory (writing nothing into the repo). The residual of 91 mas
+    reproduced, but chi2 came out at 68 419 to 3910, not the 63 209 to 3844
+    quoted in the discussion, which came from an older fit.
+  - Found WSI 54 in both separation samples (as AC at 73 mas and AB at 31.9
+    mas): the fit agrees with AC to 2.6 mas and misses AB by 38.6 mas, yet it
+    counts as a detection in both. Also noted that simultaneous measurements
+    in different filters are resolved by table order (61 of 535 targets).
+
+--- Codex (done Friday 5:45 PM) ---
+**Yes, the [SOAR subsection](/Users/tom/gaia/paper/gaia_pairs.tex#L763) itself
+is accurate.** I regenerated both selections from the original VizieR tables
+and independently recalculated the position residuals.
+
+| Claim | Reproduced |
+|---|---:|
+| Matched targets | 535 |
+| Main / near-floor / null / suspect | 472 / 15 / 25 / 23 |
+| SOAR separation below 150 mas | 447 |
+| Improved by propagation | 362 |
+| Median residual without motion | 7.663 mas |
+| Median residual with motion | 3.786 mas |
+| Excluding pilot/calibration targets | 3.798 mas |
+| Residual >20 mas, poor fits | 18/41 |
+| Residual >20 mas, other fits | 10/431 |
+| BAG 7 residual | 90.77 mas |
+
+The [selection](/Users/tom/gaia/scripts/soar.py#L51), [propagation and
+quadrant handling](/Users/tom/gaia/scripts/soar.py#L94), and [figure
+caption](/Users/tom/gaia/scripts/results_figs.py#L56) all agree with the text.
+[Ziegler et al.](https://arxiv.org/pdf/2612.17811) also explicitly use the
+measurement closest to J2017.5.
+
+**I did find two issues in the subsequent discussion.**
+
+- [BAG 7, line 1385](/Users/tom/gaia/paper/gaia_pairs.tex#L1385). The quoted
+  χ² improvement of 63,209 → 3,844 is from v6. I reran the comparison with the
+  released LSF and obtained **68,419 → 3,910**. The scientific conclusion
+  stands.
+- [Near-floor test, line 1400](/Users/tom/gaia/paper/gaia_pairs.tex#L1400).
+  “We detect 20 of them” is too strong. WSI 54 appears in both samples. Its
+  Gaia fit agrees with AC (73 mas) to 2.6 mas, but misses AB (31.9 mas) by
+  38.6 mas. It is counted as a detection in both. I'd write “We detect a
+  companion for 20 of these targets” and mention the triple.
+
+One minor reproducibility detail worth adding to the SOAR subsection is that
+simultaneous measurements in different filters are resolved by taking the
+first in table order. This affects 61 of the 535 targets, and for TOK 190 the
+choice even determines which side of 40 mas it falls on.
+
+No files changed.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> thx. pls fix these two issues in the paper, skip the detail about the filter
+> choice
+
+[In between, condensed]
+  - Edited `paper/gaia_pairs.tex` in two places: the BAG 7 chi2 values, and
+    the near-floor sentence ("We detect a companion for 20 of these targets",
+    with the WSI 54 triple spelled out; the fit agrees with the speckle
+    position there). Left out the filter-choice detail as asked.
+  - Checked the diff, rebuilt the PDF and read the changed passages in the
+    text output. Nothing committed.
+
+--- Codex (done Friday 5:47 PM) ---
+Fixed both issues in the [paper](/Users/tom/gaia/paper/gaia_pairs.tex#L1385).
+
+- Updated BAG 7’s χ² from 68,419 to 3,910.
+- Clarified the 20 detections and explicitly described the WSI 54 component
+  mismatch.
+
+Left the filter choice out. [PDF](/Users/tom/gaia/paper/gaia_pairs.pdf)
+rebuilt successfully. Uncommitted.

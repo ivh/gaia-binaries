@@ -1935,3 +1935,45 @@ No outstanding scientific TODOs marked in the manuscript.
     with 192,970 of 353,826 detected (54.5 %), and the control ingest was
     starting when the transcript ends. The commit asked for was not made in
     this part.
+
+
+##############################################################################
+### PROMPT 39
+##############################################################################
+
+> you ran out of tokens, but I think you were done? claude committed your changes
+
+[In between, condensed]
+  - Checked the state of the full `--paper` reproduction run (finished while
+    Codex's tokens had run out): it had passed, with both catalogues equal in
+    every column within the release tolerances and both JSON reports
+    identical. Confirmed that Claude had committed the earlier edits and that
+    the PDF was current.
+  - Compared `scripts/q_validate.py` and `scripts/nss_orbit_summary.py` with
+    the revision used for the reproduction. Both had gained a near-floor
+    calculation since. Re-ran `q_validate.py` on the rebuilt catalogue: the
+    JSON was byte-identical to `data/catalogue/q_validate.json`.
+  - Re-ran the NSS summary in a scratch directory built from the reproduction
+    output (first attempt failed on a missing catalogue link, fixed). It gave
+    the same summary as the shipped one: 80 detections below 40 mas and 199
+    above, shape beats quad in 0.75 and 0.70, physical sign in 0.97.
+  - Added one paragraph to `paper/gaia_pairs.tex` reporting the full
+    reproduction (353 837 targets, 72 872 control stars, relative and absolute
+    tolerances 1e-6 and 1e-7). Recompiled; only the CDS reference remains as a
+    TODO. Committed only that file as 4fbc870, leaving the release archive
+    untouched.
+
+--- Codex (done Friday 10:55 AM) ---
+Yes, done. **Full `--paper` reproduction passed.**
+
+- All 353,837 target and 72,872 control rows agreed in every column within the
+  release tolerances.
+- Both numerical summary files matched exactly.
+- The subsequently added near-floor and NSS calculations also reproduce.
+- Total elapsed time was 24m40s, including scheduled CPU breaks.
+
+Claude committed the earlier edits. I added the reproduction verdict in
+`4fbc870` and rebuilt the [paper PDF](/Users/tom/gaia/paper/gaia_pairs.pdf).
+
+Only the CDS reference remains as a manuscript TODO. The release archive is
+untouched, and no tar was created.

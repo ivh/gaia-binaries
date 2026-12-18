@@ -1,0 +1,461 @@
+Gaia DR4 epoch-image pairs: Codex session log, edited (literature check and SOAR validation)
+============================================================================================
+
+Session of 2026-12-18 (Fri), Thomas Marquart with OpenAI Codex (GPT-6.3 Astra,
+desktop app), in ~/gaia (laptop). A last literature check (every reference in
+the paper, then a search for overlapping work), and a new validation against
+SOAR speckle measurements with its own subsection and figure. Edited from the
+raw Codex session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Codex (done <time>) ---" is Codex's reply, unedited. Where Codex
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> pls do another check of the literature. start by verifying all references in
+> the paper. then try find new ones that we might have missed, that have done
+> something overlapping with our work here. I still have the nagging feeling
+> that this was too easy for such a large harvest of fresh results.
+
+[In between, condensed]
+  - Read CLAUDE.md, the paper and the bibliography; checked the 49 works cited
+    in the compiled paper against Crossref, arXiv, the ADS exports and the
+    Zotero copies of the PDFs (full text extracted with pdftotext). All exist;
+    no wrong DOI or arXiv id. Found that Holl2023, Babusiaux2026 and one more
+    entry were in the .bib but never cited.
+  - Checked individual claims against the sources: Dsilva et al. (22.8 million
+    pairs, 120 mas), Shahaf et al. (75 mas, f = 0.2), Tokovinin 2006 (63 %
+    tertiary fraction, after incompleteness correction), Docobo 2024 (HU 1320
+    elements), and HIP 69214 (proper-motion anomaly S/N 6.36 in VizieR). The
+    TAP services were down, so the minimum-separation query for the 160 mas
+    statement could not be re-run.
+  - Looked for SB9 and Multiple Star Catalog matches within 20 arcsec of the
+    five pilot candidates: none.
+  - Searched for overlapping work: pulled all 258 arXiv abstracts mentioning
+    Gaia since 1 December through the arXiv API and the astro-ph listing,
+    filtered them with a keyword script, and ran web searches. Found Ziegler
+    et al. (2612.17811, imaging benchmark: 12 of 983 SOAR companions within
+    150 mas are separate DR4 sources) and SEAPipe (Harrison et al. 2023,
+    2026), which already fits positions, motions and fluxes to the windows.
+  - Found the pre-launch Gaia double-star working group papers (Soderhjelm
+    2002 to 2004, Arenou and Soderhjelm 2004 work package 2200 on undetected
+    resolved binaries). These describe essentially our approach, in
+    simulation.
+  - Compared our catalogue with the random control sample: 2 012 detections at
+    60 to 200 mas, 1 971 (98 %) with RUWE above 1.4, matching Ziegler's 98 %.
+    Scaling the control to the target lists predicts 184 000 pairs against 183
+    277 found; this checks the count only, since the samples overlap and use
+    one fitter.
+  - Final reply: the harvest is plausible, the method has more history than
+    the paper admits, no competing catalogue found. Proposed a SOAR comparison
+    as the best remaining validation. Nothing was changed.
+
+--- Codex (done Friday 11:20 AM) ---
+**I think the harvest is plausible. The method has considerably more history
+than our introduction suggests, but I found no competing catalogue that does
+what ours does.**
+
+The most interesting discovery was going back to the original Gaia double-star
+working group. They anticipated remarkably closely what we have just done.
+
+## 1. Verification of existing references
+
+I checked all **49 cited references** in the
+[manuscript](/Users/tom/gaia/paper/gaia_pairs.tex) against Crossref, arXiv,
+the original papers and catalogue records. All exist. I found no incorrect
+DOI, arXiv identifier or substantive bibliographic mismatch.
+
+There are, however, several problems with what we say about them.
+
+| Reference | Finding |
+|---|---|
+| Dsilva et al. 2026 | The 22.8 million pairs and quoted 120 mas limit are correct. Our 160 mas statement needs qualification. I could not independently rerun the minimum-separation query because the TAP services were unavailable. |
+| Harrison et al. 2026, SEAPipe | **We substantially understate their method.** They already fit component positions, proper motions, parallaxes and fluxes jointly to window samples. |
+| Shahaf et al. 2026 | The 75 mas, \(f=0.2\), 0.1 mas result checks out. Their colour-induced errors are 11–14 and 21–26 mas in the two relevant simulations. Our attribution of the entire precision difference to calibration is too strong. |
+| El-Badry & Rix 2019 | Correctly represented for their sample, but subsequent work complicates the claim that wide binaries have no metallicity dependence. |
+| Tokovinin et al. 2006 | The 63% tertiary fraction is correct, **after correction for incompleteness**. |
+| Docobo et al. 2024 | Confirmed HU 1320's elements and last observation at 2023.6003. Still no published position found for that observation. |
+| Kervella et al. 2022 | Independently confirmed HIP 69214's PM anomaly at S/N **6.36** in VizieR. |
+| Pourbaix et al. 2004 and Tokovinin 2018 | Confirmed no SB9 or MSC matches within 20″ for any of the five pilot candidates. |
+
+Minor bibliography issue: Dsilva's arXiv record still says *to be submitted*,
+whereas our bibliography says *submitted*. [Dsilva et
+al.](https://arxiv.org/abs/2612.05719)
+
+Three entries in the bibliography are currently uncited. Two of those,
+Holl2023 and Babusiaux2026, really ought to be cited.
+
+## 2. The predecessors we missed
+
+### Söderhjelm, 2002–2004 — the biggest surprise
+
+Staffan Söderhjelm in Lund was already simulating this in 2002.
+
+- [Simulation results for GAIA double stars I,
+  2002](https://wwwhip.obspm.fr/heritage/gaia/dms/texts/DMS-SS-01.ps) —
+  simulated CCD samples, summed across scan, global single- and double-star
+  solutions, detection at separations down to 20 mas.
+- [Simulation results for GAIA double stars IV,
+  2003](https://wwwhip.obspm.fr/heritage/gaia/dms/texts/DMS04.ps) — quantified
+  the dependence of detection limits on magnitude, contrast, component colours
+  and PSF calibration errors.
+- [Observing binaries with Gaia — the global
+  picture](https://wwwhip.obspm.fr/heritage/gaia/dms/texts/soderhjelm-dubrovnik.pdf)
+  — global fits to the individual pixel counts of simulated scans, solving for
+  both components' astrometry and magnitudes.
+
+The 2003 report is particularly striking. For a simulated \(G=15\), \(\Delta
+m=3\) binary he obtained the following approximate detection limits.
+
+| PSF calibration error | Limiting separation |
+|---|---:|
+| Negligible | 25 mas |
+| 1% | 36 mas |
+| 2% | 49 mas |
+
+Different instrument design, noise assumptions and detection criterion, of
+course. But the scale and the identification of calibration as the limiting
+factor are remarkably prescient.
+
+Even more pertinent is [Arenou & Söderhjelm 2004, DMS work
+packages](https://wwwhip.obspm.fr/heritage/gaia/dms/texts/DMS-FASS-04.pdf#page=15).
+Look at **WP 2200, Undetected Resolved Binaries**.
+
+They propose selecting poor single-star solutions, searching a grid of
+companion positions, fitting photometric and astrometric parameters from the
+window samples, and allowing fixed, linear or curved relative motion. They had
+already experimented with the grid search.
+
+That is astonishingly close to our approach.
+
+Their work was simulations and algorithm development. I found no evidence that
+this particular programme subsequently produced an observational catalogue of
+unresolved Gaia binaries.
+
+### Harrison et al. — closer than we acknowledged
+
+The missing methods reference is [Harrison et al. 2023,
+SEAPipe](https://arxiv.org/abs/2310.03562).
+
+Together with their [2026 DR4 results](https://arxiv.org/abs/2612.03779), this
+establishes that joint multi-source fitting of Gaia windows has already been
+implemented on real observations at enormous scale.
+
+The crucial difference is how the companion enters the model.
+
+| | SEAPipe | Our work |
+|---|---|---|
+| Initial detection | Source identified in reconstructed image | Improvement of a two-component fit |
+| Profile | DPAC calibration | Empirical library |
+| Astrometry | Absolute component positions and motions | Relative motion, free window centres |
+| Sensitivity | Falls steeply towards primary | Exploits broadening without a separate peak |
+
+Our advantage at small separation makes physical sense. SEAPipe needs to
+identify the second source before performing the detailed fit. Our fit can
+discover it.
+
+Their [diffuse-light paper](https://arxiv.org/abs/2612.03891) is also worth
+reading again. They classify 117,050 nearby sources and examine the
+highest-ranking binary candidates. They explicitly suggest extracting orbital
+information from individual transit images and leave that investigation for
+DR5.
+
+We've effectively taken up that suggestion immediately.
+
+### Holl et al. 2023 — already in our .bib
+
+[Gaia scan-angle-dependent signals and spurious
+periods](https://arxiv.org/abs/2212.11971)
+
+This deserves reinstating in the introduction. They actually fit binary models
+to scan-angle-dependent epoch photometry, including component magnitudes,
+separation and PA. Appendix B shows a successful example at 246 mas.
+
+Consequently, our assertion that the effect has previously appeared only in
+IPD summary statistics is incorrect.
+
+## 3. New DR4 papers
+
+I screened the December astro-ph listings and retrieved all 258 arXiv
+abstracts mentioning Gaia submitted since December 1, supplemented by
+full-text searches and the DPAC publication list.
+
+### Ziegler et al., December 2026 — essential citation
+
+[An Imaging Benchmark for Gaia DR4 Recovery of Close Stellar
+Companions](https://arxiv.org/abs/2612.17811)
+
+This is the most relevant new community paper I found. They compare DR4
+against 4,300 high-resolution imaging companions.
+
+| Contrast | DR4 separation at 50% recovery |
+|---|---:|
+| Nearly equal | 184 mas |
+| 3 mag | 270 mas |
+| 5 mag | 640 mas |
+
+Only 12 of 983 SOAR companions within 150 mas appear separately in the main
+catalogue. Adding the auxiliary source tables recovers another nine.
+
+Two implications for us:
+
+- **160 mas is not a universal DR4 resolution limit.** We need to distinguish
+  the NSS resolved-pair table from the main source catalogue and from
+  completeness.
+- They independently find that **98%** of their 1,087 hosts with unrecovered
+  companions within 200 mas have RUWE above 1.4.
+
+The second result is particularly encouraging. I checked our random control
+sample. Of 2,012 detections at 60–200 mas, 1,971 have RUWE above 1.4. That's
+**97.96%**.
+
+The populations and selection functions differ, but that is an excellent
+external consistency check.
+
+### Other references worth adding
+
+| Paper | Relevance |
+|---|---|
+| [Gaia Collaboration, Babusiaux et al. 2026](https://arxiv.org/abs/2612.03650) | 480 resolved-pair orbital solutions, dynamical masses, blended photometry and visible orbital arcs in residual images. Already in our bibliography. |
+| [Pérez-Couto et al., ESMORGA](https://arxiv.org/abs/2306.16867) | Relative orbits and individual masses inferred for tens of thousands of DR3 astrometric binaries using stellar relations. Our direct measurement of the flux ratio is a valuable distinction. |
+| [El-Badry et al., Gaia orbit simulations](https://arxiv.org/abs/2411.00088) | Models the departure of the measured centroid from the photocentre in marginally resolved binaries. Relevant to our \(\beta_\mathrm{eff}\) correction. |
+| [Tokovinin 2023](https://arxiv.org/abs/2303.17620) | Found 503 new pairs at 30–1000 mas among 1,243 Gaia-selected hierarchical candidates using speckle. Particularly relevant to our yield. |
+| [Hwang et al. 2021](https://arxiv.org/abs/2010.02920) | Strong non-monotonic metallicity dependence at 1,000–10,000 au. Qualifies our opening paragraph. |
+| [Chulkov et al. 2026](https://arxiv.org/abs/2611.19048) | Gaia multipeak selection followed by speckle confirmation of nearby M-dwarf binaries. |
+
+## 4. Is our harvest suspiciously large?
+
+I went back to the actual catalogues to examine this.
+
+| Separation | Target detections | Random 1% control | Control passing selection |
+|---|---:|---:|---:|
+| 40–120 mas | 131,669 | 1,503 | 1,312 |
+| 120–160 mas | 31,978 | 542 | 347 |
+| 160–200 mas | 14,187 | 413 | 131 |
+| 200–250 mas | 5,443 | 428 | 50 |
+| **Total** | **183,277** | **2,886** | **1,840** |
+
+Several things stand out.
+
+- Our random sample implies a detectable companion fraction of **3.96%** among
+  bright stars. Given the underlying multiplicity distribution, that is
+  entirely believable.
+- The target selection concentrates these into a sample with a 52% detection
+  rate. Tokovinin's 503/1,243 demonstrates that comparable yields from
+  carefully selected Gaia targets were already achievable.
+- Scaling the selected control detections predicts 184,000 pairs, against
+  183,277 observed. This is a useful internal check, although the samples
+  overlap and the fitter is identical.
+- **131,669 candidates fall below 120 mas**, including 124,376 with zero
+  reported multipeak fraction and no catalogue warning flags. This is where
+  the distinctive scientific contribution lies.
+
+The last number is particularly important. Even if somebody extracted every
+useful existing DR4 resolved pair, the bulk of our catalogue would remain
+outside that regime.
+
+## 5. What I would change in the paper
+
+I would tighten our priority claim considerably. Something along these lines:
+
+> The feasibility of measuring close binaries from the individual Gaia CCD
+samples was explored in simulations before launch. The release of the epoch
+images in DR4 now allows such measurements to be made independently of the
+DPAC processing. We show that an empirical calibration derived from the
+released images is sufficient to measure companions even when no individual
+transit reveals a second peak.
+
+I'd also qualify the 160 mas statement throughout, cite Ziegler prominently,
+and give the earlier work on recovering relative orbits and masses its due.
+
+**My remaining concern is validation at small separations.** The most valuable
+additional experiment would be a comparison against the 2016–2018 SOAR
+measurements used by Ziegler, particularly their unrecovered companions below
+150 mas. Those observations are almost perfectly timed for our reference epoch
+and would substantially extend the 14-orbit validation.
+
+That would address the nagging feeling more convincingly than another round of
+simulations.
+
+My judgement is that we have rediscovered a long-anticipated application of
+Gaia, implemented it unusually quickly after the necessary data became public,
+and obtained a genuinely substantial observational result. I would defend that
+claim. I would avoid claiming invention of the underlying technique or that
+all 183,277 systems are newly discovered.
+
+I left the manuscript, bibliography and Zotero unchanged pending this
+discussion.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> good findings, thx! pls make those changes to the paper, add the new
+> references to Zotero, and check how many of the 2016–2018 SOAR pairs we
+> already have fits for.
+
+[In between, condensed]
+  - Started on the paper and bibliography edits. Looked for Zotero access: no
+    plugin or CLI, but found Thomas's own `~/.claude/skills/zotero/zot.py` and
+    used it. Ziegler's arXiv source does not contain the companion table, so
+    the SOAR sample would have to be rebuilt from the Tokovinin VizieR tables.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> pls make sure the bibtex comes from ads, not from your memory
+
+[In between, condensed]
+  - Following the request, wrote a small script that fetches BibTeX from the
+    ADS export API (token from the Keychain) by arXiv id, DOI or title query,
+    and verified each result against the saved export. The first run failed on
+    the export format and on one search; both fixed in the script.
+  - Fetched 11 new entries from ADS (Harrison 2023, Ziegler 2026, Perez-Couto,
+    El-Badry and Mock, Tokovinin 2023, Hwang 2021, Chulkov 2026, Soderhjelm
+    2004, Arenou 2005 and others). Caught a wrong DOI on Tokovinin's arXiv
+    record by comparing titles and used the AJ article instead. ADS now also
+    indexes the Brown, Dsilva and Segransan preprints, so those three
+    hand-written entries were replaced too.
+  - The historical Gaia double-star simulation notes are not in ADS; they are
+    cited in footnotes with their URLs.
+  - Edited `paper/gaia_pairs.tex` in several steps: qualified the 160 mas
+    statement, credited SEAPipe and Holl et al. 2023, softened the priority
+    claim, and cited Ziegler. Rebuilt; 62 references.
+  - Imported the 14 new items into Zotero with PDFs and tag `gaia-pairs`;
+    checked the items and PDFs afterwards.
+  - Downloaded Hipparcos (I/311/hip2) and the two Tokovinin SOAR tables (5 580
+    measurements) from VizieR and wrote a matching script that avoids using
+    our fitted separation or angle to pick companions. It found 628 fitted
+    systems (19 only in the validation runs), 492 classed as pairs, 457
+    agreeing within 20 mas. For the 479 pairs at 40 to 250 mas the median
+    discrepancy is 3.75 mas after propagating our fits to the SOAR epochs and
+    allowing for the 180 degree ambiguity.
+  - Kept these preliminary numbers out of the paper at this stage; the results
+    are in `data/soar/matches.csv`, `matches.parquet` and `match.py`.
+
+--- Codex (done Friday 12:49 PM) ---
+Updated the [manuscript](/Users/tom/gaia/paper/gaia_pairs.tex) and
+[bibliography](/Users/tom/gaia/paper/gaia_pairs.bib). The paper builds cleanly
+with 62 references.
+
+**All 11 new BibTeX entries and three previously handwritten DR4 entries came
+directly from NASA ADS**, verified against the exports with only our citation
+keys changed. The three historical technical notes absent from ADS are linked
+in footnotes. All 14 new references are in Zotero, with PDFs and the
+`gaia-pairs` tag.
+
+[Updated paper (PDF)](/Users/tom/gaia/paper/gaia_pairs.pdf)
+
+### SOAR overlap
+
+We already have a substantial independent validation sample.
+
+| SOAR separation | Systems with fits | Classified as pairs | Agree within 20 mas |
+|---|---:|---:|---:|
+| All | 628 | 492 | 457 |
+| 40–250 mas | 562 | 479 | 451 |
+| Below 150 mas | 538 | 457 | 427 |
+
+For the 479 detections in our nominal separation range, the **median
+positional discrepancy is 3.75 mas**, after propagating our fits to the SOAR
+epochs and allowing for quadrant ambiguity.
+
+I reconstructed the sample from Tokovinin’s original VizieR tables because
+Ziegler’s companion-level crossmatch was unavailable. The counts may therefore
+differ slightly from their exact selection. I’ve kept these preliminary
+results out of the manuscript.
+
+[Crossmatch CSV](/Users/tom/gaia/data/soar/matches.csv) ·
+[Parquet](/Users/tom/gaia/data/soar/matches.parquet) · [Reproduction
+script](/Users/tom/gaia/data/soar/match.py)
+
+I think this deserves a dedicated validation subsection. Nearly 500 external
+measurements in our working range would substantially strengthen the paper,
+especially below 150 mas where the existing DR4 resolved-pair comparison
+cannot reach.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> sure, pls add a dedicated SOAR validation subsection to the paper, with a
+> figure.
+
+[In between, condensed]
+  - Checked how independent the SOAR matches are of the existing calibration
+    samples: 472 main-sample matches at 40 to 250 mas, six of them also pilot
+    or calibration targets. Removing them leaves the median at 3.8 mas.
+  - Turned the matching into `scripts/soar.py` (fetch step for the VizieR
+    tables, frozen `selections/soar.ecsv`) and wired a new figure into
+    `scripts/results_figs.py`. It reproduces all 535 matches. The figure shows
+    the effect of propagating the motion and how often `poor_fit` flags large
+    discrepancies (18 of the 28 discrepancies above 20 mas).
+  - Found 15 comparisons below the fitted 40 mas boundary and revised the
+    passages saying that region had no external test.
+  - Wrote the new subsection "Speckle interferometry at SOAR", and updated the
+    abstract, discussion and conclusions. Added the Hipparcos reference from
+    ADS and Zotero.
+  - Rebuilt the paper, rendered the pages to PNG to look at the layout, and
+    ran ruff on the new script (only minor style warnings).
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> pls wrap up, usage limit soon
+
+[In between, condensed]
+  - Wrap-up because of the usage limit: added the SOAR files to
+    `selections/README.md`, ran `git diff --check`, and confirmed the PDF
+    builds (25 pages).
+
+--- Codex (done Friday 12:57 PM) ---
+Added **Section 4.4, Speckle interferometry at SOAR**, and [Figure
+5](/Users/tom/gaia/paper/figs/soar.pdf).
+
+The main sample contains 472 matched pairs, 447 below 150 mas. Propagating the
+fitted motion halves the median discrepancy from **7.7 to 3.8 mas**. Excluding
+the six pilot or calibration targets leaves that median unchanged.
+
+I also updated the abstract, discussion and conclusions, integrated the
+comparison into the reproduction workflow, and added the Hipparcos reference
+from ADS to the bibliography and Zotero.
+
+The [updated paper](/Users/tom/gaia/paper/gaia_pairs.pdf) builds successfully.
+No commit made.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> commit pls, looking fwd to read. thx again
+
+[In between, condensed]
+  - Checked the diff and committed the seven files (paper, bibliography, SOAR
+    figure, results_figs.py, soar.py, selections README and soar.ecsv) as
+    5b80603. Nothing pushed.
+
+--- Codex (done Friday 12:58 PM) ---
+Committed as `5b80603` on `main`. Working tree clean, nothing pushed.
+
+[Updated paper (PDF)](/Users/tom/gaia/paper/gaia_pairs.pdf) — SOAR validation
+on page 7, Figure 5 on page 10.
+
+Enjoy the read!
