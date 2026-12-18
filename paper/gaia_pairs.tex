@@ -38,9 +38,8 @@ function (LSF) needed to analyse them.
 The image of an unresolved pair is broader when \gaia{} scans along the line joining the stars than when it scans
 across it. We use this change of shape to measure the separation, position angle, flux ratio and relative motion of
 pairs closer than 250 milliarcseconds (mas). We derive the LSF from single stars and fit all images of a source together.
-The median position difference is 1.9\mas{} for 13 of 14 visual orbits and 0.7\mas{} for 71 pairs
-resolved by DR4. For 472 pairs observed by speckle interferometry, propagating the fitted motion
-to the speckle epoch halves the median difference from 7.7 to 3.8\mas{} modulo a quadrant reversal.
+The median position difference is 1.9\mas{} for 13 of 14 visual orbits, 0.7\mas{} for 71 pairs
+resolved by DR4, and 3.8\mas{} for 472 pairs measured by speckle interferometry during the DR4 observations.
 Of 353\,826 stars brighter than $G=13$ whose astrometry and image shape suggest a companion, 183\,277 have a pair
 at 40--250\mas{} and 9693 a closer one. Tests on stars with small astrometric orbits suggest that fewer than 1\,\% of the
 former and about 4\,\% of the latter are false.
@@ -779,7 +778,8 @@ irrespective of the fitted position. Of 535 matched targets, 472 enter the main
 sample, 15 fall below 40\mas, 25 are nulls and 23 are suspect.
 We test the positions of the 472 main-sample pairs, 447 of which have a
 speckle separation below 150\mas. The fraction entering the main sample
-depends on the selection of both surveys.
+depends on the selection of both surveys. A second selection, with SOAR companions below
+40\mas, tests the detections near the floor (Sect.~\ref{sec:disc_scanlaw}).
 
 We propagated each fitted relative position to the SOAR epoch with the
 adopted linear or quadratic model. Since speckle interferometry can leave
@@ -1393,9 +1393,11 @@ The detection rule calibrates false alarms in the same way at every separation, 
 only about 4\,\% of the detections are likely to be false (Sect.~\ref{sec:disc_nulls}). The lower limit of
 the main sample is therefore not a limit of reliability. It marks where completeness falls steeply
 (Table~\ref{tab:qinj}) and faint companions are misplaced (\emph{faint\_close}).
-For the 15 detections below 40\mas{} with SOAR separations of 40--250\mas{}
-(Sect.~\ref{sec:soar}), the median position difference is 16\mas. Selecting
-on opposite sides of the boundary favours discrepant pairs. We leave these
+SOAR resolves a companion below 40\mas{} for 28 of our targets (Sect.~\ref{sec:soar}). We detect 20 of them:
+11 below 40\mas, all within 20\mas{} of the speckle position (median 8\mas), and nine in the main sample, at a
+median fitted separation of 52\mas{} (median difference 13\mas). The ten detections below 40\mas{} whose SOAR
+companion lies at 40--60\mas{} differ by a median of 17\mas, against 5.4\mas{} for the 85 main-sample pairs
+there. Near the floor our positions are thus good to 10--20\mas, not to a few mas. We leave these
 detections out of the counts, but they can be used as individual pairs.
 
 Several nominally single stars in the same field appear to have companions at

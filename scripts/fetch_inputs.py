@@ -12,8 +12,9 @@ Steps (output):
   nss          ESA TAP, nss_two_body_orbit etc.       data/xmatch/nss_orbit.parquet, nss_acceleration.parquet, data/xmatch_control/ (xmatch_nss.py)
   colours      ESA/ARI TAP, gaia_source bp_rp         data/colours.ecsv                  (fill_colours.py; the fits need it)
   astrometry   ESA/ARI TAP, gaia_source               data/astrometry.parquet            (fill_astrometry.py)
+  soar         VizieR, SOAR speckle tables, HIP2      data/soar/*.tsv                    (soar.py fetch; soar.py then writes selections/soar*.ecsv)
   images       DZA mirror, EpochImage                 data/fullrun/images, data/fullrun_control/images (full_run.py fetch; ~0.6 TB)
-Not covered: the validation sets in selections/ (template libraries, nulls, ORB6/WDS, DR4 resolved pairs), which
+Not covered: the other validation sets in selections/ (template libraries, nulls, ORB6/WDS, DR4 resolved pairs), which
 come with their own scripts and are released as files.
 """
 import argparse
@@ -53,6 +54,8 @@ def main():
         uv("scripts/xmatch_nss.py", T, "data/xmatch")
     if a.control and need("nss", "data/xmatch_control/nss_orbit.parquet", "data/xmatch_control/resolved_pair.parquet"):
         uv("scripts/xmatch_nss.py", C, "data/xmatch_control")
+    if need("soar", "data/soar/soar155.tsv", "data/soar/soar158.tsv", "data/soar/hip2.tsv"):
+        uv("scripts/soar.py", "fetch")
     lists = [T] + ([C] if a.control else [])
     # both only query sources missing from their cache, so a complete cache costs nothing
     uv("scripts/fill_colours.py", *lists)

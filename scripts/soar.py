@@ -1,14 +1,17 @@
-"""SOAR comparison for results_figs.py. To regenerate the frozen input only:
+"""SOAR comparison for results_figs.py. To regenerate the frozen inputs only:
 
-    uv run scripts/soar.py
+    uv run scripts/soar.py fetch   # VizieR tables into data/soar/ (also step `soar` of fetch_inputs.py)
+    uv run scripts/soar.py         # selections/soar.ecsv and selections/soar_close.ecsv
 
-Use VizieR asu-tsv downloads (-out.max=unlimited) in data/soar/: soar155.tsv
-(J/AJ/155/235/table3) and soar158.tsv (J/AJ/158/48/table2), both -out.all,
-and hip2.tsv (I/311/hip2, HIP,RArad,DErad,pmRA,pmDE,Hpmag,Plx in degrees
-and mas/yr). The paper build uses selections/soar.ecsv and needs no downloads.
+The tables are soar155.tsv (J/AJ/155/235, table 3) and soar158.tsv (J/AJ/158/48, table 2), both -out.all,
+and hip2.tsv (I/311/hip2, HIP,RArad,DErad,pmRA,pmDE,Hpmag,Plx in degrees and mas/yr).
+soar.ecsv holds one SOAR companion per target at 40-250 mas (the main test), soar_close.ecsv one below 40 mas
+(the near-floor test). The paper build uses these two files and needs no downloads.
 """
 
 import io
+import sys
+import urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +20,21 @@ from astropy.coordinates import SkyCoord
 from astropy.table import Table
 
 SAMPLE = Path("selections/soar.ecsv")
+SAMPLE_CLOSE = Path("selections/soar_close.ecsv")
+VIZIER = "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source="
+TABLES = {"soar155.tsv": "J%2fAJ%2f155%2f235&-out.all&-out.max=unlimited",
+          "soar158.tsv": "J%2fAJ%2f158%2f48&-out.all&-out.max=unlimited",
+          "hip2.tsv": "I%2f311%2fhip2&-out=HIP%2cRArad%2cDErad%2cpmRA%2cpmDE%2cHpmag%2cPlx&-out.max=unlimited"}
+
+
+def fetch():
+    out = Path("data/soar")
+    out.mkdir(parents=True, exist_ok=True)
+    for name, query in TABLES.items():
+        req = urllib.request.Request(VIZIER + query, headers={"User-Agent": "gaia-pairs-pipeline"})
+        with urllib.request.urlopen(req, timeout=600) as r:
+            (out / name).write_bytes(r.read())
+        print(f"{out / name}")
 
 
 def vizier(name):
@@ -30,7 +48,8 @@ def positions(ra, dec, pmra, pmdec, years):
                     dec + years * pmdec / 3.6e6, unit="deg")
 
 
-def select(targets):
+def select(targets, lo=40, hi=250):
+    """One SOAR companion per target with lo <= rho <= hi (hi exclusive if below the main range)."""
     a = vizier("soar155.tsv").rename(columns={"_RA": "RAJ2000", "_DE": "DEJ2000"})
     b = vizier("soar158.tsv")
     s = pd.concat([a.assign(AJ=155), b.assign(AJ=158)], ignore_index=True)
@@ -46,7 +65,8 @@ def select(targets):
     # Ties in epoch keep the first filter in table order. Choose the companion
     # without using the separation, orientation or quality of the Gaia fit.
     s = s.sort_values("dt", kind="stable").drop_duplicates(["WDS", "HIP", "designation"])
-    s = s[s.rho_mas.between(40, 250)].sort_values("rho_mas").drop_duplicates(["WDS", "HIP"])
+    s = s[s.rho_mas.between(lo, hi, inclusive="both" if hi > 40 else "left")]
+    s = s.sort_values("rho_mas").drop_duplicates(["WDS", "HIP"])
     hip = vizier("hip2.tsv").set_index("HIP").apply(pd.to_numeric, errors="coerce")
     s = s.join(hip, on="HIP")
     parts = []
@@ -104,21 +124,36 @@ def validation(targets):
         return dict(n=len(group), median_mas=round(float(group.residual.median()), 3),
                     within20=int((group.residual < 20).sum()))
 
+    def floor(group):
+        return {**summary(group), "rho_fit_median": round(float(group.rho.median()), 1)} if len(group) else {"n": 0}
+
+    close = Table.read(SAMPLE_CLOSE).to_pandas()
+    c = compare(close.merge(targets[cols + ["rho"]], on="source_id", validate="one_to_one"))
+    d40 = d.merge(targets[["source_id", "rho"]], on="source_id")
+
     stats = dict(classes=d.cls.value_counts().to_dict(), main=summary(pairs),
                  below150=summary(pairs[pairs.rho_mas < 150]), near_floor=summary(d[d.cls == "near_floor"]),
                  poor=summary(pairs[pairs.poor]), other=summary(pairs[~pairs.poor]),
                  excluding_pilot_calibration=summary(pairs[~pairs.source_id.isin(previous)]),
                  static_median_mas=round(float(pairs.static.median()), 3) if len(pairs) else None,
-                 improved=int((pairs.residual < pairs.static).sum()))
+                 improved=int((pairs.residual < pairs.static).sum()),
+                 floor_test=dict(soar_below40=dict(classes=c.cls.value_counts().to_dict(),
+                                                   near_floor=floor(c[c.cls == "near_floor"]), pair=floor(c[c.cls == "pair"])),
+                                 soar_40_60=dict(near_floor=floor(d40[(d40.cls == "near_floor") & (d40.rho_mas < 60)]),
+                                                 pair=floor(d40[(d40.cls == "pair") & (d40.rho_mas < 60)]))))
     return pairs, stats
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["fetch"]:
+        fetch()
+        sys.exit()
     cat = pd.read_parquet("data/catalogue/fullrun.parquet",
                           columns=["source_id", "status", "g", "ra", "dec", "pmra", "pmdec"])
-    table = Table.from_pandas(select(cat[cat.status == "ok"]))
-    table["rho_mas"].unit = "mas"
-    table["PA"].unit = "deg"
-    table["offset_arcsec"].unit = "arcsec"
-    table.write(SAMPLE, overwrite=True)
-    print(f"{len(table)} targets in {SAMPLE}")
+    for path, lo, hi in ((SAMPLE, 40, 250), (SAMPLE_CLOSE, 0, 40)):
+        table = Table.from_pandas(select(cat[cat.status == "ok"], lo, hi))
+        table["rho_mas"].unit = "mas"
+        table["PA"].unit = "deg"
+        table["offset_arcsec"].unit = "arcsec"
+        table.write(path, overwrite=True)
+        print(f"{len(table)} targets in {path}")

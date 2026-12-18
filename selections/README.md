@@ -8,6 +8,7 @@ regenerated blind.
 | file | what | how |
 |---|---|---|
 | `soar.ecsv` | SOAR speckle positions for 535 fitted targets | `scripts/soar.py` matches VizieR J/AJ/155/235/table3 and J/AJ/158/48/table2 using I/311/hip2 where available. One companion per target at 40–250 mas, chosen without the fitted relative position. |
+| `soar_close.ecsv` | SOAR speckle positions below 40 mas for 28 fitted targets | as `soar.ecsv`, with the companion closest to J2017.5 below 40 mas (near-floor test) |
 | `a1223_templates.ecsv`, `a2700_templates.ecsv` | 29 + 25 bright LSF templates (`templates_all`) | TAP, `gaia_source`, within 1.5° of A 1223 (326.26, +12.17) and A 2700 (357.94, −6.60); 7.5 < G < 11; RUWE < 1.15; `ipd_frac_multi_peak` = 0; `phot_variable_flag` = NON_VARIABLE; colour similar to the pair in the field. Interactive query; the exact colour window was not recorded. |
 | `inject_hosts.ecsv` | 6 bright injection hosts | chosen by hand from the bright templates to span G 7.7–10.9 and BP−RP 0.58–1.27 (`templates_loo6` = library without them) |
 | `pilot_candidates.ecsv` | 60 pilot candidates | TAP, `gaia_source` + `all_source_flags`, `random_index` < 2×10⁸ (10 % of the sky): ϖ > 10 mas, 8 < G < 10.5, RUWE > 3, `non_single_star` = 0, `ipd_frac_multi_peak` ≤ 2; WDS cross-match (`data/wds/`) by position |
