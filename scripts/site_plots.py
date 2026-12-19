@@ -1,9 +1,10 @@
 """Residual maps (scripts/pair_residuals.py) for the catalogue website, as data for the viewer in html/js/resid.js.
 
-    uv run scripts/site_plots.py CATALOGUE.parquet ROOT OUTDIR [-j 4] [--code SCRIPTS_DIR] [--limit N] [--webp]
+    uv run scripts/site_plots.py CATALOGUE.parquet ROOT OUTDIR [-j 4] [--code SCRIPTS_DIR] [--limit N] [--webp] [--redo | --redo-wide]
 
 Writes OUTDIR/<sid>.rmap for every fitted source whose epoch images exist under ROOT/images/<tile>/<sid>.parquet and that
-has no map in OUTDIR yet (--redo-wide: also those with a fit from the wide refit, column wide). Each file holds the
+has no map in OUTDIR yet (--redo: all, --redo-wide: also those with a fit from the wide refit, column wide; existing
+files are replaced only once the new one is written). Each file holds the
 single-star map and one pair map per model (lin, quad; each from fits_wide/ where the catalogue adopted the wide refit),
 plus time, scan angle and CCD of every window. --code: run pair_residuals.py/joint_fit.py from another checkout (must
 match the fitting code). Each of the -j worker processes renders many sources. The LSFs are the released libraries in
@@ -100,12 +101,12 @@ def rmap(img, fits, lib, chosen):
     return pack(header, arrays), header["chi2_single_cold"] / float(res[chosen]["chi2_single"]) - 1
 
 
-def render(row, root, out, redo_wide=False, webp=False):
+def render(row, root, out, redo_wide=False, webp=False, redo=False):
     sid = int(row.source_id)
     img = root / "images" / row.tile / f"{sid}.parquet"
     dst = out / f"{sid}.{'webp' if webp else 'rmap'}"
     wide = bool(str(getattr(row, "wide", "") or ""))
-    if not img.exists() or (dst.exists() and not (redo_wide and wide)):
+    if not img.exists() or (dst.exists() and not redo and not (redo_wide and wide)):
         return None
     lib = next(lib for gmax, lib in LIBRARIES if row.g < gmax)
     fits = {m: root / fits_dir(row, m) / m / f"{sid}_joint.ecsv" for m in ("lin", "quad")}
@@ -142,6 +143,7 @@ def main():
     ap.add_argument("--code", default=str(Path(__file__).parent))
     ap.add_argument("--redo-wide", action="store_true", help="re-render sources with a fit from the wide refit")
     ap.add_argument("--webp", action="store_true", help="static images of the chosen model instead of viewer data")
+    ap.add_argument("--redo", action="store_true", help="re-render all sources, replacing existing files")
     a = ap.parse_args()
     cat = pd.read_parquet(a.catalogue, columns=["source_id", "tile", "g", "model", "status", "wide"])
     cat = cat[cat.status == "ok"]
@@ -157,7 +159,7 @@ def main():
     res = []
     with ProcessPoolExecutor(a.j, initializer=start_worker, initargs=(code,), max_tasks_per_child=2000) as ex:
         for r in ex.map(render, rows, [root] * len(rows), [out] * len(rows), [a.redo_wide] * len(rows),
-                           [a.webp] * len(rows), chunksize=8):
+                           [a.webp] * len(rows), [a.redo] * len(rows), chunksize=8):
             if r:
                 res.append(r)
                 if len(res) % 10000 == 0:

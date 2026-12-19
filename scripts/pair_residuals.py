@@ -35,21 +35,12 @@ def setup(target, tdir):
 def residual_maps(g, fits):
     """Binned residual / window flux per window (rows in joint_fit's window order): 'single' for the best single star and
     one map per fit result in FITS (name -> row of a _joint.ecsv), all binned about the single-star centre."""
-    X, P, W2, TAB, lut, NW = g["X"], g["P"], g["W2"], g["TAB"], g["lut"], g["NW"]
+    X, P, NW = g["X"], g["P"], g["NW"]
 
-    def model(wsep, f):
-        """best-fit model per window (same profiling as the fitter, re-done here to keep the model)."""
-        lo = np.minimum(g["PK"], g["PK"] - wsep) - 40; hi = np.maximum(g["PK"], g["PK"] - wsep) + 40
-        best = np.full(NW, np.inf); M = np.zeros_like(P); x0b = np.zeros(NW)
-        for x0 in np.linspace(0, 1, 121):
-            xx = lo + (hi - lo) * x0
-            u = X - xx[:, None]
-            m = (lut(TAB, u) + f * lut(TAB, u - wsep[:, None])) / (1 + f)
-            F = np.sum(m * P * W2, axis=1) / np.sum(m * m * W2, axis=1)
-            c = np.sum((F[:, None] * m - P) ** 2 * W2, axis=1)
-            k = c < best
-            best[k] = c[k]; M[k] = F[k, None] * m[k]; x0b[k] = xx[k]
-        return M, x0b
+    def resid(wsep, f):
+        """data - model per window, with the fitter's own (cold) profiling of position and flux, and the profiled x0"""
+        r = g["window_model"](wsep, f)
+        return -r, g["LAST"]["x0"].copy()
 
     mid = 0.5 * (EDGES[1:] + EDGES[:-1])
     flux = P.sum(axis=1)[:, None]
@@ -65,12 +56,11 @@ def residual_maps(g, fits):
         out[n > 0] = np.bincount(i, R[ok], NW * nb)[n > 0] / n[n > 0]
         return out.reshape(NW, nb)
 
-    Ms, x0s = model(np.zeros(NW), 0.0)
-    out = {"single": rmap((P - Ms) / flux, x0s)}
+    Rs, x0s = resid(np.zeros(NW), 0.0)
+    out = {"single": rmap(Rs / flux, x0s)}
     for name, res in fits.items():
         q = np.array([res[n] if n in res.colnames else 0.0 for n in ["dra*", "ddec", "mu_ra*", "mu_dec", "f", "acc_ra*", "acc_dec"]])
-        Mp, _ = model(g["sepv"](q), q[4])
-        out[name] = rmap((P - Mp) / flux, x0s)
+        out[name] = rmap(resid(g["sepv"](q), q[4])[0] / flux, x0s)
     return out, mid
 
 
