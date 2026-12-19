@@ -20,6 +20,10 @@ If the arXiv submission is pulled for edits before then: rebuild the release and
   so no new Zenodo version for this alone.
 - CDS at acceptance, then replace the `% TODO` in the paper's release section with the reference.
 - Ask J. A. Docobo for the 2023.6 measure of HU 1320: not published (circular 213 gives only the date, INT4 closed in 2018).
+- Site residual viewer (`html/js/resid.js`, tested on the 95 local sources): render `plots/<sid>.rmap` on boom for both catalogues
+  (`site_plots.py`; ~0.4 s CPU and 40 kB per source, ~17 GB in total; fits and LSF caches must not change meanwhile), rsync to the web
+  server, then delete the `plots/*.webp` there: source.js no longer reads them. The local webps were drawn from the Dec 9 fits,
+  check whether the server's are as old.
 
 Never rsync the site with `--delete`: the residual plots and the image mirror (`html/images/`) live only on the web server.
 
@@ -40,4 +44,3 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
 - Per-window forward model of the blend centroid (the astrometric fits of the pilot pairs stay at chi2/dof 60-200); Hipparcos-Gaia astrometry for HIP 69214.
 - Seasonal relative positions with covariances for orbit computers. Scan-angle signal of the epoch photometry per pair.
 - Windows without across-scan resolution (G = 13-16).
-- Site: interactive residual viewer (toggle models, sort by time or scan angle).

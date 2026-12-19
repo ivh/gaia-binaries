@@ -1,4 +1,5 @@
 import { meta, sourceRow, fmt, colInfo, esc, initTheme, classColour, randomSource } from "./common.js";
+import { loadRmap, residualViewer } from "./resid.js";
 
 const M = await meta();
 const sid = new URLSearchParams(location.search).get("id") || "";
@@ -76,10 +77,11 @@ function render(r) {
     <tr><td>ecliptic latitude</td><td>${v("ecl_lat")}</td></tr>
     <tr><td>template library</td><td>${r.library}</td></tr></table>`;
 
-  const img = `<section id="residual" hidden><h3>Residual map</h3><a href="plots/${sid}.webp"><img alt="residual map of ${sid}"></a>
-    <p class="note">Each row is one AF window (sorted by scan angle), binned along scan in 10-mas steps; colour = residual / window flux.
-    Left: data minus best single star. Right: data minus best pair model (chosen model). A pair shows up as an antisymmetric pattern
-    on the left that moves with scan angle and vanishes on the right.</p></section>`;
+  const img = `<section id="residual" hidden><h3>Residual map</h3><div id="rmap"></div>
+    <p class="note">Each row is one AF window; its along-scan samples (59 mas wide) are placed relative to the single-star centre, colour = residual / window flux.
+    Left: data minus best single star. Right: data minus best pair model. A pair shows up as an antisymmetric pattern
+    on the left that moves with scan angle and vanishes on the right. Rows sorted by time show motion of the companion
+    and changes of the LSF; by CCD, residuals of single detectors.</p></section>`;
 
   let fit = "";
   if (r.status === "ok") {
@@ -123,11 +125,14 @@ function render(r) {
     <div>${r.status === "ok" ? `<div class="card"><h3 style="margin-top:0">Pair fit</h3>${fit}</div>` : ""}</div></div>`;
 
   const residual = document.getElementById("residual");
-  if (residual) {
-    const map = residual.querySelector("img");
-    map.onload = () => { residual.hidden = false; };
-    map.src = residual.querySelector("a").href;
-  }
+  if (residual) showResidual(residual);
+}
+
+async function showResidual(sec) {
+  const d = await loadRmap(`plots/${sid}.rmap`).catch(() => null);
+  if (!d) return;
+  sec.hidden = false;
+  residualViewer(sec.querySelector("#rmap"), d);
 }
 
 // both fits side by side, plus the Kepler checks of the acceleration fit

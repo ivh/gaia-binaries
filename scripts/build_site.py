@@ -7,7 +7,7 @@ sources, loaded lazily by the explorer), html/data/src/<k>.json (all columns of 
 source_id, for the source pages), html/download/ and html/vendor/plotly.min.js (fetched once).
 The pages (html/*.html, js/, css/) are versioned; everything this script writes is not.
 Test locally with `cd html && python3 -m http.server` (ES modules and fetch() do not work from file://). Source pages load residual maps
-from plots/<sid>.webp at view time. The build does not need the images.
+from plots/<sid>.rmap (scripts/site_plots.py) at view time. The build does not need the images.
 """
 import argparse
 import datetime

@@ -2,7 +2,8 @@
 
     uv run scripts/pair_residuals.py TARGET.csv TEMPLATE_DIR   (reads TARGET_joint.ecsv)
 
-maps(target, tdir) returns the maps for other scripts (results_gallery.py); plot(target, tdir, png) also draws them (site_plots.py).
+maps(target, tdir) returns the maps for other scripts (results_gallery.py); plot(target, tdir, png) also draws them.
+setup() and residual_maps() give the unsorted maps of several fits at once (site_plots.py).
 """
 import sys
 from pathlib import Path
@@ -17,20 +18,24 @@ from astropy.table import Table
 EDGES = np.arange(-400, 405, 10.0)
 
 
-def maps(target, tdir):
-    res = Table.read(str(Path(target).with_suffix("")) + "_joint.ecsv")[0]
-    quad = "acc_ra*" in res.colnames
+def setup(target, tdir):
+    """joint_fit's data section for TARGET: windows, LSF tables, single-star chi2. Run with --quad, so sepv() takes
+    accelerations; a linear fit is the same with zero acceleration."""
     argv = sys.argv
-    sys.argv = ["joint_fit", str(target), str(tdir), "--start", "0", "0"] + (["--quad"] if quad else [])
+    sys.argv = ["joint_fit", str(target), str(tdir), "--start", "0", "0", "--quad"]
     src = open(Path(__file__).parent / "joint_fit.py").read().split("if a.start:")[0]
     g = {"__file__": str(Path(__file__).parent / "joint_fit.py")}
     try:
         exec(compile(src, "joint_fit", "exec"), g)
     finally:
         sys.argv = argv
-    q = np.array([res[n] for n in ["dra*", "ddec", "mu_ra*", "mu_dec", "f"] + (["acc_ra*", "acc_dec"] if quad else [])])
+    return g
+
+
+def residual_maps(g, fits):
+    """Binned residual / window flux per window (rows in joint_fit's window order): 'single' for the best single star and
+    one map per fit result in FITS (name -> row of a _joint.ecsv), all binned about the single-star centre."""
     X, P, W2, TAB, lut, NW = g["X"], g["P"], g["W2"], g["TAB"], g["lut"], g["NW"]
-    theta = np.degrees(np.arctan2(g["S"], g["C"])) % 360
 
     def model(wsep, f):
         """best-fit model per window (same profiling as the fitter, re-done here to keep the model)."""
@@ -46,10 +51,8 @@ def maps(target, tdir):
             best[k] = c[k]; M[k] = F[k, None] * m[k]; x0b[k] = xx[k]
         return M, x0b
 
-    Ms, x0s = model(np.zeros(NW), 0.0)
-    Mp, x0p = model(g["sepv"](q), q[4])
-    F = P.sum(axis=1)
     mid = 0.5 * (EDGES[1:] + EDGES[:-1])
+    flux = P.sum(axis=1)[:, None]
 
     def rmap(R, x0):
         out = np.full((NW, len(mid)), np.nan)
@@ -60,10 +63,24 @@ def maps(target, tdir):
                     out[k, j] = np.mean(R[k][b == j])
         return out
 
+    Ms, x0s = model(np.zeros(NW), 0.0)
+    out = {"single": rmap((P - Ms) / flux, x0s)}
+    for name, res in fits.items():
+        q = np.array([res[n] if n in res.colnames else 0.0 for n in ["dra*", "ddec", "mu_ra*", "mu_dec", "f", "acc_ra*", "acc_dec"]])
+        Mp, _ = model(g["sepv"](q), q[4])
+        out[name] = rmap((P - Mp) / flux, x0s)
+    return out, mid
+
+
+def maps(target, tdir):
+    """Both maps for the fit in TARGET_joint.ecsv, rows sorted by scan angle."""
+    res = Table.read(str(Path(target).with_suffix("")) + "_joint.ecsv")[0]
+    g = setup(target, tdir)
+    m, mid = residual_maps(g, {"pair": res})
+    theta = np.array([w["theta"] for w in g["wins"]])
     o = np.argsort(theta)
-    A = rmap((P - Ms) / F[:, None], x0s)[o]; B = rmap((P - Mp) / F[:, None], x0s)[o]
-    return dict(single=A, pair=B, theta=theta[o], mid=mid, nw=NW, chi2_single=g["chi_single"], chi2_pair=res["chi2"],
-                rho=res["rho"], pa=res["pa"], f=res["f"])
+    return dict(single=m["single"][o], pair=m["pair"][o], theta=theta[o], mid=mid, nw=g["NW"], chi2_single=g["chi_single"],
+                chi2_pair=res["chi2"], rho=res["rho"], pa=res["pa"], f=res["f"])
 
 
 def plot(target, tdir, png=None):

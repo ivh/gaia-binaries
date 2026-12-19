@@ -153,7 +153,7 @@ def refit(a, config):
 
 
 def gallery(result, path):
-    run("site_plots", CAT / "fullrun.parquet", "data/fullrun", "plots", "-j", 1)
+    run("site_plots", CAT / "fullrun.parquet", "data/fullrun", "plots", "-j", 1, "--webp")
     pages = []
     for r in result.itertuples():
         image = Path("plots") / f"{r.source_id}.webp"
