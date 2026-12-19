@@ -1,0 +1,1425 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (website after the submission)
+==========================================================================================
+
+Session of 2026-12-19 (Sat), Thomas Marquart with Claude Code (Opus 5.5), in
+~/gaia (laptop). After the arXiv submission: interactive residual maps for the
+website, drawn on the web server neon, checksums for the download files, and
+broken links on the site and in the paper fixed. Edited from the raw Claude
+Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> I'm only now seeing the item in LATER.md about the site, I geuss that implies
+> interactive residual plot instead of png? is that easily possible and fast
+> with the img data sitting there anyway, and would even save disk space from
+> the png ?
+
+[In between, condensed]
+  - Read LATER.md, `site_plots.py`, `pair_residuals.py` and the site JS to see
+    how the residual webps are made and served. The catalogue lists 353,826
+    fitted targets, and `html/plots` held 95 webps locally.
+  - Measured `maps()` on 5 local sources: 0.1-0.3 s per source for the maps,
+    int8 arrays gzipped to 14-27 kB, against 69-84 kB for the webp. The first
+    source in the test took 8.8 s, which is start-up cost. A throwaway script
+    in the scratchpad did the timing.
+  - Checked whether the site references the image mirror (`html/images/`). It
+    does not: the mirror lives only on the web server and is never used by the
+    viewer.
+
+--- Claude (done Saturday 6:53 AM) ---
+Yes. That LATER.md item does mean an interactive viewer instead of the static
+picture. It's easy and fast, and it saves disk, but not by using the image
+mirror. The browser should get small precomputed residual arrays, not the raw
+images.
+
+**Why not compute from the images in the browser:** a residual needs the
+model, and the model needs the LSF library (B-splines plus the gate, time and
+colour terms), the window cuts from `read_windows` and the per-window
+profiling from `joint_fit`. All of that would have to be rewritten in
+JavaScript and kept identical to the Python. That's a second copy of the
+method that can drift from the published fits, and each page view would
+download about 1 MB of image parquet. The fit is fixed, so the residual is
+too: computing it once on the server is the right call.
+
+**What to precompute instead:** `pair_residuals.maps()` already produces the
+binned maps (one row per window, 80 bins of 10 mas). I measured 5 sources from
+`data/fullrun_boom`:
+
+| source | windows | maps() time | matplotlib extra | int8 maps, gzipped | current webp |
+|---|---|---|---|---|---|
+| 1014834599484263552 | 463 | 0.2 s | 0.1 s | 14 kB | 69 kB |
+| 1019022501835940096 | 456 | 0.1 s | 0.1 s | 15 kB | 81 kB |
+| 1020756775270407424 | 734 | 0.3 s | 0.1 s | 26 kB | – |
+| 1022106460153092864 | 832 | 0.3 s | 0.1 s | 27 kB | 84 kB |
+
+These are the single-star and pair maps quantised to int8, scaled to the same
+±98th-percentile limit the PNG uses (imshow clips there anyway), plus θ per
+window.
+
+- **Speed:** dropping matplotlib saves about a third of the render time. For
+  all 427k sources (354k fitted + 73k control) that's roughly 20 CPU-hours,
+  about the same as the current `site_plots.py` run.
+- **Disk:** about 4× smaller per source. The webps add up to roughly 33 GB,
+  the int8 maps to about 8 GB. Adding a second pair map for the "toggle
+  models" feature (lin, quad, or wide when adopted) costs about 10 kB more per
+  source, so around 13 GB. In fairness, next to the 453 GB image mirror this
+  saving is small; the real gain is interactivity.
+- **Viewer:** about 100 lines of JS on a canvas with an RdBu colour map. It
+  would let you sort by θ or by time (needs the epoch per window, two more
+  bytes each, from `transit_id`), switch between models, show the window's
+  time, θ and transit on hover, and adjust the colour limits.
+
+**Changes needed:**
+1. `maps()` returns the rows unsorted, with time per window.
+2. `site_plots.py` writes `plots/<sid>.bin.gz` (or one small file per model)
+   instead of the webp.
+3. `source.js` gets the canvas viewer.
+
+There's one cost. The maps must be rendered again on boom for every source,
+under the same rule as the current plots: the fits and LSF caches must not
+change during the run. Until then, the old webps stay on the server as a
+fallback.
+
+It's post-arXiv polish, so it fits under "Later" unless you want it on the
+site before people start clicking through from the paper.
+
+Do you want me to build it now: the `maps()` change, the array writer in
+`site_plots.py` and the canvas viewer in `source.js`, tested locally on the 95
+sources in `html/plots`?
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> that sounds nice. yes, pls build it and test on the local 95
+
+[In between, condensed]
+  - Read `source.js`, `common.js`, `site.css`, `joint_fit.py` and
+    `lsf.read_windows`. Found the 95 local plots had been made from
+    `data/fullrun_boom` fits.
+  - Rewrote `pair_residuals.py` so one `setup()` of the joint_fit data section
+    serves the single-star map and the pair maps of several fits. The
+    refactored `maps()` gave bit-identical single and pair maps to the
+    committed version on two sources (theta differs by 6e-14 deg).
+  - Rewrote `site_plots.py` to write one gzipped `plots/<sid>.rmap` per
+    source: int8 maps scaled to the 98th-percentile limit, plus per-window
+    year, theta, transit id, FoV, CCD row, AF strip and gate. 94 of 95 local
+    sources rendered (one has no local images), at 40 kB each.
+  - Wrote `html/js/resid.js`, a canvas viewer, and wired it into `source.js`,
+    first with the webp as fallback. A first headless-Chrome run (playwright
+    script in the scratchpad) loaded the page, but the user's own server on
+    port 8765 was serving it because the new server could not bind.
+
+
+##############################################################################
+### PROMPT 03  (sent while the agent was still working)
+##############################################################################
+
+> no fallback, the webp will be deleted
+
+[In between, condensed]
+  - Fallback removed on the user's instruction; `build_site.py` docstring
+    updated. The first screenshot showed overlapping y labels and a sparse
+    map.
+  - Found the local webps were stale: they came from the Dec 9 fits (chi2
+    single 7469, catalogue 8495). Re-rendered all `.rmap` from the
+    current-generation fits in `data/reproduced/paper-63ad473/`, after which
+    the stale-fit warning disappeared.
+  - Fixed the y labels (evenly spaced rows, labels at band centres for the CCD
+    sort), drew each 59-mas AL sample across its own width so the dark mode no
+    longer showed noise, and added a compact layout after a 420 px viewport
+    test showed overlapping titles.
+  - Checks: all 94 files decode in the browser, with window counts, models and
+    wide flags matching the catalogue. Quantisation error is 0.27 % rms of the
+    colour limit, 1.5 % at most; the 22 unit tests pass.
+  - Kept a `--webp` mode in `site_plots.py` for `reproduce.py --sample`, which
+    opens a static gallery from file://. Updated LATER.md. Commit f3d4f9d.
+
+--- Claude (done Saturday 7:06 AM) ---
+The interactive residual viewer is built and committed (f3d4f9d). I tested it
+on the 94 of the 95 local sources that have images; 5482810698654924160 has
+none locally, its webp came from the server. As you asked, there is no webp
+fallback: a source without an `.rmap` file shows no residual section.
+
+To look at it, your own server on port 8765 is still running:
+http://127.0.0.1:8765/source.html?id=1014834599484263552
+
+**What it does:**
+- **Pair model:** switch the right panel between linear motion and
+  acceleration. The preferred one is marked, and a model comes from the wide
+  refit wherever the catalogue adopted it.
+- **Row order:** scan angle, time, or CCD (FoV, row, AF strip). The y labels
+  show each labelled row's actual value, since the axis isn't uniform in the
+  sort key.
+- **Colour limit:** a slider from ¼× to 4× the old default (98th percentile of
+  the single-star map).
+- **Hover:** shows the window's date, θ, FoV, CCD row, AF strip, gate (plus
+  any flag bits), transit_id, and both residual values at that position.
+- **Display:** it redraws on resize and theme change, and has a compact layout
+  for phones.
+
+**Checks:**
+- The refactored `maps()` gives bit-identical maps to the old code, so the
+  paper gallery (`results_gallery.py`) is unchanged.
+- All 94 files decode in the browser. Window counts match the catalogue's
+  `n_win`, and the preferred-model and wide-refit flags match on every source.
+- Quantisation error is 0.3 % of the colour limit (rms), at most 1.5 %. 0.06 %
+  of values lie beyond 4× the limit and are clipped.
+- The 22 unit tests pass.
+
+**Size and speed:** 40 kB per source with both pair models, against 83 kB for
+the webp, so about 17 GB in total instead of about 35 GB. Rendering takes
+about 0.4 s CPU per source. The single-star and pair maps share one joint_fit
+setup.
+
+**Things you should know:**
+- **One display choice:** each AL sample is 59 mas wide but falls into a
+  single 10-mas bin, so about 5 of 6 bins are empty. That's also why the old
+  PNGs looked sparse. In dark mode the empty bins showed as black noise, so
+  the viewer now draws each sample across its own 59-mas width. I changed the
+  caption to say so.
+- **The local webps were stale.** They came from the Dec 9 fits in
+  `data/fullrun_boom` (χ² single 7469, where the catalogue says 8495). I
+  rendered the `.rmap` files from the current fits in
+  `data/reproduced/paper-63ad473/`. The server's webps may be just as old;
+  that no longer matters once they're replaced.
+- **I kept a `--webp` mode in `site_plots.py`.** `reproduce.py --sample`
+  builds a static gallery that is opened from file://, where the viewer can't
+  run. That mode is the only remaining webp user.
+
+**Still to do, on boom:** render the `.rmap` files for both catalogues with
+`site_plots.py`, rsync them to the web server, then delete `plots/*.webp`
+there. I put this in LATER.md.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> how long would it take on the webserver itself? say 25 cores that each are
+> half as fast as boom?
+
+[In between, condensed]
+  - Looked for the earlier speed records in the logs, and found none for boom
+    or neon. Estimated from the laptop's measured 0.35-0.38 s of CPU per
+    source, an assumed 2.5-4x slower server core and 25 cores.
+  - Listed what the web server needs: code, `lsf/`, `data/colours.ecsv`, both
+    catalogues, the current fits and fits_wide, and images in a
+    `<tile>/<sid>.parquet` layout. Suggested a 500-source calibration run.
+
+--- Claude (done Saturday 7:12 AM) ---
+Roughly 4 to 7 hours of wall time. The uncertain part is how a webserver core
+compares with my laptop, because nothing in the repo records boom's per-core
+speed relative to the laptop.
+
+**The estimate:**
+
+| | value |
+|---|---|
+| sources | 426,682 (353,826 targets + 72,856 control) |
+| CPU time per source on the laptop (M4 Pro, measured on the 94, worker start-up included) | 0.35–0.38 s |
+| total on laptop cores | ≈ 42 core-hours |
+| webserver core vs laptop core, assumed (½ boom; an M4 Pro core is typically 1.3–2× a server core) | 2.5–4× slower |
+| total on the webserver | 105–170 core-hours |
+| wall time on 25 cores | **≈ 4–7 h** |
+
+Disk reads aren't the bottleneck: about 1 MB of image parquet per source,
+roughly 430 GB in total, which comes to about 25 MB/s at that pace. The
+workers already run niced with one BLAS thread each. Using `-j 20` instead of
+25 would leave headroom for serving the site, at about 20 % more wall time.
+
+**To replace the guess with a measurement**, run a calibration with `--limit
+500` on the webserver:
+
+```
+time uv run scripts/site_plots.py <catalogue>.parquet <root> /tmp/rmap_test -j 25 --limit 500
+```
+
+Wall time × 850 gives the full run (500 sources out of 427k, at the same
+`-j`).
+
+**What the webserver needs besides the images:**
+- **Code and Python:** a checkout at f3d4f9d or later, with the uv
+  environment.
+- **LSF:** the release files in `lsf/` (`site_plots.py` uses them by default).
+- **Colours:** `data/colours.ecsv`, because the LSF colour term reads it.
+  Without it the windows would get other colours than in the fits.
+- **Catalogues:** both `fullrun.parquet` and `control.parquet`, one
+  `site_plots.py` run each.
+- **Fits:** `fits/` and `fits_wide/` for the targets and for the control, from
+  the current generation: 2.7 GB + 0.46 GB for the targets alone (2.7 GB is
+  on-disk size; the files are small). Don't use the Dec 9 fits that the local
+  webps came from.
+- **Images:** `site_plots.py` expects `ROOT/images/<tile>/<sid>.parquet`. I
+  don't know whether the mirror in `html/images/` uses that tile layout. If it
+  does, a ROOT built from symlinks is enough and the 453 GB stay where they
+  are.
+
+If that layout matches, the webserver is the better place to run it than boom:
+it already has the images, and nothing needs to be copied back across
+afterwards.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> ok, webserver is called neon, dont log in. it was only rsynced to until now,
+> both from here and from boom. so the .git repo is broken - how to best reset
+> that to our main ?
+
+[In between, condensed]
+  - Found notes from the Dec 16 session on the neon setup: neon pulls from
+    boom with rsync, and its `html/` is the web root. Checked the git remotes
+    and that `lsf/` is tracked.
+  - Gave the recipe for a fresh `.git` on neon with main pushed into a
+    `laptop` branch. Diagnosis: the earlier boom-to-neon rsync copied `.git`
+    with `--delete`, and later laptop html rsyncs layered newer files on top.
+  - Also advised limiting the boom rsync to `data/` and `html/images/` so code
+    arrives only through git.
+
+--- Claude (done Saturday 7:17 AM) ---
+The cleanest fix is a fresh `.git` on neon with your laptop's main pushed into
+it. The working files stay as they are, and git then shows you where neon's
+copy differs from main.
+
+The likely cause: the boom→neon rsync from Dec 16 copies all of `~/gaia` with
+`--delete`, `.git` included. Your html rsyncs from the laptop then put newer
+tracked files on top of that. That rsync needs changing too, or the next run
+from boom breaks the repo again (step 4).
+
+**1. On neon**, move the old repo aside (don't delete it yet):
+```
+cd ~/gaia && pwd
+mv .git .git.broken
+git init -q && git symbolic-ref HEAD refs/heads/main
+```
+(`symbolic-ref` instead of `git init -b main`, in case neon's git is older
+than 2.28.)
+
+**2. On the laptop**, push our main into it, the same way as for boom:
+```
+cd ~/gaia
+git push neon:gaia main:refs/heads/laptop
+```
+This doesn't touch neon's files: it only writes the `laptop` branch, and no
+branch is checked out there yet.
+
+**3. On neon**, make main that commit and see what differs:
+```
+git branch main laptop
+git reset -q
+git status --short | grep -v '^??' | head -30
+git status --short | grep '^??' | head -30
+```
+`git reset` without `--hard` only fills the index, so your files stay as they
+are.
+- **Lines with `M`:** neon's copy differs from main, either boom's older state
+  or the laptop's html. `git checkout -- .` then takes main's version of every
+  tracked file.
+- **Lines with `??`:** untracked files outside the ignore list. Look at them
+  first. `data/`, `html/images/`, `html/plots/` and the other generated parts
+  of the site are ignored, so they won't show up.
+
+When `git status` is clean, run `rm -rf .git.broken`.
+
+**4. From now on, sync from boom only the data, never the code.** On neon:
+```
+rsync -aH --delete --info=progress2 \
+  --include='/data/***' --include='/html/' --include='/html/images/***' --exclude='*' \
+  boom:gaia/ ./
+```
+`--exclude='*'` also protects everything else from `--delete`: `.git`, the
+scripts, the rest of `html/`. Code then comes only through git:
+- **On the laptop:** `git push neon:gaia main:refs/heads/laptop`
+- **On neon:** `git merge --ff-only laptop`
+
+Try it with `-n -v` first. Lines starting with `deleting` should only be under
+`data/`.
+
+For the viewer run, the Dec 16 notes say you made the same hardlinks for
+`html/images` on neon as on boom. If so, neon probably has
+`data/fullrun/images/<tile>/<sid>.parquet` and the fits from boom, so
+`site_plots.py` can run there with `data/fullrun` as ROOT. Check that
+`data/fullrun/fits` is the current generation (the Dec 17 refit), not the Dec
+9 one the old webps came from:
+```
+ls -l --time-style=long-iso data/fullrun/fits/lin/1014834599484263552_joint.ecsv
+```
+That should be dated 2026-12-17. Before the full run, compare its
+`chi2_single` column with the catalogue's 8494.55 as well.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> why not reset hard on neon? I never made local changes there that I care about
+
+--- Claude (done Saturday 7:23 AM) ---
+Yes, `--hard` is fine. Since you have nothing to keep on neon, it replaces
+step 3, and I'd have suggested it if I'd known. It only touches tracked files,
+so the following stay as they are:
+- `data/`
+- `html/images/` and its hardlinks
+- `html/plots/`, `html/data/`, `html/download/`
+- anything else in `.gitignore`
+
+Where git rewrites a tracked file, it writes a new file rather than editing
+the old one in place. A hardlinked copy elsewhere would therefore keep its
+content, but only the images are hardlinked, and they aren't tracked.
+
+**On neon:**
+```
+cd ~/gaia && pwd
+rm -rf .git
+git init -q && git symbolic-ref HEAD refs/heads/main
+```
+
+**On the laptop:**
+```
+git push neon:gaia main:refs/heads/laptop
+```
+
+**On neon again:**
+```
+git branch main laptop
+git reset --hard
+git clean -n
+```
+
+`git clean -n` lists the leftovers: files that were tracked in boom's older
+tree but aren't in main anymore, plus stray logs. It ignores `.gitignore`
+entries unless you add `-x`, so `data/` won't be listed. If nothing in the
+list matters, run `git clean -f` (add `-d` for empty directories).
+
+Step 4 from before still applies. The rsync from boom needs to be limited to
+`data/` and `html/images/`. As it stands, the next run brings back boom's
+`.git` and its older scripts, and the repo is broken again.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> done, plot benchmark cmd again pls ?
+
+--- Claude (done Saturday 7:25 AM) ---
+Run this on neon:
+
+```
+cd ~/gaia
+time uv run scripts/site_plots.py data/catalogue/fullrun.parquet data/fullrun /tmp/rmap_test -j 25 --limit 500
+```
+
+For the full run, multiply the wall time by about 850: (353,826 + 72,856) /
+500, at the same `-j`. The run ends with a line like `N maps, 40 kB per
+source`, and it lists any sources it couldn't render as `failed`.
+
+It will probably also warn that the fits are older than their LSF library. On
+neon that warning means nothing: `git reset --hard` just rewrote `lsf/*.fits`,
+so they are newer than any fit. The real test is whether the maps match the
+catalogue's χ²:
+
+```
+uv run python - <<'EOF'
+import gzip, json, glob, numpy as np, pandas as pd
+c = pd.read_parquet("data/catalogue/fullrun.parquet", columns=["source_id", "chi2_single", "chi2_lin"]).set_index("source_id")
+d = []
+for f in glob.glob("/tmp/rmap_test/*.rmap"):
+    raw = gzip.decompress(open(f, "rb").read()); n = int(np.frombuffer(raw[4:8], "<u4")[0]); h = json.loads(raw[8:8 + n])
+    r = c.loc[int(f.split("/")[-1][:-5])]
+    lin = next(m["chi2"] for m in h["models"] if m["name"] == "lin")
+    d.append((abs(h["chi2_single"] / r.chi2_single - 1), abs(lin / r.chi2_lin - 1)))
+d = np.array(d); print(len(d), "maps; max rel. diff chi2_single %.1e, chi2_lin %.1e" % tuple(d.max(0)))
+EOF
+```
+
+Both differences should be around 1e-8 or smaller. A difference at the percent
+level means the wrong fits (the Dec 9 generation), the wrong colours in
+`data/colours.ecsv`, or a different LSF.
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> [pasted text]
+> $ time uv run scripts/site_plots.py data/catalogue/fullrun.parquet
+> data/fullrun /tmp/rmap_test -j 25 --limit 500
+> LSF: /home/tom/gaia/lsf
+> 500 maps, 31 kB per source
+> WARNING: 500 maps from fits older than their LSF library (e.g. 94283122143872,
+> 115380001589760, 121637769567616, 139363098967552, 141566417699200): refit
+> them, or check that the library file was not just rewritten
+>
+> real    0m41.137s
+> user    11m50.755s
+> sys     1m31.058s
+> [end of pasted text]
+
+[In between, condensed]
+  - Looked for where the control images and fits live
+    (`data/fullrun_control`). Nothing else was run: the reply is arithmetic on
+    the 500-source benchmark from neon.
+
+--- Claude (done Saturday 7:27 AM) ---
+The full run on neon would take about 7–9 hours. Neon's cores turn out about
+4× slower than the laptop's.
+
+**From your 500-source test:**
+
+| | value |
+|---|---|
+| CPU per source (user + sys) | 802 s / 500 = 1.6 s (laptop: 0.38 s) |
+| straight scale-up of the wall time | 41 s × 853 ≈ 9.7 h |
+| from CPU time over 25 cores | 426,682 × 1.6 s / 25 ≈ 7.6 h |
+
+Some of the 41 s is start-up that the full run only pays once: 25 workers
+loading imports and LSFs, with only 20 sources each. So the true figure lies
+between the two, closer to 7.6 h. The file size is 31 kB per source here (40
+kB on the 94 locally), which puts the total at roughly 13–17 GB.
+
+The warning is the spurious one I mentioned, caused by `lsf/` having just been
+rewritten.
+
+One thing stands out: 91 s of sys time is a lot for this work. It may be the
+huge-page faults noted in CLAUDE.md, which slowed the fits 4× when RAM was
+full of page cache. Setting `NUMPY_MADVISE_HUGEPAGE=0` is free and may save
+something.
+
+Before the full run, please paste the output of the χ² check from my last
+message. A wrong fit generation or wrong colours would otherwise only show up
+after 8 hours. If it passes, this goes straight into the live `html/plots`:
+
+```
+cd ~/gaia
+NUMPY_MADVISE_HUGEPAGE=0 nohup sh -c '
+  uv run scripts/site_plots.py data/catalogue/fullrun.parquet data/fullrun html/plots -j 25 &&
+  uv run scripts/site_plots.py data/catalogue/control.parquet data/fullrun_control html/plots -j 25
+' > data/catalogue/site_rmap.log 2>&1 &
+```
+
+- **Control fits:** `data/fullrun_control` is where `fetch_inputs.py` puts the
+  control images. Check that its `fits/` and `fits_wide/` exist on neon too.
+- **Interruptions:** existing `.rmap` files are skipped, and files are written
+  via `.part` and then renamed. A rerun after an interruption therefore
+  continues where it stopped.
+- **Viewing during the run:** source pages show a residual map as soon as its
+  file exists. Sources without one show no residual section until the run
+  reaches them.
+- **Afterwards:** once both runs are through, run `rm html/plots/*.webp` on
+  neon.
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> 500 maps; max rel. diff chi2_single 3.0e-01, chi2_lin 0.0e+00
+
+[In between, condensed]
+  - The chi2 check from neon showed chi2_lin exact but chi2_single up to 30 %
+    off. Traced the cause in `joint_fit.py`: the catalogue's chi2_single is
+    the per-window minimum of a cold and a warm-start profiling, while
+    `site_plots` recomputes only the cold one. Local maps differ too, up to
+    3.5 %, so this was the check's flaw and not a problem on neon.
+  - Added the fit's chi2_single per model to the `.rmap` header and a built-in
+    check in `site_plots.py` that compares the recomputed value with the
+    fit's. Locally: median 2.5e-9, none below the fit.
+  - Verified the check catches faults: swapped bright and faint LSF files make
+    the run refuse to start; colours shifted by 0.5 mag put 9 of 20 sources
+    below the fit and raise the flag. `data/colours.ecsv` was restored
+    afterwards from a backup. Commit b3d81b2.
+
+--- Claude (done Saturday 7:31 AM) ---
+I had built the check wrong; it doesn't mean neon is broken. The catalogue's
+`chi2_single` is the fitter's best value: for each window it keeps the lower
+of a fresh ("cold") fit and one started from the pair solution ("warm").
+`site_plots` recomputes only the cold one, so its value can only come out
+equal or higher. Locally that difference runs from 1e-13 up to 3.5 %, so your
+30 % maximum doesn't point to wrong inputs. And the exact `chi2_lin` match
+tells us nothing, because that number is just read from the fit file.
+
+**What I changed (b3d81b2):**
+- **Viewer title:** the χ² single shown is now the fit file's value for the
+  model selected, matching the catalogue. Before, the title showed the cold
+  value.
+- **Built-in check:** `site_plots.py` now compares every recomputed χ² single
+  with the fit's. A wrong input shows up as values *below* the fit's or as a
+  large median. Locally: median 2.5e-9, none below.
+- **Tested both ways:**
+  - With the bright and faint LSFs swapped, the run refuses to start
+    ("incompatible library").
+  - With all colours shifted by 0.5 mag, 9 of 20 sources came out below the
+    fit and the run was flagged. I restored `data/colours.ecsv` and confirmed
+    it's byte-identical to the original.
+
+**To redo the test on neon:**
+
+On the laptop:
+```
+git push neon:gaia main:refs/heads/laptop
+```
+
+On neon (the old test files would be skipped, so remove them first):
+```
+cd ~/gaia && git merge --ff-only laptop
+rm -rf /tmp/rmap_test
+time uv run scripts/site_plots.py data/catalogue/fullrun.parquet data/fullrun /tmp/rmap_test -j 25 --limit 500
+```
+
+It's fine if the new last line looks like `median ~1e-9 … 0 below -1e-9`. If
+it ends with `<- inputs differ from the fits'`, don't start the full run;
+paste me the output. You can ignore the stale-LSF warning, as before.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> [pasted text]
+> chi2_single recomputed / fit - 1: median -3.9e-03, max 2.5e-01, 261 below
+> -1e-9  <- inputs differ from the fits'
+> WARNING: 500 maps from fits older than their LSF library (e.g. 94283122143872,
+> 115380001589760, 121637769567616, 139363098967552, 141566417699200): refit
+> them, or check that the library file was not just rewritten
+>
+> real    0m32.212s
+> user    10m25.316s
+> sys     1m6.071s
+> [end of pasted text]
+
+[In between, condensed]
+  - With the new check, neon gave 261 of 500 sources below the fit (median
+    -0.4 %). Looked at the inputs that could differ. Local colour file, LSF
+    files and image hashes match boom's (md5 compared over ssh read-only), as
+    do the package versions.
+  - Ran 40 sources with boom's files locally: median 1.8e-9, none below. The
+    laptop's `fullrun.parquet` differs from boom's (md5 3882... vs f204...).
+    The step was interrupted by the user mid-comparison.
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> we could simply rsync all files not in git from here to neon?
+
+--- Claude (done Saturday 7:36 AM) ---
+Not everything, no: the laptop is the wrong source. It doesn't have the full
+run's images or fits (only the ~95 test sources in `data/fullrun_boom`, plus
+the fits under `data/reproduced/`). And `data/` here is full of scratch and
+reproduction directories you don't want on the web server. The real reference
+is boom: neon's `data/` came from there, and boom's files pass the test on my
+laptop.
+
+A targeted copy is worth doing, though. The colour file is the prime suspect,
+and the copy on my laptop is byte-identical to boom's (md5 8164…aa59f10). So,
+from the laptop:
+
+```
+rsync -a data/colours.ecsv neon:gaia/data/colours.ecsv
+```
+
+Then on neon:
+
+```
+cd ~/gaia && rm -rf /tmp/rmap_test
+uv run scripts/site_plots.py data/catalogue/fullrun.parquet data/fullrun /tmp/rmap_test -j 25 --limit 40 2>&1 | grep -v WARNING
+```
+
+I ran exactly these 40 sources locally with boom's files: median 1.8e-9, 0
+below.
+
+If neon still shows sources below the fit, it isn't the colours. Then please
+paste the output of this:
+
+```
+cd ~/gaia
+git log --oneline -1; git status --short | head -5
+md5sum data/colours.ecsv lsf/*.fits data/fullrun/images/130/1014834599484263552.parquet
+env | grep -E 'GAIA|LSF_|NUMPY|OMP'
+uv run python -c "import sys, numpy, scipy, astropy, pyarrow; print(sys.version.split()[0], numpy.__version__, scipy.__version__, astropy.__version__, pyarrow.__version__)"
+```
+
+For comparison, the reference values:
+
+| | laptop / boom |
+|---|---|
+| `data/colours.ecsv` | 816424480e4c95b4df235723aaa59f10 |
+| `lsf/…_bright.fits` | 4c517bce184f5e62245c89d072bb48c6 |
+| `lsf/…_faint.fits` | 196127d59b8989492487863a6ac12fdf |
+| image 1014834599484263552 | 484fc89b0bfa18be6310d575cb900bd7 |
+| Python, numpy, scipy, astropy, pyarrow | 3.15.0, 2.5.5, 1.18.1, 8.0.3, 26.0.1 (laptop) |
+| environment | nothing set for `GAIA_*` or `LSF_*` |
+
+An `LSF_TIME_PER_CCD=1` in neon's environment, for example, would change the
+LSF exactly this way.
+
+Separately: the laptop's `data/catalogue/fullrun.parquet` differs from boom's
+(md5 3882… vs f204…). That's probably the error recalibration of 2026-12-18
+done on the laptop, and it doesn't affect the χ² values here. But check which
+catalogue neon's site is built from, since `site_plots` takes its source list
+and the preferred model from it.
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> [pasted text]
+> $
+> cd ~/gaia && rm -rf /tmp/rmap_test
+> uv run scripts/site_plots.py data/catalogue/fullrun.parquet data/fullrun
+> /tmp/rmap_test -j 25 --limit 40 2>&1 | grep -v WARNING
+> LSF: /home/tom/gaia/lsf
+> 40 maps, 35 kB per source
+> chi2_single recomputed / fit - 1: median -1.1e-02, max 9.5e-02, 23 below -1e-9
+> <- inputs differ from the fits'
+> tom@neon:gaia(main|5m)$
+> cd ~/gaia
+> git log --oneline -1; git status --short | head -5
+> md5sum data/colours.ecsv lsf/*.fits
+> data/fullrun/images/130/1014834599484263552.parquet
+> env | grep -E 'GAIA|LSF_|NUMPY|OMP'
+> uv run python -c "import sys, numpy, scipy, astropy, pyarrow;
+> print(sys.version.split()[0], numpy.__version__, scipy.__version__,
+> astropy.__version__, pyarrow.__version__)"
+> b3d81b2 (HEAD -> main, laptop) site_plots: fit's chi2_single per model in
+> .rmap, check recomputed chi2 against it
+> 816424480e4c95b4df235723aaa59f10  data/colours.ecsv
+> 4c517bce184f5e62245c89d072bb48c6  lsf/gaia_dr4_empirical_lsf_bright.fits
+> 196127d59b8989492487863a6ac12fdf  lsf/gaia_dr4_empirical_lsf_faint.fits
+> 484fc89b0bfa18be6310d575cb900bd7
+> data/fullrun/images/130/1014834599484263552.parquet
+> 3.15.2 2.5.5 1.18.1 8.0.3 26.0.1
+> tom@neon:gaia(main|6m)$ git merge --ff-only laptop
+> Already up to date.
+> [end of pasted text]
+
+--- Claude (done Saturday 7:39 AM) ---
+All inputs and package versions match, so neither the files nor the
+environment explain it. One thing is left: the fits themselves.
+
+Neon got its `data/` in the boom rsync of 2026-12-16 and nothing since. The
+current generation of fits was made on boom on 2026-12-17 (e.g.
+`fits/lin/1014834599484263552_joint.ecsv`, 14:59). If neon holds the older
+fits *and* the catalogue built from them, the earlier `chi2_lin` check passed
+because the two agree with each other. Both, however, were made with an older
+LSF than the one in `lsf/`, which is why the recomputed χ² comes out off in
+either direction.
+
+To confirm, on neon:
+
+```
+cd ~/gaia
+ls -l --time-style=long-iso data/fullrun/fits/lin/1014834599484263552_joint.ecsv data/catalogue/fullrun.parquet
+md5sum data/catalogue/fullrun.parquet
+```
+
+On boom the fit is dated 2026-12-17 14:59 and the catalogue's md5 is
+`f204d9fabface63fe668eba36e64ef81`. If neon shows an earlier date or another
+md5, that's the cause.
+
+The fix is the data-only rsync from step 4. It brings over the current fits,
+`fits_wide`, the control fits and the catalogues. On neon, dry run first:
+
+```
+cd ~/gaia
+rsync -aH --delete -n -v \
+  --include='/data/***' --include='/html/' --include='/html/images/***' --exclude='*' \
+  boom:gaia/ ./ | grep -v '^data/fullrun.*/images/' | head -50
+```
+
+The list should show fit files and catalogues being updated. Nothing outside
+`data/` and `html/images/` should be touched. If it looks right, run it
+without `-n -v`, then repeat the 40-source test. It should end with `0 below
+-1e-9`.
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> ok, syncing. are the download files linked in download.html up to date, and
+> does our release process ensure this somehow? assuming html/ was getting
+> rsynced fully
+
+[In between, condensed]
+  - Checked whether `html/download` matches the Zenodo release (c85a558):
+    released `gaia_pairs.parquet` equals the laptop catalogue, with the same
+    353,837 rows and order and all 108 columns identical. The site file has
+    one extra column (`sample`). The control file is byte-identical.
+  - Found that `make_release.py` packs from `data/catalogue/` while
+    `build_site.py` builds `html/download` from whatever catalogue it is
+    given; nothing compares the two.
+  - Checked the live site by HTTP: all five download files have the same byte
+    size as the local ones, and the live `resid.js` is byte-identical to the
+    local one. The plot `.rmap` returned 404, since neon's `git reset --hard`
+    had already published the new JS before any maps existed.
+
+--- Claude (done Saturday 7:45 AM) ---
+The downloads are up to date and match the Zenodo release. The release process
+doesn't enforce that, though; it holds only because the steps were run in
+order. And while checking I noticed the live site currently shows no residual
+maps at all; that's further down.
+
+**Local downloads vs. the Zenodo release (c85a558):**
+- **`gaia_pairs.parquet`:** same 353,837 rows in the same order, and all 108
+  columns identical value for value. The site's version has one extra column,
+  `sample` (target/control flags), so the files differ in bytes.
+- **`gaia_pairs_control.parquet`:** byte-identical to the release.
+- **CSV and SQLite:** written by `build_site.py` in the same run from the same
+  data.
+- **Timing:** the site was built at 06:53 on 2026-12-18, two minutes after the
+  final error recalibration (06:51). The release's `BUILD_INFO` is identical
+  to the local one.
+
+**Live site vs. local:** all five download files have exactly the same byte
+size live and locally. That's strong evidence of identical content, though not
+a checksum comparison. The live `meta.json` is from a later build (08:14 UTC
+against 05:53 UTC locally), with the same code version (63ad473) and the same
+download sizes.
+
+**Does the release process ensure this? No.**
+- `make_release.py` packs `data/catalogue/*.parquet`.
+- `build_site.py` writes `html/download/` from whatever catalogue you pass it.
+- Nothing compares the two, or the server with either.
+
+A cheap safeguard would be for `build_site.py` to write the catalogue's md5
+and `BUILD_INFO` into `meta.json`, and for `make_release.py --local` to refuse
+to pack if they don't match. Shall I add that?
+
+**Watch out for boom's catalogue.** Boom's `data/catalogue/fullrun.parquet`
+isn't the released one (md5 f204… against 3882…). It's probably from before
+the error recalibration done on the laptop, and your current rsync is bringing
+it to neon. That's harmless for `site_plots`: it only needs `model`, `wide`
+and `tile`, which the recalibration didn't change. But never build the site
+from boom's or neon's catalogue.
+
+**The live site currently has no residual maps.** Neon's `html/` is the web
+root, so `git reset --hard` there published the new `source.js` and
+`resid.js`. I suggested that reset without thinking of this. The live
+`resid.js` is byte-identical to ours, `plots/<sid>.rmap` returns 404, and
+without the fallback the residual section stays hidden. The old webps are
+still there. Two options:
+
+- **Accept the gap:** maps appear source by source over the 7–9 h of the run.
+- **Revert `source.js` on neon until the run is done:** this brings the webps
+  back meanwhile.
+  ```
+  cd ~/gaia && git checkout 4c125ed -- html/js/source.js
+  ```
+  When the run has finished:
+  ```
+  git checkout main -- html/js/source.js
+  rm html/plots/*.webp
+  ```
+
+The working tree on neon is dirty in between. That doesn't matter, as long as
+nobody merges into it during the run.
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> yes, add the md5 check to build_site and make_release. for the live site we
+> accept the gap, rsync from boom still running
+
+[In between, condensed]
+  - `build_site.py` now writes the md5 of both input catalogues into
+    `meta.json` (`catalogue_md5`). `make_release.py --prepare` and `--local`
+    stop if the site's values differ from `data/catalogue/`.
+  - First test attempt failed: importing `build_site` from `make_release`
+    loads the q map as a side effect, so `make_release` got its own hash
+    function.
+  - Tested on a scratch site built in 58 s: a site built from the current
+    catalogue passes; a swapped md5 and the current `html/` (built before the
+    check existed) stop with a message. The rebuilt parquet is byte-identical
+    to the one in `html/download`. Commit 1a59366.
+
+--- Claude (done Saturday 7:49 AM) ---
+I've added the catalogue check and committed it (1a59366).
+
+**What it does:**
+- `build_site.py` now writes the md5 of both input catalogues into
+  `html/data/meta.json` (key `catalogue_md5`).
+- `make_release.py --prepare` and `--local` compute the md5 of
+  `data/catalogue/fullrun.parquet` and `control.parquet` and stop if the
+  site's values differ. The error message says to rebuild the site and rsync
+  it.
+- `make_release` has its own copy of the hash function. Importing `build_site`
+  would load the q map as a side effect.
+
+**Tested:**
+- **Rebuilt from `data/catalogue`** (in a scratch directory, about one
+  minute): passes.
+- **A catalogue md5 swapped for boom's older one:** stops.
+- **The current `html/`:** stops, because it was built before the check
+  existed. The next `make_release` therefore needs one rebuild of the site
+  first. I've left your `html/` alone; rebuilding takes a minute:
+  ```
+  uv run scripts/build_site.py data/catalogue/fullrun.parquet --code-version <rev>
+  ```
+
+**A by-product of the test:** the rebuilt `gaia_pairs.parquet` is
+byte-identical to the one in `html/download`. So today's downloads definitely
+come from the released catalogue. Together with the identical byte sizes on
+the server, the live downloads are almost certainly current too.
+
+**What it doesn't check:** whether `html/` on the server matches your local
+`html/`. That still depends on the rsync. A quick comparison against the live
+site:
+```
+curl -s https://www.astro.uu.se/gaia-dr4-binaries/data/meta.json | python3 -c "import json,sys; print(json.load(sys.stdin).get('catalogue_md5'))"
+```
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> rsync done, site_plots passes now. any low-hanging fruit to make it faster
+> before I start the full run?
+
+[In between, condensed]
+  - Profiled `render` with cProfile: 0.46 s per source, with the per-window
+    binning loop (about half a million `np.mean` calls) and gzip level 9 as
+    the main costs. Gzip level 6 compresses 20x faster and makes files 9 %
+    larger.
+  - Replaced the loop with `np.bincount`; maps bit-identical to the committed
+    version (max difference 0, same NaN pattern). Time per source 0.23 s. Set
+    `NUMPY_MADVISE_HUGEPAGE=0` in the workers.
+  - Re-rendered the 94 local maps (44 kB each); chi2 check and unit tests
+    pass. Commit c0d874e.
+
+--- Claude (done Saturday 8:08 AM) ---
+`site_plots.py` is now twice as fast, so the full run on neon should take
+about 4–5 hours instead of 7–9. Committed as c0d874e.
+
+**The three changes:**
+- **Binning:** the Python loop (half a million `np.mean` calls per source) is
+  replaced by `np.bincount`. The maps come out bit-identical to the old ones:
+  maximum difference 0, same empty bins.
+- **gzip level 9 → 6:** compression is 20× faster and the files are 9 % larger
+  (44 kB instead of 40 kB per source on the 94). That's about 1.5 GB more on
+  neon in total.
+- **`NUMPY_MADVISE_HUGEPAGE=0`** is now set for the workers, as `fit_jobs.py`
+  does for the fits. It may help with the sys time on neon. On Python 3.15 the
+  workers start fresh (forkserver), so the setting takes effect without
+  exporting it yourself.
+
+The χ² check still passes on the 94, and the unit tests pass.
+
+**Not worth doing:** reading the windows (`lsf.read_windows`, 0.08 s) is now
+the biggest remaining part. It lives in `lsf.py`, which the fits depend on,
+and I wouldn't change that for a few percent. Reloading the LSF file and the
+fit tables cost about 0.02 s each.
+
+**On the laptop:**
+```
+git push neon:gaia main:refs/heads/laptop
+```
+
+**On neon:**
+```
+cd ~/gaia && git merge --ff-only laptop
+nohup sh -c '
+  uv run scripts/site_plots.py data/catalogue/fullrun.parquet data/fullrun html/plots -j 25 &&
+  uv run scripts/site_plots.py data/catalogue/control.parquet data/fullrun_control html/plots -j 25
+' > data/catalogue/site_rmap.log 2>&1 &
+```
+
+The log reports progress every 10,000 maps. If the run is interrupted, the
+same command picks up where it stopped. At the end, check the χ² line for each
+of the two catalogues, then delete `html/plots/*.webp`.
+
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> ok thx, running now with j=30. when will more than half be done roughly, so
+> that I get a 50% change of getting a plot on a random target on the site?
+
+--- Claude (done Saturday 8:29 AM) ---
+Roughly 1.5 to 2 hours after the start.
+
+- **Speed per source:** before the speedup a source took about 1.6 s of CPU on
+  neon. The changes made the whole run 1.9× faster on the laptop (0.38 → 0.20
+  s per source), which puts neon at about 0.85 s.
+- **Throughput:** about 30 sources per second on 25 cores. With `-j 30` the 30
+  processes share those 25 cores, so you only gain if neon has more cores than
+  that (e.g. hyperthreads).
+- **The random target:** the random button picks uniformly, so the chance of a
+  map is simply the fraction already done, whatever order the run goes in.
+
+| milestone | sources | after |
+|---|---|---|
+| half of the targets | 177k | ~1.5–2 h |
+| all targets | 354k | ~3.5 h |
+| plus the control sample | +73k | ~4–4.5 h |
+
+To follow progress, the log shows a line every 10,000 maps. Or count directly:
+```
+ls ~/gaia/html/plots | grep -c rmap
+```
+Half the targets is reached at 177,000.
+
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+> any particular order they are run in?
+
+[In between, condensed]
+  - One query on the catalogue: `fullrun.parquet` is sorted by source_id, so
+    the run proceeds in increasing source_id order (HEALPix level-12 nested
+    index in the top bits).
+
+--- Claude (done Saturday 8:32 AM) ---
+Yes: by increasing source_id. The run goes through the catalogue in file
+order, and `fullrun.parquet` is sorted by source_id. The 30 workers take
+chunks of 8 sources in that order.
+
+The top bits of a Gaia source_id are the level-12 HEALPix index (nested
+scheme), so the run sweeps the sky region by region. The tile names show the
+progress: it starts at tile `000` and reaches `700230` about halfway through.
+
+This doesn't change the odds for the random button, which remain the fraction
+done. If you look at particular stars, though, the first half by number covers
+roughly HEALPix base pixels 0–5:
+- 0–3: the northern polar cap
+- 4–5: part of the equatorial ring
+
+The south (base pixels 8–11) comes last. Targets are densest along the
+Galactic plane, so half the stars is not half the sky.
+
+To check a particular star, look for `html/plots/<sid>.rmap`. Any source_id
+below that of the newest file is done, apart from the last few chunks still in
+progress.
+
+
+##############################################################################
+### PROMPT 18
+##############################################################################
+
+> ok. the simbad and wds links at each source are broken, are we holding it
+> wrong or are they down?
+
+[In between, condensed]
+  - Fetched a SIMBAD and a WDS (VizieR) URL for a real source: both returned
+    CDS's "Page unavailable" 404. Even the SIMBAD start page showed a CDS
+    fallback notice (last updated 2026-11-09) about a cybersecurity incident
+    that took SIMBAD, VizieR and other Strasbourg services offline.
+  - Tested alternatives: the Harvard CfA SIMBAD mirror returns the object; the
+    CfA VizieR mirror works with `viz-bin/VizieR` but gives 403 with
+    `VizieR-4`, and finds Castor's WDS entry. Aladin Lite and its DSS and
+    Pan-STARRS HiPS surveys at CDS still load.
+
+--- Claude (done Saturday 8:43 AM) ---
+Your links are fine; CDS is down. Its start pages show this notice (dated
+2026-11-09):
+
+> CDS is experiencing a cybersecurity incident within its network of servers
+located in Strasbourg. [...] access to SIMBAD, VizieR, Aladin image surveys,
+X-Match and other services hosted on our main site cds.unistra.fr is currently
+degraded.
+
+Everything under `simbad.cds.unistra.fr/simbad/` and
+`vizier.cds.unistra.fr/viz-bin/` returns their "Page unavailable" 404. The
+notice says nothing about when service will be back.
+
+**What works right now:**
+
+| service | status |
+|---|---|
+| SIMBAD, CfA mirror: `https://simbad.cfa.harvard.edu/simbad/sim-coo?...` (same parameters) | works; finds the object near 1014834599484263552. Data up to 2026-10-14. |
+| VizieR, CfA mirror: `https://vizier.cfa.harvard.edu/viz-bin/VizieR?...` | works with `VizieR` instead of `VizieR-4` (`VizieR-4` gives 403 there); finds Castor's WDS entry |
+| Aladin Lite, including the DSS and Pan-STARRS images | works, so that link can stay |
+
+The fix is two lines in `html/js/source.js`: switch to the CfA mirrors and
+change `VizieR-4` to `VizieR`. When CDS is back, the old links can return, or
+the mirrors can simply stay.
+
+This also matters for "CDS at acceptance" in LATER.md: the catalogue
+submission to VizieR can't go through Strasbourg while this lasts.
+
+Shall I switch the SIMBAD and WDS links in `source.js` to the CfA mirrors and
+commit it?
+
+
+##############################################################################
+### PROMPT 19
+##############################################################################
+
+> yes pls
+
+[In between, condensed]
+  - Edited the SIMBAD and WDS links in `source.js` to the CfA mirrors, with a
+    comment giving the reason. On the local source page all three links
+    (SIMBAD, WDS, Aladin) returned 200. Commit 0aa9b89.
+
+--- Claude (done Saturday 8:52 AM) ---
+The SIMBAD and WDS links now go to the CfA mirrors (commit 0aa9b89). I tested
+the links on the local source page for 1014834599484263552, and all three
+return 200:
+- **SIMBAD:** `simbad.cfa.harvard.edu/simbad/sim-coo?...`, same parameters as
+  before.
+- **WDS:** `vizier.cfa.harvard.edu/viz-bin/VizieR?...`, with `VizieR` instead
+  of `VizieR-4`.
+- **Aladin Lite:** unchanged; it still works at CDS.
+
+A comment in the code says why the links point to CfA, so they can go back to
+CDS once it's online again.
+
+To get it live, neon's `html/` is its git checkout, so the same two steps as
+before apply. The change only touches `source.js`, so merging during the
+`site_plots` run is harmless.
+
+On the laptop:
+```
+git push neon:gaia main:refs/heads/laptop
+```
+
+On neon:
+```
+cd ~/gaia && git merge --ff-only laptop
+```
+
+
+##############################################################################
+### PROMPT 20
+##############################################################################
+
+> works nicely thx. after the last sync from boom to neon, there is nothing
+> essential that only exists on boom, right?
+
+[In between, condensed]
+  - Read-only checks on boom, via ssh: git refs (only an old stash is not in
+    the laptop repo), untracked files outside `data/` and `html/images/` (only
+    rebuildable ones), symlinks in `data/` (4,397 point at laptop paths and
+    are already dangling there), and Claude session logs.
+  - Boom has 8 raw Claude session files (63 MB) whose edited logs are all in
+    `docs/sessions/` (start times matched). The one boom memory note the
+    laptop lacks is already in CLAUDE.md.
+
+--- Claude (done Saturday 9:01 AM) ---
+Nothing essential exists only on boom. One thing is irreplaceable but not
+essential: the raw logs of the 8 Claude sessions run on boom.
+
+**What I checked on boom (read-only):**
+
+| | on boom only? |
+|---|---|
+| **git** | `main`, `laptop` and `speedup` are all in our repo. Only `stash@{0}` isn't: "boom v6 generated PDFs", 9 regenerated paper figures, long superseded. |
+| **outside `data/` and `html/images/`** | Only rebuildable things: `.venv`, `__pycache__`, LaTeX build products, `html/data` and `html/download` (built on the laptop), and `html/plots/*.webp` (to be deleted anyway). |
+| **links in `data/`** | 4,397 links point to `/Users/tom/gaia/...`. They are already dangling on boom (laptop paths copied there), so nothing is lost through them. |
+| **`~/-Users-tom-gaia`** | 15 Claude session logs, all also on the laptop. |
+| **boom's Claude sessions** (`~/.claude/projects/-home-tom-gaia`, 8 sessions, 63 MB) | The edited text logs are all in `docs/sessions/`; their start times match 2026-12-09_1035 to 2026-12-17_0621. The **raw jsonl files exist only on boom**. |
+| **boom's Claude memory** | The one note the laptop lacks (`paper-writing-style`) is already in CLAUDE.md, almost word for word. |
+
+**Is the sync complete?** That can only be checked on neon. A dry run shows
+what is still missing or different:
+```
+cd ~/gaia
+rsync -aH --delete -n --itemize-changes \
+  --include='/data/***' --include='/html/' --include='/html/images/***' --exclude='*' \
+  boom:gaia/ ./ | head
+```
+Empty output means neon has everything. Run it before `site_plots` writes into
+`html/plots`, or ignore those lines: `html/plots/` isn't in the include list,
+so it isn't compared anyway.
+
+If you want the raw boom session logs kept somewhere other than boom, I can
+copy them read-only to the laptop with:
+```
+rsync -a boom:.claude/projects/-home-tom-gaia/ ~/gaia/data/boom_sessions/
+```
+That's 63 MB, and `data/` isn't versioned.
+
+
+##############################################################################
+### PROMPT 21
+##############################################################################
+
+> ok, all good. pls repeat the rm on neon to delete the png
+
+--- Claude (done Saturday 9:06 AM) ---
+They're webp files, not PNG. Run this on neon only once both `site_plots` runs
+are finished; check that the last lines of `data/catalogue/site_rmap.log` show
+the χ² check for both catalogues.
+
+```
+cd ~/gaia
+find html/plots -maxdepth 1 -name '*.webp' -delete
+```
+
+I've used `find` instead of `rm html/plots/*.webp`: with about 200,000 files,
+`rm` with a wildcard fails with "Argument list too long".
+
+To check afterwards (`rmap` should come to about 427,000 once both runs are
+through):
+```
+ls html/plots | grep -c webp; ls html/plots | grep -c rmap
+```
+
+
+##############################################################################
+### PROMPT 22
+##############################################################################
+
+> why wait for site_plots?
+
+--- Claude (done Saturday 9:06 AM) ---
+There's no reason to wait; that was too cautious of me. The live `source.js`
+no longer reads the webps, so they're already dead weight. `site_plots`
+doesn't touch them either: it writes only `<sid>.rmap` (via `.part` files),
+and the `-name '*.webp'` filter doesn't match those. You can run it now,
+during the run:
+
+```
+cd ~/gaia
+find html/plots -maxdepth 1 -name '*.webp' -delete
+```
+
+The webps would only matter if you went back to the old `source.js`, which
+you've decided against.
+
+
+##############################################################################
+### PROMPT 23
+##############################################################################
+
+> ok, site_plots is done on neon. pls do some spot checks. my own look good
+
+[In between, condensed]
+  - Spot checks on the live site over HTTP: maps present for 400 of 400 random
+    targets and 150 of 150 control-only stars (the 11 failed fits have none).
+    Downloaded 60 and compared with the catalogue: all consistent, chi2 check
+    median 2.3e-9, none below.
+  - Rendered three live pages in headless Chrome (acceleration fit, control
+    star, a star with 1,750 windows in dark mode): no errors. Noticed that the
+    runaway source 353328512560037888 (non-detection, best fit at rho 792 mas)
+    looked wrong in the pair map.
+  - Cause: `residual_maps` used its own 121-point grid for position and flux,
+    too coarse at large separation, so the map's pair chi2 exceeded the fit's
+    (median +1.3 % on the 94 local sources, +11 % at 209 mas, +41 % for the
+    runaway). The old webps had the same flaw.
+  - Fix: the maps now come from the fitter's own `window_model`, which
+    reproduces the catalogue chi2 to about 1e-9, and 1.7x faster again (0.12 s
+    per source on the laptop). Added a `--redo` option to `site_plots.py` that
+    replaces each file atomically through `.part`.
+  - A first LATER.md edit deleted too many lines and was reverted with `git
+    checkout`. Commits 82204cc and ac62473 (LATER.md: re-render maps on neon,
+    gallery redraw for v2).
+
+--- Claude (done Saturday 1:41 PM) ---
+The live site works, but the spot checks found one real problem in the
+residual maps. I've fixed it locally, and all maps on neon need rendering
+again (about 2.5 hours).
+
+**Spot checks of the live site (HTTP only):**
+- **Coverage:** maps exist for 400/400 random targets and 150/150 random
+  control-only stars. The 11 failed fits correctly have none.
+- **Contents:** I downloaded 60 maps and compared them with the released
+  catalogue: window count, preferred model, χ² of both models, χ² single, ρ,
+  wide-refit flags, layout and epochs. All 60 match. The χ² check passes:
+  median 2.3e-9, none below the fit.
+- **Deployment:** the live `source.js` and `resid.js` are byte-identical to
+  our HEAD, and the webps are gone.
+- **In a browser:** I rendered three live pages in headless Chrome: a fit with
+  acceleration, a control-only star, and a star with 1,750 windows in dark
+  mode. They showed no errors, and the buttons, hover and dark mode work.
+
+**The problem:** the maps didn't use the fitter's position profiling. They
+used their own grid of 121 points spanning both components, with no refinement
+step. That grid is too coarse where the components are far apart: at ρ = 792
+mas a step is about 7 mas. As a result, the map's pair model had a higher χ²
+than the fit:
+- median +1.3 % over the 94 local sources;
+- +11 % for a real pair at 209 mas;
+- +41 % for the source I noticed (353328512560037888, a non-detection whose
+  best fit ran away to 792 mas).
+
+The maps therefore showed false dipoles in the core, so the pair residual
+could look worse than the single-star one. The old webps had the same problem;
+I carried it over unchanged.
+
+**The fix (82204cc):** the maps now come from `joint_fit.window_model`, the
+fitter's own profiling, which reproduces the catalogue χ² to about 1e-9. It is
+also 1.7× faster again: 0.12 s per source on the laptop. On the runaway the
+pair map now looks plausible: the core residual equals the single star's, and
+the modelled companion appears as blue streaks at the window edge.
+
+**Side effect on the paper:** the gallery figures use the same function. They
+would change slightly if redrawn, and arXiv v1 has the old version. I put that
+in LATER.md for v2/A&A, together with the re-render on neon.
+
+**Re-rendering on neon** takes about 2.5 hours (roughly 0.5 s per source).
+`--redo` replaces each file only once its new version is written, so the site
+keeps a map for every source throughout.
+
+On the laptop:
+```
+git push neon:gaia main:refs/heads/laptop
+```
+
+On neon:
+```
+cd ~/gaia && git merge --ff-only laptop
+nohup sh -c '
+  uv run scripts/site_plots.py data/catalogue/fullrun.parquet data/fullrun html/plots -j 25 --redo &&
+  uv run scripts/site_plots.py data/catalogue/control.parquet data/fullrun_control html/plots -j 25 --redo
+' > data/catalogue/site_rmap_redo.log 2>&1 &
+```
+
+
+##############################################################################
+### PROMPT 24
+##############################################################################
+
+> interesting find. running it. it sounds like it would barely make a difference
+> visually though, can you show me an example side-by-side?
+
+[In between, condensed]
+  - Rendered old and new pair maps for the median detected pair, the worst
+    detected pair and the runaway on a common colour scale (`old_vs_new.png`
+    in the scratchpad). Across the 95 local sources the median change in rms
+    is 0.03 for pairs; the largest changes are for non-detections with large
+    rho.
+  - Concluded the arXiv v1 gallery figures need no redraw, so LATER.md was
+    changed accordingly. Commit 2dfdeb6.
+
+--- Claude (done Saturday 2:00 PM) ---
+I've updated LATER.md (2dfdeb6): the arXiv v1 gallery figures can stay as they
+are.
+
+
+##############################################################################
+### PROMPT 25
+##############################################################################
+
+> pls open the plot I asked for
+
+[In between, condensed]
+  - Opened the comparison image with `open`.
+
+--- Claude (done Saturday 2:02 PM) ---
+The comparison plot should be open now in your default image viewer.
+
+It has three rows: the median detected pair, the worst detected pair, and the
+runaway non-detection. Each row shows four maps:
+- data − single star;
+- data − pair with the old maps;
+- data − pair with the new maps;
+- old − new.
+
+Each row uses one colour scale. The only visible change is in the bottom row,
+the runaway: its core dipoles disappear.
+
+
+##############################################################################
+### PROMPT 26
+##############################################################################
+
+> thx. the link in the paper to the mirror is dead, I guess it's just a missing
+> index.html ? https://www.astro.uu.se/gaia-dr4-binaries/images/
+
+[In between, condensed]
+  - Checked the mirror URL: `images/` returned 404, and an example parquet
+    file returned 200. Read the paper's mirror description and the fetch code.
+  - Wrote `html/images/index.html` in the site style: contents, URL scheme,
+    example file, curl and pyarrow snippets, the 11 columns, the DZA fallback
+    and licence. Added `!html/images/index.html` to `.gitignore`.
+  - Corrected a number on the page: 353,837 + 72,872 - 3,548 overlap = 423,161
+    (the first draft used the 72,856 successful control fits). Browser check:
+    all external links return 200. Commit 30a0160.
+
+--- Claude (done Saturday 3:50 PM) ---
+Yes, the `index.html` was missing; the mirror itself works (the example file
+returns 200). Back on Dec 16 a 404 instead of a directory listing was
+deliberate, but the paper links to exactly that address.
+
+**The page (commit 30a0160)** is `html/images/index.html` in the site's style:
+- what the mirror holds: 353,837 targets and 72,872 control stars, 423,161
+  files, 453 GB;
+- the URL scheme `images/<tile>/<source_id>.parquet`, with the tile in the
+  catalogue's `tile` column;
+- a clickable example file, plus `curl` and pyarrow one-liners;
+- the 11 columns and the DR4 data model;
+- the DZA mirror as fallback;
+- credit and licence (ESA/Gaia/DPAC, CC BY-NC 3.0 IGO).
+
+I checked it in the browser, and all external links return 200. One correction
+along the way: the control sample is 72,872 stars, not 72,856; that's the
+number of successful fits. The paper's 423,161 is right.
+
+So git can track the file inside the otherwise ignored mirror, `.gitignore`
+now has `html/images/*` with an exception for `index.html`. Your uncommitted
+change in `paper/gaia_pairs.tex` is not part of the commit.
+
+**Deploying:**
+
+On the laptop:
+```
+git push neon:gaia main:refs/heads/laptop
+```
+
+On neon:
+```
+cd ~/gaia && git merge --ff-only laptop
+```
+
+**Watch the rsync from boom:** its `--delete` covers `html/images/`, and boom
+doesn't have the file, so the next run would delete it again. Either merge the
+same commit on boom as well (`git push boom main:refs/heads/laptop`, then `git
+merge --ff-only laptop` there), or add an exclude to the rsync. The exclude
+must come before the include, since rsync's first matching rule wins:
+```
+rsync -aH --delete --exclude='/html/images/index.html' \
+  --include='/data/***' --include='/html/' --include='/html/images/***' --exclude='*' \
+  boom:gaia/ ./
+```
+
+After the merge, `https://www.astro.uu.se/gaia-dr4-binaries/images/` should
+show the page. If it still returns 404, neon's web server is blocking that
+directory itself (e.g. through an `.htaccess` or its configuration). Tell me
+and I'll check from outside.
+
+
+##############################################################################
+### PROMPT 27
+##############################################################################
+
+> merged on neon, looks good thx
+
+[In between, condensed]
+  - Fetched the mirror index by HTTP after the user merged on neon: it returns
+    200.
+
+--- Claude (done Saturday 3:56 PM) ---
+I checked from outside: https://www.astro.uu.se/gaia-dr4-binaries/images/ now
+returns the page (200), so the link in the paper works.
+
+One thing to remember: until boom has the same commit, add
+`--exclude='/html/images/index.html'` to the next rsync from boom. Otherwise
+its `--delete` removes the page again.

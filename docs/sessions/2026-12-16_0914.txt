@@ -4,9 +4,9 @@ Gaia DR4 epoch-image pairs: Claude Code session log, edited (updating the sessio
 Session of 2026-12-16 (Wed), Thomas Marquart with Claude Code (Opus 5.5), in
 ~/gaia (laptop). Collecting the session logs from the laptop, the server and
 Codex and editing them into docs/sessions; Sonnet subagents wrote the
-condensed notes. The session was resumed on 2026-12-18 for the next update
-(from PROMPT 02); the last update, made just before the arXiv submission, is
-not included. Edited from the raw Claude Code session log (not included).
+condensed notes. It was resumed for two more updates on 2026-12-18 (PROMPT 02
+and 03); the final update, on 2026-12-19 after the paper was done, is not
+included. Edited from the raw Claude Code session log (not included).
 
 How to read this:
 - Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
@@ -176,3 +176,76 @@ Things to know:
 - **Kept as is:** your reserved Zenodo DOI (in a Codex prompt) and the e-mail
   address from the paper's `\institute`. Both will be public anyway.
 - **Not included:** this session's current run.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> ok, update again pls. last time for going along arxiv upload
+
+[In between, condensed]
+  - Looked at what changed since the last update (about 10:30 on 12-18):
+    nothing new on the server. On the laptop this morning's Claude session and
+    the Codex audit had continued, and there were three new Codex sessions.
+    Listed their prompts.
+
+
+##############################################################################
+### PROMPT 04  (sent while the agent was still working)
+##############################################################################
+
+> notingh new on boom, I think
+
+[In between, condensed]
+  - Defined the new jobs and extended the build scripts for Codex sessions.
+    Found 2026-12-18_0634 and 2026-12-16_0914 extended, one Codex log extended
+    and two new Codex logs (literature check with SOAR validation, and a spot
+    check of the SOAR matching code).
+  - Two Sonnet subagents wrote the condensed notes. Both started without the
+    brief, because it had been deleted when the work folder was cleared. It
+    was restored, and the notes were checked for format: they were pre-wrapped
+    and indented, so the assembler was changed to normalise them.
+  - Spot-checked the longest gap (literature and SOAR) against Codex's own
+    interim messages and final reply; they agreed.
+  - Added headers for the new logs, assembled the logs and scanned for private
+    strings. Another user's login name on the server was replaced by "[another
+    user]" in four places, and one earlier reply was trimmed accordingly. The
+    verbatim check passed, apart from that edit.
+  - Updated the index and committed as 1e5f76b.
+
+--- Claude (done Friday 6:11 PM) ---
+The session logs now run up to about 18:06 tonight, committed as 1e5f76b and
+not pushed. You were right, nothing on boom had changed.
+
+**Extended logs:**
+- `2026-12-18_0634` (Claude, laptop): 26 more prompts, from the README
+  sentence through the final edits before arXiv. That covers the SOAR check,
+  the AI section, the new abstract and conclusions, the figure order and the
+  title.
+- `2026-12-16_1851_codex`: Codex's last reply, the reproduction check after it
+  had run out of tokens.
+- `2026-12-16_0914`: the previous update of these logs.
+
+**New logs:**
+- `2026-12-18_1108_codex`: the literature check and the new SOAR validation (6
+  prompts).
+- `2026-12-18_1740_codex`: your spot check of the SOAR matching code (3
+  prompts).
+
+**Left out:**
+- The Codex chat about your Zed config, since it isn't project work.
+- This session's own last prompt, my work on this update and this reply. The
+  header of `2026-12-16_0914` says so.
+
+**Edits beyond the method:**
+- My previous reply, now verbatim in `2026-12-16_0914`, named the left-out
+  [...] exchange. That word is now `[...]`, so it's the only reply that isn't
+  verbatim.
+- I accidentally deleted the note-writers' brief, so the two Sonnet agents
+  wrote without it. I normalised their format and checked the notes for the
+  longest gap (literature and SOAR) against Codex's own interim messages and
+  replies. They agree.
+
+The repo going public with these logs can stay the last step, after the arXiv
+and Zenodo uploads, as you planned.

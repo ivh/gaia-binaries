@@ -32,7 +32,7 @@ server.
 | [2026-12-14_0842.txt](2026-12-14_0842.txt) | Mon 12-14 08:42 – 13:10 | 0.8 | 4 | laptop | Paper structure, simple statistics, handoff |
 | [2026-12-15_1032_codex.txt](2026-12-15_1032_codex.txt) | Tue 12-15 10:32 – Wed 12-16 07:36 | 5.6 | 39 | laptop | Codex (Astra): paper audit, rewrite, 200-mas limit |
 | [2026-12-15_1958.txt](2026-12-15_1958.txt) | Tue 12-15 19:58 – Wed 12-16 17:36 | 0.4 | 8 | boom | Hessian error refresh, clean-up |
-| [2026-12-16_0914.txt](2026-12-16_0914.txt) | Wed 12-16 09:14 – Fri 12-18 10:51 | 0.6 | 2 | laptop | Updating the session logs |
+| [2026-12-16_0914.txt](2026-12-16_0914.txt) | Wed 12-16 09:14 – Sat 12-19 16:00 | 0.7 | 4 | laptop | Updating the session logs |
 | [2026-12-16_0938.txt](2026-12-16_0938.txt) | Wed 12-16 09:38 – 17:58 | 7.2 | 54 | laptop | Paper restored, figures, 250 mas, gates, data mirror |
 | [2026-12-16_1516.txt](2026-12-16_1516.txt) | Wed 12-16 15:16 – 15:24 | 0.1 | 2 | laptop | Citation spot check (q-value) |
 | [2026-12-16_1733.txt](2026-12-16_1733.txt) | Wed 12-16 17:33 – 19:41 | 0.7 | 7 | laptop | Website lines, flux-ratio limit fix |
@@ -42,6 +42,8 @@ server.
 | [2026-12-16_2000.txt](2026-12-16_2000.txt) | Wed 12-16 20:00 – Thu 12-17 06:17 | 0.8 | 2 | boom | Benchmark of the fit speed-up |
 | [2026-12-17_0621.txt](2026-12-17_0621.txt) | Thu 12-17 06:21 – Fri 12-18 06:23 | 3.5 | 11 | boom | Full refit with the new LSF |
 | [2026-12-17_1807_codex.txt](2026-12-17_1807_codex.txt) | Thu 12-17 18:07 – 19:36 | 1.5 | 7 | laptop | Codex (Astra): reading questions, symbols |
-| [2026-12-18_0634.txt](2026-12-18_0634.txt) | Fri 12-18 06:34 – 18:06 | 3.0 | 35 | laptop | Paper readability, final edits before arXiv |
+| [2026-12-18_0634.txt](2026-12-18_0634.txt) | Fri 12-18 06:34 – Sat 12-19 07:20 | 4.9 | 57 | laptop | Final paper edits, arXiv, Zenodo, repo public |
 | [2026-12-18_1108_codex.txt](2026-12-18_1108_codex.txt) | Fri 12-18 11:08 – 12:58 | 0.6 | 6 | laptop | Codex (Astra): literature check, SOAR validation |
 | [2026-12-18_1740_codex.txt](2026-12-18_1740_codex.txt) | Fri 12-18 17:41 – 17:47 | 0.1 | 3 | laptop | Codex (Astra): SOAR matching spot check |
+| [2026-12-19_0650.txt](2026-12-19_0650.txt) | Sat 12-19 06:50 – 16:00 | 2.9 | 27 | laptop | Interactive residual maps, site and link fixes |
+| [2026-12-19_1212_codex.txt](2026-12-19_1212_codex.txt) | Sat 12-19 12:12 – 15:59 | 2.2 | 8 | laptop | Codex (Astra): language edits of the paper |

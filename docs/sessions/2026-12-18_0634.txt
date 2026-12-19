@@ -5,8 +5,10 @@ Session of 2026-12-18 (Fri), Thomas Marquart with Claude Code (Opus 5.5), in
 ~/gaia (laptop). Making the methods section and the abstract easier to read,
 alternative titles and the last open points, then the final edits before the
 arXiv submission: the SOAR validation from Codex, the AI section, a new
-conclusions section and the figure order. Edited from the raw Claude Code
-session log (not included).
+conclusions section and the figure order. The session went on (from PROMPT 36)
+with the final release rebuild, the arXiv and Zenodo submissions and making
+the repository public. Edited from the raw Claude Code session log (not
+included).
 
 How to read this:
 - Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
@@ -1760,3 +1762,717 @@ README's citation line; nothing else carried "hiding". Committed (3652547).
 The citation line in the release README changed, so this needs the final
 rebuild too, along with the session logs. That's only a repackaging; the
 reproduction test stays valid.
+
+
+##############################################################################
+### PROMPT 36
+##############################################################################
+
+> I'm done, this is a good draft if i've ever seen one. session logs are in,
+> check that this one here made it in. then do the final rebuild and make the
+> zip for arxiv and tar for zenodo
+
+[In between, condensed]
+  - Checked the repo state and that this session's log was already in
+    docs/sessions (committed as 1e5f76b); its last entry is the title change.
+  - Listed the files the paper needs (figures, `aa.cls`, `aa.bst`, `lineno`
+    styles) and added `\pdfoutput=1` at the top of `gaia_pairs.tex`, as arXiv
+    recommends. The paper compiled; committed as c85a558.
+  - Rebuilt the release at c85a558 with `make_release.py --local` (rc=0). The
+    code archive contains this session's log byte-identical.
+  - Built the outer tar for Zenodo (1.9 GB, one top-level directory) and
+    unpacked it clean: all checksums verified and `reproduce.py --paper
+    --dry-run` found its inputs.
+  - First arXiv zip attempts failed. The zip lacked the figures because zsh
+    does not split an unquoted variable, so the file list reached `zip` as one
+    name. A test compile then stopped with `linenoaa.sty` not found, because
+    `aa.cls` loads it. The zip was rebuilt in Python with the figures and both
+    line-number styles.
+  - Final zip test-compiled from scratch without the .bib: 25 pages, same text
+    as the local PDF.
+
+--- Claude (done Friday 6:15 PM) ---
+Both packages are built from c85a558 and tested from clean unpacks. They're
+ready to upload.
+
+**Session log:** this session is `docs/sessions/2026-12-18_0634.txt`, "Paper
+readability, final edits before arXiv". It runs up to the title change, and
+the copy in the code archive is byte-identical. The one commit after it only
+adds `\pdfoutput=1` at the top of the paper source, which arXiv recommends for
+pdfLaTeX.
+
+**Zenodo:** `/Users/tom/gaia/data/release/gaia_dr4_pairs_c85a558.tar`, 1.9 GB.
+- It contains one top-level directory, as the release README expects ("After
+  extracting the outer tar file, enter the directory…"). Inside are the
+  README, `SHA256SUMS`, the code, inputs, validation and fits archives, and
+  the catalogue and LSF directories.
+- After a clean unpack all checksums verify, and `reproduce.py --paper
+  --dry-run` finds every input.
+- The full reproduction ran earlier this afternoon on the same fits and
+  numbers, and passed. Since then only text has changed.
+- The README in the tar shows the new title, the DOI and revision c85a558.
+- The SHA-256 of the tar is in
+  `/Users/tom/gaia/data/release/gaia_dr4_pairs_c85a558.tar.sha256`, in case
+  you want it in the Zenodo description.
+
+**arXiv:** `/Users/tom/gaia/data/release/arxiv_c85a558.zip`, 0.7 MB, 21 files.
+- It contains `gaia_pairs.tex`, `gaia_pairs.bbl`, `aa.cls` with the
+  `lineno`/`linenoaa` style files it loads, the 15 figure PDFs and
+  `tab_nss_types.tex`.
+- Compiled from scratch with plain pdflatex and without the `.bib`, it gives
+  25 pages, no errors or undefined references, and the same text as your local
+  PDF.
+- The source comments go public with it; they're harmless (`% TODO Add the
+  CDS…` and a note on the build).
+
+**Upload checklist:**
+1. Zenodo: upload the tar to the reserved draft 10.5281/zenodo.25374000 and
+   publish it.
+2. GitHub: make the repository public.
+3. arXiv:
+   - zip: `arxiv_c85a558.zip`
+   - licence: CC BY 4.0
+   - primary class: astro-ph.SR
+   - cross-list: astro-ph.IM
+   - deadline: 20:00 tonight Swedish time, so it's announced Monday morning.
+4. Next week: add the arXiv ID to the Zenodo metadata, the website and the
+   READMEs (LATER.md).
+
+Congratulations, it's a good paper.
+
+
+##############################################################################
+### PROMPT 37
+##############################################################################
+
+> arxiv says: The scan detected 1 files as missing from the source. Please
+> upload the missing files. If they are already uploaded, uncheck their rows in
+> the "Review Files" table to mark them as used.
+> "aa"
+>
+> what can that mean? aa.cls is there
+
+[In between, condensed]
+  - The arXiv scanner reported a missing "aa". This was the bibliography style
+    `aa.bst`, which the zip lacked because the compiled `.bbl` was included
+    instead. `aa.bst` was appended to the zip (22 files).
+
+--- Claude (done Friday 6:19 PM) ---
+The arXiv zip now includes `aa.bst`:
+`/Users/tom/gaia/data/release/arxiv_c85a558.zip`, 22 files. Nothing else in it
+changed.
+
+Either upload this zip again, or add `/Users/tom/gaia/paper/aa.bst` on its own
+in the arXiv file manager. If the scanner still reports "aa" after that, it
+means the class file, which is also uploaded, so unchecking the row is safe
+either way.
+
+
+##############################################################################
+### PROMPT 38
+##############################################################################
+
+> lineno.sty
+> linenoaa.sty can be deleted, as arxiv sugets ?
+
+[In between, condensed]
+  - Checked how `aa.cls` uses the line-number styles: line 1755 loads
+    `linenoaa` unconditionally, and `linenoaa.sty` loads `lineno` version
+    v4.41. Both files were kept in the zip.
+
+--- Claude (done Friday 6:21 PM) ---
+No, keep both. arXiv's scanner only sees what the main `.tex` loads, so it
+misses files that are loaded by the class:
+
+- `aa.cls` line 1755 loads `linenoaa` unconditionally. That's A&A's own
+  package and isn't in TeX Live, so without it the compile fails. My first
+  test compile without it stopped with "File `linenoaa.sty' not found".
+- `linenoaa.sty` in turn loads `lineno` and asks for version v4.41 from 2005.
+  TeX Live on arXiv has its own `lineno.sty`, so dropping ours would probably
+  work. Keeping it costs nothing, though, and it guarantees the exact version
+  A&A ships.
+
+So leave both rows checked and ignore the suggestion. The clean test compile
+of the zip ran with exactly these files and gave the same PDF as yours.
+
+
+##############################################################################
+### PROMPT 39
+##############################################################################
+
+> abstract in plain text pls, for arxiv metadata
+
+[In between, condensed]
+  - Printed the LaTeX abstract from `gaia_pairs.tex`; the plain-text version
+    in the reply is the same wording with the markup removed.
+
+--- Claude (done Friday 6:23 PM) ---
+Here is the abstract as plain text. It's the same wording as the PDF with the
+LaTeX removed, and the arcsecond sign spelled out so it survives arXiv's form:
+
+```
+Gaia Data Release 4 (DR4) lists few binaries closer than 0.15 arcsec as separate sources. The motion of their photocentre alone gives neither the separation nor the flux ratio of the two stars. At a few hundred parsecs this leaves a gap across the peak of the separation distribution of solar-type binaries. DR4 is also the first release to publish the individual images from each transit, though not the line spread function (LSF) needed to analyse them. The image of an unresolved pair is broader when Gaia scans along the line joining the stars than when it scans across it. We use this change of shape to measure the separation, position angle, flux ratio and relative motion of pairs closer than 250 milliarcseconds (mas). We derive the LSF from single stars and fit all images of a source together. We apply this to 353,826 stars brighter than G=13 whose astrometry and image shape suggest a companion, and find a pair at 40-250 mas for 183,277 of them and a closer one for 9693. Tests on stars with small astrometric orbits suggest that fewer than 1% of the former and about 4% of the latter are false. The fitted relative positions differ from independent measurements by a median of 3.8 mas for 472 pairs measured by speckle interferometry during the DR4 observations, 1.9 mas for 13 of 14 visual orbits, and 0.7 mas for 71 pairs resolved by DR4. A random control sample shows that the selection keeps three quarters of the pairs we can detect at 40-200 mas, but misses many nearly equal pairs and most of those at 200-250 mas. We release the catalogue, the LSF, all fits, the epoch images used and the code, from which every result in this paper can be reproduced.
+```
+
+It's about 1640 characters, under arXiv's limit of 1920.
+
+For the comments field you could use "25 pages, 15 figures, submitted to A&A.
+Catalogue, code and data: https://doi.org/10.5281/zenodo.25374000". Only say
+"submitted" if it really is by Monday; otherwise leave that part out.
+
+
+##############################################################################
+### PROMPT 40
+##############################################################################
+
+> looks fine? [Image #3]
+> [image]
+
+--- Claude (done Friday 6:27 PM) ---
+Almost. Three small things:
+
+1. **Cross-list not added yet.** Instrumentation and Methods is selected in
+   the dropdown, but you still have to click **Add**. Until then it's only
+   selected, not listed.
+2. **Typo in Comments:** "submited" should be "submitted".
+3. **Comments:** I'd add the DOI next to the website, since the abstract
+   promises the release:
+   `Comments welcome. To be submitted to A&A. Catalogue explorer:
+   https://www.astro.uu.se/gaia-dr4-binaries/ ; data and code:
+   https://doi.org/10.5281/zenodo.25374000`
+   arXiv turns both into links. Only add the DOI if the Zenodo record will be
+   published before Monday morning; otherwise the link leads nowhere.
+
+The title (arXiv added the dash between title and subtitle), the author, the
+abstract, the CC BY licence and the primary class astro-ph.SR all look right.
+
+
+##############################################################################
+### PROMPT 41
+##############################################################################
+
+> submitted, it'll be up after the week-end - non-zero chance I pull it before
+> then for further edits. on to zenodo metadata, upload still ongoing. resource
+> type "dataset" is right?
+
+[In between, condensed]
+  - Read the licence section of the release README (MIT for code, CC BY-NC 3.0
+    IGO for Gaia data and parts derived from them).
+  - A web-fetch subagent checked ESA's Gaia licence page, which says Gaia data
+    are distributed under CC BY-NC 3.0 IGO. The page gives no required credit
+    line.
+
+--- Claude (done Friday 6:31 PM) ---
+**Resource type: yes, Dataset is right.** The record is mainly the catalogue,
+the fits and the LSF libraries, and the code is the means to reproduce them.
+Zenodo's "Software" type is meant for a code release, for example one made
+through the GitHub integration, which you don't need here.
+
+**Licence: one thing to get right.** I checked ESA's page: "Gaia data are
+distributed under the CC BY-NC 3.0 IGO license." That matches what the paper
+and the release README say. The README names exactly two licences:
+- MIT for the code;
+- CC BY-NC 3.0 IGO for Gaia data and the parts derived directly from them,
+  with the credit "ESA/Gaia/DPAC".
+
+The uploaded files are now frozen, so choose those same two licences in
+Zenodo, and paste the README's "Licence and credit" paragraph into the
+description. Don't pick CC BY 4.0 for the whole record. The catalogue contains
+copied Gaia columns and is derived from the epoch images, so the Zenodo page
+would then contradict the README inside the tar.
+
+One gap: the README doesn't give a licence for our own products (catalogue,
+LSF libraries, fits) separately. In practice they fall under the CC BY-NC IGO
+terms as derived Gaia data, which makes no difference for academic use. If you
+ever want them under CC BY, that's a decision for a later version.
+
+**Other useful fields:**
+- **Version:** "1.0", and mention revision c85a558 in the description.
+- **Description:** two or three sentences from the abstract, then "Start with
+  README.md: unpack the outer tar, then `code.tar.zst`; `reproduce.py --paper`
+  rebuilds everything from the saved fits", the licence paragraph, and the
+  link to the explorer at https://www.astro.uu.se/gaia-dr4-binaries/.
+- **Related identifiers:**
+  - "Is supplement to" the arXiv ID, which you can add Monday as a metadata
+    edit, without a new version;
+  - "Is supplemented by" the GitHub repository URL.
+- **Keywords:** the paper's keywords plus "Gaia DR4", "epoch images", "line
+  spread function".
+
+**On timing:** since there's a chance you'll pull the arXiv submission for
+edits, wait to click Publish on Zenodo until Sunday afternoon. The DOI only
+has to resolve when the paper is announced, Sunday 20:00 US Eastern, which is
+02:00 Monday in Sweden. If you edit before then, rebuild the code archive and
+replace the tar in the draft. Before publication a Zenodo draft can still be
+changed freely.
+
+
+##############################################################################
+### PROMPT 42
+##############################################################################
+
+> title field like paper title, or more desciptive whats in the tar ?
+
+--- Claude (done Friday 6:32 PM) ---
+I'd use a descriptive title that still names the paper. A Zenodo title shows
+up in DataCite searches and in reference lists, where a dataset called "It
+takes two to broaden" says nothing about what's in it. Something like:
+
+**Close pairs in Gaia DR4 epoch images: catalogue, empirical LSF libraries,
+fits and code**
+
+This keeps the paper's main title phrase, so the two are easy to link, and the
+part after the colon says what someone downloads. Name the paper itself in the
+description, for example "Data and code release for Marquart (2026), *It takes
+two to broaden: Close pairs in Gaia DR4 epoch images*". From Monday, add the
+arXiv ID as a related identifier.
+
+
+##############################################################################
+### PROMPT 43
+##############################################################################
+
+> write the zenodo description text pls
+
+[In between, condensed]
+  - Read the contents section of the release README to write the Zenodo
+    description. The numbers and file descriptions were taken from it and the
+    paper.
+
+--- Claude (done Friday 6:34 PM) ---
+Here is a draft you can paste into Zenodo's description editor. The headings
+and list items turn into plain paragraphs when pasted; you can format them
+there with the toolbar.
+
+```
+Data and code release for Marquart (2026), "It takes two to broaden: Close pairs in Gaia DR4 epoch images. Relative astrometry and flux ratios below 250 mas" (arXiv identifier to follow).
+
+Gaia DR4 resolves few binaries closer than 0.15 arcsec. We measure such pairs in the public DR4 epoch images: the image of an unresolved pair is broader when Gaia scans along the line joining the stars than across it. With a line spread function (LSF) derived from single stars, a joint fit of all windows of a source gives the separation, position angle, flux ratio and relative motion of the companion. Of 353,826 stars with G < 13 selected for poor astrometry and scan-angle dependent image shapes, 183,277 have a companion at 40-250 mas and 9693 a closer one. A random 1 % control sample of all stars with G < 13 was fitted in the same way.
+
+Contents (one tar file; start with README.md inside it):
+- catalogue/: the target and control catalogues (Parquet, FITS, CSV), one row per star including non-detections, with class, flags, warnings, q-value and both motion models; the q-value map; the false-discovery tests and all numbers quoted in the paper's Results.
+- lsf/: the two empirical LSF libraries (G < 11 and G >= 11) as FITS tables, with a reader that needs only numpy and astropy.
+- fits_targets.tar.zst, fits_control.tar.zst: every fit of the full run, with logs.
+- validation.tar.zst: template-star images and the fits of all null, calibration and injection samples.
+- inputs.tar.zst: target and control lists, cross-matches with DR4 tables, colours, astrometry, calibration and selection tables.
+- code.tar.zst: the analysis code at revision c85a558, including the paper source and the logs of all sessions with the AI agents that did most of the work.
+- SHA256SUMS.
+
+Reproducing the results: unpack the code, then "uv run --locked scripts/reproduce.py --paper" rebuilds both catalogues, the detection rule, the figures and the paper from the saved fits, and compares every column with this release. "--sample N --fetch" refits N random targets from their epoch images. The epoch images used (453 GB) are mirrored at https://www.astro.uu.se/gaia-dr4-binaries/images/, with the DZA Gaia DR4 mirror (https://gaia.dzastro.de/) as fallback.
+
+Catalogue explorer with residual maps for every fitted star: https://www.astro.uu.se/gaia-dr4-binaries/
+Development repository: https://github.com/ivh/gaia-binaries
+
+Licence and credit: The code is under the MIT licence. The Gaia data, and the parts of this archive derived directly from them, are distributed under the CC BY-NC 3.0 IGO licence of ESA; credit "ESA/Gaia/DPAC". The WDS and ORB6 copies are those of the U.S. Naval Observatory. Please cite the paper when using the catalogue, the LSF libraries or the code.
+```
+
+The numbers and file descriptions match the release README and the paper. Two
+things to update later:
+- Replace "(arXiv identifier to follow)" with the ID on Monday. That's a
+  metadata edit and doesn't need a new version.
+- The sentence about the session logs claims "all sessions". That holds up to
+  the freeze, since the last log runs to the title change.
+
+
+##############################################################################
+### PROMPT 44
+##############################################################################
+
+> zenodo upload done, pls check. what's next? repo set to pblic now or monday?
+
+[In between, condensed]
+  - Found the Zenodo record 10.5281/zenodo.25374000 already published (title,
+    Dataset type, one tar of 1945712640 bytes, md5 matching the local tar).
+    The record's rights list MIT and CC BY-NC 3.0; version, keywords and
+    related identifiers were still empty.
+  - Scanned the full git history (241 commits, all branches) for secrets: only
+    notes about scans and a dependency name matched. Listed e-mail addresses
+    in the history: the author's three, a public contact address of the data
+    centre and the author of `lineno.sty`.
+  - GitHub `origin/main` was two commits behind (1e5f76b, c85a558).
+
+--- Claude (done Friday 7:15 PM) ---
+**GitHub: I'd make it public tonight, not Monday.** The Zenodo record is live,
+and its description links to the repository, so anyone following that link now
+gets a 404 page. If you edit the paper over the weekend, a public repository
+costs you nothing; you just keep pushing.
+
+I scanned the full history (241 commits on all branches) for what going public
+would expose:
+- **Secrets:** none. The only hits are your own notes saying the logs were
+  checked, and the name of a Python dependency.
+- **Email addresses:** your three (marquart.se, physics.uu.se, astro.uu.se);
+  DZA's public contact address; and the author of `lineno.sty`, which is in
+  the file itself.
+
+  `thomas@marquart.se` is the author address of your commits, so it becomes
+  visible on GitHub. If you're fine with that, nothing stands in the way.
+
+**One step first:** GitHub is two commits behind, the session logs (1e5f76b)
+and `\pdfoutput=1` (c85a558). The Zenodo archive is built from c85a558, so
+GitHub should have it before going public.
+
+**After that:**
+1. Make the repository public in the GitHub settings. Then add the GitHub URL
+   to Zenodo as a related identifier, with version "1.0" and keywords, as a
+   metadata edit.
+2. Monday, once the paper is announced: add the arXiv ID to Zenodo, the
+   website, both READMEs and the GitHub description (LATER.md item 6).
+3. Later: CDS at acceptance, and the open questions to Docobo about HU 1320.
+
+Should I push main (the two commits 1e5f76b and c85a558) to GitHub (origin)
+now, so you can then switch the repository to public?
+
+
+##############################################################################
+### PROMPT 45
+##############################################################################
+
+> yes push, then set it public with gh
+
+[In between, condensed]
+  - Pushed main to GitHub (3652547..c85a558), then made the repository public
+    with `gh` and confirmed it loads with HTTP 200.
+
+--- Claude (done Friday 7:16 PM) ---
+I pushed main to GitHub (3652547..c85a558), so it now matches the Zenodo
+archive, and the repository is public. https://github.com/ivh/gaia-binaries
+loads without logging in.
+
+Two things I noticed:
+- **The repository has no description.** This line would fit, until the arXiv
+  link is added on Monday: "Close pairs in Gaia DR4 epoch images: catalogue,
+  empirical LSF and code. Data: doi:10.5281/zenodo.25374000, explorer:
+  https://www.astro.uu.se/gaia-dr4-binaries/". I can set it with `gh repo
+  edit` if you want.
+- **Other branches went public too.** Any branches that were already on
+  GitHub, such as the speed-up branch, are now visible as well. I didn't push
+  any new ones. The secrets scan earlier covered all branches, so nothing
+  sensitive is in them.
+
+That leaves the Zenodo metadata (version, keywords, GitHub as related
+identifier) and the arXiv ID on Monday.
+
+
+##############################################################################
+### PROMPT 46
+##############################################################################
+
+> yes set the repo description
+
+[In between, condensed]
+  - Set the GitHub description and homepage (explorer URL) with `gh repo
+    edit`.
+
+--- Claude (done Friday 7:16 PM) ---
+The repository description is set:
+
+> Close pairs in Gaia DR4 epoch images: catalogue, empirical LSF and code.
+Data: doi:10.5281/zenodo.25374000
+
+I put the catalogue explorer in GitHub's website field rather than in the
+description, so it appears as a link next to it. On Monday the arXiv link can
+go into the description as well.
+
+
+##############################################################################
+### PROMPT 47
+##############################################################################
+
+> update LATER.md with what's left for monday, remove what's done
+
+[In between, condensed]
+  - Rewrote the open items in LATER.md as a "State (2026-12-18 evening)"
+    section with the tasks for Monday, removing done items. Committed as
+    4dd1aea (local, not pushed).
+
+--- Claude (done Friday 7:17 PM) ---
+I updated LATER.md and committed it locally (4dd1aea). I haven't pushed it;
+GitHub stays at c85a558, the revision the Zenodo archive was built from, until
+you say otherwise.
+
+The done items are gone: the session logs, the paper edits, the release
+rebuild and upload, and making the repository public. The publication section
+now reads:
+
+- **Current state:** arXiv submitted, to be announced Monday 2026-12-21. The
+  Zenodo record (10.5281/zenodo.25374000) is published, built from c85a558.
+  The GitHub repository is public.
+- **Monday, once the paper is announced:**
+  1. Edit the Zenodo metadata, which needs no new version: add the arXiv ID as
+     a related identifier and in the description; add version "1.0", keywords,
+     and the GitHub link.
+  2. Link the paper from the website, `README.md`, `scripts/release_README.md`
+     and the GitHub description.
+
+  If you pull the arXiv submission for edits before then: rebuild the release
+  and upload it as a new Zenodo version.
+- **Later:** submit to A&A, CDS at acceptance (then the `% TODO` in the
+  paper), and ask Docobo about HU 1320.
+
+The rsync warning and the method and science lists are unchanged.
+
+
+##############################################################################
+### PROMPT 48
+##############################################################################
+
+> there's no harm in pushing things over the holidays, until paper submission,
+> is there?
+
+--- Claude (done Friday 7:17 PM) ---
+No, pushing is harmless. The Zenodo record is a frozen snapshot of c85a558,
+the release README inside it names that revision, and readers who want to
+reproduce the paper start from the tar, not from GitHub. Commits on main after
+that just make GitHub the development version, which is normal.
+
+Two things to keep in mind:
+- **Don't rewrite history up to c85a558.** No rebase or force-push over it,
+  because the paper's release and the Zenodo README refer to that commit.
+  Normal pushes on top are fine.
+- **A tag on c85a558** (for example `v1.0` or `arxiv-v1`) would make that
+  revision easy to find on GitHub, next to the Zenodo version. I won't create
+  one unless you ask.
+
+The Zenodo GitHub integration isn't switched on, so pushes don't create new
+Zenodo versions. When you submit to A&A, or after referee changes, you make a
+new Zenodo version deliberately.
+
+
+##############################################################################
+### PROMPT 49
+##############################################################################
+
+> sure. even a force push would not render that commit unavalavle, would it?
+
+--- Claude (done Friday 7:18 PM) ---
+Partly right, but you can't rely on it:
+
+- **On the GitHub website** a commit that no branch contains anymore usually
+  stays reachable by its full hash
+  (github.com/ivh/gaia-binaries/commit/c85a558…), often for a long time.
+  GitHub doesn't promise that, though, and may garbage-collect unreachable
+  commits eventually.
+- **In git itself** it effectively disappears. A fresh `git clone` only
+  fetches commits reachable from branches and tags, so `git checkout c85a558`
+  would fail for anyone cloning after the force push.
+
+What really protects the code is the Zenodo tar: `code.tar.zst` is a `git
+archive` of c85a558, so the files survive whatever happens on GitHub. What's
+at risk is only the link between the paper's revision and a commit in the
+repository.
+
+A tag removes that risk: a tagged commit stays in every clone and is never
+garbage-collected. That's the cheapest insurance, if you want it.
+
+
+##############################################################################
+### PROMPT 50
+##############################################################################
+
+> yeah, we might do that later, but wait in case I chicken out and pull the paper
+
+--- Claude (done Friday 7:19 PM) ---
+Agreed, no tag for now. If the paper goes out on Monday as it is, c85a558 gets
+the tag. If you pull it for edits, the tag goes on the rebuilt revision
+instead, together with the new Zenodo version.
+
+Have a good weekend, and congratulations on getting it out.
+
+
+##############################################################################
+### PROMPT 51
+##############################################################################
+
+> dammit, first thing I see now is that the address is wrong. po box changed,
+> pls look it up at physics.uu.se
+
+[In between, condensed]
+  - A web-fetch subagent looked up the department's postal address on the
+    uu.se contact page: Box 524, 751 20 Uppsala. The paper still had Box 516.
+  - First grep for the old address failed because of an unmatched zsh glob.
+    The address was fixed in `paper/gaia_pairs.tex` and committed as 8c4e6e8.
+  - Built a test arXiv zip with the fix (`arxiv_address_fix.zip`): 25 pages,
+    no errors.
+
+--- Claude (done Friday 7:22 PM) ---
+The address is fixed (8c4e6e8). Page 1 now reads "…Uppsala University, Box
+524, SE-751 20 Uppsala, Sweden". The new arXiv zip is
+`/Users/tom/gaia/data/release/arxiv_address_fix.zip`. Compiled from scratch it
+gives 25 pages with no errors, and nothing else differs from the submitted
+version.
+
+Whether to swap it in now depends on the time:
+- **Before 20:00 Swedish time (14:00 US Eastern):** an unannounced submission
+  can be changed in arXiv's user area, with "unsubmit", replace the zip,
+  "resubmit". It still goes out Monday.
+- **After 20:00:** resubmitting puts it in Monday's batch, so it appears
+  Tuesday morning.
+
+In that case I'd leave v1 alone. An outdated postal box on a preprint costs
+nothing, and v2 can carry the fix, at the latest with the A&A submission. The
+Zenodo tar also contains the paper source with the old box. That doesn't need
+a new version for this alone; the next version picks it up.
+
+The fix is committed locally only. It isn't pushed to GitHub, and the next
+release build will include it automatically.
+
+
+##############################################################################
+### PROMPT 52
+##############################################################################
+
+> yeah, 516 prob still works anyway. not worth the effort.
+
+[In between, condensed]
+  - After the decision not to resubmit for the address alone, added a line to
+    LATER.md that v2 carries the Box 524 fix. Committed as 8ead574.
+
+--- Claude (done Friday 7:23 PM) ---
+I added a line to LATER.md (8ead574): arXiv v1 and Zenodo v1 carry the old box
+516, and the source has had Box 524 since 8c4e6e8, so v2 will include it. Both
+commits are local and not pushed.
+
+
+##############################################################################
+### PROMPT 53
+##############################################################################
+
+> oops arxiv does not allow line numbers
+
+[In between, condensed]
+  - arXiv rejects line numbers. `aa.cls` loads `linenoaa`, whose `\maketitle`
+    hook switches numbering on, and the appendix environment switches it on
+    again.
+  - First fix, `\nolinenumbers` after `\begin{document}`, cleaned only the
+    appendix; a pixel-count check was too noisy to be useful, so rendered
+    pages (5 and 22) were inspected instead, and the main text still had
+    numbers.
+  - Moved the switch to after `\maketitle` and added it after
+    `\begin{appendix}`. Title page, text and appendix then showed no numbers;
+    still 25 pages.
+  - Committed as a703dbe and built `arxiv_a703dbe.zip` (22 files, same text as
+    the local PDF, includes Box 524). LATER.md updated (4c125ed): arXiv v1
+    revision, and A&A wants line numbers back.
+
+--- Claude (done Friday 9:06 PM) ---
+The line numbers are gone, and the new arXiv zip is ready:
+`/Users/tom/gaia/data/release/arxiv_a703dbe.zip`.
+
+**What was going on:** A&A's class always loads its line-number package, and
+that package switches numbering on again inside `\maketitle`. The appendix
+environment then switches it on a second time. I added `\nolinenumbers` after
+`\maketitle` and after `\begin{appendix}`, and checked the title page, the
+main text and the appendix: no numbers anywhere, still 25 pages.
+
+**The zip:** 22 files. Compiled from scratch it has no errors and the same
+text as the local PDF. Since you have to replace the upload anyway, it also
+includes the corrected Box 524.
+
+**Timing:** you can swap the upload with "unsubmit", replace, "resubmit", but
+it may then appear on Tuesday instead of Monday. If arXiv has already put it
+on hold for the line numbers, replacing it is the only way forward anyway.
+
+**Zenodo:** the record stays at c85a558, which has the old postal box and line
+numbers. The text and numbers are identical, so that's no reason for a new
+version.
+
+LATER.md now notes which revision went to arXiv, and that A&A wants line
+numbers back: just delete the two `\nolinenumbers` again. Committed as a703dbe
+and 4c125ed, not pushed.
+
+
+##############################################################################
+### PROMPT 54
+##############################################################################
+
+> I can just reupload the .tex, no ?
+
+[In between, condensed]
+  - Diffed the submitted zip against the new one: only `gaia_pairs.tex`
+    differs, in three lines (address and two `\nolinenumbers`). Other files
+    are identical.
+
+--- Claude (done Friday 9:07 PM) ---
+Yes, just the `.tex`. I compared the submitted zip with the new one, and
+`gaia_pairs.tex` is the only file that differs. The `.bbl`, the class files
+and all figures are identical. The changes are three lines:
+- the address: Box 524, SE-751 20;
+- `\nolinenumbers` after `\maketitle`;
+- `\nolinenumbers` after `\begin{appendix}`.
+
+Replace `gaia_pairs.tex` in arXiv's file manager with
+`/Users/tom/gaia/paper/gaia_pairs.tex` and let it recompile. In the preview,
+check that page 1 has no line numbers and shows Box 524.
+
+
+##############################################################################
+### PROMPT 55
+##############################################################################
+
+> does this mean it coms out on tues instead?
+
+--- Claude (done Friday 9:14 PM) ---
+Probably yes, unless you resubmit before 20:00 Swedish time tonight:
+
+- To change an unannounced submission you have to "unsubmit" it, and
+  resubmitting gives it a new timestamp. Its place in the queue goes by that
+  new time.
+- Friday's cutoff is 14:00 US Eastern, which is 20:00 in Sweden. Resubmitted
+  before that, it still goes out Sunday evening (US time) and reaches Europe
+  Monday morning. Resubmitted after it, it joins Monday's batch and appears
+  Tuesday morning.
+- If arXiv had already put it on hold because of the line numbers, Monday was
+  uncertain anyway. Moderators release held papers into whichever announcement
+  comes next.
+
+After resubmitting, your arXiv user area shows the submission's status and
+when it's scheduled to be announced, so you'll see right away which day it is.
+One extra day isn't worth worrying about.
+
+
+##############################################################################
+### PROMPT 56
+##############################################################################
+
+> I used the "update" button as per the email suggestion, but it was after 8pm
+
+--- Claude (done Saturday 6:45 AM) ---
+Then it will most likely appear on **Tuesday morning** your time. The "update"
+from the email goes into the queue with the time of the update, and that was
+after Friday's cutoff. If moderators had put it on hold, the day depends on
+when they release it, which also points to Tuesday.
+
+Your arXiv user area shows the current status ("submitted" or "on hold") and
+the planned announcement once it's scheduled; check there on Sunday or Monday.
+
+Nothing else is affected. Zenodo and GitHub are already live, and Monday's
+tasks in LATER.md simply move to Tuesday. The arXiv ID is known as soon as you
+have it, so you could already fill it into the Zenodo record on Monday.
+
+
+##############################################################################
+### PROMPT 57
+##############################################################################
+
+> further  edits make the zenodo one oudated, but as long as nothin major
+> changes this is fine, I presume?
+
+--- Claude (done Saturday 6:47 AM) ---
+Yes. A Zenodo version is a snapshot, and older versions stay citable after
+newer ones appear. Text-only changes to the paper don't make it outdated in
+any way that matters: the catalogue, the fits and the numbers are what readers
+need, and those stay the same.
+
+A new Zenodo version is needed when one of these changes:
+- **the catalogue or the fits:** a refit, or different classes or flags;
+- **the numbers in the paper:** whatever `reproduce.py --paper` checks against
+  `results_numbers.json` and `q_validate.json`;
+- **code that changes results**, or the release's own claims, for example
+  about reproducibility.
+
+The natural time for the next version is when the paper is accepted, probably
+after referee changes anyway. The journal article then cites that version's
+DOI, while the concept DOI always points to the newest one. Until then, the
+arXiv version and Zenodo v1 differ only in the postal address and the line
+numbers, and LATER.md records that.
