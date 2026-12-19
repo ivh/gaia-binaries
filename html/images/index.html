@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Epoch-image mirror — Gaia DR4 close pairs</title>
+<link rel="stylesheet" href="../css/site.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../index.html">Gaia DR4 close pairs</a>
+  <nav><a href="../explore.html">Explore</a><a href="../about.html">Method &amp; columns</a><a href="../download.html">Download</a></nav>
+  <span class="spacer"></span>
+  <button class="theme" title="toggle light/dark">◐</button>
+</header>
+<main>
+<h1>Epoch-image mirror</h1>
+<p style="max-width:52em">This directory holds the <i>Gaia</i> DR4 epoch images of every star in the catalogue: the 353&nbsp;837 targets
+and the 72&nbsp;872 stars of the control sample, 423&nbsp;161 files and 453&nbsp;GB in all (3548 stars are in both samples
+and stored once). There is one Parquet file per star, with one row per field-of-view transit, as in the
+<code>EpochImage</code> table of DR4.</p>
+
+<h2>Finding a file</h2>
+<p style="max-width:52em">Each file is at</p>
+<pre class="mono">https://www.astro.uu.se/gaia-dr4-binaries/images/&lt;tile&gt;/&lt;source_id&gt;.parquet</pre>
+<p style="max-width:52em">where <code>tile</code> is the HEALPix tile of the DZA mirror that holds the star, listed in column
+<code>tile</code> of both catalogue tables (<a href="../download.html">Download</a>). There is no directory listing: take the list of
+stars from the catalogue. Example:
+<a href="0013/63081627786034816.parquet" class="mono">0013/63081627786034816.parquet</a>.</p>
+<pre class="mono">curl -O https://www.astro.uu.se/gaia-dr4-binaries/images/0013/63081627786034816.parquet
+
+python -c "import pyarrow.parquet as pq; print(pq.read_table('63081627786034816.parquet').to_pandas())"</pre>
+
+<h2>Contents</h2>
+<p style="max-width:52em">The files keep the 11 columns the pair fit uses: <code>source_id</code>, <code>transit_id</code>,
+<code>ccd_row</code>, <code>g_class</code>, <code>gates</code>, <code>n_samp_al</code>, <code>n_samp_ac</code>,
+<code>sample_pos_al</code>, <code>sample_size_al</code>, <code>scan_pos_angle</code> and <code>af19_samples</code> (the window samples of AF1
+to AF9, one list per CCD). Their meaning and units are in the
+<a href="https://gea.esac.esa.int/archive/documentation/GDR4/Gaia_archive/chap_datamodel/">DR4 data model</a>. For other stars or the
+other columns, use the full table at the DZA mirror (<a href="https://gaia.dzastro.de/">gaia.dzastro.de</a>) or the ESA archive.</p>
+<p style="max-width:52em">The fitting code downloads from here and falls back to DZA for anything missing
+(<code>scripts/full_run.py fetch</code>, <code>scripts/reproduce.py --fetch</code> in the
+<a href="https://github.com/ivh/gaia-binaries">repository</a>).</p>
+
+<h2>Credit and licence</h2>
+<p style="max-width:52em">The images are <i>Gaia</i> data: credit ESA/<i>Gaia</i>/DPAC, licence
+<a href="https://creativecommons.org/licenses/by-nc/3.0/igo/">CC BY-NC 3.0 IGO</a>. The values are those of DR4;
+only the columns are reduced.</p>
+</main>
+<script type="module">
+import { initTheme } from "../js/common.js";
+initTheme();
+</script>
+</body>
+</html>

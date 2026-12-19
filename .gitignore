@@ -20,6 +20,7 @@ paper/*.synctex.gz
 # generated website content (scripts/build_site.py, scripts/site_plots.py)
 html/data/
 html/plots/
-html/images/
+html/images/*
+!html/images/index.html
 html/download/
 html/vendor/
