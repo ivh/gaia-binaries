@@ -37,6 +37,8 @@ from astropy.table import Table
 
 LIBRARIES = [(11.0, "data/epoch_image/templates_all"), (99.0, "data/epoch_image/templates_faint_all")]
 THREADS = {v: "1" for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")}
+# huge-page faults slow numpy down when RAM is full of page cache (as in fit_jobs.py)
+THREADS["NUMPY_MADVISE_HUGEPAGE"] = "0"
 RELEASE = {"templates_all": "bright", "templates_faint_all": "faint"}
 PR = None
 
@@ -72,7 +74,7 @@ def pack(header, arrays):
     raw = b"RMAP" + np.uint32(len(h)).astype("<u4").tobytes() + h + pad(8 + len(h))
     for a in arrays.values():
         raw += a.tobytes() + pad(a.nbytes)
-    return gzip.compress(raw, 9, mtime=0)
+    return gzip.compress(raw, 6, mtime=0)  # level 9: 9 % smaller, 20x slower
 
 
 def rmap(img, fits, lib, chosen):

@@ -55,13 +55,15 @@ def residual_maps(g, fits):
     flux = P.sum(axis=1)[:, None]
 
     def rmap(R, x0):
-        out = np.full((NW, len(mid)), np.nan)
-        for k in range(NW):
-            b = np.digitize(X[k] - x0[k], EDGES) - 1
-            for j in np.unique(b):
-                if 0 <= j < len(mid):
-                    out[k, j] = np.mean(R[k][b == j])
-        return out
+        """mean of the samples per window and bin"""
+        nb = len(mid)
+        b = np.digitize(X - x0[:, None], EDGES) - 1
+        ok = (b >= 0) & (b < nb)
+        i = (np.arange(NW)[:, None] * nb + b)[ok]
+        n = np.bincount(i, minlength=NW * nb)
+        out = np.full(NW * nb, np.nan)
+        out[n > 0] = np.bincount(i, R[ok], NW * nb)[n > 0] / n[n > 0]
+        return out.reshape(NW, nb)
 
     Ms, x0s = model(np.zeros(NW), 0.0)
     out = {"single": rmap((P - Ms) / flux, x0s)}
