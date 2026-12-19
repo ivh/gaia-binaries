@@ -5,12 +5,14 @@
 Writes html/data/meta.json, html/data/col/<name>.<f32|u8|i64> (one binary column per file for the fitted
 sources, loaded lazily by the explorer), html/data/src/<k>.json (all columns of all targets, sorted by
 source_id, for the source pages), html/download/ and html/vendor/plotly.min.js (fetched once).
-The pages (html/*.html, js/, css/) are versioned; everything this script writes is not.
+The pages (html/*.html, js/, css/) are versioned; everything this script writes is not. meta.json records the md5 of both
+catalogue files, which make_release.py compares with the catalogue it packs.
 Test locally with `cd html && python3 -m http.server` (ES modules and fetch() do not work from file://). Source pages load residual maps
 from plots/<sid>.rmap (scripts/site_plots.py) at view time. The build does not need the images.
 """
 import argparse
 import datetime
+import hashlib
 import json
 import shutil
 import sqlite3
@@ -104,6 +106,14 @@ def clean(v, nd):
     return v
 
 
+def file_md5(path):
+    h = hashlib.md5()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 24), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("catalogue"); ap.add_argument("--site", default="html")
@@ -157,6 +167,8 @@ def main():
     D = Path("data/epoch_image")
     meta = dict(
         built=datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC"), code_version=a.code_version,
+        # make_release.py checks these against the catalogue it packs
+        catalogue_md5=dict(fullrun=file_md5(a.catalogue), control=file_md5(a.control) if Path(a.control).exists() else None),
         n_targets=len(cat), n_ok=len(ok), n_targets_ok=len(tok), status=cat["status"].value_counts().to_dict(),
         classes=[dict(id=c, label=l, n=int((tok["cls"].map(codes) == codes[c]).sum())) for c, l in CLASSES],
         samples=[dict(id="targets", label="targets", n=int(((ok["sample"] & 1) == 1).sum()),

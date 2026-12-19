@@ -15,10 +15,12 @@ OUT_DIR (default data/release/archive) gets:
   fits_targets.tar.zst, fits_control.tar.zst   all full-run fit results and logs (default and wide seeds), tile markers
   code.tar.zst        git archive of HEAD (scripts, selections, paper, site sources, session logs)
   README.md, SHA256SUMS
+--prepare and --local stop unless html/ was built (build_site.py) from data/catalogue.
 """
 import argparse
 import datetime
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -85,6 +87,25 @@ def catalogue(out):
     shutil.copytree("data/release/lsf", out / "lsf", dirs_exist_ok=True)
 
 
+def file_md5(path):
+    """as in build_site.py (not imported from there: it loads the q map on import)"""
+    h = hashlib.md5()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 24), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def check_site(site=Path("html")):
+    """the site's downloads must come from the catalogue being released (build_site.py records its md5)"""
+    meta = site / "data" / "meta.json"
+    have = json.loads(meta.read_text()).get("catalogue_md5") if meta.exists() else None
+    want = dict(fullrun=file_md5("data/catalogue/fullrun.parquet"), control=file_md5("data/catalogue/control.parquet"))
+    if have != want:
+        raise SystemExit(f"{site} was not built from data/catalogue/{{fullrun,control}}.parquet ({have} != {want}): "
+                         "run build_site.py data/catalogue/fullrun.parquet, then rsync html/ to the web server")
+
+
 def validation_files():
     # Keep historical experiments and superseded fits out of the release.
     root = Path("data/epoch_image")
@@ -143,6 +164,7 @@ def main():
         raise SystemExit(f"older than the catalogue build, run --server again: {old}")
     if subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
         raise SystemExit("commit first: the code archive is made from HEAD")
+    check_site()
     # the packed caches must cover the catalogue (older copies have only part of the stars)
     cat = pd.concat([pd.read_parquet(f, columns=["source_id", "ra", "bp_rp"]) for f in ("data/catalogue/fullrun.parquet", "data/catalogue/control.parquet")])
     astro = pd.read_parquet("data/astrometry.parquet", columns=["source_id"])["source_id"]
