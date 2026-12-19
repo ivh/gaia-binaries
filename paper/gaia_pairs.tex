@@ -40,18 +40,18 @@
 \date{Received ...; accepted ...}
 
 \abstract{
-\gaia{} Data Release 4 (DR4) lists few binaries closer than 0.15\arcsec{} as separate sources.
-The motion of their photocentre alone gives neither the separation nor the flux ratio of the two stars.
+An unresolved binary looks broader when \gaia{} scans along the line joining the two stars than when it scans
+across it. The epoch images published for the first time in \gaia{} Data Release 4 (DR4) allow us to measure
+this broadening directly.
+Few binaries closer than 0.15\arcsec{} appear as separate sources in DR4, and the motion of their photocentre
+alone gives neither their separation nor their flux ratio.
 At a few hundred parsecs this leaves a gap across the peak of the separation distribution of solar-type binaries.
-DR4 is also the first release to publish the individual images from each transit, though not the line spread
-function (LSF) needed to analyse them.
-The image of an unresolved pair is broader when \gaia{} scans along the line joining the stars than when it scans
-across it. We use this change of shape to measure the separation, position angle, flux ratio and relative motion of
-pairs closer than 250 milliarcseconds (mas). We derive the LSF from single stars and fit all images of a source together.
-We apply this to 353\,826 stars brighter than $G=13$ whose astrometry and image shape suggest a companion,
-and find a pair at 40--250\mas{} for 183\,277 of them and a closer one for 9693.
-Tests on stars with small astrometric orbits suggest that fewer than 1\,\% of the former and about 4\,\% of the
-latter are false. The fitted relative positions differ from independent measurements by a median of 3.8\mas{}
+Since DR4 does not include the line spread function (LSF), we derive it from single stars.
+We fit all images of each source together to measure the separation, position angle, flux ratio and relative motion of the pair.
+Among 353\,826 targets brighter than $G=13$ whose astrometry and image shape suggest a companion,
+we detect 183\,277 pairs at 40--250 milliarcseconds (mas) and a further 9693 at smaller separations.
+Tests on stars with small astrometric orbits suggest a false-discovery rate below 1\,\% in the main sample
+and about 4\,\% below 40\mas. The fitted relative positions differ from independent measurements by a median of 3.8\mas{}
 for 472 pairs measured by speckle interferometry during the DR4 observations, 1.9\mas{} for 13 of 14 visual
 orbits, and 0.7\mas{} for 71 pairs resolved by DR4.
 A random control sample shows that the selection keeps three quarters of the pairs we can detect at 40--200\mas,
@@ -68,8 +68,8 @@ can be reproduced.}
 \section{Introduction}
 \label{sec:intro}
 
-At 200\,pc a binary with a projected separation of 20\,au subtends 0.10\arcsec. Such separations are
-typical. The distribution for solar-type binaries is broad, roughly log-normal, and peaks at a few tens
+At 200\,pc a binary with a projected separation of 20\,au subtends 0.10\arcsec.
+The separation distribution for solar-type binaries is broad, roughly log-normal, and peaks at a few tens
 of au \citep{DuquennoyMayor1991,Raghavan2010,MoeDiStefano2017}. Several properties of binaries change
 across this peak. Pairs of nearly equal mass (``twins'') are most common at short periods
 \citep{MoeDiStefano2017}, though some persist beyond 1000\,au \citep{ElBadry2019}. Close binaries are
@@ -110,8 +110,12 @@ source along the scan direction, has a full width at half maximum of about 110\m
 Each source crosses the focal plane tens to over a hundred times at different scan angles.
 During each crossing (transit), successive CCDs record small images (windows) around the source.
 For a pair at 0.1\arcsec{} the projected separation changes with the scan direction from zero to
-almost the full width of the LSF, and the image broadens accordingly. Figure~\ref{fig:concept} shows this
-for the known binary B~1870. DR4 lists it as a single source and finds no second peak in any transit. Hipparcos already decomposed its modulated detector signal
+almost the full width of the LSF, and the image broadens accordingly. Figure~\ref{fig:concept} shows the
+effect for the visual binary B~1870. DR4 lists a single source. In none of its 60 transits does
+\gaia{} report a second peak. Yet the width of the image follows the variation we predict from the
+visual orbit and the component magnitudes without fitting a single parameter to the \gaia{} observations.
+
+Hipparcos already decomposed its modulated detector signal
 into the components of pairs from 0.1\arcsec{} on \citep{Lindegren1997}.
 In \gaia{} the goodness of fit of the image parameter determination (IPD) varies with scan angle
 for close pairs \citep{Lindegren2021}. The published IPD statistics flag such sources, and the
@@ -122,7 +126,7 @@ recovered the separation and position angle of a partially resolved pair at 246\
 \begin{figure*}
   \centering
   \includegraphics[width=\textwidth]{figs/concept.pdf}
-  \caption{How a pair shows in the images, for the visual binary B~1870 (DR4 5947703426287548288, $G=8.3$), about
+  \caption{The signature of an unresolved pair. The visual binary B~1870 (DR4 5947703426287548288, $G=8.3$) has a projected separation of about
   21\,au at 240\,pc. (a) Position of the two stars from the ORB6 orbit, with scans along the pair (orange) and across it
   (blue). The dashed circle marks 160\mas, the smallest separation we find in the DR4 NSS
   resolved-pair table. (b) Along-scan profiles from scans within
@@ -382,7 +386,7 @@ offsets that the templates on a given CCD may never reach (Appendix~\ref{app:win
 template windows use the common profile throughout. The profile falls smoothly to zero at 650\mas.
 
 \paragraph{Corrections.}
-Three additive corrections, common to all CCDs, follow. The largest is for the gate. Changing
+We apply three additive corrections common to all CCDs. The largest is for the gate. Changing
 the gate changes the core by up to 2\,\% of the window flux, and close pairs are bright and often
 observed with gates that are rare among the templates. A wrong core width gives a wrong
 separation. The second correction depends on time, in four intervals. Fitting it separately for
@@ -434,7 +438,7 @@ measured from the template residuals for each library. In the core the LSF error
     or DR4 long-period variable, with $\rho<60\mas$ and $f>0.4$ \\
   Warnings & \emph{near\_neighbour}: DR4 neighbour within 1.6\arcsec; \emph{faint\_close}: $f<0.1$, $\rho<60\mas$;
     \emph{faint\_wide}: $f<0.06$, $\rho>150\mas$ without the extended search \\
-  Detection & $q<0.03$ and $40\leq\rho\leq250\mas$ \\
+  Main sample & $q<0.03$ and $40\leq\rho\leq250\mas$, excluding suspect fits \\
   \hline
   \end{tabular}
 \end{table}
@@ -533,7 +537,10 @@ images, allowing for this scale factor.
   \label{fig:thresholds}
 \end{figure*}
 
-We call a pair detected if its $q$-value, defined below, is below 0.03 and $40\leq\rho\leq250\mas$.
+Our statistical criterion for detection is $q<0.03$. After excluding suspect fits, we divide
+detections into the main sample at 40--250\mas{} and a separate sample below 40\mas{}
+(\emph{near floor}). We retain otherwise qualifying fits beyond 250\mas{} as \emph{outside\_range}
+but do not count them as detections.
 
 The evidence for a pair is its gain per window,
 $d=(\chi^2_\mathrm{single}-\chi^2_\mathrm{pair})/N_\mathrm{win}$, where $N_\mathrm{win}$ is the
@@ -575,12 +582,11 @@ libraries are calibrated separately. Figure~\ref{fig:breakdown} shows fits on ei
   \label{fig:breakdown}
 \end{figure*}
 
-Detections closer than 40\mas{} are listed separately as \emph{near floor}. They are nearly as
-reliable, but far less complete, and few have independent position measurements (Sect.~\ref{sec:disc_scanlaw}). The upper limit of
+Detections below 40\mas{} are nearly as reliable as those in the main sample, but far less
+complete, and few have independent position measurements (Sect.~\ref{sec:disc_scanlaw}). The upper limit of
 250\mas{} is where our tests end. Both the extended search and the comparison with resolved pairs
 reach it. Farther out, light from resolved neighbours often enters the window and the share of
-poor fits rises steeply (Appendix~\ref{app:range}). We keep such fits as \emph{outside\_range}
-and do not count them. The extended search is kept so that light from a neighbour need not be
+poor fits rises steeply (Appendix~\ref{app:range}). We keep the extended search so that light from a neighbour need not be
 fitted by a closer companion. The cut on $q$ is our choice. We report $q$, $d$ and the fitted
 parameters for every fit, and Sect.~\ref{sec:disc_nulls} gives the effect of other cuts.
 
@@ -690,8 +696,8 @@ Sects.~\ref{sec:faint} and \ref{sec:disc_nulls} for validation.
 \end{table*}
 
 \paragraph{A distant companion mistaken for a close one.}
-Of six companions injected at 350\mas{} with $f=0.1$, the default search placed three within
-1\mas, two near 100\mas{} and one at 285\mas. Searching out to the edge of the window recovered
+Of six companions injected at 350\mas{} with $f=0.1$, the default search recovered three separations
+to within 1\mas. It placed two companions near 100\mas{} and one at 285\mas. Searching out to the edge of the window recovered
 all 120 test companions at 90--500\mas.
 
 We repeated the linear fit with this extended search for the 110\,309 targets and 3173 control
@@ -910,8 +916,8 @@ short periods altogether (Sect.~\ref{sec:disc_model}).
 \label{sec:errors}
 
 The formal position errors, typically 0.1--0.4\mas, assume independent samples, whereas errors in
-the LSF affect many windows together. Resampling whole transits 30 times for the 14 calibration
-pairs gave bootstrap errors of a median 4.1 times the formal ones. Even this misses errors common
+the LSF affect many windows together. We resampled whole transits 30 times for each of the 14 calibration
+pairs. The median ratio of bootstrap to formal errors was 4.1. Even this misses errors common
 to all transits. The 13 retained visual orbits require a further 1.3\mas{} per coordinate in
 quadrature, a term that includes errors of the ephemerides and is poorly determined (0.5--2.5\mas).
 The catalogue gives $\sigma_\mathrm{pos}^2=(4.1\,\sigma_\mathrm{formal})^2+(1.3\mas)^2$
@@ -1038,11 +1044,13 @@ lie beyond 200\mas{} in that sample. Nulls and targets differ in
 $A_\mathrm{h}$. We divide each library at 1.2, 1.5, 2, 3 and 5 times
 the selection threshold. Applying the null detection rate in each bin
 to every target gives 3660 false pairs, or 2.0\,\% of the main sample.
-This calculation leaves too many potential nulls in bins where most
-targets are detected.
 
-We can constrain the number of nulls without knowing the completeness
-for real pairs. In a bin of $T$ targets let $D$ pass the statistical and
+The rejected targets tell us how many nulls there can be. If nearly every
+target in a bin passes the cuts, there is little room for a large population
+of nulls, since most nulls would have failed the cuts. We can therefore bound
+the number of false detections without knowing how often we detect a real pair.
+
+In a bin of $T$ targets let $D$ pass the statistical and
 quality cuts at any separation. Let $p$ be the probability that a null
 enters the main sample and $u$ the probability that it fails the cuts.
 For $N_0$ true nulls, the expected number of failures is at least $N_0 u$,
@@ -1075,7 +1083,7 @@ not cover either effect.
 \paragraph{Detections below 40\mas.}
 The same estimate gives 415 false pairs among the 9693 detections below 40\mas, or 4.3\,\% (counting
 interval 4.2--6.3\,\%). This is six times the rate of the main sample, but most of these detections are
-genuine. Real binaries agree. Of the 279 detected systems with a DR4 orbit of 2--6\,yr
+genuine. Of the 279 detected systems with a DR4 orbit of 2--6\,yr
 (Sect.~\ref{sec:calib_nss}), 80 lie below 40\mas. The published orbit fits their images better than
 constant acceleration as often as for the wider ones (75 against 70\,\%).
 
@@ -1165,7 +1173,7 @@ populated direction. Above 45\degr{} in absolute ecliptic latitude the position
 angle distribution is nearly flat. A study of orientations would have to correct for this, for instance with
 injections at the same latitude.
 
-The detected fraction also depends on the data. It rises from 7\,\% just above the selection cut on
+The detected fraction rises from 7\,\% just above the selection cut on
 $A_\mathrm{h}$ to 90\,\% above ten times the cut, falls to 41\,\% for targets with 130--180 transits,
 and shows no clear trend with $G$.
 
@@ -1479,8 +1487,6 @@ For new pairs we predict where a speckle observation should find the companion.
 
 The catalogue finally shows which DR4 sources are blends. Their parallaxes, pseudocolours, astrophysical
 parameters and radial velocities were derived for a single star and should be used with care.
-DR5 will bring 10.5 years of data and the DPAC LSF. The same fits will then follow longer arcs and test our empirical
-calibration.
 
 \section{Conclusions}
 \label{sec:conclusions}
@@ -1503,9 +1509,10 @@ Our main findings are the following.
   fitted companion, and fitted relative accelerations point back towards the primary. For short-period systems the
   images follow the published photocentre orbits and give mass ratios and provisional dynamical masses from \gaia{}
   data alone.
-\item The relative position at the mean epoch and the flux ratio are the robust quantities. Fitted motions of faint
-  companions are often implausible, 5.5 years of data do not fix the period of a long orbit, and orbits that close
-  within the observations are missed.
+\item The most reliable measurements are the relative position at the mean epoch and the flux ratio.
+  Motions of faint companions are often poorly constrained. For long-period binaries the 5.5 years of
+  observations cover too short an arc to determine the period. For short-period binaries our search
+  can miss even a complete revolution.
 \item The target selection keeps 73\,\% of the pairs we can detect at 40--200\mas{} but only 12\,\% at 200--250\mas,
   and loses nearly equal pairs preferentially. Population studies, twin fractions in particular, should start from the
   random control sample, which we fitted in the same way.
@@ -1574,65 +1581,61 @@ changes to the analysis.
 \label{sec:ai}
 
 The project began in a discussion between the author and Claude Opus 5.5
-\citep{OpusCard2026} about what could be done with the newly released
-\gdr{}.
-After reading the initial set of papers by the Gaia consortium, the agent
-made several reasonable suggestions, with this project coming out at the top.
+\citep{OpusCard2026} about what could be done with the newly released \gdr{}.
+After reading the first papers by the \gaia{} consortium, Claude made several
+suggestions, with this project coming out on top.
 
-Working through the Claude Code command-line interface (CLI) with access to
-local files and shell commands, Claude Opus developed most of the method, wrote and
-ran the analysis code, proposed many of the tests, and produced the figures and
-tables. The author directed the work loosely, mostly
-by nudging in the right direction, pointing out inconsistencies in
-early figures, and not letting the size of the next step escalate.
+Working through Claude Code with access to local files and shell commands,
+Claude Opus developed most of the method, wrote and ran the analysis code,
+proposed many of the tests and produced the figures and tables. The author
+directed the work loosely, pointing out inconsistencies in early figures
+and keeping each step small.
 
 This project lends itself particularly well to this mode of working. The
-physical principle is simple, the implementation laborious, and the result
-unusually accessible to independent verification, much of it automated. Known binaries provide
-external calibrators, and in many cases the signal can be recognised by eye
-in the residuals of the single-star fit (Figs.~\ref{fig:gallery}
-and~\ref{fig:breakdown}). The reader can therefore judge much of the evidence
-for the measurements without having to assess the competence of either the
-author or the software agent.
+physical principle is simple, the implementation laborious, and much of the
+result can be checked independently. Known binaries provide external calibrators.
+In many cases the companion is visible by eye in the residuals of the single-star
+fit (Figs.~\ref{fig:gallery} and~\ref{fig:breakdown}).
 
-This also matters to readers who are sceptical of AI on principle. They need not trust it. They can
-pick stars at random, repeat the fits and compare (Sect.~\ref{sec:release}). Errors remain possible,
-as we show below, but anyone can look for them. That data, code and the full record of the work
-should be open and easy to rerun has long been regarded as best practice. It is often left undone,
-because documenting, packaging and testing every step costs time that few projects can spare. Here
-the agents did most of this work. For a side project of this size we could not have afforded it
-without them.
+By helping to write the reproduction scripts (Sect.~\ref{sec:release}),
+the agents made their own work easier to check independently. Readers can
+choose stars at random and repeat the fits from the epoch images. Starting from the saved
+fits, the scripts rebuild both catalogues and regenerate the catalogue and
+validation figures. They automatically compare every catalogue column and
+the numerical summaries with the published release. The agents did most of
+the work of documenting, packaging and testing the analysis. For a side
+project of this size we could not have afforded it without them.
 
-Separate sessions with Claude, prompted antagonistically, were used to look
-for errors in the analysis, and to check both that what is claimed above is
-in fact what is executed in code, and that the numbers quoted here come directly
-from the analysis scripts.
-In addition, OpenAI Codex with Astra 6.3 \citep{AstraCard2026} also reviewed
-the methods, code and saved results and edited the manuscript. Asked to speed up the fits, it wrote
-the compiled profiler that made them five times faster with identical results (Sect.~\ref{sec:impl}).
+In separate sessions the author asked Claude to find fault with the analysis
+and to check that the code implements the method described here and produces
+the numbers quoted in the text. OpenAI Codex with Astra 6.3 \citep{AstraCard2026}
+also reviewed the methods, code and saved results and edited the manuscript.
+It wrote the compiled profiler that made the fits five times faster with
+identical results (Sect.~\ref{sec:impl}).
 
-These reviews found serious errors, among them a fitter that sometimes kept the worse of two
-solutions, which required about 47\,700 new fits (Appendix~\ref{app:converge}), undetermined outer
-spline coefficients of the LSF, found by Astra, which required a refit of the whole sample
-(Appendix~\ref{app:wings}), and an overstated orbit test. They did not find all. An incomplete
-rejection of unusable windows passed every review and came to light only when we drew a new figure
-(Appendix~\ref{app:windows}). Several other problems were first noticed by the author in the plots.
+The reviews found serious errors. In some cases the fitter had kept the
+worse of two solutions. Correcting this required about 47\,700 new fits
+(Appendix~\ref{app:converge}). Astra found unconstrained spline coefficients
+in the LSF wings, requiring a refit of the entire sample (Appendix~\ref{app:wings}).
+The reviews also exposed an overstated orbit test.
 
-The logs of all sessions are included in the code repository that is part of the release. Prompts
-and replies are unedited, tool calls are condensed, and names of third parties are removed. We did
-not track token use in detail; for both agents together it amounts to about three weeks of a Claude
-Team Standard seat.
+One problem escaped every review. The outlying transit in Fig.~\ref{fig:concept}
+led us to discover that we had failed to reject some unusable windows
+(Appendix~\ref{app:windows}). The author first noticed several other problems
+in the plots.
 
-The author works on instrumentation and data reduction, not on binary stars, and judged the work by
-its plots, tests and plausibility, not by checking the code line by line. For the same reason, the
-parts of the paper that place the results in context are the hardest for the author to check.
-Separate sessions with Claude and Astra were therefore devoted to the literature, checking that each
-citation says what we claim it says, a weak point of human-written papers too. The session logs
-record these checks.
+The author works on instrumentation and data reduction and judged the analysis
+by its plots, tests and plausibility without checking the code line by line.
+The literature on binary stars was the hardest part for the author to assess.
+In separate sessions Claude and Astra checked whether each citation supports
+the claim made here.
 
-Much of the text was also written by AI, though it has changed a great deal since the first draft.
-The author directed the rewrites and edited the final text for readability. The paper source and its
-full revision history are part of the code release.
+AI also wrote much of the text. The author directed the rewrites and edited
+the final text for readability. The release includes the paper source, its
+full revision history and the logs of all sessions. Prompts and replies are
+unedited, tool calls condensed and third-party names removed. We did not
+track token use in detail. For both agents together we estimate the equivalent
+of about three weeks of a Claude Team Standard seat.
 
 The author has found no reason to doubt the results within the limitations stated above, and takes
 responsibility for the contents of the paper.
