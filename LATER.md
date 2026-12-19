@@ -20,10 +20,10 @@ If the arXiv submission is pulled for edits before then: rebuild the release and
   so no new Zenodo version for this alone.
 - CDS at acceptance, then replace the `% TODO` in the paper's release section with the reference.
 - Ask J. A. Docobo for the 2023.6 measure of HU 1320: not published (circular 213 gives only the date, INT4 closed in 2018).
-- Site residual viewer (`html/js/resid.js`, tested on the 95 local sources): render `plots/<sid>.rmap` on boom for both catalogues
-  (`site_plots.py`; ~0.4 s CPU and 40 kB per source, ~17 GB in total; fits and LSF caches must not change meanwhile), rsync to the web
-  server, then delete the `plots/*.webp` there: source.js no longer reads them. The local webps were drawn from the Dec 9 fits,
-  check whether the server's are as old.
+- Site: re-render all residual maps on neon with `site_plots.py --redo` (both catalogues), after 82204cc.
+- Gallery figures (`results_gallery.py --redraw`) for v2/A&A: the residual maps now use the fitter's own profiling
+  (`joint_fit.window_model`) instead of a 121-point grid that left the maps' pair chi2 above the fit's (median +1 %, up to +40 % at
+  large rho; 82204cc). Redrawn figures will differ slightly from arXiv v1.
 
 Never rsync the site with `--delete`: the residual plots and the image mirror (`html/images/`) live only on the web server.
 
