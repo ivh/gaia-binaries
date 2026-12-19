@@ -111,9 +111,10 @@ function render(r) {
       ${r.cls === "null" ? "Not detected: the pair parameters are those of the best (insignificant) pair model." : ""}</p>`;
   }
 
+  // CfA mirrors: CDS Strasbourg is offline after a security incident (since 2026-11)
   const links = r.ra !== null && r.ra !== undefined ? `<p class="small">
-    <a href="https://simbad.cds.unistra.fr/simbad/sim-coo?Coord=${r.ra}%20${r.dec}&Radius=5&Radius.unit=arcsec" target="_blank" rel="noopener">SIMBAD (5″)</a> ·
-    <a href="https://vizier.cds.unistra.fr/viz-bin/VizieR-4?-c=${r.ra}%20${r.dec}&-c.rs=5&-source=B/wds/wds" target="_blank" rel="noopener">WDS (5″)</a> ·
+    <a href="https://simbad.cfa.harvard.edu/simbad/sim-coo?Coord=${r.ra}%20${r.dec}&Radius=5&Radius.unit=arcsec" target="_blank" rel="noopener">SIMBAD (5″)</a> ·
+    <a href="https://vizier.cfa.harvard.edu/viz-bin/VizieR?-c=${r.ra}%20${r.dec}&-c.rs=5&-source=B/wds/wds" target="_blank" rel="noopener">WDS (5″)</a> ·
     <a href="https://aladin.cds.unistra.fr/AladinLite/?target=${r.ra}%20${r.dec}&fov=0.05" target="_blank" rel="noopener">Aladin Lite</a></p>` : "";
 
   content.innerHTML = head + `<div class="src-grid">
