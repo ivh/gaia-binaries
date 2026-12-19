@@ -21,9 +21,8 @@ If the arXiv submission is pulled for edits before then: rebuild the release and
 - CDS at acceptance, then replace the `% TODO` in the paper's release section with the reference.
 - Ask J. A. Docobo for the 2023.6 measure of HU 1320: not published (circular 213 gives only the date, INT4 closed in 2018).
 - Site: re-render all residual maps on neon with `site_plots.py --redo` (both catalogues), after 82204cc.
-- Gallery figures (`results_gallery.py --redraw`) for v2/A&A: the residual maps now use the fitter's own profiling
-  (`joint_fit.window_model`) instead of a 121-point grid that left the maps' pair chi2 above the fit's (median +1 %, up to +40 % at
-  large rho; 82204cc). Redrawn figures will differ slightly from arXiv v1.
+- Gallery figures: the residual maps now use the fitter's own profiling (82204cc). For detected pairs the change is invisible
+  (rms 3 % of the colour scale, at most 10 %), so the arXiv v1 figures can stay; only runaway nulls at rho > 400 mas change visibly.
 
 Never rsync the site with `--delete`: the residual plots and the image mirror (`html/images/`) live only on the web server.
 
