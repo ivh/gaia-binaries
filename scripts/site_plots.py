@@ -8,7 +8,8 @@ single-star map and one pair map per model (lin, quad; each from fits_wide/ wher
 plus time, scan angle and CCD of every window. --code: run pair_residuals.py/joint_fit.py from another checkout (must
 match the fitting code). Each of the -j worker processes renders many sources. The LSFs are the released libraries in
 lsf/ of that checkout, as for the fits, unless GAIA_RELEASE_LSF is set (empty: the pickle caches). Fits older than their
-library are counted and reported: they were probably made with another LSF. --webp: static images <sid>.webp of the
+library are counted and reported: they were probably made with another LSF. As a check of the inputs, the single-star
+chi2 recomputed here must equal the fit's or, where the fit's warm start did better, exceed it. --webp: static images <sid>.webp of the
 chosen model instead (pair_residuals.plot), for pages without the viewer (reproduce.py).
 
 File format (gzip, little-endian): b"RMAP", uint32 n, n bytes of JSON header, zero padding to a multiple of 8, then the
@@ -82,17 +83,19 @@ def rmap(img, fits, lib, chosen):
     wins = g["wins"]
     vmax = float(np.nanpercentile(np.abs(M["single"]), 98))
     s, R = vmax / 8, 4 * vmax
+    # chi2_single per model as in the catalogue: per window the lower of cold profiling and a warm start from that
+    # fit's solution; chi2_single_cold (always >= those) is what the maps were profiled with
     header = dict(version=1, nw=int(g["NW"]), x0=float(mid[0]), dx=float(mid[1] - mid[0]), vmax=vmax, code=[s, R],
-                  chi2_single=float(g["chi_single"]), chosen=chosen,
-                  models=[dict(name=m, chi2=float(r["chi2"]), rho=float(r["rho"]), pa=float(r["pa"]), f=float(r["f"]),
-                               wide="fits_wide" in str(fits[m])) for m, r in res.items()])
+                  chi2_single_cold=float(g["chi_single"]), chosen=chosen,
+                  models=[dict(name=m, chi2=float(r["chi2"]), chi2_single=float(r["chi2_single"]), rho=float(r["rho"]),
+                               pa=float(r["pa"]), f=float(r["f"]), wide="fits_wide" in str(fits[m])) for m, r in res.items()])
     arrays = dict(year=np.array([w["year"] for w in wins], "<f8"),
                   theta=np.array([w["theta"] for w in wins], "<f4"),
                   tid=np.array([w["tid"] for w in wins], "<i8"),
                   fov=np.array([w["fov"] for w in wins], "u1"), row=np.array([w["row"] for w in wins], "u1"),
                   strip=np.array([w["strip"] for w in wins], "u1"), gate=np.array([w["gate"] for w in wins], "i1"))
     arrays.update({f"map_{k}": encode(v, s, R) for k, v in M.items()})
-    return pack(header, arrays)
+    return pack(header, arrays), header["chi2_single_cold"] / float(res[chosen]["chi2_single"]) - 1
 
 
 def render(row, root, out, redo_wide=False, webp=False):
@@ -119,15 +122,15 @@ def render(row, root, out, redo_wide=False, webp=False):
                     PR.plot(str(tmp / img.name), lib, tmp / "map.png")
                     buf = io.BytesIO()
                     Image.open(tmp / "map.png").save(buf, "WEBP", quality=80, method=6)
-                    data = buf.getvalue()
+                    data, rel = buf.getvalue(), np.nan
                 else:
-                    data = rmap(tmp / img.name, fits, lib, row.model)
+                    data, rel = rmap(tmp / img.name, fits, lib, row.model)
         except Exception as e:
-            return sid, "failed", f"{type(e).__name__}: {e}", False
+            return sid, "failed", f"{type(e).__name__}: {e}", False, np.nan
         part = dst.with_suffix(".part")
         part.write_bytes(data)
         part.replace(dst)
-        return sid, len(data), stale
+        return sid, len(data), stale, rel
 
 
 def main():
@@ -163,6 +166,13 @@ def main():
             print("failed", r[0], r[2])
     if ok:
         print(f"{len(ok)} maps, {sum(r[1] for r in ok) / len(ok) / 1e3:.0f} kB per source")
+        # recomputed (cold) single-star chi2 vs the fit's: never lower (the fit takes the better of cold and warm per window),
+        # median ~1e-8 above; wrong images, LSF or colours give offsets of either sign
+        rel = np.array([r[3] for r in ok if np.isfinite(r[3])])
+        if len(rel):
+            low = np.sum(rel < -1e-9)
+            print(f"chi2_single recomputed / fit - 1: median {np.median(rel):.1e}, max {rel.max():.1e}, {low} below -1e-9"
+                  + ("  <- inputs differ from the fits'" if low or np.median(rel) > 1e-5 else ""))
     stale = [r[0] for r in ok if r[2]]
     if stale:
         print(f"WARNING: {len(stale)} maps from fits older than their LSF library (e.g. {', '.join(map(str, stale[:5]))}): "

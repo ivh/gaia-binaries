@@ -139,8 +139,9 @@ export function residualViewer(el, d) {
     const text = css("--text-primary"), sec = css("--text-secondary"), border = css("--border");
     const m = d.h.models.find(x => x.name === st.model);
     const narrow = pw < 260;
-    const titles = narrow ? [`single star (χ² ${d.h.chi2_single.toFixed(0)})`, `pair (χ² ${m.chi2.toFixed(0)})`]
-      : [`data − best single star   (χ² ${d.h.chi2_single.toFixed(0)})`, `data − pair, ${MODEL[st.model] || st.model}   (χ² ${m.chi2.toFixed(0)})`];
+    const c1 = m.chi2_single.toFixed(0);
+    const titles = narrow ? [`single star (χ² ${c1})`, `pair (χ² ${m.chi2.toFixed(0)})`]
+      : [`data − best single star   (χ² ${c1})`, `data − pair, ${MODEL[st.model] || st.model}   (χ² ${m.chi2.toFixed(0)})`];
     [d.maps.single, d.maps[st.model]].forEach((D, p) =>
       panelImage(ctx, D, Math.round(geo.x[p] * dpr), Math.round(M.t * dpr), Math.round(pw * dpr), Math.round(ph * dpr), lim));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
