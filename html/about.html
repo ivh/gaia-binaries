@@ -111,6 +111,9 @@ const extra = [
   ["dra, ddec", "mas", "relative position of the fainter component (Δα*, Δδ) at tref"], ["e_dra_formal, e_ddec_formal", "mas", "formal errors"],
   ["mu_ra, mu_dec", "mas/yr", "relative proper motion"], ["acc_ra, acc_dec", "mas/yr²", "relative acceleration (quad only)"],
   ["e_*", "", "recipe errors (see Method)"], ["parallax_error, pmra, pmdec", "", "from gaia_source"],
+  ["sample", "", "site downloads only: 1 target, 3 target also drawn into the 1 % control sample"],
+  ["hamp_p90", "", "90th percentile of the IPD harmonic amplitude of single stars at the same |β| and G (hamp_rel = hamp / hamp_p90)"],
+  ["lin_*, quad_*", "", "fit parameters and errors of the linear and the accelerated model; the unprefixed columns repeat those of the chosen model"],
 ];
 const rows = M.columns.map(c => `<tr><td class="l mono">${c.name}</td><td class="l">●</td><td class="l">${esc(c.label)}</td><td class="l">${esc(c.unit)}</td><td class="l">${esc(c.desc)}</td></tr>`)
   .concat(extra.map(([n, u, d]) => `<tr><td class="l mono">${n}</td><td></td><td></td><td class="l">${u}</td><td class="l">${esc(d)}</td></tr>`));

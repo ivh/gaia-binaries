@@ -6,6 +6,9 @@ const COLS = M.columns.map(c => c.name);
 const DEFAULT_FILTERS = ["g", "bp_rp", "ruwe", "rho", "f", "dchi2_win", "q"];
 const TABLE = ["g", "bp_rp", "ruwe", "rho", "e_rho", "pa", "f", "dG", "dchi2_win", "sep_au"];
 const NBIN_MINI = 48;
+// injection grids in meta.completeness: legend label, extra text in the menu
+const COMP = { bright: ["G < 11", " grid"], faint: ["G 11–13", " grid"], faint_nss: ["G 11–13, faint companions", " (120 hosts)"],
+  faint_q: ["G 11–13, ρ 35–60 mas", " (120 hosts)"], bright_q: ["G 9–11, ρ 35–60 mas", " (50 hosts)"] };
 
 // ------------------------------------------------------------------ state <-> URL hash
 const state = {
@@ -171,7 +174,7 @@ function buildControls() {
   const tick = (id, on, label) => `<label><input type="checkbox" id="${id}" ${on ? "checked" : ""}> ${label}</label>`;
   if (state.tab === "plane") {
     box.innerHTML = `<label>completeness contours from injections:
-      <select id="comp"><option value="bright">G &lt; 11 grid</option><option value="faint">G 11–13 grid</option><option value="faint_nss">G 11–13, faint companions (120 hosts)</option><option value="faint_q">G 11–13, ρ 35–60 mas (120 hosts)</option><option value="bright_q">G 9–11, ρ 35–60 mas (50 hosts)</option><option value="none">none</option></select></label>`;
+      <select id="comp">${Object.entries(COMP).map(([k, [l, n]]) => `<option value="${k}">${esc(l)}${n}</option>`).join("")}<option value="none">none</option></select></label>`;
     box.querySelector("#comp").value = state.comp;
   } else if (state.tab === "scatter") {
     box.innerHTML = `<label>x <select id="sx">${colOpts(state.x)}</select></label>${tick("lx", state.lx, "log")}
@@ -245,7 +248,7 @@ async function render() {
       const g = M.completeness[state.comp];
       for (const [lev, dash] of [[0.5, "solid"], [0.9, "dash"]]) {
         const c = contour(g, lev);
-        traces.push({ type: "scattergl", mode: "lines+markers", x: c.xs, y: c.ys, name: `${lev * 100}% of injections detected (${state.comp === "bright" ? "G < 11" : state.comp === "faint" ? "G 11–13" : "G 11–13, f ≤ 0.1 grid"})`,
+        traces.push({ type: "scattergl", mode: "lines+markers", x: c.xs, y: c.ys, name: `${lev * 100}% of injections detected (${COMP[state.comp][0]})`,
           line: { color: css("--text-primary"), width: 2, dash, shape: "linear" }, marker: { size: 6, color: css("--text-primary") }, hoverinfo: "skip" });
       }
     }

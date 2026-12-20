@@ -27,7 +27,8 @@ from astropy.table import Table
 sys.path.insert(0, str(Path(__file__).parent))
 import qvalue  # noqa: E402
 from qvalue import BAD_MAX  # noqa: E402
-from ingest import BOOT_FACTOR, FLOOR, NEAR_NEIGHBOUR, PAIR_MAX, POOR_FIT, Q_DET, Q_MAP  # noqa: E402
+from ingest import (BOOT_FACTOR, FLOOR, NEAR_NEIGHBOUR, PAIR_MAX, POOR_FIT, Q_DET, Q_MAP, RED_BPRP, RED_FAKE_F,  # noqa: E402
+                    RED_FAKE_RHO)
 
 # name, label, unit, description, decimals; order = order in the explorer menus
 COLUMNS = [
@@ -59,15 +60,16 @@ COLUMNS = [
     ("quad_mdyn_min", "M_min(a)", "M☉", "quadratic model: smallest total mass giving |a_rel| at r = ρ (from the parallax)", 1),
     ("n_tr", "N_transits", "", "transits used", 0),
     ("n_win", "N_windows", "", "AF windows used", 0),
-    ("ra", "RA", "deg", "", 4),
-    ("dec", "Dec", "deg", "", 4),
+    ("ra", "RA", "deg", "", 6),
+    ("dec", "Dec", "deg", "", 6),
 ]
 CLASSES = [("pair", "pair (40 ≤ ρ ≤ 250 mas)"), ("near_floor", "pair near floor (ρ < 40 mas)"), ("null", "no detection"),
            ("suspect", "suspect (see flag)")]
 MODELS = ["lin", "quad"]
 PLOTLY = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@3.7.0/plotly.min.js"
 DET = dict(f_faint=0.1, quad=0.5, near_floor=40.0, boot=BOOT_FACTOR, floor=FLOOR, faint_close=60.0, faint_wide=150.0,
-           faint_wide_f=0.06, q_det=Q_DET, pair_max=PAIR_MAX, poor_fit=POOR_FIT, bad_max=100 * BAD_MAX, neighbour=NEAR_NEIGHBOUR / 1000)
+           faint_wide_f=0.06, q_det=Q_DET, pair_max=PAIR_MAX, poor_fit=POOR_FIT, bad_max=100 * BAD_MAX, neighbour=NEAR_NEIGHBOUR / 1000,
+           red_bprp=RED_BPRP, red_rho=RED_FAKE_RHO, red_f=RED_FAKE_F)
 QM = qvalue.load(Q_MAP)
 
 

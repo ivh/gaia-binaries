@@ -214,6 +214,13 @@ function sky(r) {
     <text x="${S - 14 - nice * sc / 2}" y="${S - 19}" text-anchor="middle">${nice} mas</text></svg>`;
 }
 
+// red stars and LPVs give false close near-equal pairs only in this region; detections there are suspect
+function fakeRegion(r) {
+  const R = M.rules, where = `(ρ < ${R.red_rho} mas, f > ${R.red_f})`;
+  if (!(r.rho < R.red_rho && r.f > R.red_f)) return `This fit lies outside the region where such stars give false pairs ${where}.`;
+  return `This fit lies in the region where such stars give false pairs ${where}${r.cls === "suspect" ? ", hence suspect" : ""}.`;
+}
+
 function warnNote(r) {
   if (!r.warn) return "";
   // inside the function: the page renders at top level before a module-level const would be initialised
@@ -221,8 +228,8 @@ function warnNote(r) {
     dr4_secondary: "This star is the secondary of a resolved DR4 pair. Light from the brighter neighbour may bias the fit.",
     near_neighbour: () => `DR4 resolves a companion within ${M.rules.neighbour}″. Its light crosses the edge of the window at some scan angles (slanted streaks in the residual map) and can produce or distort a close pair.`,
     poor_fit: () => `The pair model leaves a reduced χ² above ${M.rules.poor_fit} (median 0.3): light from a neighbour, saturation or a wrong model. Check the residual map.`,
-    red: "Very red star (BP−RP > 3): outside the colour range of the templates; this fit is outside the region of their false pairs (ρ < 60 mas, f > 0.4).",
-    lpv: "DR4 long-period variable: this fit is outside the region of their false pairs (ρ < 60 mas, f > 0.4).",
+    red: () => `Very red star (BP−RP > ${M.rules.red_bprp}): outside the colour range of the templates. ${fakeRegion(r)}`,
+    lpv: () => `DR4 long-period variable. ${fakeRegion(r)}`,
     faint_close: () => `Faint companion (f < ${M.rules.f_faint}) closer than ${M.rules.faint_close} mas: in injections such fits are often misplaced; treat the position as unreliable.`,
     faint_wide: () => `Faint companion (f < ${M.rules.faint_wide_f}) beyond ${M.rules.faint_wide} mas: in injections ρ comes out too small (fits near 115 mas for 180 mas injected).`,
   };
