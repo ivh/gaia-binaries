@@ -23,9 +23,16 @@ described under <a href="about.html">Method &amp; columns</a>. For a subset, sel
 <p class="small muted" style="max-width:52em">The SQLite file holds one table, <code>pairs</code>, indexed on <code>source_id</code>, e.g.
 <code>sqlite3 gaia_pairs.sqlite "select source_id, rho, pa, f from pairs where cls = 'pair' order by dchi2_win desc limit 20"</code>.
 The paper's catalogue will also go to CDS/VizieR.</p>
+<h2>Epoch images</h2>
+<p style="max-width:52em">The DR4 epoch images of every star we fitted, targets and control sample, one Parquet file per star (453 GB in all):
+<a href="images/">how to find a file</a>.</p>
+<h2>Release</h2>
+<p style="max-width:52em">The archived release has the catalogues, the q-value map, the two LSF libraries with a reader, every fit result, the
+validation fits, all inputs and the code, with instructions to reproduce the paper:
+<a href="https://doi.org/10.5281/zenodo.25374000">doi:10.5281/zenodo.25374000</a>.</p>
 <h2>Code</h2>
 <p style="max-width:52em">Everything behind this catalogue is in one repository: the pair fit, the line spread functions, the detection rule, the paper, this
-website and the logs of the work. The README shows how to fit a star yourself in about two minutes.</p>
+website and the logs of the work. The README shows how to fit a star yourself in under a minute.</p>
 <p><a class="big primary" style="display:inline-block" href="https://github.com/ivh/gaia-binaries">github.com/ivh/gaia-binaries</a></p>
 </main>
 <script type="module">
