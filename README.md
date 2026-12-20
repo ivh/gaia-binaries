@@ -10,6 +10,7 @@ measure such pairs at 40–250 mas: separation, position angle, flux ratio and r
 orbit predicts.*
 
 - **Browse the catalogue:** https://www.astro.uu.se/gaia-dr4-binaries/ shows the data and both fits for every star we fitted, detected or not.
+- **Get the images:** https://www.astro.uu.se/gaia-dr4-binaries/images/ mirrors the epoch images of all 423,161 stars we fitted (453 GB).
 - **Read the paper:** [`paper/gaia_pairs.tex`](paper/gaia_pairs.tex) (draft, December 2026).
 - **Check it yourself:** see below. We made that easy on purpose.
 
@@ -25,18 +26,20 @@ An AI agent (Claude Opus 5.5, in Claude Code) developed most of the method and d
 
 ## Try it on one star
 
-You only need [uv](https://docs.astral.sh/uv/) and this repository. This downloads the images of B 1870 from the
-DZA mirror (under 5 MB), fits them and draws the residual maps, in about two minutes:
+You only need [uv](https://docs.astral.sh/uv/) and this repository. This downloads the images of B 1870 from our
+mirror (0.7 MB), fits them and draws the residual maps, in under a minute:
 
     uv sync --locked
     export GAIA_RELEASE_LSF=lsf
-    uv run scripts/dza.py EpochImage try 5947703426287548288
+    curl --create-dirs -o try/5947703426287548288.parquet https://www.astro.uu.se/gaia-dr4-binaries/images/A11011/5947703426287548288.parquet
     uv run scripts/joint_fit.py try/5947703426287548288.parquet data/epoch_image/templates_all --noplot
     uv run scripts/pair_residuals.py try/5947703426287548288.parquet data/epoch_image/templates_all
 
 Expect ρ = 89.0 mas and PA = 206.8° at 2017.44; the published orbit gives 88.3 mas. The maps are in `try/5947703426287548288_pairresid.png`.
 
-For another star with G < 13, change the DR4 `source_id`. For G ≥ 11 replace `templates_all` by `templates_faint_all` (the name only selects the LSF
+The mirror (https://www.astro.uu.se/gaia-dr4-binaries/images/) holds every star in the catalogue, under the `tile` given in the catalogue
+tables. For any other star with G < 13, fetch it from the DZA mirror instead (`uv run scripts/dza.py EpochImage try <source_id>`, under 5 MB,
+plus a minute to index its tile the first time). For G ≥ 11 replace `templates_all` by `templates_faint_all` (the name only selects the LSF
 file). `--quad` adds an acceleration, `--wide` searches out to the edge of the window. The fitter always returns a best pair, also for a single star:
 whether it is a detection is decided by `scripts/qvalue.py`.
 
