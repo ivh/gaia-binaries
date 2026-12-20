@@ -1,4 +1,4 @@
-import { meta, sourceRow, fmt, colInfo, esc, initTheme, classColour, randomSource } from "./common.js";
+import { meta, sourceRow, fmt, fmtCut, colInfo, esc, initTheme, classColour, randomSource } from "./common.js";
 import { loadRmap, residualViewer } from "./resid.js";
 
 const M = await meta();
@@ -88,7 +88,7 @@ function render(r) {
     const quad = r.model === "quad";
     // explanations as tooltips (dotted labels), so the numbers and the residual map fit on one screen
     const tip = (label, t) => `<td><span class="tip" title="${t}">${label}</span></td>`;
-    const qv = r.q === null ? "–" : r.q < 1e-4 ? "&lt; 0.0001" : fmt(r.q, 4);
+    const qv = r.q === null ? "–" : r.q < 1e-4 ? "&lt; 0.0001" : fmtCut(r.q, M.rules.q_det, 4);
     fit = `<div class="fit2"><table class="kv">
       <tr><td>separation ρ</td><td><b>${pm("rho", "e_rho", 1, "mas")}</b>${r.sep_au !== null ? ` <span class="muted">${fmt(r.sep_au, 0)} au</span>` : ""}</td></tr>
       <tr><td>position angle</td><td><b>${pm("pa", "e_pa", 1, "°")}</b></td></tr>

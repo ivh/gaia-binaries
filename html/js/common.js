@@ -67,6 +67,13 @@ export function fmt(v, nd = 2) {
   return v.toFixed(nd);
 }
 
+// as fmt, but with more decimals where rounding would put v on the other side of the cut
+export function fmtCut(v, cut, nd) {
+  let s = fmt(v, nd);
+  while (typeof v === "number" && isFinite(v) && nd < 8 && (+s < cut) !== (v < cut)) s = v.toFixed(++nd);
+  return s;
+}
+
 export function colInfo(m, name) {
   return m.columns.find(c => c.name === name) || { name, label: name, unit: "", nd: 2 };
 }

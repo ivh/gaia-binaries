@@ -152,6 +152,7 @@ def main():
 
     # per-source shards (all targets), rows as arrays with one header per shard
     nd = {name: d for name, *_, d in COLUMNS}
+    nd["q"] = 6  # enough to tell detections just below the cut from the cut itself
     cols = [c for c in allc.columns]
     first = []
     for k, lo in enumerate(range(0, len(allc), a.shard)):
