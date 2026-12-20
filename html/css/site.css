@@ -90,6 +90,9 @@ table.data.wrap td:last-child { white-space: normal; }
 table.data tr:hover td { background: var(--accent-bg); }
 table.kv td { padding: 2px 10px 2px 0; border: none; vertical-align: top; }
 table.kv td:first-child { color: var(--text-secondary); white-space: nowrap; }
+.fit2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 0 1.2rem; align-items: start; margin-bottom: 0.6rem; }
+.fit2 td { padding-right: 8px; }
+.tip { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
 .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 0.8rem; border: 1px solid var(--border); }
@@ -140,6 +143,7 @@ svg.sky .mirror { fill: none; stroke: var(--text-secondary); stroke-dasharray: 3
 @media (max-width: 900px) {
   .explore, .src-grid { grid-template-columns: 1fr; }
   .explore aside { position: static; max-height: none; }
+  .src-grid > div:last-child { order: -1; }   /* pair fit and residual map first */
 }
 
 /* start page */

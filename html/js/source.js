@@ -77,7 +77,7 @@ function render(r) {
     <tr><td>ecliptic latitude</td><td>${v("ecl_lat")}</td></tr>
     <tr><td>template library</td><td>${r.library}</td></tr></table>`;
 
-  const img = `<section id="residual" hidden><h3>Residual map</h3><div id="rmap"></div>
+  const img = `<section id="residual" hidden><div id="rmap"></div>
     <p class="note">Each row is one AF window; its along-scan samples (59 mas wide) are placed relative to the single-star centre, colour = residual / window flux.
     Left: data minus best single star. Right: data minus best pair model. A pair shows up as an antisymmetric pattern
     on the left that moves with scan angle and vanishes on the right. Rows sorted by time show motion of the companion
@@ -86,21 +86,24 @@ function render(r) {
   let fit = "";
   if (r.status === "ok") {
     const quad = r.model === "quad";
-    fit = `<table class="kv">
-      <tr><td>separation ρ</td><td>${pm("rho", "e_rho", 1, "mas")}${r.sep_au !== null ? ` &nbsp;<span class="muted">(${fmt(r.sep_au, 1)} au projected)</span>` : ""}</td></tr>
-      <tr><td>position angle</td><td>${pm("pa", "e_pa", 1, "°")}</td></tr>
-      <tr><td>Δα*, Δδ</td><td>${pm("dra", "e_dra", 1)}, ${pm("ddec", "e_ddec", 1, "mas")}</td></tr>
-      <tr><td>flux ratio f</td><td>${pm("f", "e_f", 3)} &nbsp;<span class="muted">(ΔG = ${fmt(r.dG, 2)} mag)</span></td></tr>
-      <tr><td>relative motion</td><td>${pm("mu_ra", "e_mu_ra", 2)}, ${pm("mu_dec", "e_mu_dec", 2, "mas/yr")}</td></tr>
-      ${quad ? `<tr><td>relative accel.</td><td>${pm("acc_ra", "e_acc_ra", 2)}, ${pm("acc_dec", "e_acc_dec", 2, "mas/yr²")}</td></tr>` : ""}
-      <tr><td>reference epoch</td><td>${fmt(r.tref, 3)}</td></tr>
-      <tr><td>model</td><td>${quad ? "with acceleration" : "linear motion"} <span class="muted">(acceleration lowers χ² by ${fmt(r.quad_gain_win, 2)} per window;
-        preferred if &gt; ${M.rules.quad})</span></td></tr>
-      <tr><td>Δχ²/N_win</td><td><b>${fmt(r.dchi2_win, 2)}</b></td></tr>
-      <tr><td>q-value</td><td><b>${r.q === null ? "–" : r.q < 1e-4 ? "&lt; 0.0001" : fmt(r.q, 4)}</b> &nbsp;<span class="muted">(q cut &lt; ${M.rules.q_det}; false-discovery rate at this G, ρ, f and Δχ²/N_win)</span></td></tr>
-      <tr><td>mirror Δχ²/N_win</td><td>${fmt(r.mirror_dchi2_win, 2)} <span class="muted">(opposite orientation, components swapped)</span></td></tr>
-      <tr><td>χ² single / lin / quad</td><td>${fmt(r.chi2_single, 0)} / ${fmt(r.chi2_lin, 0)} / ${fmt(r.chi2_quad, 0)} &nbsp;<span class="muted">dof ${r.dof}</span></td></tr>
-      <tr><td>data</td><td>${r.n_win} AF windows in ${r.n_tr} transits</td></tr></table>
+    // explanations as tooltips (dotted labels), so the numbers and the residual map fit on one screen
+    const tip = (label, t) => `<td><span class="tip" title="${t}">${label}</span></td>`;
+    const qv = r.q === null ? "–" : r.q < 1e-4 ? "&lt; 0.0001" : fmt(r.q, 4);
+    fit = `<div class="fit2"><table class="kv">
+      <tr><td>separation ρ</td><td><b>${pm("rho", "e_rho", 1, "mas")}</b>${r.sep_au !== null ? ` <span class="muted">${fmt(r.sep_au, 0)} au</span>` : ""}</td></tr>
+      <tr><td>position angle</td><td><b>${pm("pa", "e_pa", 1, "°")}</b></td></tr>
+      <tr><td>flux ratio f</td><td><b>${pm("f", "e_f", 3)}</b> <span class="muted">ΔG ${fmt(r.dG, 2)}</span></td></tr>
+      <tr><td>Δα*, Δδ (mas)</td><td>${pm("dra", "e_dra", 1)}, ${pm("ddec", "e_ddec", 1)}</td></tr>
+      <tr>${tip("motion (mas/yr)", "relative proper motion of the companion in α*, δ")}<td>${pm("mu_ra", "e_mu_ra", 2)}, ${pm("mu_dec", "e_mu_dec", 2)}</td></tr>
+      ${quad ? `<tr>${tip("accel. (mas/yr²)", "relative acceleration of the companion in α*, δ")}<td>${pm("acc_ra", "e_acc_ra", 2)}, ${pm("acc_dec", "e_acc_dec", 2)}</td></tr>` : ""}
+      <tr>${tip("epoch", "reference epoch of the position: mean epoch of the data")}<td>${fmt(r.tref, 3)}</td></tr>
+    </table><table class="kv">
+      <tr>${tip("q-value", `false-discovery rate at this G, ρ, f and Δχ²/N_win; detected if q &lt; ${M.rules.q_det}`)}<td><b>${qv}</b></td></tr>
+      <tr>${tip("Δχ²/N_win", "χ² improvement of the pair model over a single star, per window")}<td><b>${fmt(r.dchi2_win, 2)}</b></td></tr>
+      <tr>${tip("model", `acceleration lowers χ² by ${fmt(r.quad_gain_win, 2)} per window; preferred if &gt; ${M.rules.quad}`)}<td>${quad ? "with acceleration" : "linear motion"}</td></tr>
+      <tr>${tip("mirror Δχ²/N_win", "best solution in the opposite orientation (components swapped)")}<td>${fmt(r.mirror_dchi2_win, 2)}</td></tr>
+      <tr>${tip("χ² 1 / lin / quad", `single star / linear / with acceleration; dof ${r.dof}`)}<td>${fmt(r.chi2_single, 0)} / ${fmt(r.chi2_lin, 0)} / ${fmt(r.chi2_quad, 0)}</td></tr>
+      <tr>${tip("windows / transits", "AF windows and field-of-view transits used in the fit")}<td>${r.n_win} / ${r.n_tr}</td></tr></table></div>
       ${warnNote(r)}
       ${img}
       ${models(r)}

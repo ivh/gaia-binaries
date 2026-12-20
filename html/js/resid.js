@@ -50,23 +50,25 @@ const CMAP = Array.from({ length: 256 }, (_, i) => {
   const t = i / 255 * 10, j = Math.min(9, Math.floor(t)), u = t - j;
   return RDBU[j].map((v, q) => Math.round(v + (RDBU[j + 1][q] - v) * u));
 });
-const MODEL = { lin: "linear motion", quad: "with acceleration" };
+const MODEL = { lin: "linear motion", quad: "with acceleration" }, BUTTON = { lin: "linear", quad: "accelerated" };
 const SORTS = {
   theta: { label: "scan angle", key: (d, k) => d.w.theta[k] },
   time: { label: "time", key: (d, k) => d.w.year[k] },
-  ccd: { label: "CCD (FoV, row, AF strip)", key: (d, k) => d.w.fov[k] * 1e4 + d.w.row[k] * 100 + d.w.strip[k] + d.w.year[k] / 1e4 },
+  ccd: { label: "CCD", title: "FoV, CCD row, AF strip", key: (d, k) => d.w.fov[k] * 1e4 + d.w.row[k] * 100 + d.w.strip[k] + d.w.year[k] / 1e4 },
 };
-const M = { l: 54, r: 8, t: 22, b: 70, gap: 12 };
+const M = { l: 54, r: 8, t: 22, b: 40, gap: 12 };
 
 export function residualViewer(el, d) {
   const models = d.h.models.map(m => m.name);
   const st = { model: d.h.chosen in d.maps ? d.h.chosen : models[0], sort: "theta", gain: 0, hover: null };
   el.innerHTML = `<div class="controls rm-ctl">
-      <span>pair model ${models.map(m => `<button class="btn" data-m="${m}">${MODEL[m] || m}${m === d.h.chosen ? " (preferred)" : ""}</button>`).join(" ")}</span>
-      <label>rows by <select>${Object.entries(SORTS).map(([k, s]) => `<option value="${k}">${s.label}</option>`).join("")}</select></label>
-      <label>colour limit <input type="range" min="-3" max="2" step="0.25" value="0" style="vertical-align:middle;width:7rem">
+      <b>Residual map</b>
+      <span title="pair model">${models.map(m => `<button class="btn" data-m="${m}">${BUTTON[m] || m}${m === d.h.chosen ? " (preferred)" : ""}</button>`).join(" ")}</span>
+      <label>rows by <select>${Object.entries(SORTS).map(([k, s]) => `<option value="${k}"${s.title ? ` title="${s.title}"` : ""}>${s.label}</option>`).join("")}</select></label>
+      <label title="colour scale: residual / window flux">colour <input type="range" min="-3" max="2" step="0.25" value="0" style="vertical-align:middle;width:5.5rem">
+        <span style="display:inline-block;vertical-align:middle;width:4.5rem;height:0.6rem;border-radius:2px;background:linear-gradient(to right, ${RDBU.map(c => `rgb(${c})`).join(", ")})"></span>
         <span class="mono lim"></span></label></div>
-    <canvas style="width:100%;height:470px;display:block;touch-action:none"></canvas>
+    <canvas style="width:100%;height:440px;display:block;touch-action:none"></canvas>
     <div class="mono small rm-info" style="min-height:2.6em;white-space:pre-wrap"></div>`;
   const cv = el.querySelector("canvas"), info = el.querySelector(".rm-info");
   const base = document.createElement("canvas");
@@ -163,13 +165,6 @@ export function residualViewer(el, d) {
     ctx.fillText("AL offset from single-star centre [mas]", M.l + pw + M.gap / 2, M.t + ph + 32);
     ctx.textAlign = "right";
     for (const [y, lab] of yTicks(ph)) { ctx.fillRect(M.l - 4, y, 4, 1); ctx.fillText(lab, M.l - 6, y + 4); }
-    // colour bar
-    const cw = Math.min(240, 2 * pw - 140), cx = M.l + pw + M.gap / 2 - cw / 2, cy = H - 22;
-    const grad = ctx.createLinearGradient(cx, 0, cx + cw, 0);
-    RDBU.forEach((c, i) => grad.addColorStop(i / 10, `rgb(${c})`));
-    ctx.fillStyle = grad; ctx.fillRect(cx, cy, cw, 8);
-    ctx.fillStyle = sec; ctx.textAlign = "right"; ctx.fillText(`−${lim.toPrecision(2)}`, cx - 6, cy + 8);
-    ctx.textAlign = "left"; ctx.fillText(`+${lim.toPrecision(2)}${narrow ? "" : "  residual / window flux"}`, cx + cw + 6, cy + 8);
     overlay();
   }
 
@@ -207,6 +202,9 @@ export function residualViewer(el, d) {
     overlay();
   });
   cv.addEventListener("pointerleave", () => { st.hover = null; overlay(); });
+  // as tall as the window allows below the canvas top (as laid out at load), so the whole map fits on one screen
+  const top = cv.getBoundingClientRect().top + window.scrollY;
+  cv.style.height = `${Math.round(Math.min(560, Math.max(340, window.innerHeight - top - 12)))}px`;
   new ResizeObserver(() => draw()).observe(cv);
   new MutationObserver(() => draw()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => draw());
