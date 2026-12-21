@@ -4,8 +4,10 @@ Gaia DR4 epoch-image pairs: Claude Code session log, edited (website after the s
 Session of 2026-12-19 (Sat), Thomas Marquart with Claude Code (Opus 5.5), in
 ~/gaia (laptop). After the arXiv submission: interactive residual maps for the
 website, drawn on the web server neon, checksums for the download files, and
-broken links on the site and in the paper fixed. Edited from the raw Claude
-Code session log (not included).
+broken links on the site and in the paper fixed. A short continuation on
+2026-12-19 and 2026-12-20 (from PROMPT 28) checks the rerun and moves the
+residual maps up on the source page. Edited from the raw Claude Code session
+log (not included).
 
 How to read this:
 - Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
@@ -1423,3 +1425,138 @@ returns the page (200), so the link in the paper works.
 One thing to remember: until boom has the same commit, add
 `--exclude='/html/images/index.html'` to the next rsync from boom. Otherwise
 its `--delete` removes the page again.
+
+
+##############################################################################
+### PROMPT 28
+##############################################################################
+
+> site_plots rerun is done, pls confirm, just a short test
+
+[In between, condensed]
+  - Downloaded 41 residual-map files from the live site (30 random targets, 10
+    control stars, the runaway source), compared their Last-Modified times
+    with the first run, and compared the runaway's live arrays with a fresh
+    local render.
+  - Result: modification times span 12-19 13:53 to 17:11; live runaway maps
+    equal the local new-code render, and the cold chi2_single is equal.
+  - `git status` and the diff of `html/js/resid.js` were checked first (output
+    not shown in the transcript).
+
+--- Claude (done Saturday 5:31 PM) ---
+The rerun is confirmed. I downloaded 41 maps from the live site: 30 random
+targets, 10 control stars and the runaway (353328512560037888).
+
+- **All re-rendered:** the sampled files were written between 13:53 and 17:11
+  today. That's after the first run finished (around 10:00), so none of them
+  is left over from the old version.
+- **New code:** the live map of the runaway is identical array for array to my
+  local render with the new code, cold χ² included.
+
+
+##############################################################################
+### PROMPT 29
+##############################################################################
+
+> the resid plots could be a bit further up, so they show fully on a normal
+> screen without scrolling down. we could put them at the very top and the fit
+> results below, but some of the numbers are the main result, can you try make
+> the "pair fit" section more compact? maybe two columns and less explanations
+> in brackets?
+
+[In between, condensed]
+  - Took a screenshot of a source page at 1440x900 with a throwaway playwright
+    script in the scratchpad, to see where the residual map starts.
+  - Grepped `site.css` for the table and badge styles (`table.kv` and others)
+    before changing anything.
+
+
+##############################################################################
+### PROMPT 30  (sent while the agent was still working)
+##############################################################################
+
+> or if you have en even better idea, pls tell
+
+[In between, condensed]
+  - Rewrote the pair-fit table in `html/js/source.js` as two columns
+    (companion left, detection right), with the bracketed explanations as
+    tooltips on dotted labels and units moved into the labels. Added a `.fit2`
+    grid and `.tip` style to `site.css`.
+  - In `resid.js`: heading and controls on one line, colour bar moved next to
+    the slider (bottom margin 70 to 40), shorter model and sort labels (CCD
+    details as tooltip), and map height following the window (340-560 px).
+  - Measured with playwright at several sizes. Intermediate attempts failed:
+    the first measurement script was called with the size as one argument and
+    crashed, and a flex layout put the two tables one below the other because
+    they were slightly wider than the card. Widths were measured and the
+    layout was changed to an auto-fit grid. Residual top went 588 to 415 px at
+    1440x900.
+  - Fixed the right table stretching to the left one's height (`align-items:
+    start`), and on phones moved the pair-fit column ahead of the source card
+    and sky plot (map start 1601 to 707 px). A source with two warnings was
+    checked separately (map ends at 928), and windows/transits were merged
+    into a single row with a tooltip.
+  - The final reply states the commit as 82ebe82; the page was opened as a
+    screenshot. Nothing pushed.
+
+--- Claude (done Sunday 8:09 AM) ---
+On a 1440×900 screen the whole residual map now fits without scrolling (commit
+82ebe82). The section starts at y = 415 instead of 615, and the map ends at
+888. I've opened a screenshot for you; locally the page is at
+http://127.0.0.1:8765/source.html?id=1014834599484263552
+
+I kept your two-column idea rather than moving the map to the top. That keeps
+the main result at the top of the page, and the space came from compacting:
+
+- **Fit table in two columns:**
+  - Left: the companion. ρ, PA and f are in bold, then Δα*/Δδ, motion,
+    acceleration and epoch.
+  - Right: the detection. q-value and Δχ²/N_win in bold, then model, mirror,
+    χ² and windows/transits.
+  - The bracketed explanations are now tooltips on the dotted labels.
+  - Units moved into the labels ("motion (mas/yr)"), which keeps the values
+    narrow enough for two columns.
+- **Viewer controls:** the "Residual map" heading is now part of the controls
+  line. The model buttons say "linear (preferred)" and "accelerated", and the
+  sort option is just "CCD" (details in a tooltip).
+- **Colour bar:** it sits next to the slider now, which saves 30 px of canvas
+  without shrinking the map.
+- **Map height follows the window:** between 340 and 560 px, set when the page
+  loads. On larger screens the map gets bigger.
+- **Phones:** the pair-fit column now comes before the Source card and the sky
+  plot. The map starts at y = 707 instead of 1601.
+
+| case (1440×900) | map ends at |
+|---|---|
+| typical source | 888 |
+| model with acceleration and large numbers (the longest values) | 897 |
+| two warnings | 928 |
+| 1280×720 | doesn't fit; that screen is too small with the fit table on top |
+
+With warnings the map is cut off by up to about 30 px at the bottom. I left it
+that way because the warnings explain features in the map and belong above it.
+A long value now wraps within its row instead of pushing the second column
+down. Dark mode and the phone layout show no errors.
+
+To get it live (only page files change, so it's harmless at any time):
+
+On the laptop:
+```
+git push neon:gaia main:refs/heads/laptop
+```
+
+On neon:
+```
+cd ~/gaia && git merge --ff-only laptop
+```
+
+
+##############################################################################
+### PROMPT 31
+##############################################################################
+
+> very nice, thx.
+
+--- Claude (done Sunday 8:31 AM) ---
+Glad it works for you. Remember to push and merge on neon, so the new layout
+goes live.

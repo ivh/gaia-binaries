@@ -4,8 +4,8 @@ Gaia DR4 epoch-image pairs: Claude Code session log, edited (updating the sessio
 Session of 2026-12-16 (Wed), Thomas Marquart with Claude Code (Opus 5.5), in
 ~/gaia (laptop). Collecting the session logs from the laptop, the server and
 Codex and editing them into docs/sessions; Sonnet subagents wrote the
-condensed notes. It was resumed for two more updates on 2026-12-18 (PROMPT 02
-and 03); the final update, on 2026-12-19 after the paper was done, is not
+condensed notes. It was resumed for later updates on 2026-12-18, 2026-12-19
+and 2026-12-21 (PROMPT 02 to 05); the last one, on 2026-12-21, is not
 included. Edited from the raw Claude Code session log (not included).
 
 How to read this:
@@ -249,3 +249,57 @@ not pushed. You were right, nothing on boom had changed.
 
 The repo going public with these logs can stay the last step, after the arXiv
 and Zenodo uploads, as you planned.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> ok, paper is done, this time for real. pls update the session logs. nothing
+> has been done on boom any more, so just local claude and codex
+
+[In between, condensed]
+  - Checked which local Claude and Codex session files changed since the
+    previous update (12-18 about 18:06), and confirmed that the `0634` log
+    ends exactly where its resumed session picks up.
+  - Built skeletons for four logs: `2026-12-18_0634` (extended, 57 prompts),
+    `2026-12-16_0914` (extended), `2026-12-19_0650` (new, 27 prompts) and
+    `2026-12-19_1212_codex` (new, 8 prompts). The build scripts from earlier
+    updates were reused with small edits.
+  - Recreated the brief for the note writers and started two Sonnet subagents,
+    one for the 12-19 site session and one for the three smaller inputs. Both
+    finished within about a minute.
+  - Wrote headers for the two new logs while they ran.
+  - Assembled the logs into a test directory, redacted one login name in a
+    verbatim reply, and checked the result. A grep of the test output turned
+    up a commit e-mail address in one reply, which was left in because it is
+    already public in the repo history.
+  - The generated header of the `0914` log read clumsily, so its sentence was
+    rewritten and the index was updated before committing (787e267, not
+    pushed).
+
+--- Claude (done Saturday 4:03 PM) ---
+The session logs now cover all local Claude and Codex work up to this
+afternoon. They're committed as 787e267 and not pushed.
+
+- **`2026-12-18_0634` extended (22 more prompts):** the final release rebuild,
+  the arXiv zip, the line-number fix and re-upload, the Zenodo upload and
+  making the repo public. You had resumed that session the next morning, so it
+  was stored under a new id (`0d96674a`); I continued the log seamlessly from
+  it.
+- **`2026-12-19_0650` (new, 27 prompts):** the interactive residual maps drawn
+  on neon, checksums for the download files, and the SIMBAD/WDS link and
+  mirror-link fixes.
+- **`2026-12-19_1212_codex` (new, 8 prompts):** Astra's language edits and the
+  stronger wording of what the reproduction checks.
+- **`2026-12-16_0914` extended:** last night's log update. Its verbatim reply
+  named [...] again; that's now `[...]`, the only change to a verbatim reply.
+
+Two things to know before you push:
+- **Codex's flattery:** the Codex log keeps its compliment about your
+  editorial taste and your "sycophancy trap" reply word for word.
+- **Your commit e-mail:** `thomas@marquart.se` appears in one of my replies.
+  It's already public in the repo's commit history.
+
+As before, this final update session itself isn't in the logs. The repo is
+already public, so pushing this commit publishes the logs too.

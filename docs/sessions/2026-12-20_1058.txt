@@ -1,0 +1,129 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (README and site text)
+==================================================================================
+
+Session of 2026-12-20 (Sun), Thomas Marquart with Claude Code (Opus 5.5), in
+~/gaia (laptop). Bringing the README and the start, about and download pages
+of the website up to date, now that our own mirror is the default. Edited from
+the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> is the readme up to date? isnt our own mirror the default now?
+
+[In between, condensed]
+  - Grepped README for mirror, DZA and download mentions, then checked the
+    code and docs. `full_run.py fetch`, `reproduce.py --fetch`,
+    `release_README.md` and the paper already use the project's own mirror
+    first, falling back to DZA. Only the README was behind.
+  - Looked up the tile of B 1870 (A11011), confirmed with `curl -I` that the
+    mirror serves its file (HTTP 200), and ran the README quick start from the
+    mirror in a temp folder. The file is 732 kB. The fit gives rho = 89.0 mas,
+    PA = 206.8 deg, chi2 4677 and agrees with the README's numbers.
+  - Timed the residual-map step (about 4 s). The whole quick start takes about
+    15 s after `uv sync`, so the README's time claim was changed from "about
+    two minutes" through "about a minute" to "under a minute".
+  - Edited README.md (quick start via `curl`, a sentence on other stars via
+    `dza.py`, a "Get the images" line at the top) and committed as 41d402c.
+
+--- Claude (done Sunday 10:59 AM) ---
+You were right: the README was out of date. The code already downloads from
+our mirror first (`full_run.py fetch` and `reproduce.py --fetch`, falling back
+to DZA), and so do `release_README.md` and the paper. Only the README hadn't
+caught up. Its quick start still used `dza.py`, which fetches from DZA, and it
+never mentioned our mirror at all.
+
+**What I changed (commit 41d402c, not pushed):**
+- **Quick start:** downloads B 1870 with `curl` from
+  https://www.astro.uu.se/gaia-dr4-binaries/images/A11011/5947703426287548288.parquet.
+  I ran the steps in a temp folder: the file is 0.7 MB, and the fit plus
+  residual maps take about 15 s. The result is still ρ = 89.0 mas, PA = 206.8°
+  at 2017.44, so the stated numbers hold. I changed "about two minutes" to
+  "under a minute", since the old time included indexing the DZA tile.
+- **Other stars:** a new sentence says the mirror holds every star in the
+  catalogue, under the `tile` column. For any other star with G < 13 you still
+  use `dza.py` with DZA.
+- **Links at the top:** a new "Get the images" line points to the mirror
+  (423,161 stars, 453 GB).
+
+I left the credit line ("We obtained the images through the DR4 mirror of the
+DZA") as it is, because that's where the images came from in the first place.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> thx. while you're at it, pls look at the start, about and download pages of
+> the webapp too, for outdated text
+
+[In between, condensed]
+  - Read the start, about and download pages, `LATER.md` and
+    `results_numbers.json`, and grepped the paper for the hard-coded numbers
+    on the site (33,042 nulls, 1332 pairs, 0.73 %, 0.66 mas, 0.19 % and
+    others).
+  - Interrupted by the user, who said the numbers are produced by the site
+    build script and need no check.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> the numbers should be fine, site build script makes them.
+
+[In between, condensed]
+  - Searched the pages for text about the release and images. Found the start
+    page saying the saved fits and images "will follow with the paper", no
+    mention of the mirror in the method text, and a quick-start time claim on
+    the download page.
+  - Edited `index.html`, `about.html` and `download.html` (Zenodo link, mirror
+    link, new "Epoch images" and "Release" sections, "under a minute"), after
+    reading the contents list in `release_README.md`.
+  - `curl` confirmed the mirror's index page returns 200. Committed as
+    c61b406, not pushed or deployed.
+  - The paper link and the CDS/VizieR line were left unchanged, as `LATER.md`
+    schedules them for later.
+
+--- Claude (done Sunday 11:02 AM) ---
+I've fixed the outdated text on all three pages and committed it (c61b406, not
+pushed or deployed). The only outdated text was about the release, since the
+code and Zenodo record now exist:
+
+- **Start page:** it still said "The saved fits and the images will follow
+  with the paper". It now links the saved fits on Zenodo (doi
+  10.5281/zenodo.25374000) and the images on our mirror (`images/`, which
+  returns 200 on the live site).
+- **Method & columns:** "Images were fetched from the DZA mirror" now adds
+  that the images of every star we fitted are on our mirror.
+- **Download:** two new sections:
+  - **Epoch images:** one file per star, 453 GB, linking to the mirror's page
+    on how to find a file.
+  - **Release:** what the Zenodo archive contains, with its DOI.
+
+  "Fit a star yourself in about two minutes" now says "under a minute", to
+  match the README.
+
+I left two things as they are:
+- **Paper link:** there is still no link to the paper on the site or in the
+  README. LATER.md already lists that for Monday, when arXiv announces the
+  paper.
+- **CDS/VizieR:** the line "The paper's catalogue will also go to CDS/VizieR"
+  stays, because that only happens at acceptance.
+
+To go live, the three pages need copying to the web server. Per LATER.md,
+don't rsync with `--delete`, because the residual plots and the image mirror
+exist only on the server.

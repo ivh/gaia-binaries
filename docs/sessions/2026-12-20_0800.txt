@@ -1,0 +1,242 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (checking the website values)
+=========================================================================================
+
+Session of 2026-12-20 (Sun), Thomas Marquart with Claude Code (Opus 5.5), in
+~/gaia (laptop). A check of every place where the website derives values from
+the catalogue, then fixes to the warnings, rounding, legend labels and the q
+display. Edited from the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> pls take a look at the webapp in html. whereever it derives values from the
+> catalogue, pls double check it does it correctly.
+
+[In between, condensed]
+  - Read `build_site.py`, `common.js`, `source.js`, `explore.js`, `resid.js`
+    and the script parts of the index, about and download pages, then compared
+    `html/data` with `fullrun.parquet` and `control.parquet` with throwaway
+    check scripts in the scratchpad.
+  - Binary columns, derived columns, class codes, counts, flags and the JSON
+    shard format all matched the catalogue. The completeness grids were
+    compared with the definition in `paper_figs.py`. The hard-coded About
+    numbers were compared with the paper and `results_numbers.json`.
+  - Recomputed the Hessian-NaN fractions (0.19 % overall, 0.14 % at f>0.3,
+    0.24 % at f<0.1) and the share of nulls where acceleration is kept (0.5 %
+    bright, 1.3 % faint). Both agree with the paper.
+  - Found the red/LPV warning bug by reading the `ingest.py` rules and
+    counting warned stars inside the false-pair region (rho < 60, f > 0.4). Of
+    1879 red-warned targets, 1695 lie inside it, and of 1744 LPV-warned, 1575
+    do.
+  - Found the other display bugs by reading the code: RA/Dec rounded to 4
+    decimals, wrong legend labels for two grids, `catalogue_md5` missing from
+    the built `meta.json` (built before the commit that added it), and an
+    undocumented `sample` column in the downloads.
+  - Nothing was edited, as asked in the two queued prompts ("dont edit, just
+    point out").
+
+
+##############################################################################
+### PROMPT 02  (sent while the agent was still working)
+##############################################################################
+
+> dont edit, just point out pls
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> dont edit, just point out pls
+
+--- Claude (done Sunday 8:05 AM) ---
+I haven't edited anything. Everything below comes from read-only checks that
+compare the site data in `html/data` with
+`data/catalogue/{fullrun,control}.parquet`.
+
+## Checked and correct
+
+| What | Result |
+|---|---|
+| Binary columns `col/*.f32`, `source_id.i64` (423 134 rows: targets plus control-only) | Bit-identical to the catalogue. Row order and selection match. |
+| `cls.u8`, `model.u8`, `sample.u8` codes | Map correctly. `outside_range` goes into "no detection" in the explorer, which is intended and documented. |
+| Derived columns: `dG`, `sep_au`, `abs_g`, `rho`, `pa`, `mu_rel`, `acc_rel`, `hamp_rel`, `e_dra` (4.1 × formal ⊕ 1.3), `lq_dpos`, `dchi2_win` | Match their definitions to rounding error. The unprefixed columns equal `lin_*`/`quad_*` of the chosen model. The model is quad exactly when `quad_gain_win` > 0.5. |
+| `detected` | Equals q < 0.03 & ρ ≤ 250 & not suspect, with no exceptions. Classes keep to their ρ limits (pair 40.0006–249.99, near_floor < 40). Every `outside_range` star has q < 0.03 and ρ > 250. |
+| meta counts: classes, samples, `det_summary` | Correct. The 3 548 stars in both samples have the same class and detection in both fits, so using the target fits for them changes nothing. |
+| `poor_fit` | Rule and the "median 0.3" text are right (0.303). |
+| Completeness contours | Same definition as `paper_figs.py` (q < 0.03 only). Grids look sane. |
+| Equal-broadening curve | ρ²f/(1+f)² = 200 mas² is consistent with Eq. 2 and the paper's 150–300 mas². |
+| Hard-coded About numbers: 33 042 / 138 / 1332 / 0.73 %, Hessian 0.19 % (0.14 / 0.24 %), quad 0.5 % / 1.3 % of nulls, 71 pairs / 0.66 mas | Agree with the paper. The ones I could recompute from the catalogue also agree. |
+| Source page sky plot | Signs, east left, mirror at −(Δα*, Δδ), tracks and the 2014.57–2020.05 window are fine. |
+
+## Wrong or questionable
+
+1. **Red/LPV warning text is wrong for about 90 % of the stars that carry
+   it.** `html/js/source.js` `warnNote()` always says "this fit is outside the
+   region of their false pairs (ρ < 60 mas, f > 0.4)". But `ingest.py` gives
+   the `red`/`lpv` warning to every red star and LPV, including the suspects
+   themselves. Of 1879 red-warned targets, 1695 lie inside that region (1380
+   suspect, 315 null). For LPVs it is 1575 of 1744. On a suspect star the page
+   therefore contradicts its own suspect note. The text needs to depend on
+   whether ρ < 60 and f > 0.4.
+
+2. **RA/Dec in the source-page JSON are rounded to 4 decimals (0.36″) but
+   shown with 5.** `build_site.py` rounds every shard value to the explorer's
+   display `nd` (`clean(v, nd.get(c, 4))`, line 152), and ra/dec have `nd =
+   4`. The page prints `fmt(r.ra, 5)`, so it shows a trailing digit that isn't
+   real. The same rounding cuts `f` to 3 decimals and `q` to 4. As a result,
+   11 detected stars show q = "0.0300" next to "q cut < 0.03". The SIMBAD/WDS
+   links use a 5″ radius, so they still work.
+
+3. **Wrong legend label for two completeness grids.** In `explore.js`
+   `render()`, the trace name only knows `bright` and `faint`; everything else
+   is labelled "G 11–13, f ≤ 0.1 grid". That is wrong for `bright_q` (G 9–11,
+   ρ 35–60) and `faint_q` (ρ 35–60).
+
+4. **The live `html/data/meta.json` has no `catalogue_md5`.** The site was
+   built (2026-12-18 05:53 UTC, code 63ad473) before commit 1a59366 added it,
+   so `make_release.py` will stop at its check until `build_site.py` is run
+   again. The data itself does come from the current catalogue: same counts,
+   and the control download has the same byte size as `control.parquet`.
+
+5. **The target download has an extra column.** `build_site.py` adds `sample`
+   to `cat` before writing `gaia_pairs.{parquet,csv.gz,sqlite}`. The site
+   downloads therefore have a column the released `fullrun.parquet` lacks, and
+   the About column list doesn't document it. That list also leaves out
+   `hamp_p90` and the `lin_*`/`quad_*` prefix convention.
+
+6. **Minor count inconsistency in the explorer sidebar.** The class counts are
+   for targets only (from meta). The linear/acceleration counts are over all
+   fitted stars, control-only included. Neither changes when you switch
+   samples.
+
+7. **Harmless.** No star in this build has the `faint_wide` warning, because
+   the wide refits cover all of those cases, so that text is never shown. The
+   `no_single_chi2` flag also never occurs; it would otherwise fall into the
+   "probably a runaway" branch of the suspect text.
+
+Items 1–3 are real display bugs. Item 4 is fixed by running `build_site.py`
+again, which you need anyway once any of the others are fixed.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> ok thx. pls fix the red/lpv warning text, RA/Dec rounding and legend labels,
+> add the columns to the about page, then run build_site. note that other
+> changes were committed meanwhile
+
+[In between, condensed]
+  - Checked the new commits made meanwhile (82ebe82 and others on top of the
+    log commit) and located the lines to edit.
+  - Fixed in `source.js`, `explore.js`, `build_site.py` and `about.html`:
+    warning text depends on rho and f, thresholds taken from `meta.rules`,
+    RA/Dec to 6 decimals, one label table for menu and legend, about rows
+    added.
+  - The first edit also dropped the site-only `sample` column from the
+    downloads. That went beyond the request (document the columns), so the
+    drop was undone and the column documented instead. The JS got a `node
+    --check` syntax check.
+  - Committed as 19a6ba8 and ran `build_site.py` (about 60 s). The rebuilt
+    `meta.json` has `catalogue_md5` matching both catalogue files, and the
+    shards hold RA/Dec such as 44.368068.
+
+--- Claude (done Sunday 8:15 AM) ---
+I fixed all four things, committed them as 19a6ba8 on top of your 82ebe82, and
+re-ran `build_site.py`. I haven't opened the pages in a browser; the JS only
+passed a `node --check` syntax check.
+
+- **Red/LPV warning** (`source.js`): the text now depends on the fit. If ρ <
+  60 mas and f > 0.4, it says the fit lies in the region where such stars give
+  false pairs, and adds "hence suspect" for suspects. Otherwise it says the
+  fit lies outside that region. The thresholds (3.0, 60, 0.4) now come from
+  the `ingest.py` constants via `meta.rules` instead of being typed into the
+  text.
+- **RA/Dec**: now stored to 6 decimals, about 3.6 mas. Source-page shards now
+  hold e.g. 44.368068 instead of 44.3681.
+- **Completeness legend** (`explore.js`): the menu entries and the legend now
+  take their labels from one table. The `faint_q` and `bright_q` grids now
+  show "G 11–13, ρ 35–60 mas" and "G 9–11, ρ 35–60 mas".
+- **About page**: added rows for `sample`, `hamp_p90` and the `lin_*`/`quad_*`
+  convention.
+
+The rebuild took 60 s. `meta.json` now records `catalogue_md5`, and it matches
+both catalogue files, so `make_release.py` will pass its check. Running my
+verification script again after the rebuild still shows every column
+bit-identical to the catalogue and the same class counts.
+
+Two things I left alone:
+- **Rounding**: the shards still round `q` to 4 decimals and `f` to 3, so the
+  11 detected stars with q just under 0.03 still show "0.0300".
+- **Not deployed**: I haven't synced `html/` to the web server.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> fix the q display too pls. what needs syncing on top of git pull ?
+
+[In between, condensed]
+  - Listed the detected stars whose q rounds to 0.0300: 11 targets with q
+    between 0.02995 and 0.02998, none in the control.
+  - Changed `build_site.py` to store q with more decimals and added a display
+    helper in `common.js`, used in `source.js`, that adds decimals whenever
+    rounding would cross the 0.03 cut. The helper was tested on sample values
+    (0.02995158 shows 0.02995, 0.5 shows 0.5000).
+  - Committed as ca7d9f5, rebuilt the site and read q near the cut back from
+    the shards (about 0.0299).
+  - Worked out which build outputs are unversioned (`html/data`,
+    `html/download`, optional `vendor`, `plots`) to answer the sync question.
+    The first rsync form given in the draft reply would have merged the two
+    folders into one directory and was corrected within the reply to one call
+    per folder.
+
+--- Claude (done Sunday 8:19 AM) ---
+The q display is fixed and the site is rebuilt from `ca7d9f5`.
+
+**q fix:** a detected star no longer shows "0.0300". The source page adds
+decimals whenever rounding would put q on the wrong side of the cut. The 11
+stars just below 0.03 now show 0.02995 to 0.02998. The shards now store q to 6
+decimals. `meta.json` still records the catalogue md5s, so the release check
+still passes. I haven't checked the page in a browser; I tested the new helper
+on sample values.
+
+**What to sync after `git pull`:** git only tracks the pages, JS, CSS, `img/`
+and `images/index.html`. Everything `build_site.py` writes is unversioned:
+
+| Path | Sync now? |
+|---|---|
+| `html/data/` (`meta.json`, `src/*.json` shards, `col/*`, `classes_tree.svg`) | **Yes.** The new rules, md5s, RA/Dec, q and code version are all in there. The new JS reads `M.rules.red_*`, so pulling the code without this would show "undefined" in the red/LPV warnings. |
+| `html/download/` | Rewritten from the same catalogue, same sizes. Probably identical; `rsync -c` will skip any that are. |
+| `html/vendor/plotly.min.js` | Only if it's missing on the server. |
+| `html/plots/*.rmap` | No, unchanged. Only needed after `site_plots.py` runs again (the map re-render in LATER.md). |
+
+Run this from the laptop (server and path are placeholders):
+
+    rsync -avc --delete html/data/ html/download/ SERVER:PATH/html/   # wrong:
+    merges dirs
+
+That form would pour both folders' contents into `html/` itself, so use one
+call per folder:
+
+    rsync -avc --delete html/data/ SERVER:PATH/html/data/
+    rsync -avc html/download/ SERVER:PATH/html/download/
+
+`--delete` matters for `data/`, because the build wipes and rewrites `src/`
+and `col/` each time. Pull and sync together, or sync `data/` first: the old
+JS works with the new data, but the new JS does not work with the old data.
