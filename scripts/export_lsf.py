@@ -24,7 +24,7 @@ LIBS = {"bright": ("data/epoch_image/templates_all_lsf.pkl", "G < 11", 7.5, 11.0
 GS = 0.5
 GRID = np.arange(-L.GRID_MAX, L.GRID_MAX + GS, GS)
 README = """Empirical along-scan LSF of Gaia DR4 AF windows (2-D windows, G < 13), built from single template stars
-in the public epoch images (Marquart, in prep.). Two libraries: bright (templates G 7.5-11, for targets G < 11) and
+in the public epoch images (Marquart 2026, arXiv:2612.32202). Two libraries: bright (templates G 7.5-11, for targets G < 11) and
 faint (templates G 11-13, for targets G >= 11).
 
 Each FITS file:

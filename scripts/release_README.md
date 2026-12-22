@@ -1,6 +1,7 @@
 # Close pairs in Gaia DR4 epoch images
 
-Release for *It takes two to broaden: Close pairs in Gaia DR4 epoch images. Relative astrometry and flux ratios below 250 mas*.
+Release for *It takes two to broaden: Close pairs in Gaia DR4 epoch images. Relative astrometry and flux ratios below 250 mas*,
+[arXiv:2612.32202](https://arxiv.org/abs/2612.32202).
 Catalogue and software DOI [10.5281/zenodo.25374000](https://doi.org/10.5281/zenodo.25374000).
 The code archive includes the manuscript source and figures at revision `{REV}` for the paper reproduction test.
 [Website, explorer and image mirror](https://www.astro.uu.se/gaia-dr4-binaries/)
@@ -78,4 +79,16 @@ The code is under the MIT licence (`LICENSE` in the code archive).
 The Gaia data, and the parts of this archive derived directly from them (epoch images, cross-matches), are distributed
 under the CC BY-NC 3.0 IGO licence of ESA; credit "ESA/Gaia/DPAC". The epoch images were obtained through the Gaia DR4
 mirror of the Deutsches Zentrum fuer Astrophysik (https://gaia.dzastro.de/). The WDS and ORB6 copies are those of the
-U.S. Naval Observatory. Please cite the paper when using the catalogue, the LSF libraries or the code.
+U.S. Naval Observatory. Please cite the paper when using the catalogue, the LSF libraries or the code:
+
+    @ARTICLE{Marquart2026,
+      author = {{Marquart}, Thomas},
+      title = "{It takes two to broaden: Close pairs in Gaia DR4 epoch images. Relative astrometry and flux ratios below 250 mas}",
+      journal = {arXiv e-prints},
+      year = 2026,
+      month = dec,
+      eid = {arXiv:2612.32202},
+      eprint = {2612.32202},
+      archivePrefix = {arXiv},
+      primaryClass = {astro-ph.SR}
+    }

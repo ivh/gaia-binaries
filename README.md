@@ -11,7 +11,7 @@ orbit predicts.*
 
 - **Browse the catalogue:** https://www.astro.uu.se/gaia-dr4-binaries/ shows the data and both fits for every star we fitted, detected or not.
 - **Get the images:** https://www.astro.uu.se/gaia-dr4-binaries/images/ mirrors the epoch images of all 423,161 stars we fitted (453 GB).
-- **Read the paper:** [`paper/gaia_pairs.tex`](paper/gaia_pairs.tex) (draft, December 2026).
+- **Read the paper:** https://arxiv.org/abs/2612.32202 (source: [`paper/gaia_pairs.tex`](paper/gaia_pairs.tex)).
 - **Check it yourself:** see below. We made that easy on purpose.
 
 ## How it was made
@@ -86,6 +86,18 @@ Data and fits are not in the repository (`data/` is ignored) but in the release.
 ## Credit and licence
 
 The code is under the [MIT licence](LICENSE). The *Gaia* data, and everything here derived directly from them, are © ESA/*Gaia*/DPAC, CC BY-NC 3.0 IGO. We obtained the images through the DR4 mirror of the
-[Deutsches Zentrum für Astrophysik](https://gaia.dzastro.de/). Please cite the paper if you use the catalogue, the LSF libraries or the code.
+[Deutsches Zentrum für Astrophysik](https://gaia.dzastro.de/). Please cite the paper ([arXiv:2612.32202](https://arxiv.org/abs/2612.32202)) if you use the catalogue, the LSF libraries or the code:
+
+    @ARTICLE{Marquart2026,
+      author = {{Marquart}, Thomas},
+      title = "{It takes two to broaden: Close pairs in Gaia DR4 epoch images. Relative astrometry and flux ratios below 250 mas}",
+      journal = {arXiv e-prints},
+      year = 2026,
+      month = dec,
+      eid = {arXiv:2612.32202},
+      eprint = {2612.32202},
+      archivePrefix = {arXiv},
+      primaryClass = {astro-ph.SR}
+    }
 
 Questions, and especially errors: thomas.marquart@astro.uu.se
