@@ -2,15 +2,10 @@
 
 Done items are removed; see git history (last long version: 8eda1f5).
 
-## State (2026-12-18 evening)
-arXiv submitted (astro-ph.SR, cross-list IM, CC BY 4.0), out as arXiv:2612.32202. Zenodo record published:
-10.5281/zenodo.25374000 (concept 10.5281/zenodo.25373999), one tar built from c85a558 (`data/release/gaia_dr4_pairs_c85a558.tar`).
-GitHub repository public, main at c85a558.
-
-## Now that the paper is out
-1. Zenodo metadata (edit, no new version): arXiv ID as related identifier "is supplement to" and in place of
-   "(arXiv identifier to follow)" in the description; also version "1.0", keywords, GitHub URL as "is supplemented by".
-2. Add the arXiv ID to the GitHub repository description; push, and copy the changed html pages to the web server.
+## State (2026-12-22)
+Paper out as arXiv:2612.32202 (astro-ph.SR, cross-list IM, CC BY 4.0); linked from Zenodo, the website, `README.md` and the GitHub description.
+Zenodo record: 10.5281/zenodo.25374000 (concept 10.5281/zenodo.25373999), one tar built from c85a558
+(`data/release/gaia_dr4_pairs_c85a558.tar`).
 
 ## Later
 - Submit to A&A (A&A wants line numbers back: drop the two `\nolinenumbers` added in a703dbe).
