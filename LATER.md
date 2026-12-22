@@ -19,6 +19,29 @@ Zenodo record: 10.5281/zenodo.25374000 (concept 10.5281/zenodo.25373999), one ta
 
 Never rsync the site with `--delete`: the residual plots and the image mirror (`html/images/`) live only on the web server.
 
+## Ideas for v2 (review of 2026-12-22)
+No major error found. In order of value for effort; the first three need no refits.
+- **Position errors at f < 0.1 are probably ~2x too small** (72 721 pairs). Against SOAR, with the speckle noise taken from its same-night repeats
+  (1.9 mas per axis, not the quoted 0.5-0.7) and matched in dm: 44 % within 1 sigma, needed error 7.5 mas instead of 3.2, but only 31 pairs, mostly
+  bright (`poor_fit` and > 20 mas left out). Brighter companions: 62-64 %, a floor of ~2.0 mas fits better than 1.3.
+  Calibrate the errors in f and rho on SOAR; until then add a warning.
+- **Flux ratios against SOAR dm** (in the tables, never compared): robust scatter ~0.15 mag for equal pairs, ~0.35 mag at dm = 2-3. Tests f at 40-150 mas.
+- **Second null sample: low-RUWE stars.** The NSS nulls are truncated in A_h (< 0.5 for P < 1 yr, < 2 otherwise; 47 000 targets lie above 2) and none of the
+  3900 OrbitalPoorlyConstrained targets is detected, so the NSS cuts seem to remove the shapes we look for. Control stars with RUWE < 1.2 and no NSS
+  solution: 8 of 3040 detected at A_h > 1.2 x cut, all 8 with multi-peak > 2; none of 52 499 has a main-sample pair with f < 0.02. This supports the < 1 %.
+- **Larger null sample** (new fits): take RUWE < 1.2, multi-peak <= 2, no NSS and A_h above the cut directly, instead of at random. The 1 % control has ~5400
+  such stars before the multi-peak cut, so ~500 000 exist; 50 000 would do. Bin in A_h, G, latitude. Real pairs among them make the rate conservative;
+  they do not represent stars whose high RUWE has another cause, so keep the NSS nulls as well.
+- **Fit everything at G < 13** (7.3 M stars): no target selection left to correct for. Scaled from the control run ~15 000 worker-hours, about a week with
+  100 workers. The download is the bottleneck: ~25 TB, two months at our 5 MB/s, so ask DZA first or run next to the data; ~8 TB to keep the
+  windows. Needs the compiled fitter and all items of the next section first. A 10 % random sample (2.5 TB, 6 days, ~1500 worker-hours) may be enough
+  for most statistics. The false-alarm rate then matters more: most stars are single.
+- Injections down to f = 0.01: 11 072 detections are fainter than anything injected.
+- OpenOrbit (El-Badry+2026, arXiv:2612.30798, Zotero APVDGEC3; photocentre orbits, same Gaia data): seeds for short periods and a second set of orbits with
+  covariances for the orbit test and masses. No help with position errors or f, and its nulls are filtered too. Overlap with our targets not checked.
+- Their scan-angle test (odd harmonics 3-9 in the centroids) on our detections: would check reality and direction of faint companions with data our fit ignores.
+- The tangential acceleration of the quadratic fits scatters by 3x its error, so nominal 5 sigma is weaker than it sounds (partly real orbits).
+
 ## Method, if there is ever another full refit
 - Benchmark the compiled fitter on boom before budgeting a full run. Build with `uv run scripts/fit_native.py`, use `GAIA_FIT_BACKEND=native`
   and check against `GAIA_FIT_BACKEND=numpy` in separate fit directories. Include sources with >200 transits. The local tests cover the laptop only.
