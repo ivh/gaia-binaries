@@ -62,5 +62,11 @@ No major error found. In order of value for effort; the first three need no refi
 - **Which component varies?** Flux ratio per transit folded on a known period (`scripts/variable_component.py`, done 2026-12-23 for 2241904934885637760 after
   a reader's question): f goes from 0.26 to 0.16 at minimum light, so the fainter star is the variable (probably a contact binary, by luminosity), and the implied blend depth (0.097 mag) matches
   Gaia's (0.101, 0.096). To do: run it on all pairs in `vari_eclipsing_binary` and other short-period `vari_*` tables; gives triples with a located inner binary
-  and undiluted depths. Needs rho well above 60 mas. Check arXiv for prior work first.
+  and undiluted depths. Needs rho well above 60 mas.
+  Trial on 679 similar pairs (`scripts/variable_scan.py`; sample, results and analysis in `data/variable_component/check/`): robust per-transit scatter of f
+  is 0.011 (median), < 0.019 for all 84 that Gaia calls not or only possibly variable; 24 of 679 exceed 0.020, some of them very blue or red (LSF colour?).
+  Of the 5 in `vari_eclipsing_binary` the fainter star varies in 1, the brighter in 2 (504836541950338048, 3053058265214483712) and probably a third
+  (5351224136339787392), 5329501914059866368 unclear. A blind period search in f alone finds half the Gaia period for 2 of the 5, and periods for 4 other
+  stars (1883499569122163968, 523873005237523584, 3328542307996938496; 6758310604248736384 marginal). Use the MAD of f, not chi2 or rms (single bad transits).
+  Prior work: none found for flux ratios per transit; closest are Sivkova+2026 and Decin+2026 (A&A 716, A143, A144), photocentre shifts of variable binaries.
 - Same star: its DR4 SB1 orbit (P = 377 d, K = 12.6 km/s) may be a scan-angle artefact of the blend (untested). If so, SB1 orbits of our pairs need a check.

@@ -25,7 +25,8 @@ F_SYS = 0.008  # per-transit scatter beyond the formal error
 MIN_SEP = 60  # mas; closer projected pairs do not constrain f
 
 
-def fit_transit(ws, lib, c):
+def transit_chi2(ws, lib, c):
+    """chi2 of one transit on FGRID with the pair geometry fixed, and the mean along-scan separation."""
     chi = np.zeros(len(FGRID))
     seps = []
     for w in ws:
@@ -49,12 +50,17 @@ def fit_transit(ws, lib, c):
                 if curv > 0:
                     best -= (cc[j + 1] - cc[j - 1]) ** 2 / (8 * curv)
             chi[k] += best
+    return chi, np.mean(seps)
+
+
+def fit_transit(ws, lib, c):
+    chi, sep = transit_chi2(ws, lib, c)
     j = chi.argmin()
     f, e = FGRID[j], np.nan
     if 0 < j < len(FGRID) - 1:
         curv = chi[j - 1] - 2 * chi[j] + chi[j + 1]
         f, e = f - DF * (chi[j + 1] - chi[j - 1]) / (2 * curv), DF * np.sqrt(2 / curv)
-    return (ws[0]["year"] - 2010) * 365.25, np.mean(seps), f, e, chi[j] / (16 * len(ws)), len(ws)
+    return (ws[0]["year"] - 2010) * 365.25, sep, f, e, chi[j] / (16 * len(ws)), len(ws)
 
 
 def harmonics(phase, orders):
