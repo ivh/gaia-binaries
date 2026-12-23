@@ -59,3 +59,8 @@ No major error found. In order of value for effort; the first three need no refi
 - Per-window forward model of the blend centroid (the astrometric fits of the pilot pairs stay at chi2/dof 60-200); Hipparcos-Gaia astrometry for HIP 69214.
 - Seasonal relative positions with covariances for orbit computers. Scan-angle signal of the epoch photometry per pair.
 - Windows without across-scan resolution (G = 13-16).
+- **Which component varies?** Flux ratio per transit folded on a known period (`scripts/variable_component.py`, done 2026-12-23 for 2241904934885637760 after
+  a reader's question): f goes from 0.26 to 0.16 at minimum light, so the fainter star is the variable (probably a contact binary, by luminosity), and the implied blend depth (0.097 mag) matches
+  Gaia's (0.101, 0.096). To do: run it on all pairs in `vari_eclipsing_binary` and other short-period `vari_*` tables; gives triples with a located inner binary
+  and undiluted depths. Needs rho well above 60 mas. Check arXiv for prior work first.
+- Same star: its DR4 SB1 orbit (P = 377 d, K = 12.6 km/s) may be a scan-angle artefact of the blend (untested). If so, SB1 orbits of our pairs need a check.
