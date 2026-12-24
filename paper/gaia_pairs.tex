@@ -392,7 +392,7 @@ observed with gates that are rare among the templates. A wrong core width gives 
 separation. The second correction depends on time, in four intervals. Fitting it separately for
 each CCD gave no further gain (Appendix~\ref{app:perccd}). The third is linear in
 $G_\mathrm{BP}-G_\mathrm{RP}$ and matters mainly for targets redder than the templates. For a pair
-we use its combined colour.
+we use its combined colour. Appendix~\ref{app:dpac} compares the result with the PSF of DPAC.
 
 \paragraph{Noise model.}
 The variance of a sample with value $p$ in a window of total flux $F$ is
@@ -2195,6 +2195,62 @@ The quoted ranges omit this uncertainty in the response of the blended lines.
   \hline
   \end{tabular}
 \end{table}
+
+\section{Comparison with the DPAC PSF}
+\label{app:dpac}
+
+DPAC has not released its PSF, but its residual images show how well it works. DR4 contains them for about seven million
+sources that look like isolated points. In each transit the star is subtracted with the PSF of \citet{Rowell2026}, and the
+residuals of all windows are drizzled into one image \citep{Harrison2026}. We stacked the residuals of our LSF on the same grid
+for 448 stars of the control sample with RUWE $<1.1$, none of which was used to derive an LSF.
+
+Our LSF describes the along-scan direction only. We therefore spread the along-scan residual of each window across scan like
+its light. Errors of a model across scan are included in the DR4 images but not in ours, and we centre
+each window, whereas DPAC fits one position per transit. Both favour our LSF.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/dpac_residuals.pdf}
+  \caption{Residuals of typical single stars of five colours and of the pair B~1870. Top: DR4 residual images. Middle and
+  bottom: stacked along-scan residuals of our LSF without and with the extension to red stars. The colour scale of
+  B~1870 runs to $\pm100$.}
+  \label{fig:dpac}
+\end{figure*}
+
+\begin{table}
+  \caption{Residuals of single stars.}
+  \label{tab:dpac}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lrcccccc}
+  \hline\hline
+  $G_\mathrm{BP}-G_\mathrm{RP}$ & $N$ & \multicolumn{3}{c}{0--150\mas} & \multicolumn{3}{c}{150--400\mas} \\
+   & & DPAC & LSF & ext. & DPAC & LSF & ext. \\
+  \hline
+  0.5--0.8 & 100 & 1.1 & 1.8 & 1.8 & 0.14 & 0.61 & 0.61 \\
+  0.9--1.3 & 99 & 1.0 & 1.7 & 1.7 & 0.14 & 0.59 & 0.59 \\
+  1.8--2.3 & 100 & 0.9 & 2.0 & 1.3 & 0.14 & 0.65 & 0.55 \\
+  2.7--4 & 100 & 1.2 & 8.5 & 1.8 & 0.21 & 2.27 & 0.64 \\
+  4--7 & 49 & 3.3 & 15.8 & 2.0 & 0.77 & 4.79 & 0.72 \\
+  \hline
+  \end{tabular}
+  \tablefoot{Median over the stars of the rms in a ring around the star, in $10^{-5}$ of the stellar flux per pixel of
+  30\mas. The brightest pixel of a star contains about $10^{-2}$. Photon noise is below 0.1. LSF: libraries
+  as in the first release. Ext.: with the extension to red stars.}
+\end{table}
+
+Over the colours of the templates our residuals are 1.6 times those of DPAC within 150\mas{} and four times as large
+at 150--400\mas{} (Table~\ref{tab:dpac}). The core sets the separations of the close pairs, whereas errors in the wings limit
+the search for faint companions farther out.
+
+The libraries fail for red stars. Beyond $G_\mathrm{BP}-G_\mathrm{RP}\approx2$ the true profile has less light
+in the centre and more at 50--100\mas{} than the clipped colour term predicts, and a single star resembles a close pair of
+similar components. The error is nearly the same in all red stars. An additional profile that depends on colour, derived from
+218 other control stars, removes most of it (Fig.~\ref{fig:dpac}). Beyond a colour of 4, where \citet{Harrison2026} report large
+residuals, the extended LSF is as good as the DPAC PSF or better.
+
+The DR4 image of B~1870 shows its companion at 88\mas{} in the direction we find.
 
 \end{appendix}
 

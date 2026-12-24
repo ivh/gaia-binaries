@@ -19,6 +19,16 @@ Zenodo record: 10.5281/zenodo.25374000 (concept 10.5281/zenodo.25373999), one ta
 
 Never rsync the site with `--delete`: the residual plots and the image mirror (`html/images/`) live only on the web server.
 
+## v2 of catalogue and paper, for the A&A submission (not before late January 2027)
+- **LSF, first iteration (2026-12-24)**: `scripts/lsf_red.py` adds a colour-dependent profile for BP-RP > 1.7 (218 control stars, 83 held out) on top of the released
+  libraries; files and test in `data/lsf_red/`. Held-out stars redder than 3: mean residual 0.7-1.5 % -> 0.1 % of the flux (G >= 11). With the v1 LSF a red single star
+  looks like a pair with f ~ 0.9 whose rho grows with colour (12 mas at 1.7, 49 mas beyond 5). Not yet used by `joint_fit.py`, nor known to `export_lsf.py`.
+  To do: injections with companions of another colour, colour changes of Miras, dependence on CCD and gate.
+- **Comparison with the DPAC residual images** (`scripts/dpac_residuals.py`, `data/dpac_check/`): use it to judge every new LSF. Our wings at 150-400 mas are several times worse
+  than theirs, so that is where the LSF of normal stars can still gain.
+- **Catalogue**: refit only what the new LSF changes (targets and control with BP-RP > 1.7, nulls included: 19 102 + 12 323 stars, 7 % of all, so ~100 worker-hours), then a new q map; the red suspects (rho < 60, f > 0.4) may become usable.
+  A better LSF for normal stars means refitting everything (~1290 worker-hours), so settle the LSF first.
+
 ## Ideas for v2 (review of 2026-12-22)
 No major error found. In order of value for effort; the first three need no refits.
 - **Position errors at f < 0.1 are probably ~2x too small** (72 721 pairs). Against SOAR, with the speckle noise taken from its same-night repeats
