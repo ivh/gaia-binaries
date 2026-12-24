@@ -1370,6 +1370,57 @@ $M_G$ and $q_\mathrm{M}$ (interquartile range 1.01--1.35).
 Both the angular semi-major axis and the parallax enter the mass to the third
 power. We regard these masses as provisional.
 
+\subsection{Which of the two stars varies?}
+\label{sec:variable}
+
+The images also show which star of a pair is variable, which the photometry of the blend cannot.
+We hold the separation, position angle and motion at their catalogue values and fit the flux ratio of each transit
+separately. Only the shape of the image enters. When the fainter star dims, $f$ falls. When the brighter one dims, $f$ rises.
+
+\begin{figure}
+  \centering
+  \includegraphics[width=\columnwidth]{figs/variable_component.pdf}
+  \caption{Eclipses in the pair \gdr{} 2241904934885637760. Top: DR4 light curve model of both stars together.
+  Bottom: flux ratio in each transit with a separation along scan above 60\mas. The lines are predicted from
+  the light curve above and have one free parameter, $f$ at maximum light. Grey points repeat the data beyond one orbit.}
+  \label{fig:variable}
+\end{figure}
+
+Figure~\ref{fig:variable} shows a pair with $\rho=135\mas$ and $f=0.23$, for which DR4 lists eclipses of 0.10\,mag
+with a period of 7.41\,h. The flux ratio falls from 0.27 to 0.15 in both eclipses, just as the light curve predicts if only the
+fainter star varies. Its own light drops by about 0.6\,mag, which the brighter star dilutes. The two minima look alike in $f$, so our data
+alone do not exclude a pulsation with half the period. If DR4 is right about the eclipses and the pair is bound, it is a hierarchical triple.
+
+\begin{table}
+  \caption{Eclipsing binaries among 679 similar pairs.}
+  \label{tab:variable}
+  \centering
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{lrrrrrr}
+  \hline\hline
+  & & & & \multicolumn{3}{c}{$\chi^2$ if the variable star is} \\
+  \gdr{} source & $P$ [d] & Depth & $N$ & none & fainter & brighter \\
+  \hline
+  2241904934885637760 & 0.309 & 0.10 & 50 & 481 & \textbf{31} & 708 \\
+  3053058265214483712 & 0.377 & 0.41 & 69 & 324 & 6232 & \textbf{145} \\
+  504836541950338048 & 2.555 & 0.19 & 84 & 142 & 1603 & \textbf{79} \\
+  5351224136339787392 & 2.849 & 0.23 & 57 & 83 & 792 & \textbf{66} \\
+  5329501914059866368 & 6.603 & 1.06 & 65 & 61 & 718 & \textbf{36} \\
+  \hline
+  \end{tabular}
+  \tablefoot{Period and depth of the primary eclipse [mag] of the blend from \texttt{vari\_eclipsing\_binary}. $N$ is the number of
+  transits used. The errors include 0.008 in $f$ beyond the formal ones.}
+\end{table}
+
+We repeated the test on the 678 other main-sample pairs with similar $G$, $\rho$ and $f$ (within 0.3\,mag and 20\mas, $f=0.18$--0.29). DR4 has an
+eclipsing binary solution for four of them, and in all four the brighter star eclipses (Table~\ref{tab:variable}).
+The typical scatter of $f$ between transits is 0.011, or 5\,\%, so that eclipses of a few tenths of a magnitude stand out.
+We have not searched the whole catalogue. That would need a false-alarm rate for stars whose colours differ from those of the templates.
+
+A variable star in a pair also moves the photocentre. \citet{Sivkova2026} and \citet{Decin2026} model this effect
+in the epoch astrometry of unresolved binaries. The images give the changing flux ratio directly.
+
 %--------------------------------------------------------------------
 \section{Discussion}
 \label{sec:discussion}
@@ -1476,7 +1527,7 @@ far been interpolated between techniques with different biases \citep{MoeDiStefa
 sample could show how the anticorrelation of binary fraction with metallicity weakens with separation
 \citep{ElBadryRix2019}. Pairs with a wider resolved neighbour or a close spectroscopic orbit
 (Sect.~\ref{sec:res_nss}) are candidate hierarchical triples, which are common among solar-type stars
-\citep{Tokovinin2010,Tokovinin2018}. Companions at these separations also suppress planet occurrence
+\citep{Tokovinin2010,Tokovinin2018}. Where the close pair eclipses, the images show which star it is (Sect.~\ref{sec:variable}). Companions at these separations also suppress planet occurrence
 \citep{Kraus2016,MoeKratter2021}, and nearly equal binaries are a main source of false positives among
 the DR4 astrometric planet candidates \citep{Segransan2026}. The images can test nearby hosts directly.
 
@@ -1534,6 +1585,7 @@ The catalogue, saved fits and code for this analysis are archived at
 \url{https://doi.org/10.5281/zenodo.25374000}. The development repository
 is at \url{https://github.com/ivh/gaia-binaries}.
 % TODO Add the CDS catalogue reference when assigned.
+% TODO Sect. sec:variable is not in the archived release (v1): add its scripts, per-transit scans and eclipsing_gaia.csv to the next one.
 
 The release includes the two LSF libraries, the $q$-value map,
 the input lists and cross-matches, the validation samples and the saved fits.
@@ -1649,6 +1701,7 @@ We thank the Deutsches
 Zentrum f\"ur Astrophysik (DZA) for its mirror of \gdr{} (\url{https://gaia.dzastro.de/}), from which we obtained the
 epoch images and epoch astrometry. Particular thanks to Thomas Nordlander for providing the computational resources,
 and to Oleg Kochukhov, Ulrike Heiter and Andreas Korn for early feedback.
+% TODO thank the reader whose question led to Sect. sec:variable (ask first)
 This research has made use of the Washington Double Star Catalog and the Sixth Catalog of Orbits of Visual Binary
 Stars maintained at the U.S.\ Naval Observatory.
 This research has made use of the VizieR catalogue access tool, CDS, Strasbourg, France.
