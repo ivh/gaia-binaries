@@ -30,12 +30,11 @@ You only need [uv](https://docs.astral.sh/uv/) and this repository. This downloa
 mirror (0.7 MB), fits them and draws the residual maps, in under a minute:
 
     uv sync --locked
-    export GAIA_RELEASE_LSF=lsf
     curl --create-dirs -o try/5947703426287548288.parquet https://www.astro.uu.se/gaia-dr4-binaries/images/A11011/5947703426287548288.parquet
     uv run scripts/joint_fit.py try/5947703426287548288.parquet data/epoch_image/templates_all --noplot
     uv run scripts/pair_residuals.py try/5947703426287548288.parquet data/epoch_image/templates_all
 
-Expect ρ = 89.0 mas and PA = 206.8° at 2017.44; the published orbit gives 88.3 mas. The maps are in `try/5947703426287548288_pairresid.png`.
+Expect ρ = 88.9 mas and PA = 207.0° at 2017.44; the published orbit gives 88.3 mas. The maps are in `try/5947703426287548288_pairresid.png`.
 
 The mirror (https://www.astro.uu.se/gaia-dr4-binaries/images/) holds every star in the catalogue, under the `tile` given in the catalogue
 tables. For any other star with G < 13, fetch it from the DZA mirror instead (`uv run scripts/dza.py EpochImage try <source_id>`, under 5 MB,
@@ -46,6 +45,8 @@ whether it is a detection is decided by `scripts/qvalue.py`.
 ## Reproduce the results
 
 The revised LSF libraries require fresh fits. Use the matching version of the code and libraries to reproduce an older archive.
+
+The fitter uses the second version of the LSF (`lsf/v2/`). The published catalogue and arXiv v1 used the first; `export GAIA_RELEASE_LSF=lsf` selects it.
 
 Extract the [Zenodo release](https://doi.org/10.5281/zenodo.25374000) and follow its README to unpack the code.
 From the resulting `gaia/` directory, choose a reproduction mode.

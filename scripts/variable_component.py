@@ -75,6 +75,7 @@ def fit_curve(phase, f, s, orders=(2, 4)):
 
 
 def main():
+    L.match_fits("data/fullrun/fits")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("images", type=Path)
     ap.add_argument("--freq", type=float, required=True)

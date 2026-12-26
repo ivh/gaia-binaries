@@ -8,7 +8,7 @@ files are replaced only once the new one is written). Each file holds the
 single-star map and one pair map per model (lin, quad; each from fits_wide/ where the catalogue adopted the wide refit),
 plus time, scan angle and CCD of every window. --code: run pair_residuals.py/joint_fit.py from another checkout (must
 match the fitting code). Each of the -j worker processes renders many sources. The LSFs are the released libraries in
-lsf/ of that checkout, as for the fits, unless GAIA_RELEASE_LSF is set (empty: the pickle caches). Fits older than their
+lsf/ of that checkout, v1 or v2 as recorded with the fits, unless GAIA_RELEASE_LSF is set (empty: the pickle caches). Fits older than their
 library are counted and reported: they were probably made with another LSF. As a check of the inputs, the single-star
 chi2 recomputed here must equal the fit's or, where the fit's warm start did better, exceed it. --webp: static images <sid>.webp of the
 chosen model instead (pair_residuals.plot), for pages without the viewer (reproduce.py).
@@ -154,7 +154,8 @@ def main():
     root, code = Path(a.root), Path(a.code).resolve()
     # workers inherit the environment: one BLAS thread each, and the same LSFs as the fits
     os.environ.update(THREADS)
-    os.environ.setdefault("GAIA_RELEASE_LSF", str(code.parent / "lsf"))
+    from lsf import match_fits  # not at the top: the workers import lsf from --code
+    match_fits(root / "fits", code.parent / "lsf")
     print("LSF:", os.environ["GAIA_RELEASE_LSF"] or "pickle caches", flush=True)
     rows = [SimpleNamespace(**r) for r in cat.to_dict("records")]
     res = []

@@ -13,6 +13,7 @@ angle as cos 2(theta - PA): for each template we compare the second-harmonic amp
 permutation null (theta shuffled), before and after removing the CI dependence.
 """
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -23,6 +24,8 @@ from scipy.optimize import least_squares
 
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf as L  # noqa: E402
+
+os.environ.setdefault("GAIA_RELEASE_LSF", "")  # works on the v1 libraries as built from the templates
 
 ap = argparse.ArgumentParser()
 ap.add_argument("tdir"); ap.add_argument("eadir"); ap.add_argument("--out")

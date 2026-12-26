@@ -464,13 +464,34 @@ def calibrate_noise(wins, lsfs):
     return A_REL, B_WIN
 
 
+V2_DIR = str(Path(__file__).resolve().parent.parent / "lsf" / "v2")
+
+
+def lsf_version(directory=None):
+    """Name of the LSF that new fits use."""
+    f = Path(os.environ.get("GAIA_RELEASE_LSF", V2_DIR) if directory is None else directory) / "gaia_dr4_empirical_lsf_v2_faint.fits"
+    if not f.exists():
+        return "v1"
+    from lsf_v2_release import LSF2
+    return " ".join(LSF2(f).meta[k] for k in ("VERSION", "VARIANT", "CODE"))
+
+
+def match_fits(fits, lsf=None):
+    """For tools that evaluate existing fits: select their LSF (file LSF in the folder, written by full_run.py; without it v1), unless GAIA_RELEASE_LSF is set."""
+    mark = Path(fits) / "LSF"
+    v2 = mark.exists() and mark.read_text().startswith("v2")
+    base = Path(lsf) if lsf else Path(V2_DIR).parent
+    os.environ.setdefault("GAIA_RELEASE_LSF", str(base / "v2" if v2 else base))
+
+
 def cached_lsfs(tdir):
-    """LSF set + noise model for a template directory, cached next to it (rebuild takes minutes). With GAIA_RELEASE_LSF = lsf or lsf/v2 from the
-    released files of v1 or v2; without it, v1 from the templates."""
+    """LSF and noise model for a template directory. For the two standard directories this is v2, from lsf/v2. GAIA_RELEASE_LSF overrides the folder: lsf for v1,
+    empty for v1 from the templates themselves, as for any other directory (cached next to it, a rebuild takes minutes)."""
     import pickle
     global A_REL, B_WIN
     tdir = Path(tdir)
-    if directory := os.environ.get("GAIA_RELEASE_LSF"):
+    directory = os.environ.get("GAIA_RELEASE_LSF", V2_DIR if tdir.name in ("templates_all", "templates_faint_all") and not TIME_PER_CCD else "")
+    if directory:
         from lsf_release import LSFLibrary
         name = {"templates_all": "bright", "templates_faint_all": "faint"}[tdir.name]
         if (v2 := Path(directory) / f"gaia_dr4_empirical_lsf_v2_{name}.fits").exists():

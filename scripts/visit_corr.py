@@ -7,6 +7,7 @@ a grid in x - x0. Profiles are summed per (field, visit, FoV) and per source, so
 --visitcorr can form leave-one-out means (excluding the target itself). A field is identified by the nearest
 of the template field centres, a visit by gaps of more than 20 days between transits of that field.
 """
+import os
 import sys
 from pathlib import Path
 
@@ -16,6 +17,8 @@ from scipy.optimize import least_squares
 
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf as L  # noqa: E402
+
+os.environ.setdefault("GAIA_RELEASE_LSF", "")  # works on the v1 libraries as built from the templates
 
 GRID = np.arange(-400, 401, 10.0)
 FIELDS = {"A1223": (326.26, 12.17), "A2700": (357.94, -6.60)}

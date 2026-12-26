@@ -28,8 +28,9 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   - Tested without gain: one library for all magnitudes (`ugvr`: same detections, worse chi2 at G < 10.5), AC position on the CCD, linear time per CCD, smaller noise terms, weights from the measured errors.
 - **Larger null sample** `selections/nulls_v2.ecsv` (`scripts/null_sample.py`): 900 low-RUWE stars, half of them with high A_h, and 900 NSS nulls. Low-RUWE stars behave like the NSS nulls. Fitted so far: every second star
   (set `nulls_a`); `nulls_b` and `inject_b` are prepared.
-- **Before the v2 full run**: `joint_fit.py` and `full_run.py` still use v1; `lsf_v2.py run` patches the LSF in from outside. Needs a proper switch, a new q map, new wide lists (see CLAUDE.md), and a decision on the
-  suspect rule for red stars, which was made for v1.
+- **v2 full run**, in this order. The fitter uses v2 by default (since 2026-12-26). The v1 fits stay in `data/fullrun*/`: use new folders and link the images.
+  1. `full_run.py fit` for targets and control into new ROOTs. 2. `finalize.py --control --no-wide` for a first catalogue and q map. 3. New wide lists, lin and quad, from that catalogue (`wide_list.py`), and the
+  `--wide` refits; the present lists belong to v1 (paths in `finalize.py`). 4. `finalize.py --control`. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas). 6. Paper: `\todo`s.
 - **Paper**: main text has v2 only. `\todo{x}` marks about 229 numbers that need the full run, x is the v1 value (printed with `\vonetrue`); `\todonote{}` and `\vonefig` flag sections and figures. Tables and numbers of the validation come
   from `scripts/paper_v2.py gvr`; `paper_figs.py` still draws `resolved_calib` and `faint_validation` from v1 and would overwrite them.
 - **Other project**: `~/gaia/novae/newlsf.md` says how to rerun the nova shells with v2.

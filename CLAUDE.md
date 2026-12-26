@@ -9,8 +9,8 @@ Python via `uv` (pyproject.toml). Data go to `data/` (not versioned). Paper: `cd
 
 ## The method as it is now
 Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
-- **v2 (2026-12-26)**: the LSF for the next full run is `lsf_v2.py` variant `gvr` (charge, time steps per FoV, red stars), see `LATER.md`. The catalogue, q map and everything below still use v1
-  (arXiv v1). Paper: v2 in the main text, v1 only in Appendix app:v1; `\todo{}` = needs the v2 full run.
+- **v2 (2026-12-26)**: the LSF of all new fits (charge, time steps per FoV, red stars): built by `lsf_v2.py`, exported to `lsf/v2/`, see `LATER.md`. `GAIA_RELEASE_LSF=lsf` selects v1. Folders of fits record
+  their LSF in a file `LSF` (none = v1); tools that evaluate existing fits follow it (`lsf.match_fits`). The present catalogue and q map, and the numbers and the LSF item below, are v1. Paper: v2 in the main text, v1 only in Appendix app:v1; `\todo{}` = needs the v2 full run.
 - **LSF** (`lsf.py`): cubic B-spline per (FoV, CCD row, AF strip) from single template stars, plus additive corrections per gate, per time bin and
   linear in BP-RP. Two libraries, split at G = 11: `data/epoch_image/templates_all` and `templates_faint_all` (caches `*_lsf.pkl`; pooling them hurts
   the bright fits). The cache does not notice changes in `read_windows`. Windows dropped: OBMT rev < 1317 (before the first decontamination), gate

@@ -4,7 +4,7 @@
     uv run scripts/full_run.py fit LIST.ecsv ROOT [-j 6] [--follow]
     uv run scripts/full_run.py status LIST.ecsv ROOT
 
-The LSF is v1 unless GAIA_RELEASE_LSF=lsf/v2 is set. ROOT/<fits>/LSF records it, and fits with another LSF are refused there.
+The LSF is v2 unless GAIA_RELEASE_LSF is set (lsf for v1). ROOT/<fits>/LSF records it, and fits with another LSF are refused there.
 
 For the compiled window profiler, run uv run scripts/fit_native.py once on the fitting machine.
 GAIA_FIT_BACKEND=native requires it, numpy forces the reference implementation. By default the fitter
@@ -130,6 +130,7 @@ def pending(root, tiles, models=("lin", "quad"), fits="fits"):
 def fit(a):
     import fit_jobs
     import fit_native
+    from lsf import lsf_version
 
     root = Path(a.root)
     tiles = by_tile(Table.read(a.list))
@@ -148,11 +149,7 @@ def fit(a):
             if not (d / f"{sid}_joint.ecsv").exists():
                 (d / f"{sid}.failed").write_text(f"exit {rc}\n")
 
-    # one LSF per directory of fits: GAIA_RELEASE_LSF=lsf/v2 for v2, unset or lsf for v1
-    version = "v1"
-    if (f := Path(os.environ.get("GAIA_RELEASE_LSF") or "none") / "gaia_dr4_empirical_lsf_v2_faint.fits").exists():
-        from lsf_v2_release import LSF2
-        version = " ".join(LSF2(f).meta[k] for k in ("VERSION", "VARIANT", "CODE"))
+    version = lsf_version()  # one LSF per directory of fits
     mark = dest / "LSF"
     if not mark.exists():
         old = any(next((dest / m).glob("*_joint.ecsv"), None) for m in a.models)

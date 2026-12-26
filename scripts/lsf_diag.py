@@ -2,6 +2,7 @@
 
     uv run scripts/lsf_diag.py TEMPLATE_DIR template_table.ecsv [more.ecsv ...]
 """
+import os
 import sys
 from pathlib import Path
 
@@ -11,6 +12,8 @@ from scipy.optimize import least_squares
 
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf as L  # noqa: E402
+
+os.environ.setdefault("GAIA_RELEASE_LSF", "")  # works on the v1 libraries as built from the templates
 
 tdir = sys.argv[1]
 meta = vstack([Table.read(f) for f in sys.argv[2:]])

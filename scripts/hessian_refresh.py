@@ -74,8 +74,10 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
     sys.path.insert(0, str(HERE))
+    from lsf import match_fits
     from site_plots import LIBRARIES
     root = Path(a.root)
+    match_fits(root / "fits")
     lst = Table.read(a.list)
     jobs = []
     missing = 0

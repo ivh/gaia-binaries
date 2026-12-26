@@ -98,6 +98,7 @@ if "acc_ra*" in img.colnames:
           + (f"  ->  q = {B / (1 - B):.2f}" if 0 < B < 1 else "  (unphysical B)"))
     # main-sequence expectation: q ~ f^(1/4.5) in G (rough L ~ M^4.5)
     if BETA_EFF:
+        L.match_fits("data/epoch_image")  # the pilot fits used v1
         lsfs = L.cached_lsfs(BETA_EFF[1])
         mu = np.array([img["mu_ra*"], img["mu_dec"]])
         separation = s * D[0] + c * D[1] + tau * (s * mu[0] + c * mu[1]) + 0.5 * tau**2 * (s * arel[0] + c * arel[1])

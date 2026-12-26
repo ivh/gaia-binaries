@@ -26,6 +26,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent))
+from lsf import match_fits  # noqa: E402
 from pair_residuals import maps  # noqa: E402
 from site_plots import LIBRARIES  # noqa: E402
 from qvalue import bad_windows  # noqa: E402
@@ -160,6 +161,7 @@ def main():
     ap.add_argument("--breakdown-out", default="paper/figs/gallery_breakdown.pdf")
     ap.add_argument("--redraw", action="store_true", help="keep the sources listed next to the figures (.txt) instead of picking again")
     a = ap.parse_args()
+    match_fits(Path(a.root) / "fits")
     root = Path(a.root)
     cat = pd.read_parquet(a.cat)
     listed = lambda f: [int(x) for x in Path(f).with_suffix(".txt").read_text().split()]

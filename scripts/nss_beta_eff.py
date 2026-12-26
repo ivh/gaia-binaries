@@ -120,6 +120,7 @@ def one(args):
 
 
 def main():
+    L.match_fits("data/fullrun/fits")
     ap = argparse.ArgumentParser(); ap.add_argument("-j", type=int, default=32)
     ap.add_argument("--fetch-factors", action="store_true", help="prepare and verify AL parallax factors only")
     a = ap.parse_args()
