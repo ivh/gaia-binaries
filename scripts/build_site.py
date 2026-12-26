@@ -27,8 +27,7 @@ from astropy.table import Table
 sys.path.insert(0, str(Path(__file__).parent))
 import qvalue  # noqa: E402
 from qvalue import BAD_MAX  # noqa: E402
-from ingest import (BOOT_FACTOR, FLOOR, NEAR_NEIGHBOUR, PAIR_MAX, POOR_FIT, Q_DET, Q_MAP, RED_BPRP, RED_FAKE_F,  # noqa: E402
-                    RED_FAKE_RHO)
+from ingest import (BOOT_FACTOR, FLOOR, NEAR_NEIGHBOUR, PAIR_MAX, POOR_FIT, Q_DET, Q_MAP, red_rule)  # noqa: E402
 
 # name, label, unit, description, decimals; order = order in the explorer menus
 COLUMNS = [
@@ -68,8 +67,7 @@ CLASSES = [("pair", "pair (40 ≤ ρ ≤ 250 mas)"), ("near_floor", "pair near f
 MODELS = ["lin", "quad"]
 PLOTLY = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@3.7.0/plotly.min.js"
 DET = dict(f_faint=0.1, quad=0.5, near_floor=40.0, boot=BOOT_FACTOR, floor=FLOOR, faint_close=60.0, faint_wide=150.0,
-           faint_wide_f=0.06, q_det=Q_DET, pair_max=PAIR_MAX, poor_fit=POOR_FIT, bad_max=100 * BAD_MAX, neighbour=NEAR_NEIGHBOUR / 1000,
-           red_bprp=RED_BPRP, red_rho=RED_FAKE_RHO, red_f=RED_FAKE_F)
+           faint_wide_f=0.06, q_det=Q_DET, pair_max=PAIR_MAX, poor_fit=POOR_FIT, bad_max=100 * BAD_MAX, neighbour=NEAR_NEIGHBOUR / 1000)
 QM = qvalue.load(Q_MAP)
 
 
@@ -178,7 +176,7 @@ def main():
                       ndet=int(ok["detected"][(ok["sample"] & 1) == 1].sum())),
                  dict(id="control", label="control sample (1 %, no selection)", n=int(((ok["sample"] & 2) == 2).sum()),
                       ndet=int(ok["detected"][(ok["sample"] & 2) == 2].sum()))],
-        models=MODELS, rules=DET, det_summary=det_summary(tok),
+        models=MODELS, rules=DET | {f"red_{k}": v for k, v in red_rule(cat).items()}, det_summary=det_summary(tok),
         columns=[dict(name=n, label=l, unit=u, desc=d, nd=k) for n, l, u, d, k in COLUMNS],
         shards=first,
         completeness=dict(bright=completeness(D / "inject_grid_v7" / "eval.ecsv", "selections/inject_hosts.ecsv"),

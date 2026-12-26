@@ -15,8 +15,8 @@ Rules (paper Sects. tref, disc_nulls, errors):
   bin and f >= / < 0.1 from selections/det_threshold.ecsv, or > 3 / > 5 without it); thr_det is kept as a column;
 - suspect (flag column, overrides the class): 'bad_windows' (more than 5 % of the windows saturated or with mixed gates, column
   bad_frac from XMATCH/gates.parquet = scripts/saturation.py count) and single-star chi2 missing (detection cannot be judged); for detections,
-  rho > 600 mas or |mu_rel| > 100 mas/yr (runaway fits); 'red' (BP-RP > 3) or 'lpv' (DR4 long-period variable) with rho < 60 mas and
-  f > 0.4, where such stars give false close near-equal pairs many times more often than other targets;
+  rho > 600 mas or |mu_rel| > 100 mas/yr (runaway fits); 'red' (very red stars, with v1 also 'lpv' = DR4 long-period variables) in the
+  region of RED_RULES, where such stars give false close pairs many times more often than other targets;
 - errors: formal x 4.1 (median bootstrap/formal ratio of the calibration) and, for positions, a floor of
   1.3 mas per axis in quadrature; NaN where the formal error is (Hessian not positive definite). The full run has no bootstraps, so these are recipe errors, not measured ones.
 
@@ -55,8 +55,10 @@ PAIR_MAX = 250.0        # beyond, most fits are poor (reduced chi2 > 1 in 50 % a
 POOR_FIT = 1.0          # reduced chi2 of the chosen model
 NEAR_NEIGHBOUR = 1600.0  # mas: light of a DR4-resolved companion this close crosses the window edge at some scan angles
 NEAR_FLOOR_RHO = 40.0   # below ~40 mas field-coherent LSF width changes can fake pairs (Sect. disc_scanlaw)
-RED_BPRP = 3.0          # redder targets (mostly LPVs and other cool giants) fake close near-equal pairs ...
-RED_FAKE_RHO, RED_FAKE_F = 60.0, 0.4  # ... in this region only
+# Very red stars fake close pairs: suspect if BP-RP > bprp (or, with v1, a DR4 long-period variable) and rho < rho, f > f. By LSF of the fits (column lsf).
+# v1 did not cover their colours. With v2 (600 stars, selections/red_v2.ecsv) the false pairs lie below 40 mas at any f, 26 % of the control stars with
+# BP-RP > 3 against 2 % of normal nulls, rising from BP-RP = 2.6. At wider separations red stars, and LPVs of normal colour anywhere, behave like the others.
+RED_RULES = {"v1": dict(bprp=3.0, rho=60.0, f=0.4, lpv=True), "v2": dict(bprp=2.6, rho=40.0, f=0.0, lpv=False)}
 NSS_MTOT = 1.5
 FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F = 60.0, 150.0, 0.06
 G_FAINT_LIB = 11.0      # full_run.LIBRARIES split
@@ -126,6 +128,8 @@ def build(list_path, root, wide=None):
     cat["library"] = np.where(cat["g"] < G_FAINT_LIB, "bright", "faint")
 
     root = Path(root)
+    mark = root / "fits" / "LSF"  # written by full_run.py; without it the fits are v1
+    cat["lsf"] = "v2" if mark.exists() and mark.read_text().startswith("v2") else "v1"
     done = {p.name[:-5] for p in (root / "fetched").glob("*.done")}
     fetched = cat["tile"].isin(done).to_numpy()
     sids = cat["source_id"].to_numpy()[fetched]
@@ -260,6 +264,17 @@ def apply_range(cat, xmatch):
         add_warning(cat, cat.source_id.isin(rp.loc[rp.separation < NEAR_NEIGHBOUR, "target"]), "near_neighbour")
 
 
+def red_rule(cat):
+    return RED_RULES[cat["lsf"].iloc[0] if "lsf" in cat and len(cat) else "v1"]
+
+
+def red_fakes(cat, name, member):
+    """Detections of very red stars (name 'red') or long-period variables ('lpv') that are suspect under the rule of their LSF."""
+    r = red_rule(cat)
+    region = (cat["rho"] < r["rho"]) & (cat["f"] > r["f"])
+    return (member & cat["detected"] & region & (name != "lpv" or r["lpv"])).fillna(False).to_numpy(bool)
+
+
 def add_caches(cat, xmatch="data/xmatch"):
     col = Path("data/colours.ecsv")
     if col.exists():
@@ -275,21 +290,19 @@ def add_caches(cat, xmatch="data/xmatch"):
         cat["quad_mdyn_min"] = cat["quad_acc_rel"] * np.hypot(cat["quad_dra"], cat["quad_ddec"]) ** 2 / (4 * np.pi ** 2 * plx ** 3)
         cat["abs_g"] = cat["g"] + 5 * np.log10(plx / 100)
     ok = cat["status"] == "ok"
-    extra = {}
+    extra, rule = {}, red_rule(cat)
     if "bp_rp" in cat:
-        extra["red"] = cat["bp_rp"] > RED_BPRP
+        extra["red"] = cat["bp_rp"] > rule["bprp"]
     lpv = Path(xmatch) / "lpv.parquet"
     if not lpv.exists():  # all DR4 LPVs, not specific to a target list
         lpv = Path("data/xmatch/lpv.parquet")
     if lpv.exists():
         extra["lpv"] = cat["source_id"].isin(pd.read_parquet(lpv, columns=["source_id"])["source_id"])
-    # red stars and LPVs exceed normal targets only for close near-equal detections (rho < 60, f > 0.4); elsewhere
-    # they are detected at or below the normal rate, so there they only get a warning
-    fake = (cat["rho"] < RED_FAKE_RHO) & (cat["f"] > RED_FAKE_F)
+    # outside this region they are detected at or below the normal rate, so there they only get a warning
     warn = pd.Series("", index=cat.index)
     for name, m in extra.items():
         m = (ok & m).fillna(False)
-        sus = (m & cat["detected"] & fake).fillna(False).to_numpy(bool)
+        sus = red_fakes(cat, name, m)
         cat.loc[sus, "flag"] = (cat.loc[sus, "flag"] + "," + name).str.lstrip(",")
         cat.loc[sus, "cls"] = "suspect"
         cat.loc[sus, "detected"] = False

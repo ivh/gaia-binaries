@@ -5,6 +5,7 @@
 Linear or quadratic model as in the catalogue (quadratic if chi2 drops by > 0.5 per window). gain = chi2 drop from one to two stars per window.
 Errors are the scatter over bootstrap samples of the targets, paired between variants.
 """
+import csv
 import sys
 from pathlib import Path
 
@@ -14,8 +15,22 @@ from astropy.table import Table
 
 ROOT = Path(__file__).resolve().parent.parent
 FITS = ROOT / "data/lsf_v2/fits"
-ORDER = ["released", "const", "charge", "mu", "steps", "full", "q2s", "gqs", "gqms", "released+w", "gqs+n", "gqs+w", "gvr", "ugvr"]  # the first ones: models of 2026-12-26, see lsf_v2.py
+ORDER = ["released", "const", "charge", "mu", "steps", "full", "q2s", "gqs", "gqms", "released+w", "gqs+n", "gqs+w", "gvr", "gvmr", "ugvr"]  # the first ones: models of 2026-12-26, see lsf_v2.py
 rng = np.random.default_rng(3)
+
+
+def number(x):
+    try:
+        return float(x)
+    except ValueError:
+        return x
+
+
+def read(path):
+    """One-row fit result; much faster than Table.read for thousands of files (as ingest.read_fit, but with the names)."""
+    lines = [x for x in path.read_text().splitlines() if x and not x.startswith("#")]
+    head, row = lines[0].split(), next(csv.reader([lines[1]], delimiter=" ", quotechar='"'))
+    return {k: v if k in ("target", "orb6") else number(v) for k, v in zip(head, row, strict=True)}
 
 
 def load(name):
@@ -25,7 +40,7 @@ def load(name):
         for f in sorted((FITS / name / v / "lin").glob("*_joint.ecsv")):
             q = FITS / name / v / "quad" / f.name
             if q.exists():
-                rows.append((f, *(Table.read(x).to_pandas().iloc[0].to_dict() for x in (f, q))))
+                rows.append((f, *(read(x) for x in (f, q))))
         if rows:
             # another noise model rescales chi2: scale the limit for the quadratic model with it
             level[v] = np.median([a["chi2"] / a["dof"] for _, a, _ in rows])

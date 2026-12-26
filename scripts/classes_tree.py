@@ -14,10 +14,11 @@ from matplotlib.patches import FancyBboxPatch, Polygon
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
 from qvalue import BAD_MAX  # noqa: E402
-from ingest import FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F, F_FAINT, MU_MAX, NEAR_FLOOR_RHO, NEAR_NEIGHBOUR, PAIR_MAX, POOR_FIT, Q_DET, RED_BPRP, RED_FAKE_F, RED_FAKE_RHO, RHO_MAX, THR_QUAD  # noqa: E402
+from ingest import FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F, F_FAINT, MU_MAX, NEAR_FLOOR_RHO, NEAR_NEIGHBOUR, PAIR_MAX, POOR_FIT, Q_DET, RHO_MAX, THR_QUAD, red_rule  # noqa: E402
 
 d = pd.read_parquet(sys.argv[1])
 ok = d[d["status"] == "ok"]
+RED = red_rule(d)
 flag = ok["flag"].fillna("")
 badwin = flag.str.contains("bad_windows")
 nosingle = flag.str.contains("no_single") & ~badwin
@@ -82,7 +83,7 @@ arrow(X, 61.5, X, 57.1, f"yes ({fmt('above')})")
 diamond(X, 53, 38, 8, f"runaway: $\\rho > {RHO_MAX:.0f}$ mas or\n$|\\mu_{{rel}}| > {MU_MAX:.0f}$ mas/yr?", size=6.8)
 arrow(X + 19, 53, 80, 53, "yes", dy=1.3)
 arrow(X, 49, X, 44.6, "no")
-diamond(X, 40.5, 40, 8.5, f"$G_{{BP}}-G_{{RP}} > {RED_BPRP:.0f}$ or DR4 LPV,\nwith $\\rho < {RED_FAKE_RHO:.0f}$ mas and $f > {RED_FAKE_F}$?", size=6.6)
+diamond(X, 40.5, 40, 8.5, f"$G_{{BP}}-G_{{RP}} > {RED['bprp']:g}$" + (" or DR4 LPV,\n" if RED["lpv"] else ",\n") + f"with $\\rho < {RED['rho']:.0f}$ mas" + (f" and $f > {RED['f']}$?" if RED["f"] else "?"), size=6.6)
 arrow(X + 20, 40.5, 80, 40.5, "yes", dy=1.3)
 box(88, 65, 18, 53, f"bad windows\n{fmt('bad')}\n\n\n\nno single $\\chi^2$\n{fmt('nosingle')}\n\n\n\n\nrunaway\n{fmt('runaway')}\n\n\n\n\nred / lpv\n{fmt('redlpv')}", size=7)
 ax.text(88, 93.3, "suspect", ha="center", fontsize=7.5, weight="bold")

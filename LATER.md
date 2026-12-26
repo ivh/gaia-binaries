@@ -24,19 +24,22 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   with profiles per FoV (the telescopes drift in opposite senses), constants per gate and CCD, seven red nodes to BP-RP 6.5. Self-contained files in `lsf/v2/`, reader `lsf_v2_release.py`, written by
   `export_lsf_v2.py`. Model, fits and tests in `data/lsf_v2/` (`build.log`, `paper.txt`), evaluation `lsf_v2_eval.py`. Story and v1-v2 table: paper, Appendix app:v1. Charge = median rate x exposure of the gate, never the flux
   of the window. Fit the red nodes last, or they spoil the rest.
-  - 900 injections into 900 new nulls, 3 % false alarms: 67 -> 78 +- 2 % detected and right (red stars 35 -> 55 +- 5). ORB6 1.9 -> 2.1 mas, DR4 pairs 0.59 -> 0.53: no significant change. Bootstrap factor 4.1 and floor 1.3 mas unchanged.
-  - Tested without gain: one library for all magnitudes (`ugvr`: same detections, worse chi2 at G < 10.5), AC position on the CCD, linear time per CCD, smaller noise terms, weights from the measured errors.
-- **Larger null sample** `selections/nulls_v2.ecsv` (`scripts/null_sample.py`): 900 low-RUWE stars, half of them with high A_h, and 900 NSS nulls. Low-RUWE stars behave like the NSS nulls. Fitted so far: every second star
-  (set `nulls_a`); `nulls_b` and `inject_b` are prepared.
+  - 1800 injections into 1800 new nulls, 3 % false alarms: 67 -> 78 +- 1 % detected and right (red stars 35 -> 57 +- 4). ORB6 1.9 -> 2.1 mas, DR4 pairs 0.59 -> 0.53: no significant change. Bootstrap factor 4.1 and floor 1.3 mas unchanged.
+  - Tested without gain: one library for all magnitudes (`ugvr`: same detections, worse chi2 at G < 10.5), AC position on the CCD (variant `gvmr`: windows 8 % better, but +0.1 +- 0.7 % detections in 1560 injections; the first 750 had said +1.6 +- 0.8), linear time per CCD, smaller noise terms, weights from the measured errors.
+- **Larger null sample** `selections/nulls_v2.ecsv` (`scripts/null_sample.py`): 900 low-RUWE stars, half of them with high A_h, and 900 NSS nulls. Low-RUWE stars behave like the NSS nulls. All fitted with v1 and v2 (sets
+  `nulls_a/b`, `inject_a/b`), so they can enter the q map.
+- **Red stars**: the v2 rule is suspect if BP-RP > 2.6 and rho < 40 mas, LPVs no longer (`ingest.RED_RULES`, chosen by the LSF of the fits; 600 stars in `selections/red_v2.ecsv`). About 1 in 9 of the targets that v1 made
+  suspect is detected above 40 mas with v2, mostly at f < 0.1.
 - **v2 full run**: on neon, no date set, no hurry; collect improvements first (see also "Method" below). Needs a benchmark there: the 1290 worker-hours are from boom, and neon is slower and serves the website.
   The epoch images are already on neon, as the mirror `html/images/`. In this order. The fitter uses v2 by default (since 2026-12-26). The v1 fits stay in `data/fullrun*/`: use new folders and link the images.
   1. `full_run.py fit` for targets and control into new ROOTs. 2. `finalize.py --control --no-wide` for a first catalogue and q map. 3. New wide lists, lin and quad, from that catalogue (`wide_list.py`), and the
   `--wide` refits; the present lists belong to v1 (paths in `finalize.py`). 4. `finalize.py --control`. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas). 6. Paper: `\todo`s.
-- **Paper**: main text has v2 only. `\todo{x}` marks about 229 numbers that need the full run, x is the v1 value (printed with `\vonetrue`); `\todonote{}` and `\vonefig` flag sections and figures. Tables and numbers of the validation come
+- **Paper**: main text has v2 only. `\todo{x}` marks about 120 numbers that need the full run, x is the v1 value (printed with `\vonetrue`); `\todonote{}` and `\vonefig` flag sections and figures. Tables and numbers of the validation come
   from `scripts/paper_v2.py gvr`; `paper_figs.py` still draws `resolved_calib` and `faint_validation` from v1 and would overwrite them.
 - **Other project**: `~/gaia/novae/newlsf.md` says how to rerun the nova shells with v2.
 - **Comparison with the DPAC residual images** (`scripts/dpac_residuals.py`, `data/dpac_check/`): use it to judge every new LSF. Our excess at 150-400 mas (0.6 against 0.14) is largely core
-  error (|AL| < 150 mas) spread across scan into that ring, not only the LSF wings. With v2: 1.0 in the core (DPAC 1.1), 0.38 at 150-400 (DPAC 0.14), so the wings can still gain.
+  error (|AL| < 150 mas) spread across scan into that ring, not only the LSF wings. With v2: 1.0 in the core (DPAC 1.1), 0.39 at 150-400 (DPAC 0.13), of which the samples beyond 150 mas along scan leave
+  0.20. The mean wing profile is right (0.002 %); what remains is the AC position, monthly drifts per FoV, and a halo that differs between stars (not with G; background light?), which no LSF can describe.
 - **DPAC PSF from their residual images**: feasible (inverse-variance drizzle, checked on FLUX_ERROR_MAP), but gives only a mean over CCDs and gates; no use for our LSF.
 - **Catalogue**: refit only what the new LSF changes (targets and control with BP-RP > 1.7, nulls included: 19 102 + 12 323 stars, 7 % of all, so ~100 worker-hours), then a new q map; the red suspects (rho < 60, f > 0.4) may become usable.
   A better LSF for normal stars means refitting everything (~1290 worker-hours), so settle the LSF first.
