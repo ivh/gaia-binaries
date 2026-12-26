@@ -53,7 +53,7 @@ Every script has a docstring with its usage. Tests: `uv run python -m unittest d
 ## Machines
 - **neon** (server, also hosts the website and the image mirror): all further server work, including the v2 full run, for which there is no date and no hurry. Slower than boom, and the
   website must stay responsive: few workers, niced. No ssh from here, give Tom the commands.
-- **boom**: no longer used (since 2026-12-26). The v1 full run was made there (~/gaia); the timings in the paper and in `LATER.md` are from boom with up to 100 workers.
+- **boom**: no longer used for computing (since 2026-12-26), stays as a backup. The v1 full run was made there (~/gaia); the timings in the paper and in `LATER.md` are from boom with up to 100 workers.
 - While fits or Hessians run, `joint_fit.py`, `lsf.py`, `fit_errors.py` and the LSF caches must not change there: every fit process re-reads them.
 - Fits: one thread each, `NUMPY_MADVISE_HUGEPAGE=0` (with RAM full of page cache, huge-page faults make fits 4x slower), pin with
   `numactl --cpunodebind` but never `--membind`.
