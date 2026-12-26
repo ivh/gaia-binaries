@@ -51,7 +51,8 @@ def fits_dir(row, model=None):
 
 def library_file(lib):
     if directory := os.environ.get("GAIA_RELEASE_LSF"):
-        return Path(directory) / f"gaia_dr4_empirical_lsf_{RELEASE[Path(lib).name]}.fits"
+        v2 = Path(directory) / f"gaia_dr4_empirical_lsf_v2_{RELEASE[Path(lib).name]}.fits"
+        return v2 if v2.exists() else Path(directory) / f"gaia_dr4_empirical_lsf_{RELEASE[Path(lib).name]}.fits"
     return Path(lib).with_name(Path(lib).name + "_lsf.pkl")
 
 

@@ -45,8 +45,8 @@ NX = len(KX) - 4
 STEPS = [2015.08, 2015.44, 2015.60, 2016.20, 2016.64, 2017.44, 2017.52, 2018.16, 2018.60, 2018.92]
 RED = [1.7, 2.1, 2.5, 3.0, 3.5, 4.0, 5.0, 6.5]  # as lsf_red.py; zero at the first node
 QMAX, NFOLD = 3.0, 5
-# 2: Q^2; G: Q and Q^2, separately for ungated and gated windows; v: time steps per FoV; r: red nodes; u: one library for all magnitudes
-VARIANTS = {"q2vr": "2vr", "gvr": "Gvr", "uq2vr": "2vru", "ugvr": "Gvru"}
+# 2: Q^2; G: Q and Q^2, separately for ungated and gated windows; v: time steps per FoV; r: red nodes; m: AC position mu and mu^2 per CCD; u: one library for all magnitudes
+VARIANTS = {"gvr": "Gvr", "gvmr": "Gvmr", "ugvr": "Gvru"}
 NCHARGE = {"2": 1, "G": 4}
 _read, _get, _cached, _sig = L.read_windows, L.get_lsf, L.cached_lsfs, L.sig
 
@@ -95,6 +95,11 @@ def terms(w, lib, kinds, groups):
     return g
 
 
+def local(w, kinds):
+    """Values of the terms that each CCD has for itself."""
+    return np.array([1.0, w["mu"], w["mu"] ** 2] if "m" in kinds else [1.0])
+
+
 class V2:
     def __init__(self, lib, variant, fold):
         self.lib, self.kinds = lib, VARIANTS[variant]
@@ -105,7 +110,7 @@ class V2:
             self.g, self.c = m[f"{variant}_{fold}_g"], m[f"{variant}_{fold}_c"]
 
     def __call__(self, w):
-        base, spl = _get(self.base, w), BSpline(KX, terms(w, self.lib, self.kinds, self.groups) @ self.g + self.c[ccd(w)], 3)
+        base, spl = _get(self.base, w), BSpline(KX, terms(w, self.lib, self.kinds, self.groups) @ self.g + local(w, self.kinds) @ self.c[ccd(w)].reshape(-1, NX), 3)
 
         def f(x):
             x = np.asarray(x, float)
@@ -240,13 +245,19 @@ def build(j):
         X, E, M, D, S = (A[:, b, i] for i in range(5))
         B = design(X)
         BB = np.einsum("nsa,nsb->nab", B, B).reshape(len(W), -1)
-        cell = {k: np.array([BB[i[(fold[i] == f) & ~(colour[i] >= RED[0])]].sum(0) for f in range(-1, 10)]).reshape(11, NX, NX) for k, i in cells.items()}
         for name, kinds in VARIANTS.items():
             if ("u" in kinds) != bool(b):
                 continue
             keys = pd.Series([group(w, l, kinds) for w, l in zip(W, lib)])
             groups = sorted(k for k, n in keys[fold != 9].value_counts().items() if n >= 500)
             Z = np.array([terms(w, l, kinds, groups) for w, l in zip(W, lib)], "f4")
+            Y = np.array([local(w, kinds) for w in W], "f4")
+            nl = Y.shape[1]
+            cell = {}
+            for k, i in cells.items():
+                for f in range(-1, NFOLD):
+                    q = i[(fold[i] == f) & ~(colour[i] >= RED[0])]
+                    cell[k, f] = ((Y[q][:, :, None] * Y[q][:, None]).reshape(len(q), -1).T @ BB[q]).reshape(nl, nl, NX, NX).transpose(0, 2, 1, 3).reshape(nl * NX, -1)
             n, nr, blue = Z.shape[1] - len(RED) + 1, len(RED) - 1, ~(colour >= RED[0])
 
             def normal(cols, sel):
@@ -272,12 +283,13 @@ def build(j):
                 pc, y = np.zeros_like(E), E
                 for _ in range(4):  # backfitting: common terms, per-CCD constants, flux and position of each window
                     g1 = (inv1 @ rhs(first, y - pc, tr & blue)).reshape(n, NX)
-                    pg, c = np.einsum("nsa,na->ns", B, Z[:, first] @ g1), np.zeros((150, NX))
+                    pg, c = np.einsum("nsa,na->ns", B, Z[:, first] @ g1), np.zeros((150, nl, NX))
                     for k, i in cells.items():
-                        q = sum(cell[k][m + 1] for m in range(-1, NFOLD) if m != f)
+                        q = sum(cell[k, m] for m in range(-1, NFOLD) if m != f)
                         i_ = i[(tr & blue)[i]]
-                        c[k] = np.linalg.solve(q + (1e-3 * np.trace(q) / NX + 1e-9) * np.eye(NX), np.einsum("nsa,ns->a", B[i_], (y - pg)[i_]))
-                        pc[i] = B[i] @ c[k]
+                        v = (Y[i_].T @ np.einsum("nsa,ns->na", B[i_], (y - pg)[i_])).ravel()
+                        c[k] = np.linalg.solve(q + (1e-3 * np.trace(q) / len(q) + 1e-9) * np.eye(len(q)), v).reshape(nl, NX)
+                        pc[i] = np.einsum("nsa,na->ns", B[i], Y[i] @ c[k])
                     y = y - recentre(y - pg - pc, M + pg + pc, D, S)
                 fixed, y = pg + pc, E
                 for _ in range(4):
@@ -333,6 +345,9 @@ def jobs(name):
         t = Table.read(ROOT / "selections/nulls_v2.ecsv")[int(name == "nulls_b")::2]
         return [(str(r["source_id"]), EPOCH / f"nulls_v2/{r['source_id']}.parquet", "bright" if r["g"] < 11 else "faint", "all",
                  [f"--cached-colour={r['source_id']},{r['bp_rp']:.4f}"]) for r in t]
+    if name == "red":
+        return [(str(r["source_id"]), EPOCH / f"red_v2/{r['source_id']}.parquet", "bright" if r["g"] < 11 else "faint", "all",
+                 [f"--cached-colour={r['source_id']},{r['bp_rp']:.4f}"]) for r in Table.read(ROOT / "selections/red_v2.ecsv")]
     if name in ("inject_a", "inject_b"):  # one companion in each of these nulls, drawn with the released LSF
         rng, o, truth = np.random.default_rng([2027, int(name == "inject_b")]), [], []
         grid = [(r, f) for r in (25, 35, 50, 75, 110, 160) for f in (0.03, 0.06, 0.12, 0.25, 0.5, 0.9)]

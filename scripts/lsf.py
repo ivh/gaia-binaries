@@ -12,6 +12,8 @@ from astropy.table import Table
 from scipy.interpolate import BSpline, make_lsq_spline
 from scipy.optimize import least_squares
 
+from lsf_v2_release import ac_position, exposure
+
 XMAX = 600.0
 GRID_MAX = 650.0
 CACHE_VERSION = "v6-wings"
@@ -148,6 +150,12 @@ def read_windows(fn, *, ac_trim=0):
                             x=a0[i] + da[i] * np.arange(len(p)), p=p))
             if ac_trim:
                 out[-1]["full"] = full
+    # expected charge [1e6 e-], for the v2 LSF: the measured flux of a window also rises with its sharpness
+    if out:
+        t = np.array([exposure(w["gate"]) for w in out])
+        rate = np.median([np.nansum(w.get("full", w["p"])) for w in out] / t)
+        for w, q in zip(out, rate * t / 1e6):
+            w["Q"] = q
     return out
 
 
@@ -313,7 +321,9 @@ def get_lsf(lsfs, w, corrections=True):
         if not corrections:
             raise ValueError("the released FITS reader requires corrections")
         # negative = reconstructed on ground (bit 7): gate_group below counts these as gate 4, and so do all published fits
-        return lsfs.function(*key(w), 4 if w["gate"] < 0 else w["gate"], w["year"], w.get("bp_rp", np.nan))
+        a = (*key(w), 4 if w["gate"] < 0 else w["gate"], w["year"])
+        c = w.get("bp_rp", np.nan)
+        return lsfs.function(*a, w["Q"], c, ac_position(w["tid"])) if hasattr(lsfs, "steps") else lsfs.function(*a, c)  # v2, v1
     d, strip, glob = lsfs[:3]
     base = d.get(key(w)) or strip.get(w["strip"]) or glob
     if not corrections or len(lsfs) < 4:
@@ -455,13 +465,19 @@ def calibrate_noise(wins, lsfs):
 
 
 def cached_lsfs(tdir):
-    """LSF set + noise model for a template directory, cached next to it (rebuild takes minutes)."""
+    """LSF set + noise model for a template directory, cached next to it (rebuild takes minutes). With GAIA_RELEASE_LSF = lsf or lsf/v2 from the
+    released files of v1 or v2; without it, v1 from the templates."""
     import pickle
     global A_REL, B_WIN
     tdir = Path(tdir)
     if directory := os.environ.get("GAIA_RELEASE_LSF"):
         from lsf_release import LSFLibrary
         name = {"templates_all": "bright", "templates_faint_all": "faint"}[tdir.name]
+        if (v2 := Path(directory) / f"gaia_dr4_empirical_lsf_v2_{name}.fits").exists():
+            from lsf_v2_release import LSF2
+            lib = LSF2(v2)
+            A_REL, B_WIN = lib.A, lib.B
+            return lib
         lib = LSFLibrary(Path(directory) / f"gaia_dr4_empirical_lsf_{name}.fits")
         if (lib.meta["REV_MIN"] != REV_MIN or lib.sigma0 != 5 or lib.meta["LIBRARY"] != name
                 or lib.meta.get("STAMP", "").split()[:1] != [CACHE_VERSION]):

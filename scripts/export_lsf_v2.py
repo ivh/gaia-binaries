@@ -32,7 +32,9 @@ for lib in ("bright", "faint"):
             for strip in range(2, 10):
                 p = b.base.get(("ccd", (fov, row, strip)))
                 p = b.base.get(("strip", (strip,)), b.base[("global", ())]) if p is None else p
-                parts["base", f"{fov}{row}{strip}"] = p + B @ m.c[V.ccd(dict(fov=fov, row=row, strip=strip))]
+                parts["base", f"{fov}{row}{strip}"] = p + B @ m.c[V.ccd(dict(fov=fov, row=row, strip=strip))].reshape(-1, V.NX)[0]
+                if "m" in kinds:
+                    parts["mu", f"{fov}{row}{strip}"], parts["mu2", f"{fov}{row}{strip}"] = m.c[V.ccd(dict(fov=fov, row=row, strip=strip))][1:] @ B.T
     g, n = m.g @ B.T, len(m.groups)
     new = {k if "u" in kinds else k.removeprefix(lib): g[i] for i, k in enumerate(m.groups) if "u" in kinds or k.startswith(lib)}
     old = {i: p for (k, i), p in b.corr.items() if k == "gate"}
@@ -71,6 +73,7 @@ for lib in ("bright", "faint"):
     for path in red.path:
         for w in V.read_windows(path)[::10]:
             ref = m(w)(GRID)
-            got = lsf.profile(w["fov"], w["row"], w["strip"], 4 if w["gate"] < 0 else w["gate"], w["year"], w["Q"], w["bp_rp"])
+            got = lsf.profile(w["fov"], w["row"], w["strip"], 4 if w["gate"] < 0 else w["gate"], w["year"], w["Q"], w["bp_rp"], w["mu"])
+            ref *= R.SAMPLE / (0.5 * ref.sum())
             worst, n = max(worst, float(np.abs(got - ref).max())), n + 1
     print(f"{fn}: {len(parts)} profiles, {fn.stat().st_size / 1e6:.1f} MB; reader against the fit code: {n} windows, largest difference {worst:.1e} (peak ~0.3)")
