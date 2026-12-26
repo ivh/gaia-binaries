@@ -9,6 +9,8 @@ Python via `uv` (pyproject.toml). Data go to `data/` (not versioned). Paper: `cd
 
 ## The method as it is now
 Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
+- **v2 (2026-12-26)**: the LSF for the next full run is `lsf_v2.py` variant `gvr` (charge, time steps per FoV, red stars), see `LATER.md`. The catalogue, q map and everything below still use v1
+  (arXiv v1). Paper: v2 in the main text, v1 only in Appendix app:v1; `\\todo{}` = needs the v2 full run.
 - **LSF** (`lsf.py`): cubic B-spline per (FoV, CCD row, AF strip) from single template stars, plus additive corrections per gate, per time bin and
   linear in BP-RP. Two libraries, split at G = 11: `data/epoch_image/templates_all` and `templates_faint_all` (caches `*_lsf.pkl`; pooling them hurts
   the bright fits). The cache does not notice changes in `read_windows`. Windows dropped: OBMT rev < 1317 (before the first decontamination), gate

@@ -14,6 +14,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf as L  # noqa: E402
+import lsf_v2  # noqa: E402
 import orb6  # noqa: E402
 from astropy.table import Table  # noqa: E402
 
@@ -25,7 +26,8 @@ ALONG, ACROSS = "C1", "C0"
 NEAR = 20.0              # "along"/"across": scan direction within this angle of the pair or its normal [deg]
 YMAX = 2600.0
 X0 = np.arange(-80, 80.01, 1.0)
-LIB = L.cached_lsfs(D / "templates_all")
+lsf_v2.patch()
+LIB = L.cached_lsfs("bright@gvr@all")
 orbit = [o for o in orb6.parse("data/orb6orbits.txt") if o["name"] == NAME][0]
 beta = 1 / (1 + 10 ** (0.4 * (orbit["v2"] - orbit["v1"])))      # light fraction of the secondary
 
@@ -48,7 +50,7 @@ def excess(x, p, lsf):
     return mom(p) - mom(m[:, j]), x[0] - u[0, j]
 
 
-fit = Table.read(D / "calib_v7_chosen" / f"{SID}_joint.ecsv")[0]
+fit = Table.read(lsf_v2.OUT / "fits/orb6/gvr/lin" / f"{SID}_joint.ecsv")[0]
 beta_fit = fit["f"] / (1 + fit["f"])
 
 

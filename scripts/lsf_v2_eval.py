@@ -14,7 +14,7 @@ from astropy.table import Table
 
 ROOT = Path(__file__).resolve().parent.parent
 FITS = ROOT / "data/lsf_v2/fits"
-ORDER = ["released", "const", "charge", "mu", "steps", "full", "q2s", "gqs", "gqms", "released+w", "gqs+n", "gqs+w", "gqms+w"]
+ORDER = ["released", "const", "charge", "mu", "steps", "full", "q2s", "gqs", "gqms", "released+w", "gqs+n", "gqs+w", "gvr", "ugvr"]  # the first ones: models of 2026-12-26, see lsf_v2.py
 rng = np.random.default_rng(3)
 
 
@@ -57,15 +57,17 @@ def table(t, stats):
 
 
 def false_pairs(t, g):
-    t = t.assign(g=t.name.map(g))
-    stats = {"chi2 single": lambda x: x.chi1.median(), "gain med": lambda x: x.gain.median(), "gain 90%": lambda x: x.gain.quantile(0.9), "f med": lambda x: x.f.median(),
-             "f>.2": lambda x: (x.f > 0.2).mean(), "f>.2 & rho>20": lambda x: ((x.f > 0.2) & (x.rho > 20)).mean(), "f>.05 & rho>30": lambda x: ((x.f > 0.05) & (x.rho > 30)).mean(),
-             "eff. sep 90%": lambda x: (x.rho * np.sqrt(x.f) / (1 + x.f)).where(x.rho < 100).quantile(0.9)}
+    t, stats = t.assign(g=t.name.map(g)), FALSE
     for a, b in ((0, 20), (0, 10.5), (10.5, 11), (11, 11.6), (11.6, 12.2), (12.2, 13)):
         s = t[t.g.between(a, b)]
         if s.name.nunique() >= 8:
             print(f"\n G {a}-{b}: {s.name.nunique()} stars")
             table(s, stats)
+
+
+FALSE = {"chi2 single": lambda x: x.chi1.median(), "gain med": lambda x: x.gain.median(), "gain 90%": lambda x: x.gain.quantile(0.9), "f med": lambda x: x.f.median(),
+             "f>.2": lambda x: (x.f > 0.2).mean(), "f>.2 & rho>20": lambda x: ((x.f > 0.2) & (x.rho > 20)).mean(), "f>.05 & rho>30": lambda x: ((x.f > 0.05) & (x.rho > 30)).mean(),
+             "eff. sep 90%": lambda x: (x.rho * np.sqrt(x.f) / (1 + x.f)).where(x.rho < 100).quantile(0.9)}
 
 
 def singles():
@@ -128,6 +130,61 @@ def inject(name="inject"):
     for n, s in [("all", t)] + [(f"rho={r}", t[t.inj == r]) for r in sorted(t.inj.unique())] + [(f"f={f}", t[t.ft == f]) for f in sorted(t.ft.unique())]:
         print(f"\n {n}: {s.name.nunique()} injections")
         table(s, st)
+
+
+def sample():
+    return Table.read(ROOT / "selections/nulls_v2.ecsv").to_pandas().assign(name=lambda x: x.source_id.astype(str)).set_index("name")
+
+
+def nulls_a(name="nulls_a"):
+    t, m = load(name), sample()
+    k = m.loc[t.name]
+    groups = [("low RUWE", (k.kind == "lowruwe") & (k.bp_rp < 1.7)), ("low RUWE, high A_h", (k.kind == "lowruwe") & (k.hamp_rel >= 1) & (k.bp_rp < 1.7)),
+              ("NSS", (k.kind == "nss") & (k.bp_rp < 1.7)), ("red, BP-RP 1.7-2.5", k.bp_rp.between(1.7, 2.5)), ("red, BP-RP > 2.5", k.bp_rp > 2.5)]
+    for n, sel in groups:
+        s = t[sel.values]
+        print(f"\n#### {n}")
+        table(s, FALSE)
+        if n in ("low RUWE", "NSS"):
+            for a, b in ((6, 10), (10, 11), (11, 11.6), (11.6, 12.4), (12.4, 13)):
+                q = s[s.name.map(m.g).between(a, b)]
+                print(f" G {a}-{b}: {q.name.nunique()}")
+                table(q, {x: FALSE[x] for x in ("chi2 single", "gain med", "gain 90%", "f>.2 & rho>20", "f>.05 & rho>30")})
+
+
+def margin_a(half="a", colour=1.7):
+    """As margin, for the larger sample: thresholds from all nulls of the same G and fitted f, injections by f, rho, G and colour."""
+    m = sample()
+    n, i, r = load(f"nulls_{half}"), load(f"inject_{half}"), Table.read(FITS / f"inject_{half}/truth.ecsv").to_pandas().set_index("name")
+    r = r.loc[i.name]
+    i = offsets(i, r.dra.values, r.ddec.values).assign(ft=r.f.values, inj=r.rho.values, host=r.host.astype(str).values)
+    n = n.assign(host=n["name"])
+    i["ok"] = (i.dpos < 0.3 * i.inj) & (np.abs(np.log(i.f / i.ft)) < 0.5)
+    vs = [v for v in ORDER if v in set(i.v) & set(n.v)]
+    for t in (n, i):
+        t["g"], t["c"] = t.host.map(m.g), t.host.map(m.bp_rp)
+        t["gb"], t["faint"] = np.digitize(t.g, [10, 11, 11.6, 12.4]), t.f < 0.1
+    for label, red in (("normal colours", False), ("red", True)):
+        a, b = n[(n.c >= colour) == red], i[(i.c >= colour) == red]
+        if red:
+            a, b = a.assign(gb=0), b.assign(gb=0)
+        cells = {"all": lambda x: x.ft > 0} | {f"f={f}": lambda x, f=f: x.ft == f for f in sorted(b.ft.unique())} | {f"rho={q:.0f}": lambda x, q=q: x.inj == q for q in sorted(b.inj.unique())}
+        cells |= {f"G {l}-{h}": lambda x, l=l, h=h: x.g.between(l, h) for l, h in ((6, 11), (11, 11.6), (11.6, 13))}
+        for far in (0.03, 0.1):
+            def rates(hs):
+                w, o = pd.Series(hs).value_counts(), {}
+                for v in vs:
+                    p, q = (x[x.v == v] for x in (a, b))
+                    p, q = (x.loc[x.index.repeat(x.host.map(w).fillna(0).astype(int))] for x in (p, q))
+                    thr = {(k, z): np.quantile(np.where(c.faint == z, c.gain, 0), 1 - far / 2) for k, c in p.groupby("gb") for z in (False, True)}
+                    det = q.ok & (q.gain > [thr.get(k, np.inf) for k in zip(q.gb, q.faint)])
+                    o[v] = [det[c(q)].mean() for c in cells.values()]
+                return pd.DataFrame(o, index=list(cells)).T
+            hosts = sorted(set(a.host) & set(b.host))
+            x, boots = rates(hosts), [rates(rng.choice(hosts, len(hosts))) for _ in range(60)]
+            e = {v: np.nanstd([(z.loc[v] - z.loc["released"]).values for z in boots], axis=0) for v in vs}
+            print(f"\n {label}: {len(hosts)} injections, detected and right at {far:.0%} false alarms (error of the difference from released)")
+            print(pd.DataFrame({v: [f"{p:.2f} ({q:.2f})" for p, q in zip(x.loc[v], e[v])] for v in vs}, index=x.columns).to_string())
 
 
 def margin(name="inject"):

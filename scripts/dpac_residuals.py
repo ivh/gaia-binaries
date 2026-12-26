@@ -4,7 +4,7 @@
 
 DR4 residual images are drizzled stacks of the 2-D windows minus the DPAC PSF. We drizzle the along-scan residuals of our LSF in the same way,
 spread across scan like the light in each window, because our LSF does not describe the across-scan profile. Errors of an across-scan model are
-therefore in the DR4 images but not in ours. Columns: released LSF, and the same with the red extension (lsf_red.py).
+therefore in the DR4 images but not in ours. Columns: v1 LSF (lsf/), and v2 (lsf_v2.py, variant V2_VARIANT) from the fold that leaves the star out.
 """
 import os
 import sys
@@ -21,7 +21,7 @@ from astropy.io import fits
 
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf as L  # noqa: E402
-from lsf_red import RedLSF  # noqa: E402
+import lsf_v2 as V  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 D = ROOT / "data" / "dpac_check"
@@ -31,13 +31,16 @@ AL, AC, PX, N = 58.9, 177.0, 30.0, 102  # mas; the DR4 residual images have 102 
 RINGS = ((0, 150), (150, 400), (400, 700))
 B1870 = 5947703426287548288
 R = np.hypot(*np.meshgrid(*[(np.arange(N) - N / 2 + 0.5) * PX] * 2))
-KINDS = ("dpac", "released", "extended", "noise")
+KINDS = ("dpac", "v1", "v2", "noise")
+VARIANT = os.environ.get("V2_VARIANT", "gvr")
 
 
-def windows(r, libs):
-    """2-D windows with the position, flux and AL residuals for each library."""
-    lib = libs["bright" if r["g"] < 11 else "faint"]
-    old, x18, off = lib[0], AL * np.arange(18.0), np.arange(-60, 60.5, 1.0)
+def windows(r):
+    """2-D windows with the position, flux and AL residuals for the v1 and the v2 LSF."""
+    lib = "bright" if r["g"] < 11 else "faint"
+    v2 = V.V2(lib, VARIANT, r["fold"])
+    v1 = V._cached(V.TDIR[lib])
+    x18, off, wins = AL * np.arange(18.0), np.arange(-60, 60.5, 1.0), []
     for t in pq.read_table(D / "images" / f"{r['source_id']}.parquet").to_pylist():
         tid = int(t["transit_id"])
         if t["g_class"] > 1 or L.transit_rev(tid) < L.REV_MIN:
@@ -52,24 +55,30 @@ def windows(r, libs):
             if i == 1 or w.shape != (18, 12) or int(gates[i]) & 0xF0 or not np.isfinite(w).all() or not np.isfinite(th[i]):
                 continue
             p = w.sum(1)
-            j, F = int(p.argmax()), p.sum()
-            if j < 2 or j > 15 or not 0 < F < 3e6:
-                continue
-            s, res = old.sigma(p, F), []
-            for q in lib:
-                prof = q.profile(1 + ((tid >> 15) & 3), int(t["ccd_row"]), i, int(gates[i]) & 15, L.transit_year(tid), r["bp_rp"])
-                M = np.interp(x18 - x18[j] - off[:, None], q.x, prof, left=0, right=0) / s
-                a = (M * p / s).sum(1) / (M * M).sum(1)
-                chi = ((p / s - a[:, None] * M) ** 2).sum(1)
-                b = int(chi.argmin())
-                res.append((off[b], a[b], p - a[b] * M[b] * s, chi[b] / 16))
-            if res[0][3] > 25:
-                continue
-            ay = w.sum(0) / F
-            c = ay > 0.03
-            y = AC * np.arange(12.0)
-            yield dict(x=x18 - x18[j] - res[-1][0], y=y - (ay * y)[c].sum() / ay[c].sum(), th=np.radians(th[i]), t=LINES.get(int(gates[i]) & 15, 4500) * TDI,
-                       F=res[-1][1], res=[q[2] for q in res], ay=np.clip(ay, 0, None) / np.clip(ay, 0, None).sum(), w=w)
+            if 2 <= p.argmax() <= 15 and 0 < p.sum() < 3e6:
+                gate = int(gates[i]) & 15
+                wins.append((w, th[i], dict(fov=1 + ((tid >> 15) & 3), row=int(t["ccd_row"]), strip=i, gate=gate, year=L.transit_year(tid), bp_rp=r["bp_rp"],
+                                            t=LINES.get(gate, 4500) * TDI)))
+    if not wins:
+        return
+    rate = np.median([w.sum() / m["t"] for w, _, m in wins])
+    for w, th, m in wins:
+        m["Q"], p = min(rate * m["t"] / 1e6, V.QMAX), w.sum(1)
+        j, F = int(p.argmax()), p.sum()
+        s, res = L.sig(p, F), []
+        for f in (V._get(v1, m), v2(m)):
+            M = f(x18 - x18[j] - off[:, None]) / s
+            a = (M * p / s).sum(1) / (M * M).sum(1)
+            chi = ((p / s - a[:, None] * M) ** 2).sum(1)
+            b = int(chi.argmin())
+            res.append((off[b], a[b], p - a[b] * M[b] * s, chi[b] / 16))
+        if res[0][3] > 25:
+            continue
+        ay = w.sum(0) / F
+        c = ay > 0.03
+        y = AC * np.arange(12.0)
+        yield dict(x=x18 - x18[j] - res[-1][0], y=y - (ay * y)[c].sum() / ay[c].sum(), th=np.radians(th), t=m["t"],
+                   F=res[-1][1], res=[q[2] for q in res], ay=np.clip(ay, 0, None) / np.clip(ay, 0, None).sum(), w=w)
 
 
 def residual_image(sid):
@@ -83,11 +92,10 @@ def residual_image(sid):
 
 
 def one(r):
-    libs = {k: (RedLSF(k, extend=False), RedLSF(k)) for k in ("bright", "faint")}
     rng = np.random.default_rng(1)
     ox, oy = ((np.arange(4) + 0.5) / 4 - 0.5) * AL, ((np.arange(8) + 0.5) / 8 - 0.5) * AC
     num, den, cnt, rate = np.zeros((3, N * N)), np.zeros(N * N), np.zeros(N * N), []
-    for w in windows(r, libs):
+    for w in windows(r):
         X, Y = (w["x"][:, None] + ox).ravel()[:, None], (w["y"][:, None] + oy).ravel()[None]
         s, c = np.sin(w["th"]), np.cos(w["th"])
         i, j = np.floor((X * s - Y * c) / PX + N / 2).astype(int), np.floor((X * c + Y * s) / PX + N / 2).astype(int)
@@ -121,11 +129,11 @@ def figure(t, maps):
     import matplotlib.pyplot as plt
     plt.rcParams.update({"font.size": 7, "axes.titlesize": 7, "pdf.fonttype": 42})
     bins = [b for b in t.bin.unique() if b != "B 1870"] + ["B 1870"]
-    rows = (("dpac", "DR4 image"), ("released", "released LSF"), ("extended", "red extension"))
-    f, ax = plt.subplots(3, len(bins), figsize=(6.69, 3.15), sharex=True, sharey=True, gridspec_kw=dict(wspace=0.05, hspace=0.05))
+    rows = (("dpac", "DR4 image"), ("v2", "this work"))
+    f, ax = plt.subplots(2, len(bins), figsize=(6.69, 2.2), sharex=True, sharey=True, gridspec_kw=dict(wspace=0.05, hspace=0.05))
     for a, b in zip(ax.T, bins):
         g = t[t.bin == b]
-        cols = [f"{k}_{lo}" for k in KINDS[:3] for lo, _ in RINGS[:2]]
+        cols = [f"{k}_{lo}" for k in ("dpac", "v2") for lo, _ in RINGS[:2]]
         # the star closest to the median of its bin in all columns
         i = g.index[(np.log(g[cols] / g[cols].median()) ** 2).sum(axis=1).argmin()]
         v = 100 if b == "B 1870" else 8
@@ -140,7 +148,7 @@ def figure(t, maps):
     for q, (_, lab) in zip(ax[:, 0], rows):
         q.set_ylabel(lab)
         q.yaxis.set_label_coords(-0.42, 0.5)
-    ax[1, 0].text(-0.68, 0.5, r"$\Delta\delta$ [arcsec]", transform=ax[1, 0].transAxes, rotation=90, va="center", ha="center")
+    ax[1, 0].text(-0.68, 1.02, r"$\Delta\delta$ [arcsec]", transform=ax[1, 0].transAxes, rotation=90, va="center", ha="center")
     f.supxlabel(r"$\Delta\alpha^*$ [arcsec]", fontsize=7, x=0.45, y=-0.02)
     c = f.colorbar(bar, ax=ax, shrink=0.6, pad=0.015, aspect=30)
     c.set_label(r"$10^{-5}$ of the stellar flux per pixel")
@@ -151,7 +159,7 @@ def figure(t, maps):
 
 def main():
     os.nice(10)
-    s = pd.read_csv(D / "stars.csv").to_dict("records") + [dict(source_id=B1870, g=8.36, bp_rp=0.6266, bin="B 1870")]
+    s = pd.concat([V.singles(), V.singles(red=True)]).to_dict("records") + [dict(source_id=B1870, g=8.36, bp_rp=0.6266, bin="B 1870", fold="all")]
     s = [r for r in s if (D / "images" / f"{r['source_id']}.parquet").exists() 
          and any((D / d / f"{r['source_id']}.{e}").exists() for d, e in (("dza", "parquet"), ("residual", "fits")))]
     with Pool(int(os.environ.get("WORKERS", "3"))) as p:

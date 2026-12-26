@@ -20,23 +20,21 @@ Zenodo record: 10.5281/zenodo.25374000 (concept 10.5281/zenodo.25373999), one ta
 Never rsync the site with `--delete`: the residual plots and the image mirror (`html/images/`) live only on the web server.
 
 ## v2 of catalogue and paper, for the A&A submission (not before late January 2027)
-- **LSF, first iteration (2026-12-24)**: `scripts/lsf_red.py` adds a colour-dependent profile for BP-RP > 1.7 (218 control stars, 83 held out) on top of the released
-  libraries; files and test in `data/lsf_red/`. Held-out stars redder than 3: mean residual 0.7-1.5 % -> 0.1 % of the flux (G >= 11). With the v1 LSF a red single star
-  looks like a pair with f ~ 0.9 whose rho grows with colour (12 mas at 1.7, 49 mas beyond 5). Not yet used by `joint_fit.py`, nor known to `export_lsf.py`.
-  To do: injections with companions of another colour, colour changes of Miras, dependence on CCD and gate.
-- **LSF, second iteration (2026-12-26)**: `scripts/lsf_v2.py` (build, fits) and `lsf_v2_eval.py`; model and fits in `data/lsf_v2/`. Released libraries and `joint_fit.py` unchanged.
-  - Missing parameter: the **charge per window**. The core broadens with it (brighter-fatter?), also for one star seen through different gates. Use median rate of the star x exposure
-    of the gate, not the measured window flux, which rises with sharpness. One global Q^2 profile suffices for the pair fits; separate Q, Q^2 terms for ungated and gated windows remove a
-    small trend left at G > 12.
-  - The core width also **jumps in time** (e.g. 2016.7, 2017.6, 2018.9), which the four year bins miss: 9 common steps, chosen by eye on the same stars.
-  - Charge + steps, 170 injections (30-110 mas, f 0.05-0.8) in NSS nulls, at 5 % false alarms: 68 -> 76-77 % detected and right (+-3). False close pairs (f > 0.2, rho > 20) among nulls at
-    G 11-11.6: 54 -> 4 %. ORB6 and DR4 resolved pairs do not move significantly.
-  - Not worth it for the pair fits: AC position on the CCD (`transit_id & 0xFFF`; real, lowers chi2, no gain in detections), linear time per CCD.
-  - **Noise model**: the constant term is ~3x (faint) and 1.6x (bright) too large, so chi2/dof ~ 0.2, and far too large in the wings. Neither refitting A and B (`+n`) nor weights from the
-    measured errors (`+w`) detects more; `+w` may even lose faint companions, but removes the +0.4 mas offset in rho of the resolved pairs. Keep the v1 noise model for now.
-  - To do: combine with the red extension; merge the two libraries (split at G = 11) now that charge is modelled; more injections for the choices that are within the errors.
+- **LSF v2 is settled (2026-12-26)**: variant `gvr` of `scripts/lsf_v2.py`. Base profiles of the two v1 libraries plus charge (Q, Q^2, separately for ungated and gated windows), ten break dates
+  with profiles per FoV (the telescopes drift in opposite senses), constants per gate and CCD, seven red nodes to BP-RP 6.5. Self-contained files in `lsf/v2/`, reader `lsf_v2_release.py`, written by
+  `export_lsf_v2.py`. Model, fits and tests in `data/lsf_v2/` (`build.log`, `paper.txt`), evaluation `lsf_v2_eval.py`. Story and v1-v2 table: paper, Appendix app:v1. Charge = median rate x exposure of the gate, never the flux
+  of the window. Fit the red nodes last, or they spoil the rest.
+  - 900 injections into 900 new nulls, 3 % false alarms: 67 -> 78 +- 2 % detected and right (red stars 35 -> 55 +- 5). ORB6 1.9 -> 2.1 mas, DR4 pairs 0.59 -> 0.53: no significant change. Bootstrap factor 4.1 and floor 1.3 mas unchanged.
+  - Tested without gain: one library for all magnitudes (`ugvr`: same detections, worse chi2 at G < 10.5), AC position on the CCD, linear time per CCD, smaller noise terms, weights from the measured errors.
+- **Larger null sample** `selections/nulls_v2.ecsv` (`scripts/null_sample.py`): 900 low-RUWE stars, half of them with high A_h, and 900 NSS nulls. Low-RUWE stars behave like the NSS nulls. Fitted so far: every second star
+  (set `nulls_a`); `nulls_b` and `inject_b` are prepared.
+- **Before the v2 full run**: `joint_fit.py` and `full_run.py` still use v1; `lsf_v2.py run` patches the LSF in from outside. Needs a proper switch, a new q map, new wide lists (see CLAUDE.md), and a decision on the
+  suspect rule for red stars, which was made for v1.
+- **Paper**: main text has v2 only. `\todo{x}` marks about 229 numbers that need the full run, x is the v1 value (printed with `\vonetrue`); `\todonote{}` and `\vonefig` flag sections and figures. Tables and numbers of the validation come
+  from `scripts/paper_v2.py gvr`; `paper_figs.py` still draws `resolved_calib` and `faint_validation` from v1 and would overwrite them.
+- **Other project**: `~/gaia/novae/newlsf.md` says how to rerun the nova shells with v2.
 - **Comparison with the DPAC residual images** (`scripts/dpac_residuals.py`, `data/dpac_check/`): use it to judge every new LSF. Our excess at 150-400 mas (0.6 against 0.14) is largely core
-  error (|AL| < 150 mas) spread across scan into that ring, not only the LSF wings: reword Appendix app:dpac. Charge + steps: 1.70 -> 1.17 in the core (DPAC 1.08), 0.60 -> 0.45 at 150-400.
+  error (|AL| < 150 mas) spread across scan into that ring, not only the LSF wings. With v2: 1.0 in the core (DPAC 1.1), 0.38 at 150-400 (DPAC 0.14), so the wings can still gain.
 - **DPAC PSF from their residual images**: feasible (inverse-variance drizzle, checked on FLUX_ERROR_MAP), but gives only a mean over CCDs and gates; no use for our LSF.
 - **Catalogue**: refit only what the new LSF changes (targets and control with BP-RP > 1.7, nulls included: 19 102 + 12 323 stars, 7 % of all, so ~100 worker-hours), then a new q map; the red suspects (rho < 60, f > 0.4) may become usable.
   A better LSF for normal stars means refitting everything (~1290 worker-hours), so settle the LSF first. Decided 2026-12-26: no full refit for a while, collect improvements first.
@@ -48,12 +46,7 @@ No major error found. In order of value for effort; the first three need no refi
   bright (`poor_fit` and > 20 mas left out). Brighter companions: 62-64 %, a floor of ~2.0 mas fits better than 1.3.
   Calibrate the errors in f and rho on SOAR; until then add a warning.
 - **Flux ratios against SOAR dm** (in the tables, never compared): robust scatter ~0.15 mag for equal pairs, ~0.35 mag at dm = 2-3. Tests f at 40-150 mas.
-- **Second null sample: low-RUWE stars.** The NSS nulls are truncated in A_h (< 0.5 for P < 1 yr, < 2 otherwise; 47 000 targets lie above 2) and none of the
-  3900 OrbitalPoorlyConstrained targets is detected, so the NSS cuts seem to remove the shapes we look for. Control stars with RUWE < 1.2 and no NSS
-  solution: 8 of 3040 detected at A_h > 1.2 x cut, all 8 with multi-peak > 2; none of 52 499 has a main-sample pair with f < 0.02. This supports the < 1 %.
-- **Larger null sample** (new fits): take RUWE < 1.2, multi-peak <= 2, no NSS and A_h above the cut directly, instead of at random. The 1 % control has ~5400
-  such stars before the multi-peak cut, so ~500 000 exist; 50 000 would do. Bin in A_h, G, latitude. Real pairs among them make the rate conservative;
-  they do not represent stars whose high RUWE has another cause, so keep the NSS nulls as well.
+- **Null sample beyond the 1800 stars** (new fits): RUWE < 1.2, multi-peak <= 2, no NSS and A_h above the cut, ~500 000 exist, 50 000 would do for a q map. Bin in A_h, G, latitude. Keep the NSS nulls as well.
 - **Fit everything at G < 13** (7.3 M stars): no target selection left to correct for. Scaled from the control run ~15 000 worker-hours, about a week with
   100 workers. The download is the bottleneck: ~25 TB, two months at our 5 MB/s, so ask DZA first or run next to the data; ~8 TB to keep the
   windows. Needs the compiled fitter and all items of the next section first. A 10 % random sample (2.5 TB, 6 days, ~1500 worker-hours) may be enough

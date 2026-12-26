@@ -1,12 +1,15 @@
-"""Experimental LSF with charge, CCD-position and finer time terms, on top of the released libraries (which stay untouched).
+"""Experimental LSF with charge, time and red-star terms, on top of the released libraries (which stay untouched).
 
-    uv run scripts/lsf_v2.py build                          # -> data/lsf_v2/model.npz (5 cross-validation folds + all stars)
+    uv run scripts/lsf_v2.py build                          # -> data/lsf_v2/model.npz (5 cross-validation folds + all stars), test on held-out stars
     uv run scripts/lsf_v2.py run SET [-j 3] [--variants ..] # pair fits with joint_fit.py -> data/lsf_v2/fits/SET/VARIANT/{lin,quad}
 
-Training: the templates of both libraries and the normal-colour stars of data/dpac_check/stars.csv, those in FOLDS.
-Residuals from the released LSF are modelled as splines in x times: constants per library and gate, charge Q and Q^2, time steps
-(all common to the CCDs), and per FoV x row x strip a constant, the AC position mu and mu^2, and a linear trend in time.
+Training: the templates of both libraries, data/dpac_check/stars.csv (cross-validated) and the training stars of data/lsf_red (its holdout stars
+stay unused). Residuals from a released library are modelled as splines in x times: a constant per gate and per FoV x row x strip, the charge,
+steps in time per FoV, and nodes in colour. The nodes are fitted to the red stars last, with everything else fixed from the normal ones: fitted
+together, the larger residuals of the red stars, which differ between CCDs, spoil the constants per CCD and the time steps. Unified variants (u) use the faint library as the base at all magnitudes.
 Q = (median rate of the star) x (exposure time of the gate): the measured flux of a window also rises with its sharpness.
+The variants of 2026-12-26 with the AC position on the CCD, steps common to both FoVs or a linear time term are in the git history (commit 829462d),
+as are the injection sets of that day; their fits are in data/lsf_v2/fits, the model in model_first.npz.
 """
 import argparse
 import contextlib
@@ -37,11 +40,14 @@ LINES = {0: 4500, 12: 2900, 11: 2048, 10: 1024, 9: 512, 8: 256, 7: 128, 6: 64, 5
 TDI = 0.9828e-3
 KX = np.r_[[-600.0] * 4, -350, -250, np.arange(-180, 181, 30.0), 250, 350, [600.0] * 4]
 NX = len(KX) - 4
-STEPS = [2015.1, 2015.45, 2016.05, 2016.64, 2017.3, 2017.55, 2018.05, 2018.5, 2018.92]  # jumps of the core width, by eye
+# break dates common to both FoVs from dynamic programming on 14.6-day bins; the number (10) is where the held-out gain levels off.
+# 2015.44, 2016.64: decontaminations, 2018.92: refocus. The two telescopes drift in opposite senses, so the profiles are per FoV.
+STEPS = [2015.08, 2015.44, 2015.60, 2016.20, 2016.64, 2017.44, 2017.52, 2018.16, 2018.60, 2018.92]
+RED = [1.7, 2.1, 2.5, 3.0, 3.5, 4.0, 5.0, 6.5]  # as lsf_red.py; zero at the first node
 QMAX, NFOLD = 3.0, 5
-# Q: charge as Q and Q^2; 2: Q^2 only; G: Q and Q^2, separately for ungated and gated windows; m: AC position; s: time steps; t: linear time per CCD
-VARIANTS = {"const": "", "charge": "Q", "mu": "Qm", "steps": "Qms", "full": "Qmst", "q2s": "2s", "gqs": "Gs", "gqms": "Gms"}
-NCHARGE = {"Q": 2, "2": 1, "G": 4}
+# 2: Q^2; G: Q and Q^2, separately for ungated and gated windows; v: time steps per FoV; r: red nodes; u: one library for all magnitudes
+VARIANTS = {"q2vr": "2vr", "gvr": "Gvr", "uq2vr": "2vru", "ugvr": "Gvru"}
+NCHARGE = {"2": 1, "G": 4}
 _read, _get, _cached, _sig = L.read_windows, L.get_lsf, L.cached_lsfs, L.sig
 
 
@@ -60,36 +66,46 @@ def ccd(w):
     return (w["fov"] - 1) * 70 + (w["row"] - 1) * 10 + w["strip"]
 
 
+def group(w, lib, kinds):
+    return ("" if "u" in kinds else lib) + L.gate_group(4 if w["gate"] < 0 else w["gate"])
+
+
 def terms(w, lib, kinds, groups):
-    """Values of the common and of the per-CCD terms for one window."""
-    nq = sum(NCHARGE.get(k, 0) for k in kinds)
-    g = np.zeros(len(groups) + nq + (len(STEPS) if "s" in kinds else 0))
-    key = f"{lib}{L.gate_group(4 if w['gate'] < 0 else w['gate'])}"
+    """Values of the terms common to all CCDs for one window."""
+    nq, ns, nc = sum(NCHARGE.get(k, 0) for k in kinds), 2 * len(STEPS) * ("v" in kinds), len(RED) - 1 + ("u" in kinds)
+    n, g = len(groups), np.zeros(len(groups) + nq + ns + nc)
+    key = group(w, lib, kinds)
     if key in groups:
         g[groups.index(key)] = 1
-    n = len(groups)
-    if nq:
-        i = n + 2 * ("G" in kinds and w["gate"] != 0)
-        q = (w["Q"], w["Q"] ** 2)[-min(nq, 2):]
-        g[i:i + len(q)] = q
+    q = (w["Q"], w["Q"] ** 2)[-min(nq, 2):]
+    i = n + 2 * ("G" in kinds and w["gate"] != 0)
+    g[i:i + len(q)] = q
     n += nq
     k = int(np.digitize(w["year"], STEPS))
-    if "s" in kinds and k:
-        g[n + k - 1] = 1
-    c = [1.0] + ([w["mu"], w["mu"] ** 2] if "m" in kinds else []) + ([(w["year"] - 2017.4) / 2.7] if "t" in kinds else [])
-    return g, np.array(c)
+    if ns:
+        # deviations from the first interval, whose mean goes into the constants, plus that of FoV 2 in the per-CCD constants
+        if k:
+            g[n + (w["fov"] - 1) * len(STEPS) + k - 1] = 1
+        n += ns
+    c = w.get("bp_rp", np.nan)
+    if np.isfinite(c):
+        if "u" in kinds:  # the linear colour term of the base was fitted to faint templates only
+            g[n] = np.clip(c, 0, RED[0]) - 0.9
+        g[-len(RED) + 1:] = [np.interp(c, RED, e) for e in np.eye(len(RED))[1:]]
+    return g
 
 
 class V2:
     def __init__(self, lib, variant, fold):
-        self.base, self.lib, self.kinds = _cached(TDIR[lib]), lib, VARIANTS[variant]
+        self.lib, self.kinds = lib, VARIANTS[variant]
+        self.base = _cached(TDIR["faint" if "u" in self.kinds else lib])
+        _cached(TDIR[lib])  # noise model of the released library for this magnitude, also for the unified variants
         with np.load(OUT / "model.npz") as m:
-            self.groups = [str(x) for x in m["groups"]]
+            self.groups = [str(x) for x in m[f"{variant}_groups"]]
             self.g, self.c = m[f"{variant}_{fold}_g"], m[f"{variant}_{fold}_c"]
 
     def __call__(self, w):
-        g, c = terms(w, self.lib, self.kinds, self.groups)
-        base, spl = _get(self.base, w), BSpline(KX, g @ self.g + c @ self.c[ccd(w)], 3)
+        base, spl = _get(self.base, w), BSpline(KX, terms(w, self.lib, self.kinds, self.groups) @ self.g + self.c[ccd(w)], 3)
 
         def f(x):
             x = np.asarray(x, float)
@@ -122,29 +138,47 @@ def patch():
 
 
 # --- calibration ---------------------------------------------------------------------------------------------------
-def singles():
+def singles(red=False):
     s = pd.read_csv(ROOT / "data/dpac_check/stars.csv")
-    s = s[s.bin.isin(["0.5-0.8", "0.9-1.3"])].reset_index(drop=True)
+    normal = s.bin.isin(["0.5-0.8", "0.9-1.3"])
+    s = s[~normal if red else normal].reset_index(drop=True)
     return s.assign(fold=np.random.default_rng(0).permutation(len(s)) % NFOLD, lib=np.where(s.g < 11, "bright", "faint"),
                     path=[str(ROOT / f"data/dpac_check/images/{i}.parquet") for i in s.source_id])
 
 
+def red_stars(holdout):
+    s = pd.read_csv(ROOT / "data/lsf_red/stars.csv")
+    known = set(pd.read_csv(ROOT / "data/dpac_check/stars.csv").source_id)
+    s = s[(s.holdout == holdout) & ~(holdout & s.source_id.isin(known))]
+    s = s.assign(lib=np.where(s.g < 11, "bright", "faint"), path=[str(ROOT / f"data/lsf_red/images/{i}.parquet") for i in s.source_id])
+    return s[[Path(p).exists() for p in s.path]]
+
+
 def residuals(job):
+    """Per window: x, residual from the base, the base and its derivative at x (all in units of the flux), errors; for both possible bases."""
     fn, lib, fold = job
-    base = _cached(TDIR[lib])
-    off, o = np.arange(-60, 60.5, 1.0), []
-    for w in read_windows(fn):
-        F = np.nansum(w["p"])
-        if not 1e4 < F < 3e6 or int(w["gate"]) & 0xF0 or not np.isfinite(w["p"]).all() or len(w["p"]) != 18:
-            continue
-        l, s, x = _get(base, w), L.sig(w["p"], F), w["x"] - L.peak(w["x"], w["p"])
-        M = l(x - off[:, None]) / s
-        a = (M * w["p"] / s).sum(1) / (M * M).sum(1)
-        chi = ((w["p"] / s - a[:, None] * M) ** 2).sum(1)
-        b = int(chi.argmin())
-        if chi[b] / 16 < 5 and a[b] > 0:
-            o.append((x - off[b], w["p"] / a[b] - M[b] * s, w, fold, lib))
-    return o
+    out, off = [], np.arange(-60, 60.5, 1.0)
+    wins = [w for w in read_windows(fn) if 1e4 < np.nansum(w["p"]) < 3e6 and not int(w["gate"]) & 0xF0 and np.isfinite(w["p"]).all() and len(w["p"]) == 18]
+    own, faint = _cached(TDIR[lib]), _cached(TDIR["faint"])
+    _cached(TDIR[lib])
+    chis = []
+    for w in wins:
+        F = w["p"].sum()
+        s, row = L.sig(w["p"], F), []
+        for base in (own,) if lib == "faint" else (own, faint):
+            l, x = _get(base, w), w["x"] - L.peak(w["x"], w["p"])
+            M = l(x - off[:, None]) / s
+            a = (M * w["p"] / s).sum(1) / (M * M).sum(1)
+            chi = ((w["p"] / s - a[:, None] * M) ** 2).sum(1)
+            b = int(chi.argmin())
+            y = x - off[b]
+            row.append((y, w["p"] / a[b] - l(y), l(y), (l(y + 1) - l(y - 1)) / 2, s / F))
+        row = row * 2 if len(row) == 1 else row
+        out.append((np.array(row, "f4"), w, fold, lib))
+        chis.append(chi[b])
+    # red stars fit the released LSF badly throughout, so outliers are judged against the star itself
+    ok = np.array(chis) < max(80, 5 * np.median(chis)) if chis else []
+    return [(a, {k: v for k, v in w.items() if k != "x"}, f, l) for (a, w, f, l), z in zip(out, ok) if z]
 
 
 def noise_model(E, P, F, edges):
@@ -161,63 +195,117 @@ def noise_model(E, P, F, edges):
     return np.sqrt(np.clip(c, [1e-6, 1e-10], None)), np.array([o[:, 0], np.sqrt(np.clip(o[:, 1], 1e-8, None))])
 
 
+def design(X):
+    return BSpline.design_matrix(np.clip(X.ravel(), -599.9, 599.9), KX, 3).toarray().reshape(len(X), 18, NX).astype("f4")
+
+
+def recentre(E, M, D, S):
+    """Take a change of flux and position of each window out of the residuals E (linearised)."""
+    a, b, c = (M * M / S**2).sum(1), (M * D / S**2).sum(1), (D * D / S**2).sum(1)
+    u, v, d = (E * M / S**2).sum(1), (E * D / S**2).sum(1), a * c - b * b
+    return ((c * u - b * v) / d)[:, None] * M + ((a * v - b * u) / d)[:, None] * D
+
+
+def widths(r, X, src, g, colour):
+    """rms over stars of the mean residual profile within 150 mas, and its projection on a width change, by magnitude and colour."""
+    e = np.arange(-165, 166, 30.0)
+    i, star = np.digitize(X, e) - 1, pd.factorize(src)[0]
+    ok, n = (i >= 0) & (i < 11), star.max() + 1
+    k = (star[:, None] * 11 + i)[ok]
+    m = (np.bincount(k, r[ok], n * 11) / np.maximum(np.bincount(k, minlength=n * 11), 1)).reshape(n, 11)
+    first = np.unique(star, return_index=True)[1]
+    return pd.DataFrame(dict(g=g[first], c=colour[first], rms=1e3 * np.sqrt((m**2).mean(1)), centre=1e3 * m[:, 5]))
+
+
 def build(j):
-    s = singles()
-    jobs = [(p, lib, f) for p, lib, f in zip(s.path, s.lib, s.fold)]
+    s, red = singles(), singles(red=True)
+    jobs = [(p, l, f) for t in (s, red) for p, l, f in zip(t.path, t.lib, t.fold)]
+    jobs += [(p, l, -1) for p, l in zip(*red_stars(False)[["path", "lib"]].values.T)] + [(p, l, 9) for p, l in zip(*red_stars(True)[["path", "lib"]].values.T)]
     jobs += [(str(p), lib, -1) for lib, d in TDIR.items() for p in L.template_files(d)]
     with Pool(j) as p:
         r = [w for o in p.imap(residuals, jobs, chunksize=4) for w in o]
-    X, E, W, fold, lib = zip(*r)
-    X, E, fold = np.array(X), np.array(E), np.array(fold)
-    keys = pd.Series([f"{l}{L.gate_group(w['gate'])}" for w, l in zip(W, lib)])
-    groups = sorted(k for k, n in keys.value_counts().items() if n >= 500)
-    print(f"{len(W)} windows of {len(jobs)} stars; groups: {keys.value_counts().to_dict()}", flush=True)
-    B = BSpline.design_matrix(np.clip(X.ravel(), -599.9, 599.9), KX, 3).toarray().reshape(len(W), 18, NX).astype("f4")
-    BB, C = np.einsum("nsa,nsb->nab", B, B).reshape(len(W), -1), np.array([ccd(w) for w in W])
-    cells = {k: np.flatnonzero(C == k) for k in np.unique(C)}
+    A, W, fold, lib = zip(*r)
+    del r
+    A, fold, lib = np.array(A), np.array(fold), np.array(lib)
+    P = np.array([w["p"] for w in W])
+    F, C, src = P.sum(1), np.array([ccd(w) for w in W]), np.array([w["src"] for w in W])
+    colour, year = np.array([w["bp_rp"] for w in W], float), np.array([w["year"] for w in W])
+    G = pd.Series(src).map({int(i): g for t in (pd.read_csv(ROOT / f"data/{d}/stars.csv") for d in ("dpac_check", "lsf_red")) for i, g in zip(t.source_id, t.g)}).to_numpy(float)
+    cells, test = {k: np.flatnonzero(C == k) for k in np.unique(C)}, fold >= 0
+    print(f"{len(W)} windows of {len(jobs)} stars, {np.unique(src[test]).size} of them tested", flush=True)
+    out, core = {}, np.abs(A[:, 0, 0]) < 150
+    show = lambda name, r, X: report(name, r, X, core, test, src, G, colour, C, year)
+    show("released", A[:, 0, 1], A[:, 0, 0])
+    for b in (0, 1):
+        X, E, M, D, S = (A[:, b, i] for i in range(5))
+        B = design(X)
+        BB = np.einsum("nsa,nsb->nab", B, B).reshape(len(W), -1)
+        cell = {k: np.array([BB[i[(fold[i] == f) & ~(colour[i] >= RED[0])]].sum(0) for f in range(-1, 10)]).reshape(11, NX, NX) for k, i in cells.items()}
+        for name, kinds in VARIANTS.items():
+            if ("u" in kinds) != bool(b):
+                continue
+            keys = pd.Series([group(w, l, kinds) for w, l in zip(W, lib)])
+            groups = sorted(k for k, n in keys[fold != 9].value_counts().items() if n >= 500)
+            Z = np.array([terms(w, l, kinds, groups) for w, l in zip(W, lib)], "f4")
+            n, nr, blue = Z.shape[1] - len(RED) + 1, len(RED) - 1, ~(colour >= RED[0])
 
-    def solve(Z, y, i):
-        z, n = Z[i], Z.shape[1]
-        H = ((z[:, :, None] * z[:, None]).reshape(len(z), -1).T @ BB[i]).reshape(n, n, NX, NX).transpose(0, 2, 1, 3).reshape(n * NX, -1)
-        g = (z.T @ np.einsum("nsa,ns->na", B[i], y[i])).ravel()
-        return np.linalg.solve(H + 1e-3 * np.trace(H) / len(g) * np.eye(len(g)), g).reshape(n, NX)
+            def normal(cols, sel):
+                h = np.zeros((cols.stop - cols.start, NX) * 2)
+                for i in np.array_split(np.flatnonzero(sel), 8):
+                    z = Z[i][:, cols]
+                    m = z.shape[1]
+                    h += ((z[:, :, None] * z[:, None]).reshape(len(i), -1).T @ BB[i]).reshape(m, m, NX, NX).transpose(0, 2, 1, 3)
+                return h.reshape(m * NX, -1)
 
-    out = dict(groups=groups)
-    P, F, lb = np.array([w["p"] for w in W]), np.array([np.nansum(w["p"]) for w in W]), np.array(lib)
+            def rhs(cols, y, sel):
+                return (Z[sel][:, cols].T @ np.einsum("nsa,ns->na", B[sel], y[sel])).ravel()
 
-    def noise(name, r):
-        for l in TDIR:
-            _cached(TDIR[l])
-            i = (fold >= 0) & (lb == l)
-            ab, _ = noise_model(r[i], P[i], F[i], [0, 0.005, 0.02, 0.05, 0.15, 0.3, 0.7])
-            _, err = noise_model(r[i], P[i], F[i], [0, 0.001, 0.002, 0.005, 0.01, 0.02, 0.04, 0.08, 0.15, 0.22, 0.3, 0.7])
-            out[f"{name}_error_{l}"], rms = err, err[1]
-            out[f"{name}_noise_{l}"] = ab
-            print(f"        noise {l:6s} A {ab[0]:.4f} B {ab[1]:.6f} (in use {L.A_REL:.4f} {L.B_WIN:.6f}); excess rms by p/F [1e-3 F]: {np.round(1e3 * rms, 2)}")
+            def inverse(h):
+                return np.linalg.inv(h + 1e-3 * np.trace(h) / len(h) * np.eye(len(h)))
 
-    noise("released", E)
-    for name, kinds in VARIANTS.items():
-        G, Z = map(np.array, zip(*(terms(w, l, kinds, groups) for w, l in zip(W, lib))))
-        held = np.zeros_like(E)
-        for f in [*range(NFOLD), "all"]:
-            tr, pc = fold != f if f != "all" else np.ones(len(W), bool), np.zeros_like(E)
-            for _ in range(3):  # backfitting
-                g = solve(G, E - pc, np.flatnonzero(tr))
-                pg, c = np.einsum("nsa,na->ns", B, G @ g), np.zeros((150, Z.shape[1], NX))
-                for k, i in cells.items():
-                    c[k] = solve(Z, E - pg, i[tr[i]])
-                    pc[i] = np.einsum("nsa,na->ns", B[i], Z[i] @ c[k])
-            out |= {f"{name}_{f}_g": g, f"{name}_{f}_c": c}
-            if f != "all":
-                held[~tr] = (E - pg - pc)[~tr]
-        t, core = fold >= 0, np.abs(X) < 150
-        print(f"{name:7s} held-out rms per window [1e-3 F]: core {1e3 * np.sqrt((held[t][core[t]] ** 2).mean()):.3f}"
-              f" wings {1e3 * np.sqrt((held[t][~core[t]] ** 2).mean()):.3f}", flush=True)
-        noise(name, held)
-    t, core = fold >= 0, np.abs(X) < 150
-    print(f"released {1e3 * np.sqrt((E[t][core[t]] ** 2).mean()):.3f} {1e3 * np.sqrt((E[t][~core[t]] ** 2).mean()):.3f}")
+            first, last = slice(0, n), slice(n, n + nr)
+            H = {f: (normal(first, blue & (fold == f)), normal(last, ~blue & (fold == f))) for f in range(-1, NFOLD)}
+            held = np.zeros_like(E)
+            for f in [*range(NFOLD), "all"]:
+                tr = (fold != 9) & (fold != f) if f != "all" else fold != 9
+                inv1, inv2 = (inverse(sum(H[k][q] for k in H if k != f)) for q in (0, 1))
+                pc, y = np.zeros_like(E), E
+                for _ in range(4):  # backfitting: common terms, per-CCD constants, flux and position of each window
+                    g1 = (inv1 @ rhs(first, y - pc, tr & blue)).reshape(n, NX)
+                    pg, c = np.einsum("nsa,na->ns", B, Z[:, first] @ g1), np.zeros((150, NX))
+                    for k, i in cells.items():
+                        q = sum(cell[k][m + 1] for m in range(-1, NFOLD) if m != f)
+                        i_ = i[(tr & blue)[i]]
+                        c[k] = np.linalg.solve(q + (1e-3 * np.trace(q) / NX + 1e-9) * np.eye(NX), np.einsum("nsa,ns->a", B[i_], (y - pg)[i_]))
+                        pc[i] = B[i] @ c[k]
+                    y = y - recentre(y - pg - pc, M + pg + pc, D, S)
+                fixed, y = pg + pc, E
+                for _ in range(4):
+                    g2 = (inv2 @ rhs(last, y - fixed, tr & ~blue)).reshape(nr, NX)
+                    pg = np.einsum("nsa,na->ns", B, Z[:, last] @ g2)
+                    y = y - recentre(y - fixed - pg, M + fixed + pg, D, S)
+                pc, g = fixed, np.vstack([g1, g2])
+                out |= {f"{name}_{f}_g": g, f"{name}_{f}_c": c}
+                te = fold == (9 if f == "all" else f)
+                held[te] = (y - pg - pc)[te]
+            out[f"{name}_groups"] = groups
+            for l in TDIR:
+                i = test & (colour < 1.7) & ((lib == l) | ("u" in kinds))
+                out[f"{name}_noise_{l}"], _ = noise_model(held[i], P[i], F[i], [0, 0.005, 0.02, 0.05, 0.15, 0.3, 0.7])
+            show(name, held, X)
+            print(f"      {n} common profiles; noise A, B:", *(np.round(out[f"{name}_noise_{l}"], 4) for l in TDIR), flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
     np.savez(OUT / "model.npz", **out)
+
+
+def report(name, r, X, core, test, src, G, colour, C, year):
+    n = test & (colour < 1.7)
+    print(f"{name:9s} normal colours, rms per window [1e-3 F]: core {1e3 * np.sqrt((r[n][core[n]] ** 2).mean()):.3f} wings {1e3 * np.sqrt((r[n][~core[n]] ** 2).mean()):.3f}")
+    w = widths(r[test], X[test], src[test], G[test], colour[test])
+    a, b = w[w.c < 1.7], w[w.c >= 1.7]
+    f = lambda t, k, e: "  ".join(f"{q.rms.median():.2f}/{q.centre.mean():+.1f}" for _, q in t.groupby(pd.cut(t[k], e), observed=False))
+    print("      star mean, median rms / mean centre: by G (9 10.5 11 11.3 11.6 12.2 12.4 12.6)", f(a, "g", [9, 10.5, 11, 11.3, 11.6, 12.2, 12.4, 12.6]))
+    print("      by colour (1.7 2.1 2.5 3 4 5 7)", f(b, "c", [1.7, 2.1, 2.5, 3, 4, 5, 7]), flush=True)
 
 
 # --- pair fits -----------------------------------------------------------------------------------------------------
@@ -236,17 +324,25 @@ def jobs(name):
     if name == "orb6":
         return [(str(r["source_id"]), image(EPOCH / d, r["source_id"]), lib, "all", ["--orb6", str(r["name"])])
                 for d, f, lib in (("calib", "calib_targets", "bright"), ("faint_orb6", "faint_orb6", "faint")) for r in Table.read(ROOT / f"data/{f}.ecsv")]
+    if name == "orb6_boot":  # bootstrap errors of the calibration pairs
+        return [(*j[:4], [*j[4], "--nboot", "30"]) for j in jobs("orb6") if j[2] == "bright"]
     if name == "resolved":
         return [(str(r["target"]), image(EPOCH / "resolved_calib/images", r["target"]), "bright" if r["g"] < 11 else "faint", "all", [])
                 for r in Table.read(ROOT / "selections/resolved_calib.ecsv")]
-    if name in ("inject", "inject_rel"):  # hosts: the NSS nulls, never used for an LSF; companions drawn with the full model, or the released LSF
-        rng, o, truth = np.random.default_rng(2026), [], []
-        grid = [(r, f) for r in (30, 45, 70, 110) for f in (0.05, 0.15, 0.4, 0.8)]
-        for n, (sid, p, lib, _, _) in enumerate(jobs("nulls") * 2):
-            r, f = grid[(n * 5 + n // 16) % 16]
+    if name in ("nulls_a", "nulls_b"):  # scripts/null_sample.py; two halves with the same mix of G and kind
+        t = Table.read(ROOT / "selections/nulls_v2.ecsv")[int(name == "nulls_b")::2]
+        return [(str(r["source_id"]), EPOCH / f"nulls_v2/{r['source_id']}.parquet", "bright" if r["g"] < 11 else "faint", "all",
+                 [f"--cached-colour={r['source_id']},{r['bp_rp']:.4f}"]) for r in t]
+    if name in ("inject_a", "inject_b"):  # one companion in each of these nulls, drawn with the released LSF
+        rng, o, truth = np.random.default_rng([2027, int(name == "inject_b")]), [], []
+        grid = [(r, f) for r in (25, 35, 50, 75, 110, 160) for f in (0.03, 0.06, 0.12, 0.25, 0.5, 0.9)]
+        for n, (sid, p, lib, _, extra) in enumerate(jobs(name.replace("inject", "nulls"))):
+            if n % 36 == 0:
+                cell = rng.permutation(36)
+            r, f = grid[cell[n % 36]]
             pa, mu, mpa = rng.uniform(0, 2 * np.pi), rng.uniform(0, 10), rng.uniform(0, 2 * np.pi)
             par = (r * np.sin(pa), r * np.cos(pa), mu * np.sin(mpa), mu * np.cos(mpa), f)
-            o.append((f"inj{n:03d}_{sid}", p, lib, "all", ["--inject", *(f"{v:.3f}" for v in par), f"{lib}@full@all" if name == "inject" else f"{lib}@released"]))
+            o.append((f"inj{n:03d}_{sid}", p, lib, "all", [*extra, "--inject", *(f"{v:.3f}" for v in par), f"{lib}@released"]))
             truth.append(dict(name=o[-1][0], host=sid, rho=r, f=f, dra=par[0], ddec=par[1]))
         (OUT / "fits" / name).mkdir(parents=True, exist_ok=True)
         Table(rows=truth).write(OUT / "fits" / name / "truth.ecsv", overwrite=True)

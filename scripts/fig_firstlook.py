@@ -15,11 +15,13 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf as L  # noqa: E402
+import lsf_v2  # noqa: E402
 
 D = Path("data/epoch_image"); OUT = Path("paper/figs")
 plt.rcParams.update({"font.size": 8, "axes.labelsize": 8, "legend.fontsize": 6.5, "xtick.labelsize": 7, "ytick.labelsize": 7})
 TW = 6.69  # A&A text width [in]: drawn at printed size
-LIB = pickle.loads((D / "templates_faint_all_lsf.pkl").read_bytes())["lsfs"]   # all three stars have G >= 11
+lsf_v2.patch()
+LIB = L.cached_lsfs("faint@gvr@all")   # all three stars have G >= 11
 XB = np.arange(-600, 601, 20.0)          # residual bins [mas]
 VMAX = 0.02
 
