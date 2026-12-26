@@ -41,8 +41,6 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   error (|AL| < 150 mas) spread across scan into that ring, not only the LSF wings. With v2: 1.0 in the core (DPAC 1.1), 0.39 at 150-400 (DPAC 0.13), of which the samples beyond 150 mas along scan leave
   0.20. The mean wing profile is right (0.002 %); what remains is the AC position, monthly drifts per FoV, and a halo that differs between stars (not with G; background light?), which no LSF can describe.
 - **DPAC PSF from their residual images**: feasible (inverse-variance drizzle, checked on FLUX_ERROR_MAP), but gives only a mean over CCDs and gates; no use for our LSF.
-- **Catalogue**: refit only what the new LSF changes (targets and control with BP-RP > 1.7, nulls included: 19 102 + 12 323 stars, 7 % of all, so ~100 worker-hours), then a new q map; the red suspects (rho < 60, f > 0.4) may become usable.
-  A better LSF for normal stars means refitting everything (~1290 worker-hours), so settle the LSF first.
 
 ## Ideas for v2 (review of 2026-12-22)
 No major error found. In order of value for effort; the first three need no refits.
