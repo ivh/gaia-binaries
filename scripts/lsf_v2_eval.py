@@ -14,18 +14,24 @@ from astropy.table import Table
 
 ROOT = Path(__file__).resolve().parent.parent
 FITS = ROOT / "data/lsf_v2/fits"
-ORDER = ["released", "const", "charge", "mu", "steps", "full"]
+ORDER = ["released", "const", "charge", "mu", "steps", "full", "q2s", "gqs", "gqms", "released+w", "gqs+n", "gqs+w", "gqms+w"]
 rng = np.random.default_rng(3)
 
 
 def load(name):
-    o = []
+    o, level = [], {}
     for v in ORDER:
+        rows = []
         for f in sorted((FITS / name / v / "lin").glob("*_joint.ecsv")):
             q = FITS / name / v / "quad" / f.name
             if q.exists():
-                a, b = (Table.read(x).to_pandas().iloc[0].to_dict() for x in (f, q))
-                r = b if (a["chi2"] - b["chi2"]) / a["n_win"] > 0.5 else a
+                rows.append((f, *(Table.read(x).to_pandas().iloc[0].to_dict() for x in (f, q))))
+        if rows:
+            # another noise model rescales chi2: scale the limit for the quadratic model with it
+            level[v] = np.median([a["chi2"] / a["dof"] for _, a, _ in rows])
+            limit = 0.5 * (level[v] / level["released"] if "+" in v else 1)
+            for f, a, b in rows:
+                r = b if (a["chi2"] - b["chi2"]) / a["n_win"] > limit else a
                 o.append(r | dict(v=v, name=f.name.removesuffix("_joint.ecsv"), target=str(r["target"]), model="quad" if r is b else "lin"))
     t = pd.DataFrame(o)
     k = t.v.value_counts()

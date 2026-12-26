@@ -24,10 +24,22 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   libraries; files and test in `data/lsf_red/`. Held-out stars redder than 3: mean residual 0.7-1.5 % -> 0.1 % of the flux (G >= 11). With the v1 LSF a red single star
   looks like a pair with f ~ 0.9 whose rho grows with colour (12 mas at 1.7, 49 mas beyond 5). Not yet used by `joint_fit.py`, nor known to `export_lsf.py`.
   To do: injections with companions of another colour, colour changes of Miras, dependence on CCD and gate.
-- **Comparison with the DPAC residual images** (`scripts/dpac_residuals.py`, `data/dpac_check/`): use it to judge every new LSF. Our wings at 150-400 mas are several times worse
-  than theirs, so that is where the LSF of normal stars can still gain.
+- **LSF, second iteration (2026-12-26)**: `scripts/lsf_v2.py` (build, fits) and `lsf_v2_eval.py`; model and fits in `data/lsf_v2/`. Released libraries and `joint_fit.py` unchanged.
+  - Missing parameter: the **charge per window**. The core broadens with it (brighter-fatter?), also for one star seen through different gates. Use median rate of the star x exposure
+    of the gate, not the measured window flux, which rises with sharpness. One global Q^2 profile suffices for the pair fits; separate Q, Q^2 terms for ungated and gated windows remove a
+    small trend left at G > 12.
+  - The core width also **jumps in time** (e.g. 2016.7, 2017.6, 2018.9), which the four year bins miss: 9 common steps, chosen by eye on the same stars.
+  - Charge + steps, 170 injections (30-110 mas, f 0.05-0.8) in NSS nulls, at 5 % false alarms: 68 -> 76-77 % detected and right (+-3). False close pairs (f > 0.2, rho > 20) among nulls at
+    G 11-11.6: 54 -> 4 %. ORB6 and DR4 resolved pairs do not move significantly.
+  - Not worth it for the pair fits: AC position on the CCD (`transit_id & 0xFFF`; real, lowers chi2, no gain in detections), linear time per CCD.
+  - **Noise model**: the constant term is ~3x (faint) and 1.6x (bright) too large, so chi2/dof ~ 0.2, and far too large in the wings. Neither refitting A and B (`+n`) nor weights from the
+    measured errors (`+w`) detects more; `+w` may even lose faint companions, but removes the +0.4 mas offset in rho of the resolved pairs. Keep the v1 noise model for now.
+  - To do: combine with the red extension; merge the two libraries (split at G = 11) now that charge is modelled; more injections for the choices that are within the errors.
+- **Comparison with the DPAC residual images** (`scripts/dpac_residuals.py`, `data/dpac_check/`): use it to judge every new LSF. Our excess at 150-400 mas (0.6 against 0.14) is largely core
+  error (|AL| < 150 mas) spread across scan into that ring, not only the LSF wings: reword Appendix app:dpac. Charge + steps: 1.70 -> 1.17 in the core (DPAC 1.08), 0.60 -> 0.45 at 150-400.
+- **DPAC PSF from their residual images**: feasible (inverse-variance drizzle, checked on FLUX_ERROR_MAP), but gives only a mean over CCDs and gates; no use for our LSF.
 - **Catalogue**: refit only what the new LSF changes (targets and control with BP-RP > 1.7, nulls included: 19 102 + 12 323 stars, 7 % of all, so ~100 worker-hours), then a new q map; the red suspects (rho < 60, f > 0.4) may become usable.
-  A better LSF for normal stars means refitting everything (~1290 worker-hours), so settle the LSF first.
+  A better LSF for normal stars means refitting everything (~1290 worker-hours), so settle the LSF first. Decided 2026-12-26: no full refit for a while, collect improvements first.
 
 ## Ideas for v2 (review of 2026-12-22)
 No major error found. In order of value for effort; the first three need no refits.

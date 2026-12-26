@@ -39,8 +39,10 @@ KX = np.r_[[-600.0] * 4, -350, -250, np.arange(-180, 181, 30.0), 250, 350, [600.
 NX = len(KX) - 4
 STEPS = [2015.1, 2015.45, 2016.05, 2016.64, 2017.3, 2017.55, 2018.05, 2018.5, 2018.92]  # jumps of the core width, by eye
 QMAX, NFOLD = 3.0, 5
-VARIANTS = {"const": "", "charge": "Q", "mu": "Qm", "steps": "Qms", "full": "Qmst"}
-_read, _get, _cached = L.read_windows, L.get_lsf, L.cached_lsfs
+# Q: charge as Q and Q^2; 2: Q^2 only; G: Q and Q^2, separately for ungated and gated windows; m: AC position; s: time steps; t: linear time per CCD
+VARIANTS = {"const": "", "charge": "Q", "mu": "Qm", "steps": "Qms", "full": "Qmst", "q2s": "2s", "gqs": "Gs", "gqms": "Gms"}
+NCHARGE = {"Q": 2, "2": 1, "G": 4}
+_read, _get, _cached, _sig = L.read_windows, L.get_lsf, L.cached_lsfs, L.sig
 
 
 def read_windows(fn, **kw):
@@ -60,14 +62,17 @@ def ccd(w):
 
 def terms(w, lib, kinds, groups):
     """Values of the common and of the per-CCD terms for one window."""
-    g = np.zeros(len(groups) + (2 if "Q" in kinds else 0) + (len(STEPS) if "s" in kinds else 0))
+    nq = sum(NCHARGE.get(k, 0) for k in kinds)
+    g = np.zeros(len(groups) + nq + (len(STEPS) if "s" in kinds else 0))
     key = f"{lib}{L.gate_group(4 if w['gate'] < 0 else w['gate'])}"
     if key in groups:
         g[groups.index(key)] = 1
     n = len(groups)
-    if "Q" in kinds:
-        g[n:n + 2] = w["Q"], w["Q"] ** 2
-        n += 2
+    if nq:
+        i = n + 2 * ("G" in kinds and w["gate"] != 0)
+        q = (w["Q"], w["Q"] ** 2)[-min(nq, 2):]
+        g[i:i + len(q)] = q
+    n += nq
     k = int(np.digitize(w["year"], STEPS))
     if "s" in kinds and k:
         g[n + k - 1] = 1
@@ -94,10 +99,21 @@ class V2:
 
 
 def cached_lsfs(tdir):
-    """tdir = 'LIBRARY@VARIANT@FOLD', or 'LIBRARY@released'."""
+    """tdir = 'LIBRARY@VARIANT@FOLD', or 'LIBRARY@released'. VARIANT+n, VARIANT+w: noise from the held-out residuals of the variant,
+    as A and B of the usual formula (+n) or as the measured model error against p/F (+w)."""
     lib, variant, *fold = str(tdir).split("@")
+    variant, _, noise = variant.partition("+")
     base = _cached(TDIR[lib])  # also sets the noise model
-    return base if variant == "released" else V2(lib, variant, fold[0])
+    lsfs = base if variant == "released" else V2(lib, variant, fold[0])
+    L.sig = _sig
+    if noise:
+        with np.load(OUT / "model.npz") as m:
+            if noise == "n":
+                L.A_REL, L.B_WIN = m[f"{variant}_noise_{lib}"]
+            else:
+                f, e = m[f"{variant}_error_{lib}"]
+                L.sig = lambda p, F: np.sqrt(np.clip(p, 1, None) + 25 + (F * np.interp(np.log(np.clip(p / F, 1e-5, None)), np.log(f), e)) ** 2)
+    return lsfs
 
 
 def patch():
@@ -131,6 +147,20 @@ def residuals(job):
     return o
 
 
+def noise_model(E, P, F, edges):
+    """A and B of var = p + (A p)^2 + (B F)^2 + 25 from residuals E (in units of F), as lsf.calibrate_noise, and the model error per bin of p/F."""
+    f, o = P / F[:, None], []
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        s = (f >= lo) & (f < hi)
+        if s.sum() < 500:
+            continue
+        FF = np.broadcast_to(F[:, None], f.shape)[s]
+        o.append((np.median(f[s]), np.mean(E[s] ** 2) - np.mean((P[s] + 25) / FF**2)))
+    o = np.array(o)
+    c = np.linalg.lstsq(np.c_[o[:, 0] ** 2, np.ones(len(o))], np.clip(o[:, 1], 0, None), rcond=None)[0]
+    return np.sqrt(np.clip(c, [1e-6, 1e-10], None)), np.array([o[:, 0], np.sqrt(np.clip(o[:, 1], 1e-8, None))])
+
+
 def build(j):
     s = singles()
     jobs = [(p, lib, f) for p, lib, f in zip(s.path, s.lib, s.fold)]
@@ -153,6 +183,19 @@ def build(j):
         return np.linalg.solve(H + 1e-3 * np.trace(H) / len(g) * np.eye(len(g)), g).reshape(n, NX)
 
     out = dict(groups=groups)
+    P, F, lb = np.array([w["p"] for w in W]), np.array([np.nansum(w["p"]) for w in W]), np.array(lib)
+
+    def noise(name, r):
+        for l in TDIR:
+            _cached(TDIR[l])
+            i = (fold >= 0) & (lb == l)
+            ab, _ = noise_model(r[i], P[i], F[i], [0, 0.005, 0.02, 0.05, 0.15, 0.3, 0.7])
+            _, err = noise_model(r[i], P[i], F[i], [0, 0.001, 0.002, 0.005, 0.01, 0.02, 0.04, 0.08, 0.15, 0.22, 0.3, 0.7])
+            out[f"{name}_error_{l}"], rms = err, err[1]
+            out[f"{name}_noise_{l}"] = ab
+            print(f"        noise {l:6s} A {ab[0]:.4f} B {ab[1]:.6f} (in use {L.A_REL:.4f} {L.B_WIN:.6f}); excess rms by p/F [1e-3 F]: {np.round(1e3 * rms, 2)}")
+
+    noise("released", E)
     for name, kinds in VARIANTS.items():
         G, Z = map(np.array, zip(*(terms(w, l, kinds, groups) for w, l in zip(W, lib))))
         held = np.zeros_like(E)
@@ -170,6 +213,7 @@ def build(j):
         t, core = fold >= 0, np.abs(X) < 150
         print(f"{name:7s} held-out rms per window [1e-3 F]: core {1e3 * np.sqrt((held[t][core[t]] ** 2).mean()):.3f}"
               f" wings {1e3 * np.sqrt((held[t][~core[t]] ** 2).mean()):.3f}", flush=True)
+        noise(name, held)
     t, core = fold >= 0, np.abs(X) < 150
     print(f"released {1e3 * np.sqrt((E[t][core[t]] ** 2).mean()):.3f} {1e3 * np.sqrt((E[t][~core[t]] ** 2).mean()):.3f}")
     OUT.mkdir(parents=True, exist_ok=True)
