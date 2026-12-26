@@ -28,7 +28,8 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   - Tested without gain: one library for all magnitudes (`ugvr`: same detections, worse chi2 at G < 10.5), AC position on the CCD, linear time per CCD, smaller noise terms, weights from the measured errors.
 - **Larger null sample** `selections/nulls_v2.ecsv` (`scripts/null_sample.py`): 900 low-RUWE stars, half of them with high A_h, and 900 NSS nulls. Low-RUWE stars behave like the NSS nulls. Fitted so far: every second star
   (set `nulls_a`); `nulls_b` and `inject_b` are prepared.
-- **v2 full run**, in this order. The fitter uses v2 by default (since 2026-12-26). The v1 fits stay in `data/fullrun*/`: use new folders and link the images.
+- **v2 full run**: on neon, no date set, no hurry; collect improvements first (see also "Method" below). Needs a benchmark there: the 1290 worker-hours are from boom, and neon is slower and serves the website.
+  The epoch images are already on neon, as the mirror `html/images/`. In this order. The fitter uses v2 by default (since 2026-12-26). The v1 fits stay in `data/fullrun*/`: use new folders and link the images.
   1. `full_run.py fit` for targets and control into new ROOTs. 2. `finalize.py --control --no-wide` for a first catalogue and q map. 3. New wide lists, lin and quad, from that catalogue (`wide_list.py`), and the
   `--wide` refits; the present lists belong to v1 (paths in `finalize.py`). 4. `finalize.py --control`. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas). 6. Paper: `\todo`s.
 - **Paper**: main text has v2 only. `\todo{x}` marks about 229 numbers that need the full run, x is the v1 value (printed with `\vonetrue`); `\todonote{}` and `\vonefig` flag sections and figures. Tables and numbers of the validation come
@@ -38,7 +39,7 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   error (|AL| < 150 mas) spread across scan into that ring, not only the LSF wings. With v2: 1.0 in the core (DPAC 1.1), 0.38 at 150-400 (DPAC 0.14), so the wings can still gain.
 - **DPAC PSF from their residual images**: feasible (inverse-variance drizzle, checked on FLUX_ERROR_MAP), but gives only a mean over CCDs and gates; no use for our LSF.
 - **Catalogue**: refit only what the new LSF changes (targets and control with BP-RP > 1.7, nulls included: 19 102 + 12 323 stars, 7 % of all, so ~100 worker-hours), then a new q map; the red suspects (rho < 60, f > 0.4) may become usable.
-  A better LSF for normal stars means refitting everything (~1290 worker-hours), so settle the LSF first. Decided 2026-12-26: no full refit for a while, collect improvements first.
+  A better LSF for normal stars means refitting everything (~1290 worker-hours), so settle the LSF first.
 
 ## Ideas for v2 (review of 2026-12-22)
 No major error found. In order of value for effort; the first three need no refits.
@@ -49,7 +50,7 @@ No major error found. In order of value for effort; the first three need no refi
 - **Flux ratios against SOAR dm** (in the tables, never compared): robust scatter ~0.15 mag for equal pairs, ~0.35 mag at dm = 2-3. Tests f at 40-150 mas.
 - **Null sample beyond the 1800 stars** (new fits): RUWE < 1.2, multi-peak <= 2, no NSS and A_h above the cut, ~500 000 exist, 50 000 would do for a q map. Bin in A_h, G, latitude. Keep the NSS nulls as well.
 - **Fit everything at G < 13** (7.3 M stars): no target selection left to correct for. Scaled from the control run ~15 000 worker-hours, about a week with
-  100 workers. The download is the bottleneck: ~25 TB, two months at our 5 MB/s, so ask DZA first or run next to the data; ~8 TB to keep the
+  the 100 workers we had on boom. The download is the bottleneck: ~25 TB, two months at our 5 MB/s, so ask DZA first or run next to the data; ~8 TB to keep the
   windows. Needs the compiled fitter and all items of the next section first. A 10 % random sample (2.5 TB, 6 days, ~1500 worker-hours) may be enough
   for most statistics. The false-alarm rate then matters more: most stars are single.
 - Injections down to f = 0.01: 11 072 detections are fainter than anything injected.
@@ -58,8 +59,8 @@ No major error found. In order of value for effort; the first three need no refi
 - Their scan-angle test (odd harmonics 3-9 in the centroids) on our detections: would check reality and direction of faint companions with data our fit ignores.
 - The tangential acceleration of the quadratic fits scatters by 3x its error, so nominal 5 sigma is weaker than it sounds (partly real orbits).
 
-## Method, if there is ever another full refit
-- Benchmark the compiled fitter on boom before budgeting a full run. Build with `uv run scripts/fit_native.py`, use `GAIA_FIT_BACKEND=native`
+## Method, to do before the v2 full run
+- Benchmark the compiled fitter on neon before budgeting the full run. Build with `uv run scripts/fit_native.py`, use `GAIA_FIT_BACKEND=native`
   and check against `GAIA_FIT_BACKEND=numpy` in separate fit directories. Include sources with >200 transits. The local tests cover the laptop only.
 - Decode the gate bits in `lsf.read_windows` (drop `gates & 0xF0`) and drop saturated windows, instead of excluding stars.
 - Short periods: a search seeded on the images (grid in P, e, phase). BAG 7 (P = 2.8 yr) shows that the signal is there: chi2 3844 on the ORB6 track against 63 209

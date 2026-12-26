@@ -4,7 +4,7 @@ Started 2026-12-04 as a search for low-hanging fruit in the fresh Gaia DR4 (rele
 at 40-250 mas in the public epoch images. Paper: `paper/gaia_pairs.tex`. Overview for outsiders: `README.md`. Open points: `LATER.md` and the
 `\todo`s in the paper. How the method came about: Appendix A of the paper, `docs/sessions/`, git history.
 
-Python via `uv` (pyproject.toml). Data go to `data/` (not versioned). Paper: `cd paper && latexmk -pdf gaia_pairs.tex` (without TeX, e.g. on boom:
+Python via `uv` (pyproject.toml). Data go to `data/` (not versioned). Paper: `cd paper && latexmk -pdf gaia_pairs.tex` (without TeX:
 `uvx tecto -X compile gaia_pairs.tex`).
 
 ## The method as it is now
@@ -45,14 +45,15 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
    fig:breakdown describes one of the listed stars) and, if inputs changed, `q_validate.py`, `fig_concept.py`, `fig_firstlook.py`.
 4. Site: `site_plots.py CAT data/fullrun html/plots -j N` (residual maps, only if fits changed), `build_site.py CAT --code-version REV`; view with
    `cd html && python3 -m http.server 8765 --bind 127.0.0.1` (never bind publicly).
-5. Release: `export_lsf.py` (copy the result to `lsf/` too, the README example uses it), `make_release.py --server` (boom: fits only) then `--local` (laptop: validation and the rest, after copying both fits archives). Use `--prepare` for the laptop files alone. Check with `reproduce.py` (--paper, --sample N, --all). Epoch images (453 GB) are mirrored separately.
+5. Release: `export_lsf.py` (copy the result to `lsf/` too, the README example uses it), `make_release.py --server` (on the server with the fits: fits only) then `--local` (laptop: validation and the rest, after copying both fits archives). Use `--prepare` for the laptop files alone. Check with `reproduce.py` (--paper, --sample N, --all). Epoch images (453 GB) are mirrored separately.
 
 Validation sets live in `data/epoch_image/*_v7_*`, `resolved_calib`, `nss_orbit_test`, `inject_*`; how the samples were made: `selections/README.md`.
 Every script has a docstring with its usage. Tests: `uv run python -m unittest discover -s tests`.
 
 ## Machines
-- **boom** (server, full run in ~/gaia): read-only ssh/rsync from the laptop is fine for fetching output, never run or edit anything there. It cannot reach
-  GitHub. When Tom asks: `git push boom main:refs/heads/laptop`, then he runs `git merge --ff-only laptop` there.
+- **neon** (server, also hosts the website and the image mirror): all further server work, including the v2 full run, for which there is no date and no hurry. Slower than boom, and the
+  website must stay responsive: few workers, niced. No ssh from here, give Tom the commands.
+- **boom**: no longer used (since 2026-12-26). The v1 full run was made there (~/gaia); the timings in the paper and in `LATER.md` are from boom with up to 100 workers.
 - While fits or Hessians run, `joint_fit.py`, `lsf.py`, `fit_errors.py` and the LSF caches must not change there: every fit process re-reads them.
 - Fits: one thread each, `NUMPY_MADVISE_HUGEPAGE=0` (with RAM full of page cache, huge-page faults make fits 4x slower), pin with
   `numactl --cpunodebind` but never `--membind`.
