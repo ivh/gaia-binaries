@@ -8,7 +8,7 @@ paper with scripts/finalize.py (no network access, no refitting). The epoch imag
 OUT_DIR (default data/release/archive) gets:
   catalogue/    gaia_pairs{,_control}.{parquet,csv.gz,fits}, qmap.npz, q_validate.json, results_numbers.json,
                 control_stats.md, BUILD_INFO
-  lsf/          the two LSF libraries as FITS + reader (scripts/export_lsf.py)
+  lsf/          the LSF libraries as FITS (scripts/export_lsf_v2.py; reader scripts/lsf_v2_release.py)
   inputs.tar.zst      target/control/rule lists, cross-matches, window counts, index of the DZA tiles, colours, astrometry, epoch RVs, the calibration,
                       validation and selection tables of data/, ORB6 and WDS copies
   validation.tar.zst  data/epoch_image: template images and LSF caches, null/calibration/injection fits (links resolved)
@@ -84,7 +84,7 @@ def catalogue(out):
         t.write(d / f"{name}.fits", overwrite=True)
     for f in ("qmap.npz", "q_validate.json", "results_numbers.json", "control_stats.md", "BUILD_INFO"):
         shutil.copy(Path("data/catalogue") / f, d / f)
-    shutil.copytree("data/release/lsf", out / "lsf", dirs_exist_ok=True)
+    shutil.copytree("lsf/v2", out / "lsf", dirs_exist_ok=True)
 
 
 def file_md5(path):
@@ -139,12 +139,15 @@ def main():
     part.add_argument("--server", action="store_true"); part.add_argument("--local", action="store_true")
     part.add_argument("--prepare", action="store_true")
     a = ap.parse_args()
-    out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    out = Path(a.out)
+    if (out / "lsf/gaia_dr4_empirical_lsf_bright.fits").exists():
+        raise SystemExit(f"{out} holds the first release: choose another folder")
+    out.mkdir(parents=True, exist_ok=True)
     if a.server:
         for root, name in (("data/fullrun", "fits_targets"), ("data/fullrun_control", "fits_control")):
             fl = files_under(f"{root}/fetched")
             for sub in ("fits", "fits_wide"):
-                fl += files_under(f"{root}/{sub}", (".ecsv", ".failed", ".log"))
+                fl += files_under(f"{root}/{sub}", (".ecsv", ".failed", ".log", "/LSF"))
             if not any(f.endswith("_joint.ecsv") for f in fl):
                 raise SystemExit(f"no fits in {root}")
             tar(out / f"{name}.tar.zst", fl, deref=False)
@@ -172,10 +175,6 @@ def main():
     for name, need, have in (("astrometry.parquet", cat["ra"].notna(), astro), ("colours.ecsv", cat["bp_rp"].notna(), col)):
         if n := int((~cat["source_id"][need].isin(have)).sum()):
             raise SystemExit(f"data/{name} lacks {n} stars of the catalogue: copy the complete file from where the catalogue was built")
-    for name in ("bright", "faint"):
-        lib = Path("lsf") / f"gaia_dr4_empirical_lsf_{name}.fits"
-        if lib.read_bytes() != (Path("data/release/lsf") / lib.name).read_bytes():
-            raise SystemExit(f"release LSF differs from {lib}")
     tar(out / "validation.tar.zst", validation_files())
     catalogue(out)
 

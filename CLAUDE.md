@@ -9,7 +9,9 @@ Python via `uv` (pyproject.toml). Data go to `data/` (not versioned). Paper: `cd
 
 ## The method as it is now
 Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
-- **v2 (2026-12-26)**: the LSF of all new fits (charge, time steps per FoV, red stars): built by `lsf_v2.py`, exported to `lsf/v2/`, see `LATER.md`. `GAIA_RELEASE_LSF=lsf` selects v1. Folders of fits record
+- **v1 = git tag `v1`** (c85a558; arXiv v1, Zenodo). The code on main has the current method only: no switches to reproduce v1, whose fits it reads but no longer makes or classifies. `data/catalogue/` holds the published
+  v1 catalogue, write-protected, until the v2 full run; build elsewhere (`finalize.py --out DIR`).
+- **v2 (2026-12-26)**: the LSF of all new fits (charge, time steps per FoV, red stars): built by `lsf_v2.py`, exported to `lsf/v2/`, see `LATER.md`. Folders of fits record
   their LSF in a file `LSF` (none = v1); tools that evaluate existing fits follow it (`lsf.match_fits`). The present catalogue and q map, and the numbers and the LSF item below, are v1. Paper: v2 in the main text, v1 only in Appendix app:v1; `\todo{}` = needs the v2 full run.
 - **LSF** (`lsf.py`): cubic B-spline per (FoV, CCD row, AF strip) from single template stars, plus additive corrections per gate, per time bin and
   linear in BP-RP. Two libraries, split at G = 11: `data/epoch_image/templates_all` and `templates_faint_all` (caches `*_lsf.pkl`; pooling them hurts
@@ -21,12 +23,12 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
 - **Wide seeds** (`--wide`): refit for f < 0.1 and q < 0.3 in the *default* fit (`wide_list.py`), nulls included. The lists
   `data/targets/{refit,control}_wide_q.ecsv` are frozen within one generation of default fits: never regenerate them from a catalogue that has adopted the wide fits.
   After a refit of the default fits (e.g. a new LSF), regenerate them (lin and quad) from a `finalize.py --no-wide` catalogue.
-- **Detection** (`qvalue.py`): q-value (tail-area false-discovery rate, not the "local FDR" of the statistics literature) near (G, rho, f) from in-sample nulls (targets with an astrometric NSS orbit, a(1+e) < 10 mas);
-  q < 0.03. Null fits pile up at rho < 30 mas and f < 0.06. The older threshold per G bin is only kept as column `thr_det`.
+- **Detection** (`qvalue.py`): q-value (tail-area false-discovery rate, not the "local FDR" of the statistics literature) near (G, rho, f); q < 0.03. Nulls: targets with an astrometric NSS
+  orbit, a(1+e) < 10 mas; from 60 mas outwards without those that have a confirmed third star (`null_companions.py`) and with the low-RUWE stars of the control sample. Do not use the latter closer in (false pairs at high A_h). Null fits pile up at rho < 30 mas and f < 0.06. The older threshold per G bin is only kept as column `thr_det`.
 - **Classes** (`ingest.py`): pair (40-250 mas), near_floor (< 40), outside_range (> 250, mostly neighbour light), null, suspect. Suspect = bad_windows
   (> 5 % of the windows saturated or mixed-gate, also out of the nulls and the q map; counts in `data/xmatch*/gates.parquet` from `saturation.py count`),
-  no single-star chi2, runaway, red/LPV stars with rho < 60 and f > 0.4. Warnings leave the class: poor_fit (reduced chi2 > 1), dr4_secondary, near_neighbour (DR4 companion < 1.6"),
-  faint_close, faint_wide, red, lpv. `reclass.py` re-applies the window and range rules to a finished catalogue.
+  no single-star chi2, runaway, stars with BP-RP > 2.6 and rho < 40. Warnings leave the class: poor_fit (reduced chi2 > 1), dr4_secondary, near_neighbour (DR4 companion < 1.6"),
+  weak (not detected with the NSS nulls alone), faint_close, faint_wide, red, lpv. `reclass.py` re-applies the window and range rules to a finished catalogue.
 - **Errors**: 4.1 x formal, plus 1.3 mas per axis in quadrature for positions. NaN where the Hessian is not positive definite; for faint pairs a missing error
   is a warning sign in itself.
 - **Control sample**: random 1 % of G < 13, fitted alike. The selection keeps 73 % of its pairs at 40-200 mas but 12 % at 200-250 (multi-peak cut): quote
@@ -40,12 +42,12 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
 ## Pipeline
 1. `fetch_inputs.py [--control] [--images]`: all network access (lists, cross-matches, colours, astrometry, DZA images). `saturation.py count` needs the images.
 2. `full_run.py fetch|fit` per list (be gentle with the DZA mirror: 3 shards, DZA_MAX_MBPS=1.6, DZA_PAUSE=5, ~5 MB/s in total), `--wide` refits, `mirror_refit.py` / `hessian_refresh.py` only for fits made before 2026-12-15.
-3. `finalize.py --control`: local files only. ingest -> q map -> ingest -> control -> classes_tree, nss_orbit_summary, paper_figs, results_figs, paper;
-   writes `data/catalogue/BUILD_INFO`. `--keep-thresholds` keeps the q map. Then `results_gallery.py --redraw` (needs images; the caption of
+3. `finalize.py --out DIR --root ROOT` (control in ROOT_control): local files only; stops once for `null_companions.py`. ingest -> q map -> ingest -> control -> classes_tree, nss_orbit_summary, paper_figs, results_figs, paper;
+   writes `DIR/BUILD_INFO`. `--keep-thresholds` keeps the q map. Then `results_gallery.py --redraw` (needs images; the caption of
    fig:breakdown describes one of the listed stars) and, if inputs changed, `q_validate.py`, `fig_concept.py`, `fig_firstlook.py`.
 4. Site: `site_plots.py CAT data/fullrun html/plots -j N` (residual maps, only if fits changed), `build_site.py CAT --code-version REV`; view with
    `cd html && python3 -m http.server 8765 --bind 127.0.0.1` (never bind publicly).
-5. Release: `export_lsf.py` (copy the result to `lsf/` too, the README example uses it), `make_release.py --server` (on the server with the fits: fits only) then `--local` (laptop: validation and the rest, after copying both fits archives). Use `--prepare` for the laptop files alone. Check with `reproduce.py` (--paper, --sample N, --all). Epoch images (453 GB) are mirrored separately.
+5. Release (into a new folder): `export_lsf_v2.py`, `make_release.py --server` (on the server with the fits: fits only) then `--local` (laptop: validation and the rest, after copying both fits archives). Use `--prepare` for the laptop files alone. Check with `reproduce.py` (--paper, --sample N, --all). Epoch images (453 GB) are mirrored separately.
 
 Validation sets live in `data/epoch_image/*_v7_*`, `resolved_calib`, `nss_orbit_test`, `inject_*`; how the samples were made: `selections/README.md`.
 Every script has a docstring with its usage. Tests: `uv run python -m unittest discover -s tests`.

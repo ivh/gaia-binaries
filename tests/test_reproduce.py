@@ -76,6 +76,9 @@ class Reproduction(unittest.TestCase):
         Path("fetched/one.done").touch()
         Path("fits/lin").mkdir(parents=True)
         Path(f"fits/lin/{IDS[0]}.failed").touch()
+        with self.assertRaises(SystemExit):  # no LSF recorded: v1
+            ingest.build("target.ecsv", ".")
+        Path("fits/LSF").write_text("v2 test\n")
         row = ingest.build("target.ecsv", ".").iloc[0]
         self.assertEqual(row.status, "failed")
         self.assertFalse(row.detected)

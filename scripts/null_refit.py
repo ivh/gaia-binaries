@@ -1,4 +1,4 @@
-"""Are the NSS nulls that pass the q cut false alarms or real third stars? Refit them with LSF v2, whole mission and each half.
+"""Are the NSS nulls that pass the q cut of the v1 catalogue false alarms or real third stars? Refit them with LSF v2, whole mission and each half.
 
     uv run scripts/null_refit.py select    # -> selections/null_refit.ecsv
     uv run scripts/null_refit.py fetch     # epoch images from our mirror, and the same split at the median transit -> data/null_refit/{all,first,second}/images
@@ -16,11 +16,10 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import pyarrow as pa
-import pyarrow.parquet as pq
 from astropy.table import Table
 
 sys.path.insert(0, str(Path(__file__).parent))
+from null_companions import NEAR, read_fits, shift, split  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 OUT, DATA = ROOT / "selections/null_refit.ecsv", ROOT / "data/null_refit"
 PARTS = ("all", "first", "second")
@@ -51,16 +50,6 @@ def select():
         o[c] = o[c].fillna("").astype(str)
     print(o.groupby("kind")[["g", "rho", "f", "dchi2_win", "dist"]].median().round(3).join(o.groupby("kind").size().rename("n")).to_string())
     Table.from_pandas(o).write(OUT, overwrite=True)
-
-
-def split(src, base):
-    """transits up to the median one and after it, as two files in base/{first,second}/images"""
-    t = pq.read_table(src)
-    tid = t["transit_id"].to_numpy()
-    for part, m in (("first", tid <= np.median(tid)), ("second", tid > np.median(tid))):
-        d = base / part / "images"
-        d.mkdir(parents=True, exist_ok=True)
-        pq.write_table(t.filter(pa.array(m)), d / src.name)
 
 
 def fetch():
@@ -99,35 +88,8 @@ def fit(j):
                 print(f"{n}/{len(jobs)} {time.time() - t0:.0f} s" + (f" FAILED {job[0]}" if code else ""), flush=True)
 
 
-NEAR, F_RATIO, EQUAL = 20.0, 2.0, 0.6  # a companion stays: positions within NEAR mas, flux ratios within F_RATIO; above f = EQUAL also the swapped pair
-
-
-def read_fits(base, sids):
-    """as the catalogue: quadratic model if chi2 drops by more than 0.5 per window"""
-    from ingest import read_fit
-    rows = {}
-    for sid in map(int, sids):
-        x = [base / m / f"{sid}_joint.ecsv" for m in ("lin", "quad")]
-        if not all(p.exists() for p in x):
-            continue
-        a, b = ({k: float(v) if v not in ("", '""') else np.nan for k, v in read_fit(p).items()} for p in x)
-        c = b if (a["chi2"] - b["chi2"]) / a["n_win"] > 0.5 else a
-        rows[sid] = dict(ra=c["dra*"], dec=c["ddec"], mra=c["mu_ra*"], mdec=c["mu_dec"], ara=c.get("acc_ra*", 0.0), adec=c.get("acc_dec", 0.0), f=c["f"],
-                         t=c["tref"], rho=c["rho"], n_win=c["n_win"], gain=(c["chi2_single"] - c["chi2"]) / c["n_win"])
-    return pd.DataFrame.from_dict(rows, orient="index")
-
-
 def load(part):
     return read_fits(DATA / part, Table.read(OUT)["source_id"])
-
-
-def shift(a, b, mu):
-    """distance of the companions of two fits, brought to the same epoch with the motion of the fit mu, and whether the flux ratios agree"""
-    dt = b["t"] - a["t"]
-    x, y = a["ra"] + mu["mra"] * dt, a["dec"] + mu["mdec"] * dt
-    d, m = np.hypot(b["ra"] - x, b["dec"] - y), np.hypot(b["ra"] + x, b["dec"] + y)
-    swap = (a["f"] > EQUAL) & (b["f"] > EQUAL)
-    return np.where(swap, np.minimum(d, m), d), np.abs(np.log(a["f"].clip(1e-6) / b["f"].clip(1e-6))) < np.log(F_RATIO)
 
 
 def table():

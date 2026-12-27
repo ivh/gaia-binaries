@@ -1,6 +1,6 @@
-"""False-discovery q-values for pair detections, evaluated near each fit, from the in-sample NSS nulls.
+"""False-discovery q-values for pair detections, evaluated near each fit, from two kinds of nulls.
 
-    uv run scripts/qvalue.py CATALOGUE.parquet data/catalogue/qmap.npz [--smooth 1.0] [--low-ruwe CONTROL.parquet]
+    uv run scripts/qvalue.py CATALOGUE.parquet CONTROL.parquet COMPANIONS.ecsv QMAP.npz [--smooth 1.0]
 
 Null fits do not land anywhere in (rho, f): they pile up at rho < 30 mas (LSF width changes absorbed as a close pair)
 and at f < 0.06 (wing mismatch). Where the fit puts the companion is therefore evidence by itself, which a threshold
@@ -10,13 +10,12 @@ d, the false-discovery rate of the rule "accept targets near (G, rho, f) with dc
     FDR(t) = N_tgt(G) * S_null(G, rho, f, t) / N_null(G) / S_tgt(G, rho, f, t),
 
 S = kernel-smoothed counts with dchi2/window >= t. This assumes that all targets are nulls (pi0 = 1), so FDR is an
-upper bound, and that the in-sample nulls represent the target nulls (they have cleaner images, which biases FDR
-the other way). Where no null lands nearby, S_null is floored at half a null times the fraction of all nulls at this G
+upper bound, and that the nulls represent the target nulls (they have cleaner images, which biases FDR the other way). Where no null lands nearby, S_null is floored at half a null times the fraction of all nulls at this G
 with dchi2/window >= t. q = min over t <= d of FDR(t) (Storey's q-value: the smallest FDR of an acceptance region that
 includes the target). Bright (G < 11) and faint libraries have different noise models and are mapped separately.
-Nulls: see null_mask (as in det_threshold.py, but without the detection-dependent flags). --low-ruwe pools them with the
-low-RUWE stars of the control sample (low_ruwe_mask), which are not targets and enter only S_null and N_null; comparison
-of the two kinds in scripts/null_compare.py.
+Nulls below POOL_RHO: targets with a small NSS orbit (null_mask). Beyond, without those that have a confirmed third star (COMPANIONS, from
+null_companions.py, or 'none') and with the low-RUWE stars of the control sample (low_ruwe_mask), which are not targets and enter only S_null and N_null.
+The file also holds the map of the NSS nulls alone for all separations: detections that it does not support get the warning 'weak' (ingest.py).
 """
 import argparse
 
@@ -37,6 +36,7 @@ SIGMA = {"bright": (4.0, 2.25, 3.0), "faint": (1.8, 2.25, 3.0)}
 BAD_MAX = 0.05  # stars with a larger share of saturated or mixed-gate windows (column bad_frac) are not judged at all
 PSEUDO = 0.5  # nulls added at the kernel peak (times the G-wide null tail fraction, see build_map)
 G_FLOOR = 5.0  # brighter targets use the first G bin
+POOL_RHO = 60.0  # mas: the low-RUWE nulls count only beyond. Closer in, false pairs come from the LSF width at high A_h, which these stars do not have
 LOW_RUWE, LOW_MP = 1.2, 2  # RUWE and per cent of multi-peak windows of the low-RUWE nulls
 LOW_BPRP = 2.6  # redder stars give false close pairs (ingest.RED_RULES) and are 5x more common in the control sample than in the targets
 
@@ -124,15 +124,40 @@ def make(cat, smooth=1.0, null=None, extra=None):
     return maps
 
 
-def save(maps, path, smooth):
+def with_edges(maps):
+    """maps from make() in the form that load() returns"""
+    return {k: (v, G_EDGES[k]) for k, v in maps.items()}
+
+
+def catalogue_maps(cat, low, nss, clean, smooth=1.0):
+    """(map of the catalogue, map of the NSS nulls alone). low: rows of the low-RUWE nulls; nss, clean: masks of all NSS nulls in cat and of those without
+    a confirmed companion."""
+    alone, pooled = make(cat, smooth, nss), make(cat, smooth, clean, low)
+    close = 0.5 * (LR_EDGES[1:] + LR_EDGES[:-1]) < np.log10(POOL_RHO)
+    for lib in pooled:
+        pooled[lib][:, close] = alone[lib][:, close]
+    return pooled, alone
+
+
+def read_companions(path):
+    if path == "none":
+        return np.array([], np.int64)
+    from astropy.table import Table
+    t = Table.read(path)
+    return np.asarray(t["source_id"], np.int64)[np.asarray(t["confirmed"], bool)]
+
+
+def save(maps, path, smooth, nss):
     np.savez_compressed(path, **{f"q_{k}": v.astype(np.float32) for k, v in maps.items()},
+                        **{f"nss_{k}": v.astype(np.float32) for k, v in nss.items()},
                         **{f"g_{k}": v for k, v in G_EDGES.items()}, lr=LR_EDGES, lf=LF_EDGES, t=T_GRID,
                         smooth=smooth, **{f"sigma_{k}": np.array(v) for k, v in SIGMA.items()}, pseudo=PSEUDO)
 
 
-def load(path):
+def load(path, kind="q"):
+    """kind 'nss': the map of the NSS nulls alone"""
     z = np.load(path)
-    return {k: (z[f"q_{k}"], z[f"g_{k}"]) for k in G_EDGES}
+    return {k: (z[f"{kind}_{k}"], z[f"g_{k}"]) for k in G_EDGES}
 
 
 def qvalues(maps, g, rho, f, d):
@@ -148,21 +173,19 @@ def qvalues(maps, g, rho, f, d):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cat"); ap.add_argument("out"); ap.add_argument("--smooth", type=float, default=1.0)
-    ap.add_argument("--low-ruwe", metavar="CONTROL", help="add the low-RUWE stars of this control catalogue to the nulls")
+    ap.add_argument("cat"); ap.add_argument("control"); ap.add_argument("companions"); ap.add_argument("out")
+    ap.add_argument("--smooth", type=float, default=1.0)
     a = ap.parse_args()
     cat = pd.read_parquet(a.cat)
-    extra = None
-    if a.low_ruwe:
-        ctl = pd.read_parquet(a.low_ruwe)
-        extra = ctl[low_ruwe_mask(ctl) & ~ctl["source_id"].isin(cat["source_id"])]
-    maps = make(cat, a.smooth, extra=extra)
-    save(maps, a.out, a.smooth)
-    ld = load(a.out)
-    q = qvalues(ld, cat["g"], cat["rho"], cat["f"], cat["dchi2_win"])
+    control = pd.read_parquet(a.control)
+    low = control[low_ruwe_mask(control) & ~control["source_id"].isin(cat["source_id"])]
+    nss = null_mask(cat)
+    clean = nss & ~cat["source_id"].isin(read_companions(a.companions)).to_numpy()
+    maps, alone = catalogue_maps(cat, low, nss, clean, a.smooth)
+    save(maps, a.out, a.smooth, alone)
+    q = qvalues(load(a.out), cat["g"], cat["rho"], cat["f"], cat["dchi2_win"])
     ok = (cat["status"] == "ok").to_numpy()
-    print(f"{null_mask(cat).sum()} NSS and {0 if extra is None else len(extra)} low-RUWE nulls; q < 0.01: {np.sum(ok & (q < 0.01))}, q < 0.05: {np.sum(ok & (q < 0.05))} "
-          f"of {ok.sum()} fitted")
+    print(f"{nss.sum()} NSS nulls, {clean.sum()} without companion, {len(low)} low-RUWE nulls; q < 0.01: {np.sum(ok & (q < 0.01))}, q < 0.05: {np.sum(ok & (q < 0.05))} of {ok.sum()} fitted")
 
 
 if __name__ == "__main__":

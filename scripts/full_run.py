@@ -4,7 +4,7 @@
     uv run scripts/full_run.py fit LIST.ecsv ROOT [-j 6] [--follow]
     uv run scripts/full_run.py status LIST.ecsv ROOT
 
-The LSF is v2 unless GAIA_RELEASE_LSF is set (lsf for v1). ROOT/<fits>/LSF records it, and fits with another LSF are refused there.
+ROOT/<fits>/LSF records the LSF, and fits with another one are refused there. Fits with the first LSF need the code of git tag v1.
 
 For the compiled window profiler, run uv run scripts/fit_native.py once on the fitting machine.
 GAIA_FIT_BACKEND=native requires it, numpy forces the reference implementation. By default the fitter
@@ -150,12 +150,14 @@ def fit(a):
                 (d / f"{sid}.failed").write_text(f"exit {rc}\n")
 
     version = lsf_version()  # one LSF per directory of fits
+    if version == "v1":
+        sys.exit("GAIA_RELEASE_LSF selects LSF v1: use the code of git tag v1")
     mark = dest / "LSF"
     if not mark.exists():
         old = any(next((dest / m).glob("*_joint.ecsv"), None) for m in a.models)
         mark.write_text(("v1" if old else version) + "\n")
     if mark.read_text().strip() != version:
-        sys.exit(f"{dest} holds fits with LSF {mark.read_text().strip()}, this run would use {version}: set GAIA_RELEASE_LSF or use another ROOT")
+        sys.exit(f"{dest} holds fits with LSF {mark.read_text().strip()}, this run would use {version}: use another ROOT")
     print("LSF:", version, flush=True)
 
     colours = None

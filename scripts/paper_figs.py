@@ -24,7 +24,7 @@ FMRK = {0.03: "v", 0.05: "s", 0.1: "D", 0.3: "o", 0.6: "^", 0.9: "P"}
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
 import qvalue  # noqa: E402
-from ingest import Q_DET, Q_MAP  # noqa: E402
+from ingest import CATALOGUE, Q_DET, Q_MAP  # noqa: E402
 
 QM = qvalue.load(Q_MAP)
 QMIN = 1e-4  # plotting floor
@@ -90,7 +90,7 @@ fig.tight_layout(); fig.savefig(OUT / "inject_grid.pdf", dpi=300)
 pil = Table.read(D / "pilot_v7_chosen" / "pilot_summary.ecsv")
 import pandas as pd  # noqa: E402
 pil_q = qvalue.qvalues(QM, pil["g"], pil["rho"], pil["f"], pil["dchi2_per_win"])
-cat = pd.read_parquet("data/catalogue/fullrun.parquet")
+cat = pd.read_parquet(CATALOGUE / "fullrun.parquet")
 ins = cat[(cat["status"] == "ok") & cat["nss_type"].isin(["Orbital", "AstroSpectroSB1"]) & (cat["nss_rmax"] < 10)
           & ~cat["flag"].astype(bool)]
 ins_q = ins["q"].to_numpy(float)
@@ -233,7 +233,7 @@ fig.tight_layout(); fig.savefig(OUT / "resolved_calib.pdf", dpi=300)
 
 # ---------------------------------------------------------------- 8. where nulls land, the dchi2 needed for detection, false alarms against A_h
 from matplotlib.colors import LogNorm  # noqa: E402
-cn = pd.read_parquet("data/catalogue/fullrun.parquet")
+cn = pd.read_parquet(CATALOGUE / "fullrun.parquet")
 okc = (cn["status"] == "ok") & cn["dchi2_win"].notna()
 nl = cn[okc & qvalue.null_mask(cn)]
 fig, ax = plt.subplots(2, 2, figsize=(TW, 4.9))

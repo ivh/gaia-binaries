@@ -44,9 +44,8 @@ whether it is a detection is decided by `scripts/qvalue.py`.
 
 ## Reproduce the results
 
-The revised LSF libraries require fresh fits. Use the matching version of the code and libraries to reproduce an older archive.
-
-The fitter uses the second version of the LSF (`lsf/v2/`). The published catalogue and arXiv v1 used the first; `export GAIA_RELEASE_LSF=lsf` selects it.
+The published catalogue and arXiv v1 are the first version (git tag `v1`). The present code is on its way to the second, with another LSF and
+other detection rules, and does not reproduce the first: use the code that comes with the release.
 
 Extract the [Zenodo release](https://doi.org/10.5281/zenodo.25374000) and follow its README to unpack the code.
 From the resulting `gaia/` directory, choose a reproduction mode.

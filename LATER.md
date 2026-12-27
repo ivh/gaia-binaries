@@ -32,8 +32,12 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   suspect is detected above 40 mas with v2, mostly at f < 0.1.
 - **v2 full run**: on neon, no date set, no hurry; collect improvements first (see also "Method" below). Needs a benchmark there: the 1290 worker-hours are from boom, and neon is slower and serves the website.
   The epoch images are already on neon, as the mirror `html/images/`. In this order. The fitter uses v2 by default (since 2026-12-26). The v1 fits stay in `data/fullrun*/`: use new folders and link the images.
-  1. `full_run.py fit` for targets and control into new ROOTs. 2. `finalize.py --control --no-wide` for a first catalogue and q map. 3. New wide lists, lin and quad, from that catalogue (`wide_list.py`), and the
-  `--wide` refits; the present lists belong to v1 (paths in `finalize.py`). 4. `finalize.py --control`. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas). 6. Paper: `\todo`s.
+  1. `full_run.py fit` for targets and control into new ROOTs (`X`, `X_control`). 2. `finalize.py --out DIR --root X --no-wide` for a first catalogue and q map. 3. New wide lists, lin and quad, from
+  that catalogue (`wide_list.py`; the present lists in `data/targets` belong to v1), and the `--wide` refits. 4. `finalize.py --out DIR --root X`: stops for `null_companions.py` (~150 stars, two
+  halves each), then once more. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas). 6. Paper: `\todo`s, and the null samples in the section on detection.
+- **After the v2 full run, delete what only v1 needs** (all in git tag v1 and on Zenodo): `lsf.match_fits` and the v1 files in `lsf/`, `RED_V1` in `build_site.py`, `mirror_refit.py`,
+  `hessian_refresh.py`, `null_refit.py`, `gained_refit.py`, and other one-off scripts whose result is in the paper. Keep what `lsf_v2.py` needs to build v2 (the v1 base profiles).
+  Update the rules in `html/about.html` (still v1, like the catalogue it shows), and in `make_release.py` the list of validation folders and `release_README.md`.
 - **Paper**: main text has v2 only. `\todo{x}` marks about 120 numbers that need the full run, x is the v1 value (printed with `\vonetrue`); `\todonote{}` and `\vonefig` flag sections and figures. Tables and numbers of the validation come
   from `scripts/paper_v2.py gvr`; `paper_figs.py` still draws `resolved_calib` and `faint_validation` from v1 and would overwrite them.
 - **Faint part of the v2 LSF** (G 13-19.5, 1-D windows): `lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits`, same reader, belongs in every release of v2 (`make_release.py` and `data/release/lsf` still know only the
@@ -60,7 +64,9 @@ No major error found. In order of value for effort; the first three need no refi
   - **The pairs gained by pooling are mostly real too** (`scripts/gained_refit.py`, `selections/gained_refit.ecsv`; 15 500 gained pairs at 40-250 mas on v1, after taking the NSS nulls that stay out of
     the null sample). Companion stays: 106 of 200 gained pairs, 4 of 150 nearest low-RUWE stars, 40 of 83 injected companions that v1 turns into gained pairs. So as often as real ones: share 1.1
     (95 %: > 0.86, also after matching the gain); at f > 0.03 0.79 (0.57-1.13), few injections. Without the injections: at least 52 % real. Half of them have positions or f that do not reproduce: needs a warning.
-  - **For the v2 q map**: pool both kinds after taking out the NSS nulls whose companion stays. Needs the halves fitted for every NSS null that passes (~200 stars).
+  - **q map of v2 (2026-12-27, built in)**: from 60 mas outwards the NSS nulls without a confirmed companion (`null_companions.py`, both halves of the mission) and the low-RUWE nulls; closer
+    in the NSS nulls alone, as in v1. Pooling fails there: at G < 11 below 40 mas 27 instead of 7 of 3183 NSS nulls pass, mostly at high A_h; at 40-60 mas only 68 % (46-101) of the gained pairs are real.
+    On the v1 fits: +11 700 pairs, all with the warning `weak`, and the A_h-weighted contamination falls from 2.2 to 1.8 % (`q_validate.py`).
   - 28 % of the matched detected pairs do not stay either (36 % at f < 0.1), mostly by position: see the position errors at f < 0.1 above.
   - **G < 5.6 cannot be judged with v1**: all 16 low-RUWE stars there are "detected" (38-63 mas, f > 0.8), there is no NSS null, and the v1 catalogue has 59 pairs (58 with `poor_fit`,
     32 of them at 40-65 mas and f > 0.75 like the false ones). v2 lowers their gain 4-12x and moves them to 23-49 mas; 2 of 16 still pass the v1 map (G = 4.94 and 5.26). G 5.6-6: none of 15.

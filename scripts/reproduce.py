@@ -93,7 +93,7 @@ def unpack(archive, name, out, refit):
     fits = name.startswith("fits_")
     with tarfile.open(archive / name, "r:zst", stream=fits) as tar:
         for member in tar:
-            if fits and not member.name.endswith(("_joint.ecsv", ".failed", ".done")):
+            if fits and not member.name.endswith(("_joint.ecsv", ".failed", ".done", "/LSF")):
                 continue
             if refit and "/fetched/" in member.name:
                 continue  # these markers refer to the original image tree
@@ -198,9 +198,11 @@ def main():
     if a.paper:
         files += ["fits_targets.tar.zst", "fits_control.tar.zst"]
     else:
-        files += [f"lsf/gaia_dr4_empirical_lsf_{lib}.fits" for lib in ("bright", "faint")]
+        files += [f"lsf/gaia_dr4_empirical_lsf_v2_{lib}.fits" for lib in ("bright", "faint")]
     if a.sample:
         files += ["catalogue/qmap.npz"]
+    if (archive / "lsf/gaia_dr4_empirical_lsf_bright.fits").exists():
+        sys.exit(f"{archive} is the first release (LSF v1). Reproduce it with its own code: code.tar.zst in the archive, or git tag v1.")
     print(f"{name} from {archive} -> {out}", flush=True)
     missing = [f for f in ["SHA256SUMS", *files] if not (archive / f).is_file()]
     if missing:
@@ -260,7 +262,7 @@ def main():
             if a.sample:
                 subset = ids
     if not a.sample:
-        run("finalize", "--control")
+        run("finalize")
         run("q_validate")
     summary = {}
     for root, _, _, published in configs:

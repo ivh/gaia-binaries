@@ -32,6 +32,30 @@ class ExtraNulls(unittest.TestCase):
         c = pd.concat([stars(1, 0.1), stars(1, 0.1, bp_rp=np.nan)] + [stars(1, 0.1, **b) for b in bad], ignore_index=True)
         self.assertEqual(Q.low_ruwe_mask(c).tolist(), [True, True] + [False] * len(bad))
 
+    def test_low_ruwe_nulls_count_only_beyond_60_mas(self):
+        import tempfile
+        cat = pd.concat([self.cat, self.cat.assign(rho=45.0)], ignore_index=True)
+        nss = Q.null_mask(cat)
+        maps, alone = Q.catalogue_maps(cat, pd.concat([stars(300, 0.1), stars(300, 0.1, rho=45.0)]), nss, nss)
+        with tempfile.TemporaryDirectory() as d:
+            Q.save(maps, Path(d) / "q.npz", 1.0, alone)
+            q, q_nss = (Q.qvalues(Q.load(Path(d) / "q.npz", k), [12.0] * 2, [100.0, 45.0], [0.1] * 2, [5.0] * 2) for k in ("q", "nss"))
+        self.assertLess(q[0], q_nss[0])
+        self.assertEqual(q[1], q_nss[1])
+
+
+class Companions(unittest.TestCase):
+    def fit(self, ra, gain=1.0, t=2017.5, f=0.05):
+        return pd.DataFrame(dict(ra=[ra], dec=[0.0], mra=[2.0], mdec=[0.0], f=[f], t=[t], gain=[gain]))
+
+    def test_confirmed(self):
+        import null_companions as C
+        full, a, b = self.fit(100.0), self.fit(97.0, t=2016.0), self.fit(103.0, t=2019.0)
+        self.assertTrue(C.confirmed(full, a, b)[0])
+        self.assertFalse(C.confirmed(full, a, self.fit(130.0, t=2019.0))[0])
+        self.assertFalse(C.confirmed(full, a, self.fit(103.0, t=2019.0, gain=0.4))[0])
+        self.assertFalse(C.confirmed(full, a, self.fit(103.0, t=2019.0, f=0.2))[0])
+
 
 if __name__ == "__main__":
     unittest.main()

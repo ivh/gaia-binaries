@@ -10,13 +10,13 @@ data/xmatch/lpv.parquet (scripts/fetch_lpv.py), data/xmatch/nss_orbit.parquet (s
 
 Rules (paper Sects. tref, disc_nulls, errors):
 - model: quadratic if it lowers chi2 by more than 0.5 per window, else linear;
-- detected: q < Q_DET, rho <= PAIR_MAX (250 mas) and not suspect. q: false-discovery q-value near the fitted (G, rho, f) and dchi2/window, from the
-  in-sample NSS nulls (scripts/qvalue.py, map in data/catalogue/qmap.npz). Without the map: dchi2/window > thr_det (per G
+- detected: q < Q_DET, rho <= PAIR_MAX (250 mas) and not suspect. q: false-discovery q-value near the fitted (G, rho, f) and dchi2/window, from
+  NSS and low-RUWE nulls (scripts/qvalue.py, map CATALOGUE/qmap.npz). Without the map: dchi2/window > thr_det (per G
   bin and f >= / < 0.1 from selections/det_threshold.ecsv, or > 3 / > 5 without it); thr_det is kept as a column;
 - suspect (flag column, overrides the class): 'bad_windows' (more than 5 % of the windows saturated or with mixed gates, column
   bad_frac from XMATCH/gates.parquet = scripts/saturation.py count) and single-star chi2 missing (detection cannot be judged); for detections,
-  rho > 600 mas or |mu_rel| > 100 mas/yr (runaway fits); 'red' (very red stars, with v1 also 'lpv' = DR4 long-period variables) in the
-  region of RED_RULES, where such stars give false close pairs many times more often than other targets;
+  rho > 600 mas or |mu_rel| > 100 mas/yr (runaway fits); 'red' (BP-RP > RED_BPRP and rho < RED_RHO), where
+  false close pairs are many times more common than for other targets;
 - errors: formal x 4.1 (median bootstrap/formal ratio of the calibration) and, for positions, a floor of
   1.3 mas per axis in quadrature; NaN where the formal error is (Hessian not positive definite). The full run has no bootstraps, so these are recipe errors, not measured ones.
 
@@ -28,14 +28,17 @@ quad_acc_tan_sig (tangential component / its error), quad_mdyn_min (M_sun needed
 parallax). lq_dpos: distance between the lin and quad positions at tref.
 outside_range: otherwise accepted fits above 250 mas, retained but not counted as detections.
 warn (does not change the class): 'dr4_secondary' (secondary in any DR4 resolved pair), 'near_neighbour' (DR4 resolved companion within 1.6"), 'poor_fit' (fit passing the cuts with reduced chi2 > 1,
-against a median of 0.3: light from a neighbour, saturation or a wrong model), 'red' / 'lpv' (all such targets), 'faint_close' (detected,
+against a median of 0.3: light from a neighbour, saturation or a wrong model), 'weak' (detected, but not with the map of the NSS nulls alone: the companion
+is probably real, but in half of these pairs its position or flux ratio does not reproduce, scripts/gained_refit.py), 'red' / 'lpv' (all such targets), 'faint_close' (detected,
 f < 0.1, rho < 60 mas: position unreliable) and 'faint_wide' (f < 0.06, rho > 150 mas: rho probably too small; only for fits without wide seeds,
 which place such companions correctly, data/epoch_image/inject_faint_wide). nss_type / nss_rmax: most
 significant nss_two_body_orbit solution and its predicted maximum relative separation a(1+e) [mas] for 1.5 M_sun.
 """
 import argparse
 import csv
+import os
 import sqlite3
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -47,7 +50,8 @@ import qvalue
 
 THR_QUAD, THR_DET, THR_DET_FAINT, F_FAINT = 0.5, 3.0, 5.0, 0.1  # fixed rule, used without THR_TABLE
 THR_TABLE = Path("selections/det_threshold.ecsv")  # per G and f regime, scripts/det_threshold.py
-Q_MAP = Path("data/catalogue/qmap.npz")  # scripts/qvalue.py
+CATALOGUE = Path(os.environ.get("GAIA_CATALOGUE", "data/catalogue"))  # finalize.py --out
+Q_MAP = CATALOGUE / "qmap.npz"  # scripts/qvalue.py
 Q_DET = 0.03  # global FDR of the detections ~0.9 % (2-fold null cross-validation), as the old threshold rule's 1.0 %
 BOOT_FACTOR, FLOOR = 4.1, 1.3  # ORB6 calibration with the revised LSF (calib_v7, boot_summary.py)
 RHO_MAX, MU_MAX = 600.0, 100.0  # runaway fits: beyond the seed range / window half-width, or > 0.5" of motion in DR4
@@ -55,10 +59,9 @@ PAIR_MAX = 250.0        # beyond, most fits are poor (reduced chi2 > 1 in 50 % a
 POOR_FIT = 1.0          # reduced chi2 of the chosen model
 NEAR_NEIGHBOUR = 1600.0  # mas: light of a DR4-resolved companion this close crosses the window edge at some scan angles
 NEAR_FLOOR_RHO = 40.0   # below ~40 mas field-coherent LSF width changes can fake pairs (Sect. disc_scanlaw)
-# Very red stars fake close pairs: suspect if BP-RP > bprp (or, with v1, a DR4 long-period variable) and rho < rho, f > f. By LSF of the fits (column lsf).
-# v1 did not cover their colours. With v2 (600 stars, selections/red_v2.ecsv) the false pairs lie below 40 mas at any f, 26 % of the control stars with
-# BP-RP > 3 against 2 % of normal nulls, rising from BP-RP = 2.6. At wider separations red stars, and LPVs of normal colour anywhere, behave like the others.
-RED_RULES = {"v1": dict(bprp=3.0, rho=60.0, f=0.4, lpv=True), "v2": dict(bprp=2.6, rho=40.0, f=0.0, lpv=False)}
+# Very red stars fake close pairs: 26 % of the control stars with BP-RP > 3 against 2 % of normal nulls, rising from BP-RP = 2.6, at any f (600 stars,
+# selections/red_v2.ecsv). At wider separations red stars, and LPVs of normal colour anywhere, behave like the others.
+RED_BPRP, RED_RHO = 2.6, 40.0
 NSS_MTOT = 1.5
 FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F = 60.0, 150.0, 0.06
 G_FAINT_LIB = 11.0      # full_run.LIBRARIES split
@@ -128,8 +131,10 @@ def build(list_path, root, wide=None):
     cat["library"] = np.where(cat["g"] < G_FAINT_LIB, "bright", "faint")
 
     root = Path(root)
-    mark = root / "fits" / "LSF"  # written by full_run.py; without it the fits are v1
-    cat["lsf"] = "v2" if mark.exists() and mark.read_text().startswith("v2") else "v1"
+    mark = root / "fits" / "LSF"  # written by full_run.py
+    cat["lsf"] = mark.read_text().split()[0] if mark.exists() else "v1"
+    if cat["lsf"].iloc[0] == "v1":
+        sys.exit(f"{root}: fits with LSF v1, for which these rules do not hold. Use the code of git tag v1.")
     done = {p.name[:-5] for p in (root / "fetched").glob("*.done")}
     fetched = cat["tile"].isin(done).to_numpy()
     sids = cat["source_id"].to_numpy()[fetched]
@@ -197,10 +202,11 @@ def build(list_path, root, wide=None):
     cat["thr_det"] = det_threshold(cat["g"].to_numpy(float), cat["f"].to_numpy(float))
     if Q_MAP.exists():
         cat["q"] = qvalue.qvalues(qvalue.load(Q_MAP), cat["g"], cat["rho"], cat["f"], cat["dchi2_win"])
-        cat.loc[~ok, "q"] = np.nan
+        cat["q_nss"] = qvalue.qvalues(qvalue.load(Q_MAP, "nss"), cat["g"], cat["rho"], cat["f"], cat["dchi2_win"])
+        cat.loc[~ok, ["q", "q_nss"]] = np.nan
         det = ok & (cat["q"] < Q_DET)
     else:
-        cat["q"] = np.nan
+        cat["q"] = cat["q_nss"] = np.nan
         det = ok & (cat["dchi2_win"] > cat["thr_det"])
     flags = {"no_single_chi2": cat["chi2_single"].isna(), f"rho>{RHO_MAX:.0f}": cat["rho"] > RHO_MAX,
              f"mu_rel>{MU_MAX:.0f}": cat["mu_rel"] > MU_MAX}
@@ -264,15 +270,9 @@ def apply_range(cat, xmatch):
         add_warning(cat, cat.source_id.isin(rp.loc[rp.separation < NEAR_NEIGHBOUR, "target"]), "near_neighbour")
 
 
-def red_rule(cat):
-    return RED_RULES[cat["lsf"].iloc[0] if "lsf" in cat and len(cat) else "v1"]
-
-
-def red_fakes(cat, name, member):
-    """Detections of very red stars (name 'red') or long-period variables ('lpv') that are suspect under the rule of their LSF."""
-    r = red_rule(cat)
-    region = (cat["rho"] < r["rho"]) & (cat["f"] > r["f"])
-    return (member & cat["detected"] & region & (name != "lpv" or r["lpv"])).fillna(False).to_numpy(bool)
+def red_fakes(cat):
+    """detections of very red stars that are suspect"""
+    return ((cat["bp_rp"] > RED_BPRP) & cat["detected"] & (cat["rho"] < RED_RHO)).fillna(False).to_numpy(bool)
 
 
 def add_caches(cat, xmatch="data/xmatch"):
@@ -290,28 +290,27 @@ def add_caches(cat, xmatch="data/xmatch"):
         cat["quad_mdyn_min"] = cat["quad_acc_rel"] * np.hypot(cat["quad_dra"], cat["quad_ddec"]) ** 2 / (4 * np.pi ** 2 * plx ** 3)
         cat["abs_g"] = cat["g"] + 5 * np.log10(plx / 100)
     ok = cat["status"] == "ok"
-    extra, rule = {}, red_rule(cat)
+    extra = {}
     if "bp_rp" in cat:
-        extra["red"] = cat["bp_rp"] > rule["bprp"]
+        extra["red"] = cat["bp_rp"] > RED_BPRP
+        sus = red_fakes(cat)
+        cat.loc[sus, "flag"] = (cat.loc[sus, "flag"] + ",red").str.lstrip(",")
+        cat.loc[sus, "cls"] = "suspect"
+        cat.loc[sus, "detected"] = False
     lpv = Path(xmatch) / "lpv.parquet"
     if not lpv.exists():  # all DR4 LPVs, not specific to a target list
         lpv = Path("data/xmatch/lpv.parquet")
     if lpv.exists():
         extra["lpv"] = cat["source_id"].isin(pd.read_parquet(lpv, columns=["source_id"])["source_id"])
-    # outside this region they are detected at or below the normal rate, so there they only get a warning
     warn = pd.Series("", index=cat.index)
     for name, m in extra.items():
-        m = (ok & m).fillna(False)
-        sus = red_fakes(cat, name, m)
-        cat.loc[sus, "flag"] = (cat.loc[sus, "flag"] + "," + name).str.lstrip(",")
-        cat.loc[sus, "cls"] = "suspect"
-        cat.loc[sus, "detected"] = False
-        m = m.to_numpy(bool)
+        m = (ok & m).fillna(False).to_numpy(bool)
         warn = warn.where(~m, (warn + "," + name).str.lstrip(","))
     # injections (data/epoch_image/inject_nss_faint): fits of f < 0.1 companions are misplaced in >= 30 % of cases
     # below 60 mas, and land near 115 mas for f < 0.06 at 180 mas with the default seeds (not with --wide)
     faint = cat["detected"] & (cat["f"] < F_FAINT)
-    for name, m in (("faint_close", faint & (cat["rho"] < FAINT_CLOSE)),
+    for name, m in (("weak", cat["detected"] & (cat["q_nss"] >= Q_DET)),
+                    ("faint_close", faint & (cat["rho"] < FAINT_CLOSE)),
                     ("faint_wide", faint & (cat["rho"] > FAINT_WIDE) & (cat["f"] < FAINT_WIDE_F) & (cat["wide"].fillna("") == ""))):
         m = m.fillna(False).to_numpy(bool)
         warn = warn.where(~m, (warn + "," + name).str.lstrip(","))

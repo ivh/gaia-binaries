@@ -228,6 +228,7 @@ function warnNote(r) {
     dr4_secondary: "This star is the secondary of a resolved DR4 pair. Light from the brighter neighbour may bias the fit.",
     near_neighbour: () => `DR4 resolves a companion within ${M.rules.neighbour}″. Its light crosses the edge of the window at some scan angles (slanted streaks in the residual map) and can produce or distort a close pair.`,
     poor_fit: () => `The pair model leaves a reduced χ² above ${M.rules.poor_fit} (median 0.3): light from a neighbour, saturation or a wrong model. Check the residual map.`,
+    weak: "Accepted only with the larger null sample. The companion is probably real, but for half of these pairs its position or flux ratio does not reproduce between the two halves of the mission.",
     red: () => `Very red star (BP−RP > ${M.rules.red_bprp}). ${fakeRegion(r)}`,
     lpv: () => `DR4 long-period variable.${M.rules.red_lpv ? " " + fakeRegion(r) : ""}`,
     faint_close: () => `Faint companion (f < ${M.rules.f_faint}) closer than ${M.rules.faint_close} mas: in injections such fits are often misplaced; treat the position as unreliable.`,
