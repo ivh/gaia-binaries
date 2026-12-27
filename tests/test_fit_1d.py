@@ -23,6 +23,11 @@ def synthetic(lib, q, f, n_al=12, g=17.0, ntransit=40, seed=1):
     return o | dict(X=X, P=P)
 
 
+def thiele_innes(a, i, w, O):
+    ci = np.cos(np.radians(i)); cw, sw, cO, sO = (g(np.radians(x)) for x in (w, O) for g in (np.cos, np.sin))
+    return np.array([a * (cw * cO - sw * sO * ci), a * (cw * sO + sw * cO * ci), a * (-sw * cO - cw * sO * ci), a * (-sw * sO + cw * cO * ci)])
+
+
 class TestReader1D(unittest.TestCase):
     def setUp(self):
         self.lib = LSF2(ROOT / "lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits"); self.arg = dict(fov=1, row=3, strip=5, gate=0, year=2017.0, charge=0.05, bp_rp=0.9)
@@ -54,11 +59,33 @@ class TestFit1D(unittest.TestCase):
     def test_single_star_gains_nothing(self):
         lib = LSF1D(); s = F.Star(synthetic(lib, [0, 0, 0, 0], 0.0), lib); self.assertLess(F.row(s, "linear", F.fit(s, ("linear",))["linear"])["gain"], 0.1)
 
+    def test_tables_are_continuous_and_agree_with_the_windows(self):
+        lib = LSF1D(); s = F.Star(synthetic(lib, [80, 20, 0, 0], 0.3), lib); q = np.array([80.0, 20.0]); w, W = s.w("static", q), s.w("static", q, True)
+        for f in np.unique(np.r_[F.FG[1:-1], (F.FG[1:] + F.FG[:-1]) / 2]):
+            self.assertLess(abs(s.chi2(w, f + 1e-9).sum() - s.chi2(w, f - 1e-9).sum()), 1e-2)
+        for f, tol in ((0.05, 0.01), (0.2, 0.01), (0.3, 0.01), (0.8, 0.01), (0.06, 0.1), (0.13, 0.1), (0.33, 0.1)):  # exact at the grid points, good enough for a start between them
+            self.assertLess(abs(s.chi2(w, f).sum() / s.windows(W, f)[0] - 1), tol)
+
+    def test_derivatives(self):
+        lib = LSF1D(); s = F.Star(synthetic(lib, [80, 20, 0, 0], 0.3), lib); w, f = s.w("static", np.array([75.0, 25.0]), True), 0.33; c, r, jw, jf = s.windows(w, f)
+        self.assertAlmostEqual(2 * (r * jf).sum() / ((s.windows(w, f + 1e-3)[0] - s.windows(w, f - 1e-3)[0]) / 2e-3), 1, delta=0.03)
+        self.assertAlmostEqual(2 * (r * jw).sum() / ((s.windows(w + 0.2, f)[0] - s.windows(w - 0.2, f)[0]) / 0.4), 1, delta=0.03)
+
+    def test_flux_ratios_off_the_grid(self):
+        """Also between the grid points, where version 1 of the fits got stuck, and with honest errors."""
+        lib = LSF1D(); pull = []
+        for i, f in enumerate((0.06, 0.075, 0.09, 0.125, 0.17, 0.35, 0.45)):
+            s = F.Star(synthetic(lib, [90.0, 40.0, 2.0, -3.0], f, g=16.0, seed=i), lib); r = F.row(s, "linear", F.fit(s, ("linear",))["linear"]); self.assertAlmostEqual(r["f"] / f, 1, delta=0.1)
+            pull += [(r["f"] - f) / r["e_f"], (r["dra"] - 90) / r["e_dra"], (r["ddec"] - 40) / r["e_ddec"]]
+        self.assertTrue(0.5 < np.std(pull) < 1.6, np.std(pull))
+
     def test_elements(self):
-        t = np.linspace(-2, 3, 9); P, e, tp, a, i, w, O = 6.0, 0.4, 0.7, 90.0, 130.0, 60.0, 70.0; ci, (cw, sw, cO, sO) = np.cos(np.radians(i)), (g(np.radians(x)) for x in (w, O) for g in (np.cos, np.sin))
-        q = np.r_[np.log(P), np.log(e / (0.95 - e)), tp, a * (cw * cO - sw * sO * ci), a * (cw * sO + sw * cO * ci), a * (-sw * cO - cw * sO * ci), a * (-sw * sO + cw * cO * ci), 0]; r = F.elements(q)
-        for k, v in dict(P_yr=P, e=e, a=a, i=i, omega=w, Omega=O).items():
-            self.assertAlmostEqual(r[k], v, places=6)
+        """Every orientation: the elements give back the same orbit, not its mirror image."""
+        for i in range(10, 180, 20):
+            for w in range(5, 360, 30):
+                for O in range(5, 360, 60):
+                    q = np.r_[np.log(6.0), 0.0, 0.7, thiele_innes(90.0, i, w, O), 0]; e = F.elements(q); self.assertTrue(0 <= e["Omega"] < 180)
+                    np.testing.assert_allclose(thiele_innes(e["a"], e["i"], e["omega"], e["Omega"]), q[3:7], atol=1e-6)
 
 
 if __name__ == "__main__":

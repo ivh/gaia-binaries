@@ -1,4 +1,4 @@
-"""LSF of the 1-D windows (G > 13): the v2 library plus small corrections, from the single stars of scripts/faint_fields.py.
+"""LSF of the 1-D windows (G > 13): the v2 library plus small corrections, from the single stars of scripts/faint_fields.py and the M dwarfs of scripts/faint_red.py.
 
     uv run scripts/lsf_1d.py windows [-j 4]   # -> data/faint/windows.npz
     uv run scripts/lsf_1d.py build            # compare sets of terms on held-out stars, write data/faint/lsf_1d.npz
@@ -135,9 +135,28 @@ def variance(P, F):
     return np.where(np.isfinite(P), 1 / (np.clip(np.nan_to_num(P), 1, None) + 25 + (NOISE[0] * np.nan_to_num(P)) ** 2 + (NOISE[1] * F[:, None]) ** 2), 0.0)
 
 
+def red_stars(k):
+    """Every 8th of the training stars of scripts/faint_red.py."""
+    import pyarrow.parquet as pq
+    t = Table.read(ROOT / "selections/faint_red.ecsv"); t = t[t["role"] == "train"][k::8]; o = []
+    for s, g, c in zip(t["source_id"].tolist(), t["g"], t["bp_rp"]):
+        if (f := OUT / "red" / f"{s}.parquet").exists():
+            x = rows_to_windows(pq.read_table(f).to_pylist(), {s: float(g)}, {s: float(c)}, np.random.default_rng(s % 2**32))
+            if len(x["src"]):
+                o.append(x)
+    o = {k: np.concatenate([x[k] for x in o]) for k in o[0]}; return o | dict(field=np.full(len(o["src"]), "red"))
+
+
+def pairs():
+    """Template stars that scripts/faint_candidates.py nulls found to be pairs."""
+    import json
+    o = [json.loads(f.read_text()) for f in (OUT / "null_fits").glob("*.json")]; return [r["id"] for r in o if "linear" in r and r["linear"]["gain"] > 1 and r["linear"]["rho"] > 40]
+
+
 def windows(j):
     with Pool(j) as p:
-        o = p.map(field, sorted((OUT / "fields").glob("*.parquet")), chunksize=1)
+        o = p.map(field, sorted((OUT / "fields").glob("*.parquet")), chunksize=1) + p.map(red_stars, range(8), chunksize=1)
+    bad = pairs(); o = [{k: v[~np.isin(x["src"], bad)] for k, v in x.items()} for x in o]
     o = {k: np.concatenate([x[k] for x in o]) for k in o[0]}; np.savez(OUT / "windows.npz", **o)
     s, i = np.unique(o["src"], return_index=True); print(len(o["src"]), "windows of", len(s), "stars; G", np.histogram(o["G"][i], range(13, 21))[0], "BP-RP > 1.7, 2.5:", (o["c"][i] > 1.7).sum(), (o["c"][i] > 2.5).sum())
 
@@ -253,7 +272,7 @@ def build(refine=False):
         ex = (m[0] * m[1]).mean(1); G, c = o["G"][first], o["c"][first]; good = np.bincount(star, ok) > 100
         f = lambda s: f"{1e3 * np.sign(np.median(ex[s])) * np.sqrt(abs(np.median(ex[s]))):5.2f}/{1e3 * np.sqrt(np.clip(np.percentile(ex[s], 90), 0, None)):4.2f}" if s.sum() > 8 else "   -     "
         w = lambda a, b: np.mean(c2[ok & blue & (o["G"] >= a) & (o["G"] < b)])
-        return (f"{name:16s} chi2/dof G 13-14 {w(13, 14):.3f} 14-15 {w(14, 15):.3f} 15-16 {w(15, 16):.3f} 16-17 {w(16, 17):.3f} 17-18 {w(17, 18):.3f} 18-19.6 {w(18, 19.6):.3f}\n{'':16s} star mean, excess over noise, median/90 % [1e-3 F]: " + " ".join(f([(good & (c < 1.7) & (G >= a) & (G < a + 1))][0]) for a in range(13, 19)) + "  | red 1.7-2.5, >2.5: " + " ".join(f(good & (c >= a) & (c < b)) for a, b in ((1.7, 2.5), (2.5, 9))))
+        return (f"{name:16s} chi2/dof G 13-14 {w(13, 14):.3f} 14-15 {w(14, 15):.3f} 15-16 {w(15, 16):.3f} 16-17 {w(16, 17):.3f} 17-18 {w(17, 18):.3f} 18-19.6 {w(18, 19.6):.3f}\n{'':16s} star mean, excess over noise, median/90 % [1e-3 F]: " + " ".join(f([(good & (c < 1.7) & (G >= a) & (G < a + 1))][0]) for a in range(13, 19)) + "  | red, G < 17, BP-RP 1.7 2.1 2.5 3 3.5 4.5 7: " + " ".join(f(good & (G < 17) & (c >= a) & (c < b)) for a, b in ((1.7, 2.1), (2.1, 2.5), (2.5, 3), (3, 3.5), (3.5, 4.5), (4.5, 7))))
 
     def one(name):
         kinds, held = VARIANTS[name], np.zeros((n, NX))
@@ -279,5 +298,5 @@ def _call(name):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("what", choices=["windows", "build", "refine", "export"]); ap.add_argument("-j", type=int, default=4); a = ap.parse_args()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("what", choices=["windows", "build", "refine", "export"]); ap.add_argument("-j", type=int, default=3); a = ap.parse_args()
     windows(a.j) if a.what == "windows" else export() if a.what == "export" else build(a.what == "refine")

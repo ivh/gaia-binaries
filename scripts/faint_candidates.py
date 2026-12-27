@@ -3,7 +3,10 @@
     uv run scripts/faint_candidates.py list            # -> data/faint/candidates.ecsv
     uv run scripts/faint_candidates.py images K N      # shard K of N, DZA mirror -> data/faint/candidates/; set DZA_MAX_MBPS
     uv run scripts/faint_candidates.py nulls [-j 3]    # the same fits to single stars of the template fields -> data/faint/null_fits/
+    uv run scripts/faint_candidates.py red [-j 3]      # and to the M dwarfs of faint_red.py -> data/faint/red_fits/
     uv run scripts/faint_candidates.py fit [-j 3]      # -> data/faint/candidate_fits/
+
+Every fit carries the signature of the fitter and the LSF; fits with another one are made again.
 """
 import argparse
 import io
@@ -58,14 +61,20 @@ def images(k, n):
         print(f"shard {k}: {min(i + 20, len(ids))} of {len(ids)}, {time.time() - t0:.0f} s", flush=True)
 
 
+def current(fn):
+    """Is there a fit made with the present fitter and LSF?"""
+    import fit_1d as F
+    return fn.exists() and json.loads(fn.read_text()).get("sig") == F.signature()
+
+
 def fit_star(rows, s, lib, out):
     """Linear and quadratic fits of one star -> json; s: id, g, c."""
     import fit_1d as F
     import lsf_1d as M
     fn = out / f"{s['id']}.json"
-    if fn.exists():
+    if current(fn):
         return 0
-    o = M.rows_to_windows(rows, {s["id"]: s["g"]}, {s["id"]: s["c"]}); r = dict(id=s["id"], g=s["g"], c=s["c"], nwin=len(o["src"]))
+    o = M.rows_to_windows(rows, {s["id"]: s["g"]}, {s["id"]: s["c"]}); r = dict(id=s["id"], g=s["g"], c=s["c"], nwin=len(o["src"]), sig=F.signature())
     if len(o["src"]) >= 100:
         st = F.Star(o, lib)
         if st.nwin >= 80:
@@ -78,7 +87,7 @@ def null_field(job):
     import pyarrow as pa
     import pyarrow.compute as pc
     import pyarrow.parquet as pq
-    name, stars = job; os.nice(10); out = OUT / "null_fits"; stars = [s for s in stars if not (out / f"{s['id']}.json").exists()]
+    name, stars = job; os.nice(10); out = OUT / "null_fits"; stars = [s for s in stars if not current(out / f"{s['id']}.json")]
     if not stars:
         return name, 0
     t = pq.read_table(OUT / "fields" / f"{name}.parquet"); by = {}
@@ -103,24 +112,30 @@ def nulls(j, normal=250, red=700):
             print(name, n, f"{time.time() - t0:.0f} s", flush=True)
 
 
-def fit_candidates(stars):
+def fit_candidates(job):
+    stars, IMG, out = job
     import lsf_1d as M
     import pyarrow.parquet as pq
     os.nice(10); lib, n = M.LSF1D(), 0
     for s in stars:
         f = IMG / f"{s['id']}.parquet"
-        if f.exists():
-            n += fit_star(pq.read_table(f).to_pylist(), s, lib, OUT / "candidate_fits")
+        if f.exists() and not current(out / f"{s['id']}.json"):
+            n += fit_star(pq.read_table(f).to_pylist(), s, lib, out)
     return n
 
 
-def fit(j):
-    t = Table.read(LIST); (OUT / "candidate_fits").mkdir(exist_ok=True); s = [dict(id=int(r["source_id"]), g=float(r["g"]), c=float(r["bp_rp"]) if r["bp_rp"] is not np.ma.masked else np.nan) for r in t]; t0 = time.time(); n = 0
+def fit(j, table=LIST, img=IMG, out=OUT / "candidate_fits"):
+    t = Table.read(table); out.mkdir(exist_ok=True); s = [dict(id=int(r["source_id"]), g=float(r["g"]), c=float(r["bp_rp"]) if r["bp_rp"] is not np.ma.masked else np.nan) for r in t]; t0 = time.time(); n = 0
     with Pool(j) as p:
-        for k in p.imap_unordered(fit_candidates, [s[i:i + 40] for i in range(0, len(s), 40)]):
+        for k in p.imap_unordered(fit_candidates, [(s[i::len(s) // 20 + 1], img, out) for i in range(len(s) // 20 + 1)]):
             n += k; print(n, f"{time.time() - t0:.0f} s", flush=True)
 
 
+def red(j):
+    """The M dwarfs of faint_red.py, training stars and nulls."""
+    fit(j, "selections/faint_red.ecsv", OUT / "red", OUT / "red_fits")
+
+
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("what", choices=["list", "images", "nulls", "fit"]); ap.add_argument("shard", nargs="*", type=int); ap.add_argument("-j", type=int, default=3); a = ap.parse_args()
-    {"list": candidates, "images": lambda: images(*a.shard), "nulls": lambda: nulls(a.j), "fit": lambda: fit(a.j)}[a.what]()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("what", choices=["list", "images", "nulls", "fit", "red"]); ap.add_argument("shard", nargs="*", type=int); ap.add_argument("-j", type=int, default=3); a = ap.parse_args()
+    {"list": candidates, "images": lambda: images(*a.shard), "nulls": lambda: nulls(a.j), "fit": lambda: fit(a.j), "red": lambda: red(a.j)}[a.what]()
