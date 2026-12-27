@@ -1,0 +1,76 @@
+"""Do the images of the exoplanet candidates follow the orbit that Gaia measured in the astrometry?
+
+    uv run scripts/faint_orbit_test.py orbits      # Thiele-Innes elements of the candidates -> data/faint/orbits.ecsv
+    uv run scripts/faint_orbit_test.py run [-j 3] [--nulls]  # -> data/faint/orbit_test.ecsv; --nulls: the red nulls with the orbits of candidates -> orbit_test_nulls.ecsv
+
+The photocentre moves on Gaia's orbit; if the companion is luminous, the two stars are apart along the same line, a factor K = 1 / (mass fraction - light fraction) wider. The only free parameters are K and f. The test compares the gain
+in chi2 with that of the same orbit turned on the sky (11 angles) and shifted in phase (7 shifts): `rank` is the fraction of these 18 that do as well. A dark companion gives no gain, an LSF error no preference for the true orbit.
+"""
+import argparse
+import os
+import sys
+from multiprocessing import Pool
+from pathlib import Path
+
+for v in ("OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "OMP_NUM_THREADS"):
+    os.environ.setdefault(v, "1")
+import numpy as np
+from astropy.table import Table, join
+
+sys.path.insert(0, str(Path(__file__).parent))
+import fit_1d as F  # noqa: E402
+import lsf_1d as M  # noqa: E402
+
+ORB = M.OUT / "orbits.ecsv"
+FT, SMAX = np.array([0.2, 0.4, 0.7, 1.0]), np.geomspace(4, 250, 60)  # flux ratios, largest separation [mas]
+
+
+def orbits():
+    from faint_candidates import query
+    t = query("""SELECT n.source_id, n.solution_type AS nss_type, n.period, n.period_error, n.eccentricity, n.eccentricity_error, n.t_periastron, n.significance, n.a_thiele_innes AS tia, n.b_thiele_innes AS tib, n.f_thiele_innes AS tif, n.g_thiele_innes AS tig,
+        n.semi_major_axis AS a_phot, n.semi_major_axis_error AS e_a_phot FROM gaiadr4.gaia_exoplanet_candidates AS c JOIN gaiadr4.nss_two_body_orbit AS n ON n.source_id = c.source_id""")
+    t = t[np.isfinite(np.ma.filled(t["tia"].astype(float), np.nan))]; t = t[np.argsort(-np.ma.filled(t["significance"].astype(float), 0))]; t = t[np.unique(t["source_id"], return_index=True)[1]]; t.write(ORB, overwrite=True); print(len(t))
+
+
+def gains(s, r):
+    """Gain per window and best (largest separation, f) for the true orbit, the turned and the shifted ones."""
+    P, e, tp = r["period"] / 365.25, min(r["eccentricity"], 0.95), r["t_periastron"] / 365.25; o = []; ti = np.array([r[k] for k in ("tia", "tib", "tif", "tig")], float); E = np.linspace(0, 2 * np.pi, 200); X, Y = np.cos(E) - e, np.sqrt(1 - e * e) * np.sin(E)
+    size = np.hypot(ti[0] * X + ti[2] * Y, ti[1] * X + ti[3] * Y).max()
+    for turn, shift in [(0, 0)] + [(a, 0) for a in range(15, 180, 15)] + [(0, k / 8) for k in range(1, 8)]:
+        x, y = F.kepler(P, e, tp + shift * P, s.t); dd, da = ti[0] * x + ti[2] * y, ti[1] * x + ti[3] * y; c, n = np.cos(np.radians(turn)), np.sin(np.radians(turn)); w = ((da * c + dd * n) * s.S + (dd * c - da * n) * s.C) / size
+        g = np.array([[min(s.chi2(k * w, f).sum(), s.chi2(-k * w, f).sum() if f < 1 else np.inf) for f in FT] for k in SMAX])  # either star may be the one that leads the photocentre
+        i = np.unravel_index(g.argmin(), g.shape); o.append((max((s.single - g.min()) / s.nwin, 0), SMAX[i[0]], FT[i[1]]))
+    return np.array(o), size
+
+
+def one(job):
+    import pyarrow.parquet as pq
+    r, sid, g, c, folder = job; os.nice(5); o = M.rows_to_windows(pq.read_table(M.OUT / folder / f"{sid}.parquet").to_pylist(), {sid: g}, {sid: c})
+    if len(o["src"]) < 100:
+        return None
+    s = F.Star(o, M.LSF1D()); q, size = gains(s, r); return dict(source_id=sid, orbit_of=r["source_id"], g=g, bp_rp=c, gain=q[0, 0], smax=q[0, 1], f=q[0, 2], a_scale=q[0, 1] / size, turned=np.median(q[1:12, 0]), shifted=np.median(q[12:, 0]), best_other=q[1:, 0].max(), rank=(q[1:, 0] >= q[0, 0]).mean(), rank_turned=(q[1:12, 0] >= q[0, 0]).mean(), rank_shifted=(q[12:, 0] >= q[0, 0]).mean())
+
+
+def run(j, nulls, limit):
+    t = Table.read(M.OUT / "candidates.ecsv")["source_id", "g", "bp_rp"]; t = join(t, Table.read(ORB), "source_id"); keys = ("source_id", "period", "eccentricity", "t_periastron", "tia", "tib", "tif", "tig"); rec = lambda r: {k: (int if k == "source_id" else float)(r[k]) for k in keys}; rng = np.random.default_rng(4)
+    if nulls:  # red nulls get the orbit of a random red candidate
+        n = Table.read(M.ROOT / "selections/faint_red.ecsv"); n = n[n["role"] == "null"]; q = t[np.ma.filled(t["bp_rp"].astype(float), 0) > 1.7]; k = rng.choice(len(q), len(n)); jobs = [(rec(q[int(i)]), int(r["source_id"]), float(r["g"]), float(r["bp_rp"]), "red") for i, r in zip(k, n)]
+    else:
+        jobs = [(rec(r), int(r["source_id"]), float(r["g"]), float(np.ma.filled(r["bp_rp"], np.nan)), "candidates") for r in t]
+    jobs = [jobs[i] for i in rng.permutation(len(jobs))][:limit]
+    with Pool(j) as p:
+        o = [x for x in p.imap_unordered(one, jobs, chunksize=5) if x]
+    f = M.OUT / f"orbit_test{'_nulls' if nulls else ''}{f'_{limit}' if limit else ''}.ecsv"; Table(rows=o).write(f, overwrite=True); summary(f)
+
+
+def summary(f):
+    t = Table.read(f).to_pandas(); print(f.name, len(t), "stars; gain of the true orbit, share where it beats all 18 others (5 % by chance), median rank (0.5 by chance)")
+    for a, b in ((0, 0.1), (0.1, 0.3), (0.3, 1), (1, 3), (3, 1e9)):
+        m = t[t.gain.between(a, b)]
+        if len(m):
+            print(f"  gain {a}-{b}: {len(m)}, first of 19: {(m['rank'] == 0).mean():.0%}, median rank {m['rank'].median():.2f}, against turned {m.rank_turned.median():.2f}, against shifted {m.rank_shifted.median():.2f}")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("what", choices=["orbits", "run"]); ap.add_argument("-j", type=int, default=3); ap.add_argument("--nulls", action="store_true"); ap.add_argument("--limit", type=int); a = ap.parse_args()
+    orbits() if a.what == "orbits" else run(a.j, a.nulls, a.limit)
