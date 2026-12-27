@@ -15,7 +15,7 @@ from astropy.table import Table
 from scipy.optimize import least_squares
 
 sys.path.insert(0, str(Path(__file__).parent))
-from lsf_1d import FILE, LSF1D, NOISE, look, rate, rows_to_windows  # noqa: E402
+from lsf_1d import FILE, LSF1D, NOISE, rate, rows_to_windows  # noqa: E402
 
 STEP, NW, NB = 3.0, 120, 20  # grid of x0 and w [mas]; |w| <= 360; x0 within 60 mas of where either star would be on the peak
 WG = STEP * np.arange(-NW, NW + 1)
@@ -81,17 +81,23 @@ class Star:
 
     def windows(self, w, f):
         """From the windows themselves: chi2, whitened residuals and their derivatives in w and f, with position, flux and background of each window at their optimum and projected out."""
-        X, P, V, n = self.X, self.P, self.V, np.arange(self.nwin); lk = lambda T, u: look(T, self.x, self.dx, u); m = 7.5 * np.arange(-8, 9)
-        c = np.concatenate([self.pk[:, None] + m, (self.pk - w)[:, None] + m] if f else [self.pk[:, None] + m], 1); u = (X[:, None] - c[..., None]).reshape(self.nwin, -1)  # either star, or their blend, is on the peak
-        l = lk(self.L, u); l = l + f * lk(self.L, u - w[:, None]) if f else l; l = l.reshape(self.nwin, -1, 18); s = V.sum(1); pm = (V * P).sum(1) / s; l0 = np.einsum("wcs,ws->wc", l, V) / s[:, None]; y = P - pm[:, None]
-        a = np.einsum("wcs,ws,ws->wc", l, V, y); h = np.einsum("wcs,ws->wc", l * l, V) - l0**2 * s[:, None]; x0 = c[n, (np.clip(a, 0, None) ** 2 / np.maximum(h, 1e-30)).argmax(1)]; q = np.sqrt(V)
-        for it in range(6):
-            u = X - x0[:, None]; l1, l2 = lk(self.L, u), lk(self.L, u - w[:, None]); d1, d2 = lk(self.D, u), lk(self.D, u - w[:, None]); M, dM = (l1 + f * l2) / (1 + f), (d1 + f * d2) / (1 + f)
-            A = np.stack([M, np.ones_like(M)], -1) * q[..., None]; fb = np.linalg.solve(np.einsum("wsi,wsj->wij", A, A) + 1e-12 * np.eye(2), np.einsum("wsi,ws->wi", A, P * q)[..., None])[..., 0]; r = np.einsum("wsi,wi->ws", A, fb) - P * q
-            J = np.concatenate([A, (-dM * fb[:, :1] * q)[..., None]], -1); N = np.einsum("wsi,wsj->wij", J, J) + 1e-9 * np.eye(3)
-            if it < 5:
-                x0 = x0 - np.clip(np.linalg.solve(N, np.einsum("wsi,ws->wi", J, r)[..., None])[:, 2, 0], -10, 10)
-        out = lambda v: v - np.einsum("wsi,wi->ws", J, np.linalg.solve(N, np.einsum("wsi,ws->wi", J, v)[..., None])[..., 0]); F = fb[:, :1] * q
+        X, P, V, n = self.X, self.P, self.V, np.arange(self.nwin); base = n * self.L.shape[1]; top = self.L.shape[1] - 1.001
+
+        def lk(u, *T):  # as lsf_1d.look, for several tables at once
+            g = np.clip((u - self.x) / self.dx, 0, top); i = g.astype(np.intp); y = g - i; i += base.reshape(-1, *[1] * (u.ndim - 1)); o = [t.take(i) for t in T]; i += 1; return [a + (t.take(i) - a) * y for a, t in zip(o, T)]
+
+        m = 10.0 * np.arange(-6, 7); c = np.concatenate([self.pk[:, None] + m, (self.pk - w)[:, None] + m] if f else [self.pk[:, None] + m], 1); u = X[:, None] - c[..., None]  # either star, or their blend, is on the peak
+        l = lk(u, self.L)[0]; l = l + f * lk(u - w[:, None, None], self.L)[0] if f else l; s = V.sum(1); y = P - ((V * P).sum(1) / s)[:, None]; l0 = (l @ V[..., None])[..., 0] / s[:, None]
+        a = (l @ (V * y)[..., None])[..., 0]; h = ((l * l) @ V[..., None])[..., 0] - l0**2 * s[:, None]; x0 = c[n, (np.clip(a, 0, None) ** 2 / np.maximum(h, 1e-30)).argmax(1)]; q = np.sqrt(V)
+        for it in range(8):
+            u = X - x0[:, None]; (l1, d1), (l2, d2) = lk(u, self.L, self.D), lk(u - w[:, None], self.L, self.D); M, dM = (l1 + f * l2) / (1 + f), (d1 + f * d2) / (1 + f)
+            Mq, Pq = M * q, P * q; a00, a01, a11, b0, b1 = (Mq * Mq).sum(1), (Mq * q).sum(1), s, (Mq * Pq).sum(1), (q * Pq).sum(1); det = a00 * a11 - a01**2; fl, bk = (a11 * b0 - a01 * b1) / det, (a00 * b1 - a01 * b0) / det
+            r = Mq * fl[:, None] + q * bk[:, None] - Pq; J = np.stack([Mq, q, -dM * fl[:, None] * q], -1); N = J.transpose(0, 2, 1) @ J + 1e-9 * np.eye(3); step = np.linalg.solve(N, (J.transpose(0, 2, 1) @ r[..., None]))[:, 2, 0]
+            if it == 7 or np.abs(step).max() < 0.01:
+                break
+            x0 = x0 - np.clip(step, -10, 10)
+        fb = fl[:, None]
+        out = lambda v: v - np.einsum("wsi,wi->ws", J, np.linalg.solve(N, np.einsum("wsi,ws->wi", J, v)[..., None])[..., 0]); F = fb * q
         return (r * r).sum(), r, out(-f * d2 / (1 + f) * F), out((l2 - l1) / (1 + f) ** 2 * F)
 
     def w(self, model, q, each=False):
