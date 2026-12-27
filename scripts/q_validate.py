@@ -5,6 +5,7 @@
 DIR (default: the catalogue directory) holds fullrun.parquet and control.parquet; writes DIR/q_validate.json. Both kinds of nulls are split into five folds;
 each fold is scored with a q map built from the other four, so no null judges itself. The rates are those of the NSS nulls without a confirmed companion,
 which have the A_h of the targets; the low-RUWE nulls that pass are listed as low_ruwe. Per library and q cut: detections and FDR = (nulls passing / nulls) x targets / detections. Also the
+"rules": the detection rule of the catalogue and that of the NSS nulls alone, each judged on all NSS nulls and on those without a confirmed companion; compare rules only on the same nulls. Also the
 false detections predicted when the out-of-fold null detection rate is weighted with the A_h distribution of the targets
 (bins of A_h / selection cut), and the same for the superseded G-bin thresholds, re-derived per fold.
 For the main range, and separately for the near-floor detections, also report a plug-in upper envelope
@@ -84,12 +85,15 @@ def main():
     rng = np.random.default_rng(SEED)
     fold, fold_low, q_low = rng.integers(0, K, len(c)), rng.integers(0, K, len(low)), np.ones(len(low))
     q_full = Q.qvalues(Q.with_edges(Q.catalogue_maps(c, low, nss, null)[0]), c["g"], c["rho"], c["f"], c["dchi2_win"])
-    q_cv = np.ones(len(c))
+    q_cv, alone_cv, all_cv = np.ones(len(c)), np.ones(len(c)), np.ones(len(c))  # catalogue rule on the clean nulls, NSS rule and catalogue rule on all of them
+    alone_full = Q.qvalues(Q.with_edges(Q.make(c, null=nss)), c["g"], c["rho"], c["f"], c["dchi2_win"])
     thr_cv = gbin_thresholds(g, f, d, null)
     thr_full = thr_cv.copy()
     for k in range(K):
         A, B = null & (fold != k), null & (fold == k)
-        maps = Q.with_edges(Q.catalogue_maps(c, low[fold_low != k], nss & (fold != k), A)[0])
+        maps, alone = (Q.with_edges(m) for m in Q.catalogue_maps(c, low[fold_low != k], nss & (fold != k), A))
+        h = nss & (fold == k)
+        alone_cv[h], all_cv[h] = (Q.qvalues(m, *(c.loc[h, x] for x in ("g", "rho", "f", "dchi2_win"))) for m in (alone, maps))
         q = Q.qvalues(maps, c["g"], c["rho"], c["f"], c["dchi2_win"])
         t = low[fold_low == k]
         q_low[fold_low == k] = Q.qvalues(maps, t["g"], t["rho"], t["f"], t["dchi2_win"])
@@ -119,6 +123,17 @@ def main():
             res["ah_weighted"].setdefault(lib, {})[rule] = dict(
                 det=int(nd), null_rate=float(det_oof[null & ml].mean()), fdr_unweighted=float(det_oof[null & ml].mean() * N1 / nd),
                 false=float(nf), fdr=float(nf / nd), below60=float(nf60 / nf))
+    rules = res["rules"] = {}
+    main = (rho >= NEAR_FLOOR_RHO) & (rho <= PAIR_MAX)
+    for rule, full, cv in (("catalogue", q_full, all_cv), ("nss_alone", alone_full, alone_cv)):
+        for name, pop in (("all", nss), ("clean", null)):
+            for zone, z in (("all", rho > 0), ("main", main)):
+                nd, nf = (ok & clean & z & (full < Q_DET)).sum(), 0.0
+                for lo, hi in zip(HB[:-1], HB[1:]):
+                    for ml in (g < 11, g >= 11):
+                        mt = ok & ml & (hr >= lo) & (hr < hi)
+                        nf += (clean & z & (cv < Q_DET))[mt & pop].mean() * mt.sum() if (mt & pop).any() else 0.0
+                rules[f"{rule}/{name}/{zone}"] = dict(det=int(nd), nulls_passing=int((pop & ok & clean & z & (cv < Q_DET)).sum()), fdr=float(nf / nd))
     res["main_range"] = main_contamination(ok, null, ok & clean & (q_full < Q_DET),
                                             null & clean & (q_cv < Q_DET), rho, hr, g)
     res["near_floor"] = main_contamination(ok, null, ok & clean & (q_full < Q_DET),
@@ -128,6 +143,8 @@ def main():
     print(f"Main range: {main_range['detections']} detections, all-null prediction "
           f"{main_range['all_null']:.1f}, upper envelope {main_range['envelope']:.1f} "
           f"(counting p16/50/84: {np.round(main_range['envelope_p16_50_84'], 1)})")
+    for k, r in res["rules"].items():
+        print(f"rule/nulls/range {k}: {r['det']} detections, {r['nulls_passing']} nulls pass, A_h-weighted contamination {100 * r['fdr']:.2f} %")
     for lib in libs:
         print(lib, " ".join(f"q<{r['cut']}: {r['det']} ({100 * r['fdr']:.2f} %, {r['nulls_passing']} NSS, {r['low_ruwe'][0]}/{r['low_ruwe'][1]} low-RUWE nulls)" for r in res["cuts"][lib]))
         for rule, r in res["ah_weighted"][lib].items():

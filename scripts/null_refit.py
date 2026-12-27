@@ -4,6 +4,7 @@
     uv run scripts/null_refit.py fetch     # epoch images from our mirror, and the same split at the median transit -> data/null_refit/{all,first,second}/images
     uv run scripts/null_refit.py fit [-j 3]
     uv run scripts/null_refit.py eval
+    Each with --pooled: the nulls at 40-250 mas that only the rule with both kinds of nulls admits (null_companions.candidates) -> selections/null_refit_pooled.ecsv, data/null_refit_pooled/
 
 kind: nss = nulls accepted by a map that did not include them (null_compare.crossval); pair = for each of them the nearest accepted target without an NSS
 solution in (G, log rho, log f, log gain); low = the nearest low-RUWE star, accepted or not; bright = all low-RUWE stars at G < 6.
@@ -19,9 +20,10 @@ import pandas as pd
 from astropy.table import Table
 
 sys.path.insert(0, str(Path(__file__).parent))
-from null_companions import NEAR, read_fits, shift, split  # noqa: E402
+from null_companions import NEAR, confirmed, read_fits, shift, split  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
-OUT, DATA = ROOT / "selections/null_refit.ecsv", ROOT / "data/null_refit"
+POOLED = "_pooled" if "--pooled" in sys.argv else ""
+OUT, DATA = ROOT / f"selections/null_refit{POOLED}.ecsv", ROOT / f"data/null_refit{POOLED}"
 PARTS = ("all", "first", "second")
 SCALE = np.array([0.5, 0.1, 0.2, 0.15])  # G [mag] and dex: one unit of distance in the matching
 KEEP = ["source_id", "tile", "g", "bp_rp", "ruwe", "hamp_rel", "ecl_lat", "wide", "model", "rho", "f", "dra", "ddec", "mu_ra", "mu_dec", "tref", "dchi2_win", "q", "nss_type", "nss_period"]
@@ -62,6 +64,17 @@ def fetch():
         if src.exists():
             split(src, DATA)
     print("missing:", bad)
+
+
+def select_pooled():
+    import null_companions as NC
+    import qvalue as Q
+    cat, low = (pd.read_parquet(ROOT / f"data/catalogue/{x}.parquet") for x in ("fullrun", "control"))
+    c = NC.candidates(cat, low[Q.low_ruwe_mask(low) & ~low["source_id"].isin(cat["source_id"])])
+    c = c[~c["source_id"].isin(Table.read(ROOT / "selections/null_refit.ecsv")["source_id"])]
+    c = c[KEEP].assign(wide=c["wide"].fillna(""), nss_type=c["nss_type"].fillna(""), kind="nss", dist=0.0)
+    Table.from_pandas(c, index=False).write(OUT, overwrite=True)
+    print(len(c), "nulls admitted only by the pooled map")
 
 
 def fit(j):
@@ -115,6 +128,11 @@ def evaluate():
     for by in (["library", "range"], ["library", "range", pd.cut(s["f"], [0, 0.1, 1.01]).rename("f_bin")]):
         g = s[s["kind"] != "bright"].groupby([*by, "kind"], observed=True)
         print(g[["stays_v2", "stays_half", "stays"]].mean().round(2).join(g[["d_v2", "d_half", "ratio"]].median().round(2)).join(g.size().rename("n")).to_string(), "\n")
+    p = {k: load(k).loc[s.index] for k in PARTS}
+    s["confirmed"] = confirmed(p["all"], p["first"], p["second"])  # the criterion of the q map
+    for k in ("nss",):
+        m = (s["kind"] == k) & (s["rho"] >= 40)
+        print(f"confirmed at 40-250 mas ({k}): {s.loc[m, 'confirmed'].sum()} of {m.sum()}")
     s.drop(columns=["tile"]).reset_index().to_parquet(DATA / "eval.parquet", index=False)
     b = s[s["kind"] == "bright"].sort_values("g")
     print(b[["g", "bp_rp", "rho", "f", "dchi2_win", "rho2", "f2", "gain2", "d_half"]].round(2).to_string())
@@ -125,4 +143,4 @@ if __name__ == "__main__":
     if cmd == "fit":
         fit(int(sys.argv[3]) if "-j" in sys.argv else 3)
     else:
-        {"select": select, "fetch": fetch, "eval": evaluate}[cmd]()
+        {"select": select_pooled if POOLED else select, "fetch": fetch, "eval": evaluate}[cmd]()

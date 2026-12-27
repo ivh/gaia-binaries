@@ -1,8 +1,9 @@
 """NSS nulls that are real pairs: third stars at 40-250 mas, confirmed in both halves of the mission. They are taken out of the null sample of the q map.
 
-    uv run scripts/null_companions.py CAT.parquet ROOT OUT.ecsv [--work data/null_companions] [-j 3]
+    uv run scripts/null_companions.py CAT.parquet CONTROL.parquet ROOT OUT.ecsv [--work data/null_companions] [-j 3]
 
-Candidates are the NSS nulls that pass the map of the other NSS nulls (five folds). The transits up to the median one and after it are fitted separately. A
+Candidates are the NSS nulls that pass (five folds) either the map of the other NSS nulls or the map of the catalogue, which also uses the low-RUWE nulls of CONTROL. With the first rule alone,
+real third stars that only the second one admits would count as its false alarms. The transits up to the median one and after it are fitted separately. A
 companion is confirmed if both halves and the full fit agree (positions within NEAR mas at the same epoch, flux ratios within F_RATIO) and each half keeps
 half of the gain per window. Below 40 mas nothing is taken out: errors of the LSF width look like a close pair in both halves. Validation: null_refit.py
 (false companions of low-RUWE stars, matched pairs). OUT lists all candidates; it belongs to one generation of fits, like the wide lists.
@@ -72,12 +73,18 @@ def confirmed(full, first, second):
     return ok
 
 
-def candidates(cat):
+def candidates(cat, low):
+    """low: rows of the low-RUWE nulls. For the second map all nulls that pass the first count as companions: the most lenient it can become."""
     null = Q.null_mask(cat)
     fold, q = np.random.default_rng(SEED).integers(0, K, len(cat)), np.ones(len(cat))
     for k in range(K):
         m = null & (fold == k)
         q[m] = Q.qvalues(Q.with_edges(Q.make(cat, null=null & (fold != k))), *(cat.loc[m, c] for c in ("g", "rho", "f", "dchi2_win")))
+    clean, fold_low = null & ~(q < Q_DET), np.random.default_rng(SEED).integers(0, K, len(low))
+    for k in range(K):
+        m = null & (fold == k)
+        maps = Q.with_edges(Q.catalogue_maps(cat, low[fold_low != k], null & (fold != k), clean & (fold != k))[0])
+        q[m] = np.minimum(q[m], Q.qvalues(maps, *(cat.loc[m, c] for c in ("g", "rho", "f", "dchi2_win"))))
     return cat[null & (q < Q_DET) & cat["rho"].between(NEAR_FLOOR_RHO, PAIR_MAX)]
 
 
@@ -111,10 +118,11 @@ def fit(s, root, work, j):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cat"); ap.add_argument("root"); ap.add_argument("out")
+    ap.add_argument("cat"); ap.add_argument("control"); ap.add_argument("root"); ap.add_argument("out")
     ap.add_argument("--work", type=Path, default=Path("data/null_companions")); ap.add_argument("-j", type=int, default=3)
     a = ap.parse_args()
-    s = candidates(pd.read_parquet(a.cat))
+    cat, low = pd.read_parquet(a.cat), pd.read_parquet(a.control)
+    s = candidates(cat, low[Q.low_ruwe_mask(low) & ~low["source_id"].isin(cat["source_id"])])
     if a.work.exists():  # halves of an earlier generation must not be mixed in
         sys.exit(f"{a.work} exists: remove it or choose another --work")
     fit(s.assign(wide=s["wide"].fillna("")), a.root, a.work, a.j)

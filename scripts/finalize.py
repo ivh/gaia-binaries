@@ -70,7 +70,7 @@ def main():
     ingest()
     if not a.keep_thresholds:
         if not a.no_wide and not Path(COMPANIONS).exists() and not DRY:
-            sys.exit(f"{COMPANIONS} is missing. Run\n  uv run scripts/null_companions.py {cat} {a.root} {COMPANIONS}\nand this script again.")
+            sys.exit(f"{COMPANIONS} is missing. Run\n  uv run scripts/null_companions.py {cat} {ctl} {a.root} {COMPANIONS}\nand this script again.")
         uv("qvalue.py", cat, ctl, "none" if a.no_wide else COMPANIONS, qmap)
         ingest()
     uv("control_stats.py", "analyse", ctl, f"{a.out}/control_stats.md")

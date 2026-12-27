@@ -66,7 +66,9 @@ No major error found. In order of value for effort; the first three need no refi
     (95 %: > 0.86, also after matching the gain); at f > 0.03 0.79 (0.57-1.13), few injections. Without the injections: at least 52 % real. Half of them have positions or f that do not reproduce: needs a warning.
   - **q map of v2 (2026-12-27, built in)**: from 60 mas outwards the NSS nulls without a confirmed companion (`null_companions.py`, both halves of the mission) and the low-RUWE nulls; closer
     in the NSS nulls alone, as in v1. Pooling fails there: at G < 11 below 40 mas 27 instead of 7 of 3183 NSS nulls pass, mostly at high A_h; at 40-60 mas only 68 % (46-101) of the gained pairs are real.
-    On the v1 fits: +11 700 pairs, all with the warning `weak`, and the A_h-weighted contamination falls from 2.2 to 1.8 % (`q_validate.py`).
+    On the v1 fits: +11 700 pairs, all with the warning `weak`. The contamination does *not* fall, as this note said before: 2.2 and 1.8 % came from different nulls (found by Astra). On the same nulls, without the 98
+    confirmed third stars, it is 1.1 % for the NSS map alone and 1.7 % for the pooled one (A_h-weighted, `q_validate.py` now compares the rules this way). The latter is an upper limit: 107 nulls that only the
+    pooled map admits had not been tested for a companion. `null_companions.py` now tests the nulls that pass either rule; the 107 are in `null_refit.py --pooled`.
   - 28 % of the matched detected pairs do not stay either (36 % at f < 0.1), mostly by position: see the position errors at f < 0.1 above.
   - **G < 5.6 is not judged (built in, `qvalue.G_MIN`, flag `too_bright`)**: all 16 low-RUWE stars there look like a pair, also with v2 (23-49 mas, gain 2-25), and there is no NSS null. Refit of the v1
     detections with v2 (`data/null_refit/bright_targets`): 11 of 64 companions stay at G < 5.6, 41 of 58 at G = 5.6-6. The published v1 catalogue has 59 such pairs: mention it on the website and in the
