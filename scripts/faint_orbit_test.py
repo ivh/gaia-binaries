@@ -28,8 +28,14 @@ FT, SMAX = np.array([0.2, 0.4, 0.7, 1.0]), np.geomspace(4, 250, 60)  # flux rati
 def orbits():
     from faint_candidates import query
     t = query("""SELECT n.source_id, n.solution_type AS nss_type, n.period, n.period_error, n.eccentricity, n.eccentricity_error, n.t_periastron, n.significance, n.a_thiele_innes AS tia, n.b_thiele_innes AS tib, n.f_thiele_innes AS tif, n.g_thiele_innes AS tig,
-        n.semi_major_axis AS a_phot, n.semi_major_axis_error AS e_a_phot FROM gaiadr4.gaia_exoplanet_candidates AS c JOIN gaiadr4.nss_two_body_orbit AS n ON n.source_id = c.source_id""")
-    t = t[np.isfinite(np.ma.filled(t["tia"].astype(float), np.nan))]; t = t[np.argsort(-np.ma.filled(t["significance"].astype(float), 0))]; t = t[np.unique(t["source_id"], return_index=True)[1]]; t.write(ORB, overwrite=True); print(len(t))
+        n.semi_major_axis AS a_phot, n.semi_major_axis_error AS e_a_phot, n.inclination AS inc, n.arg_periastron AS om, n.pos_ascending_node AS node FROM gaiadr4.gaia_exoplanet_candidates AS c JOIN gaiadr4.nss_two_body_orbit AS n ON n.source_id = c.source_id""")
+    f = lambda c: np.ma.filled(t[c].astype(float), np.nan); a, i, w, O = f("a_phot"), *(np.radians(f(c)) for c in ("inc", "om", "node")); C, S, ci = np.cos, np.sin, np.cos(i)
+    ti = dict(tia=a * (C(w) * C(O) - S(w) * S(O) * ci), tib=a * (C(w) * S(O) + S(w) * C(O) * ci), tif=a * (-S(w) * C(O) - C(w) * S(O) * ci), tig=a * (-S(w) * S(O) + C(w) * C(O) * ci))
+    both = np.isfinite(f("tia")) & np.isfinite(ti["tia"]); d = np.max([np.abs(ti[k] - f(k)) for k in ti], 0)[both] / a[both]
+    print(f"{np.isfinite(f('tia')).sum()} with Thiele-Innes, {np.isfinite(ti['tia']).sum()} with Campbell elements; {both.sum()} with both: difference / a median {np.median(d) if both.any() else np.nan:.1e}, 99 % {np.percentile(d, 99) if both.any() else np.nan:.1e}")
+    for k in ti:  # many solutions have the Campbell elements only
+        t[k] = np.where(np.isfinite(f(k)), f(k), ti[k])
+    t = t[np.isfinite(np.asarray(t["tia"], float))]; t = t[np.argsort(-np.ma.filled(t["significance"].astype(float), 0))]; t = t[np.unique(t["source_id"], return_index=True)[1]]; t.write(ORB, overwrite=True); print(len(t))
 
 
 def gains(s, r):
@@ -51,16 +57,17 @@ def one(job):
     s = F.Star(o, M.LSF1D()); q, size = gains(s, r); return dict(source_id=sid, orbit_of=r["source_id"], g=g, bp_rp=c, gain=q[0, 0], smax=q[0, 1], f=q[0, 2], a_scale=q[0, 1] / size, turned=np.median(q[1:12, 0]), shifted=np.median(q[12:, 0]), best_other=q[1:, 0].max(), rank=(q[1:, 0] >= q[0, 0]).mean(), rank_turned=(q[1:12, 0] >= q[0, 0]).mean(), rank_shifted=(q[12:, 0] >= q[0, 0]).mean())
 
 
-def run(j, nulls, limit):
+def run(j, nulls, limit, add=False):
     t = Table.read(M.OUT / "candidates.ecsv")["source_id", "g", "bp_rp"]; t = join(t, Table.read(ORB), "source_id"); keys = ("source_id", "period", "eccentricity", "t_periastron", "tia", "tib", "tif", "tig"); rec = lambda r: {k: (int if k == "source_id" else float)(r[k]) for k in keys}; rng = np.random.default_rng(4)
     if nulls:  # red nulls get the orbit of a random red candidate
         n = Table.read(M.ROOT / "selections/faint_red.ecsv"); n = n[n["role"] == "null"]; q = t[np.ma.filled(t["bp_rp"].astype(float), 0) > 1.7]; k = rng.choice(len(q), len(n)); jobs = [(rec(q[int(i)]), int(r["source_id"]), float(r["g"]), float(r["bp_rp"]), "red") for i, r in zip(k, n)]
     else:
         jobs = [(rec(r), int(r["source_id"]), float(r["g"]), float(np.ma.filled(r["bp_rp"], np.nan)), "candidates") for r in t]
     jobs = [jobs[i] for i in rng.permutation(len(jobs))][:limit]
+    f = M.OUT / f"orbit_test{'_nulls' if nulls else ''}{f'_{limit}' if limit else ''}.ecsv"; old = Table.read(f) if add else []; done = set(old["source_id"].tolist()) if add else (); jobs = [x for x in jobs if x[1] not in done]; print(len(jobs), "to do", flush=True)
     with Pool(j) as p:
         o = [x for x in p.imap_unordered(one, jobs, chunksize=5) if x]
-    f = M.OUT / f"orbit_test{'_nulls' if nulls else ''}{f'_{limit}' if limit else ''}.ecsv"; Table(rows=o).write(f, overwrite=True); summary(f)
+    o = [dict(zip(old.colnames, r)) for r in old] + o; Table(rows=o).write(f, overwrite=True); summary(f)
 
 
 def summary(f):
@@ -72,5 +79,5 @@ def summary(f):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("what", choices=["orbits", "run"]); ap.add_argument("-j", type=int, default=3); ap.add_argument("--nulls", action="store_true"); ap.add_argument("--limit", type=int); a = ap.parse_args()
-    orbits() if a.what == "orbits" else run(a.j, a.nulls, a.limit)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("what", choices=["orbits", "run"]); ap.add_argument("-j", type=int, default=3); ap.add_argument("--nulls", action="store_true"); ap.add_argument("--limit", type=int); ap.add_argument("--add", action="store_true", help="only the stars missing in the output"); a = ap.parse_args()
+    orbits() if a.what == "orbits" else run(a.j, a.nulls, a.limit, a.add)
