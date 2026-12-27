@@ -1,6 +1,6 @@
 # Close pairs in Gaia DR4 epoch images
 
-*This is the code of the published catalogue and paper (v1). Work on the next version is on the branch [`v2`](https://github.com/ivh/gaia-binaries/tree/v2).*
+*Work in progress towards the second version. The code of the published catalogue and paper (v1) is on the branch [`main`](https://github.com/ivh/gaia-binaries/tree/main).*
 
 Many stars that *Gaia* lists as single are pairs, too close for its catalogue to separate. But a pair leaves a trace: its image is broader when
 *Gaia* scans along the line joining the two stars than when it scans across it. This project uses the epoch images published with *Gaia* DR4 to

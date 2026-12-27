@@ -7,9 +7,12 @@ at 40-250 mas in the public epoch images. Paper: `paper/gaia_pairs.tex`. Overvie
 Python via `uv` (pyproject.toml). Data go to `data/` (not versioned). Paper: `cd paper && latexmk -pdf gaia_pairs.tex` (without TeX:
 `uvx tecto -X compile gaia_pairs.tex`).
 
+**Branches** (public repo, github.com/ivh/gaia-binaries): all work goes to `v2`. `main` is the published version that the paper links to and gets only fixes for its readers, which are then
+merged into `v2`. At the release of v2, `main` moves to `v2` (fast-forward) with a tag `v2`, and the line on top of `README.md` changes.
+
 ## The method as it is now
 Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
-- **v1 = git tag `v1`** (c85a558; arXiv v1, Zenodo). The code on main has the current method only: no switches to reproduce v1, whose fits it reads but no longer makes or classifies. `data/catalogue/` holds the published
+- **v1 = git tag `v1`** (c85a558; arXiv v1, Zenodo). The code on the branch `v2` has the current method only: no switches to reproduce v1, whose fits it reads but no longer makes or classifies. `data/catalogue/` holds the published
   v1 catalogue, write-protected, until the v2 full run; build elsewhere (`finalize.py --out DIR`).
 - **v2 (2026-12-26)**: the LSF of all new fits (charge, time steps per FoV, red stars): built by `lsf_v2.py`, exported to `lsf/v2/`, see `LATER.md`. Folders of fits record
   their LSF in a file `LSF` (none = v1); tools that evaluate existing fits follow it (`lsf.match_fits`). The present catalogue and q map, and the numbers and the LSF item below, are v1. Paper: v2 in the main text, v1 only in Appendix app:v1; `\todo{}` = needs the v2 full run.
