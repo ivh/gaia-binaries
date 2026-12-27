@@ -38,7 +38,8 @@ def read(path, g, bp_rp):
 
 
 def weights(o):
-    P = np.nan_to_num(o["P"]); return np.isfinite(o["P"]) / (np.clip(P, 1, None) + 25 + (NOISE[0] * P) ** 2 + (NOISE[1] * rate(o["G"])[:, None]) ** 2)
+    """Inverse variance of the samples; F, A and B (window flux and noise coefficients) are given for 2-D windows only (bright_candidates.py)."""
+    P = np.nan_to_num(o["P"]); A, B = (o["A"][:, None], o["B"][:, None]) if "A" in o else NOISE; return np.isfinite(o["P"]) / (np.clip(P, 1, None) + 25 + (A * P) ** 2 + (B * (o["F"] if "F" in o else rate(o["G"]))[:, None]) ** 2)
 
 
 def tables(o, lib):

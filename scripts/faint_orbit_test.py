@@ -80,6 +80,11 @@ def run(j, nulls, limit, add=False, pairs=False):
     o = [dict(zip(old.colnames, r)) for r in old] + o; Table(rows=o).write(f, overwrite=True); summary(f)
 
 
+def expected_size(g, parallax, period, eccentricity):
+    """Largest separation [mas] of two equal stars with this total light, distance and period; masses from a rough relation with M_G for the main sequence."""
+    mg = g + 5 * np.log10(parallax) - 10; m = np.clip(10 ** (-0.095 * (mg - 4.7)), 0.09, 1.3); return parallax * (1.9 * m * (period / 365.25) ** 2) ** (1 / 3) * (1 + np.where(np.isfinite(eccentricity), eccentricity, 0))
+
+
 def luminous(gain, rank, size, expected):
     """The criterion for a luminous companion on Gaia's orbit; expected: largest separation of two equal stars with this period, distance and total light."""
     return (rank <= 0.17) & (gain > 0.25) & (np.abs(np.log(size / expected)) < np.log(1.5))
