@@ -1,0 +1,245 @@
+"""LSF of the 1-D windows (G > 13): the v2 library plus small corrections, from the single stars of scripts/faint_fields.py.
+
+    uv run scripts/lsf_1d.py windows [-j 4]   # -> data/faint/windows.npz
+    uv run scripts/lsf_1d.py build            # compare sets of terms on held-out stars, write data/faint/lsf_1d.npz
+    uv run scripts/lsf_1d.py refine           # second iteration of the adopted one
+
+Position, flux and background of each window are free, so they are projected out of the residuals before the corrections are fitted. The background cannot be ignored as in the 2-D windows.
+Red nodes are fitted last, with everything else fixed, as in v2.
+"""
+import argparse
+import sys
+import time
+from multiprocessing import Pool, get_context
+from pathlib import Path
+
+import numpy as np
+from astropy.table import Table
+from scipy.interpolate import BSpline
+
+sys.path.insert(0, str(Path(__file__).parent))
+import lsf as L  # noqa: E402
+from lsf_v2_release import LSF2  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "data" / "faint"
+KX = np.r_[[-600.0] * 4, -350, -250, np.arange(-180, 181, 30.0), 250, 350, [600.0] * 4]  # as lsf_v2.py
+NX, NFOLD, NMAX = len(KX) - 4, 5, 300
+NODES = {18: [13.0, 14.0, 15.0, 16.0], 12: [16.0, 17.0, 18.0, 19.5]}  # G nodes per window class (AL samples)
+NOISE = (0.007, 0.0015)  # A, B: model error of these windows; those of the v2 library (0.023, 0.0086) would swamp the photon noise
+RED = [1.7, 2.1, 2.5, 3.0, 3.5, 4.0, 5.0]
+VARIANTS = {"v2": "", "G": "g", "G+ccd": "gc", "G+ccd+steps": "gcs", "G+ccd+steps+cti": "gcst"}
+
+ADOPTED = "G+ccd+steps"  # charge-transfer terms gain nothing
+
+
+class Base:
+    """v2 faint library for ungated windows, evaluated for many windows at once."""
+
+    def __init__(self):
+        self.lib = lib = LSF2(ROOT / "lsf/v2/gaia_dr4_empirical_lsf_v2_faint.fits")
+        self.x, get = lib.x, lambda k, i: lib.part.get((k, str(i)), np.zeros(len(lib.x)))
+        ny, ns = len(lib.year_edges) + 1, len(lib.steps) + 1
+        self.fixed = np.array([[[get("base", f"{f}{r}{s}") + get("gate", "0") for s in range(2, 10)] for r in range(1, 8)] for f in (1, 2)]).reshape(112, -1)
+        self.time = np.array([[get("year", y) + get("step", f"{f}:{k}") for k in range(ns)] for f in (1, 2) for y in range(ny)]).reshape(2, ny, ns, -1)
+        self.terms = np.array([get("Q", "ungated"), get("Q2", "ungated"), get("colour", "D"), get("colour", "L"), *(get("red", i) for i in range(1, len(lib.nodes)))])
+
+    def profiles(self, fov, row, strip, year, G, c):
+        """(windows, grid) for arrays of window properties."""
+        lib = self.lib; q = np.minimum(10 ** (0.4 * (18.12 - G)) * 4500 / 1e6, lib.qmax); c = np.where(np.isfinite(c), c, lib.c0)
+        z = np.stack([q, q * q, np.clip(c, lib.cmin - lib.clip, lib.cmax + lib.clip) - lib.c0, np.clip(c, 0, lib.nodes[0]) - 0.9,
+                      *(np.interp(c, lib.nodes, e) for e in np.eye(len(lib.nodes))[1:])], 1)
+        p = self.fixed[ccd(fov, row, strip)] + self.time[fov - 1, np.digitize(year, lib.year_edges), np.digitize(year, lib.steps)] + z @ self.terms
+        return p * 58.9 / ((self.x[1] - self.x[0]) * p.sum(1))[:, None]
+
+
+def ccd(fov, row, strip):
+    return ((fov - 1) * 7 + row - 1) * 8 + strip - 2
+
+
+def look(T, x0, dx, u):
+    """T[window, grid] at u[window, sample], linear."""
+    g = np.clip((u - x0) / dx, 0, T.shape[1] - 1.001); i = g.astype(int); y = g - i; w = np.arange(len(u))[:, None]
+    return T[w, i] * (1 - y) + T[w, i + 1] * y
+
+
+def single(T, x, X, P, V, it=10):
+    """x0, F, b and the residuals of a single star; T: profiles on the grid x."""
+    n = np.isfinite(P).sum(1); r = np.arange(len(P)); P0 = np.nan_to_num(P); d = X[:, 1] - X[:, 0]
+    j = np.clip(P0.argmax(1), 1, n - 2); y0, y1, y2 = (np.log(np.clip(P0[r, j + k], 1, None)) for k in (-1, 0, 1)); h = y0 - 2 * y1 + y2
+    x0 = X[r, j] + np.where(h < 0, np.clip(0.5 * (y0 - y2) / np.where(h < 0, h, -1), -0.6, 0.6), 0) * d
+    dx = x[1] - x[0]; D = np.gradient(T, dx, axis=1)
+    for k in range(it):
+        u = np.nan_to_num(X - x0[:, None], nan=1e4); l, dl = look(T, x[0], dx, u), look(D, x[0], dx, u); A = np.stack([l, np.ones_like(l)], -1)
+        q = np.linalg.solve(np.einsum("wsi,ws,wsj->wij", A, V, A) + 1e-12 * np.eye(2), np.einsum("wsi,ws,ws->wi", A, V, P0)[..., None])[..., 0]
+        res = P0 - np.einsum("wsi,wi->ws", A, q); J = np.stack([l, np.ones_like(l), -dl * q[:, :1]], -1)
+        if k < it - 1:
+            st = np.linalg.solve(np.einsum("wsi,ws,wsj->wij", J, V, J) + 1e-9 * np.eye(3), np.einsum("wsi,ws,ws->wi", J, V, res)[..., None])[..., 0]
+            x0 = x0 + np.clip(st[:, 2], -20, 20)
+    return x0, q[:, 0], q[:, 1], res * (V > 0), J, u
+
+
+def rows_to_windows(rows, G, C, rng=None):
+    """1-D windows AF2-AF9 of parquet rows as arrays padded to 18 samples (NaN)."""
+    o = {k: [] for k in "src tid fov row strip year th n".split()}; X, P = [], []
+    for r in rows:
+        if r["g_class"] < 2 or L.transit_rev(r["transit_id"]) < L.REV_MIN:
+            continue
+        for i in range(2, 10):
+            n, g = r["n_samp_al"][i], r["gates"][i]
+            if n not in NODES or r["n_samp_ac"][i] != 1 or g or not np.isfinite(r["sample_pos_al"][i]):
+                continue
+            p = np.asarray(r["af19_samples"][i - 1], float)
+            if len(p) != n or not np.isfinite(p).all() or not 2 <= p.argmax() <= n - 3:
+                continue
+            for k, v in zip(o, (r["source_id"], r["transit_id"], 1 + ((r["transit_id"] >> 15) & 3), r["ccd_row"], i, L.transit_year(r["transit_id"]), r["scan_pos_angle"][i], n)):
+                o[k].append(v)
+            a = np.full(18, np.nan); a[:n] = p; P.append(a); a = np.full(18, np.nan); a[:n] = r["sample_pos_al"][i] + r["sample_size_al"][i] * np.arange(n); X.append(a)
+    o = {k: np.array(v) for k, v in o.items()} | dict(X=np.array(X), P=np.array(P))
+    if len(X):
+        o["G"], o["c"] = np.array([G[s] for s in o["src"].tolist()]), np.array([C[s] for s in o["src"].tolist()])
+        if rng is not None:
+            k = rng.random(len(o["src"])); s = np.lexsort((k, o["src"])); _, first, cnt = np.unique(o["src"][s], return_index=True, return_counts=True)
+            s = np.sort(s[np.arange(len(s)) - np.repeat(first, cnt) < NMAX]); o = {k: v[s] for k, v in o.items()}
+    return o
+
+
+def singles(f):
+    t = Table.read(f); a = {k: np.ma.filled(t[k].astype(float), np.nan) for k in ("g", "bp_rp", "ruwe", "mp", "hamp")}
+    ok = (a["g"] > 13) & (a["g"] < 19.6) & (a["ruwe"] < 1.12) & (a["mp"] == 0) & np.isfinite(a["bp_rp"])
+    for lo in np.arange(13, 20):  # RUWE is blind to faint pairs, so the more elongated half goes too
+        m = ok & (a["g"] >= lo) & (a["g"] < lo + 1); ok &= ~m | (a["hamp"] < np.nanmedian(a["hamp"][m]) if m.any() else True)
+    return dict(zip(t["source_id"][ok].tolist(), a["g"][ok])), dict(zip(t["source_id"][ok].tolist(), a["bp_rp"][ok]))
+
+
+def field(f):
+    import pyarrow as pa
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
+    G, C = singles(f.with_suffix(".ecsv")); t = pq.read_table(f)
+    o = rows_to_windows(t.filter(pc.is_in(t["source_id"], pa.array(list(G)))).to_pylist(), G, C, np.random.default_rng(0))
+    return o | dict(field=np.full(len(o["src"]), f.stem))
+
+
+def variance(P, F):
+    return np.where(np.isfinite(P), 1 / (np.clip(np.nan_to_num(P), 1, None) + 25 + (NOISE[0] * np.nan_to_num(P)) ** 2 + (NOISE[1] * F[:, None]) ** 2), 0.0)
+
+
+def windows(j):
+    with Pool(j) as p:
+        o = p.map(field, sorted((OUT / "fields").glob("*.parquet")), chunksize=1)
+    o = {k: np.concatenate([x[k] for x in o]) for k in o[0]}; np.savez(OUT / "windows.npz", **o)
+    s, i = np.unique(o["src"], return_index=True); print(len(o["src"]), "windows of", len(s), "stars; G", np.histogram(o["G"][i], range(13, 21))[0], "BP-RP > 1.7, 2.5:", (o["c"][i] > 1.7).sum(), (o["c"][i] > 2.5).sum())
+
+
+def terms(o, kinds, steps):
+    z = []
+    if "g" in kinds:
+        for n, e in NODES.items():
+            z += [np.interp(o["G"], e, h) * (o["n"] == n) for h in np.eye(len(e))]
+    if "s" in kinds:
+        k = np.digitize(o["year"], steps); z += [(o["fov"] == f) * (k == i) for f in (1, 2) for i in range(1, len(steps) + 1)]
+    if "t" in kinds:
+        t = (o["year"] - 2017.5) / 2.5; z += [t * (o["G"] - 13) / 6, t * ((o["G"] - 13) / 6) ** 2]
+    return np.array(z, "f4").T.reshape(len(o["G"]), -1)
+
+
+def red_terms(c):
+    return np.array([np.interp(np.nan_to_num(c, nan=1.0), RED, e) for e in np.eye(len(RED))[1:]], "f4").T
+
+
+class LSF1D:
+    """The adopted LSF. profiles(o): (windows, grid) on self.x, normalised as v2; o: dict of arrays fov, row, strip, year, G, c, n (AL samples)."""
+
+    def __init__(self, variant=ADOPTED):
+        self.base, self.kinds = Base(), VARIANTS[variant]; self.x = self.base.x
+        with np.load(OUT / "lsf_1d.npz") as m:
+            self.g, self.c, self.r = (m[f"{variant}_{k}"] for k in "gcr")
+        x = np.abs(self.x); z = np.clip((x - 540) / 60, 0, 1)
+        self.B = BSpline.design_matrix(np.clip(self.x, -599.9, 599.9), KX, 3).toarray() * ((1 - z) ** 2 * (1 + 2 * z))[:, None]
+
+    def profiles(self, o):
+        p = self.base.profiles(*(o[k] for k in ("fov", "row", "strip", "year", "G", "c")))
+        p = p + (terms(o, self.kinds, self.base.lib.steps) @ self.g + self.c[ccd(o["fov"], o["row"], o["strip"])] + red_terms(o["c"]) @ self.r) @ self.B.T
+        return p * 58.9 / ((self.x[1] - self.x[0]) * p.sum(1))[:, None]
+
+
+def build(refine=False):
+    """refine: a second step, linearised around the adopted LSF instead of v2; adds to its corrections."""
+    t0 = time.time(); o = dict(np.load(OUT / "windows.npz")); B = Base(); n = len(o["src"]); chunks = np.array_split(np.arange(n), max(n // 20000, 1))
+    A, y, U, R = np.zeros((n, 18, NX), "f4"), np.zeros((n, 18), "f4"), np.zeros((n, 18), "f4"), np.zeros((n, 18), "f4"); chi, F, W = np.zeros(n), np.zeros(n), np.zeros((n, 18), "f4")
+    lib = LSF1D() if refine else None
+    for i in chunks:
+        q = {k: v[i] for k, v in o.items()}; T = lib.profiles(q) if refine else B.profiles(*(q[k] for k in ("fov", "row", "strip", "year", "G", "c"))); V = variance(q["P"], 10 ** (0.4 * (18.12 - q["G"])) * 4500)
+        x0, f, b, res, J, u = single(T, B.x, q["X"], q["P"], V); s = np.sqrt(V)
+        D = BSpline.design_matrix(np.clip(u, -599.9, 599.9).ravel(), KX, 3).toarray().reshape(len(i), 18, NX) * f[:, None, None]
+        K = J * s[..., None]; H = np.linalg.solve(np.einsum("wsi,wsj->wij", K, K) + 1e-9 * np.eye(3), K.transpose(0, 2, 1))
+        pr = lambda v: v - np.einsum("wsi,wi...->ws...", K, np.einsum("wis,ws...->wi...", H, v))
+        A[i], y[i], chi[i], F[i], U[i], R[i], W[i] = pr(D * s[..., None]), pr(res * s), (res**2 * V).sum(1) / (q["n"] - 3), f, u, res / f[:, None], V * f[:, None] ** 2
+    ok = np.isfinite(chi) & (chi < 4) & (F > 0.5 * 10 ** (0.4 * (18.12 - o["G"])) * 4500); print(f"{n} windows, {1 - ok.mean():.1%} outliers, {time.time() - t0:.0f} s", flush=True)
+    srcs, star = np.unique(o["src"], return_inverse=True); fold = np.random.default_rng(1).permutation(len(srcs))[star] % NFOLD; k = ccd(o["fov"], o["row"], o["strip"])
+    blue = o["c"] < RED[0]; zr = red_terms(o["c"]); steps = B.lib.steps; out = {}
+
+    # The projection hides a shift, a flux change and a constant in the corrections, and the fit would let them grow. A shift a added to a real profile narrows it by a^2, so each
+    # correction is constrained to contain none: penalty on its components along l', l and 1.
+    x = np.arange(-400, 401, 2.0); l = np.interp(x, B.x, (B.fixed + B.time.mean((0, 1, 2))).mean(0)); M = np.stack([l, np.gradient(l, x), np.ones_like(l)], 1)
+    S = BSpline.design_matrix(x, KX, 3).toarray(); w = np.sqrt(l.clip(0) + 1e-3 * l.max())[:, None]; N = np.linalg.lstsq(M * w, S * w, rcond=None)[0] * np.abs(M).max(0)[:, None]; NN = N.T @ N; NN *= NX / np.trace(NN)
+
+    def solve(Z, r, sel):
+        """Common profiles g[term, NX] by least squares."""
+        m = Z.shape[1]; h, v = np.zeros((m * m, NX * NX)), np.zeros((m, NX))
+        for i in np.array_split(np.flatnonzero(sel), 12):
+            BB = np.einsum("wsa,wsb->wab", A[i], A[i]).reshape(len(i), -1); h += (Z[i][:, :, None] * Z[i][:, None]).reshape(len(i), -1).T.astype(float) @ BB; v += Z[i].T @ np.einsum("wsa,ws->wa", A[i], r[i])
+        h = h.reshape(m, m, NX, NX).transpose(0, 2, 1, 3).reshape(m * NX, -1); t = np.trace(h) / len(h); return np.linalg.solve(h + 1e-4 * t * np.eye(len(h)) + 10 * t * np.kron(np.eye(m), NN), v.ravel()).reshape(m, NX)
+
+    use = lambda c: np.einsum("wsa,wa->ws", A, c.astype("f4"))
+    def fit(kinds, tr):
+        Z = terms(o, kinds, steps); g, c = np.zeros((Z.shape[1], NX)), np.zeros((112, NX)); pg = pc = np.zeros_like(y)
+        for _ in range(3 if "c" in kinds else 1):
+            if Z.shape[1]:
+                g = solve(Z, y - pc, tr & blue); pg = use(Z @ g)
+            if "c" in kinds:
+                for j in range(112):
+                    i = np.flatnonzero((k == j) & tr & blue)
+                    if len(i) > 200:
+                        a = A[i].reshape(-1, NX); h = a.T @ a; c[j] = np.linalg.solve(h + np.trace(h) / NX * (3e-3 * np.eye(NX) + 10 * NN), a.T @ (y - pg)[i].ravel())
+                pc = use(c[k])
+        gr = solve(zr, y - pg - pc, tr & ~blue); return g, c, gr, Z @ g + c[k] + zr @ gr
+
+    edges = np.arange(-165, 166, 30.0); h = np.digitize(U, edges) - 1; inside = (h >= 0) & (h < 11) & ok[:, None]; half = np.unique(o["tid"], return_inverse=True)[1] % 2; cell = ((star + half * len(srcs))[:, None] * 11 + h)[inside]; first = np.unique(star, return_index=True)[1]; ns = len(srcs)
+    def report(name, held):
+        r = y - use(held); c2 = (r**2).sum(1) / (o["n"] - 3)
+        q = R - np.einsum("wsa,wa->ws", A, held.astype("f4")) / np.sqrt(np.maximum(W, 1e-30))  # residual / F, nuisance terms taken out
+        # systematic part of the mean profile of a star: product of the means of two halves of its transits, free of noise bias
+        s0 = np.bincount(cell, W[inside], 2 * ns * 11); m = (np.bincount(cell, (W * q)[inside], 2 * ns * 11) / np.maximum(s0, 1e-9)).reshape(2, ns, 11)
+        ex = (m[0] * m[1]).mean(1); G, c = o["G"][first], o["c"][first]; good = np.bincount(star, ok) > 100
+        f = lambda s: f"{1e3 * np.sign(np.median(ex[s])) * np.sqrt(abs(np.median(ex[s]))):5.2f}/{1e3 * np.sqrt(np.clip(np.percentile(ex[s], 90), 0, None)):4.2f}" if s.sum() > 8 else "   -     "
+        w = lambda a, b: np.mean(c2[ok & blue & (o["G"] >= a) & (o["G"] < b)])
+        return (f"{name:16s} chi2/dof G 13-14 {w(13, 14):.3f} 14-15 {w(14, 15):.3f} 15-16 {w(15, 16):.3f} 16-17 {w(16, 17):.3f} 17-18 {w(17, 18):.3f} 18-19.6 {w(18, 19.6):.3f}\n{'':16s} star mean, excess over noise, median/90 % [1e-3 F]: " + " ".join(f([(good & (c < 1.7) & (G >= a) & (G < a + 1))][0]) for a in range(13, 19)) + "  | red 1.7-2.5, >2.5: " + " ".join(f(good & (c >= a) & (c < b)) for a, b in ((1.7, 2.5), (2.5, 9))))
+
+    def one(name):
+        kinds, held = VARIANTS[name], np.zeros((n, NX))
+        if not kinds:
+            return report(name, held), {}
+        for f in range(NFOLD):
+            held[fold == f] = fit(kinds, ok & (fold != f))[3][fold == f]
+        g, c, gr, _ = fit(kinds, ok); return report(name, held), {f"{name}_g": g, f"{name}_c": c, f"{name}_r": gr}
+
+    if refine:
+        g, c, gr, _ = fit(VARIANTS[ADOPTED], ok); out = {f"{ADOPTED}_g": lib.g + g, f"{ADOPTED}_c": lib.c + c, f"{ADOPTED}_r": lib.r + gr}
+        print(report("before refining", np.zeros((n, NX)))); print("rms change of the common profiles, core [1e-3]", np.round(1e3 * np.sqrt(((g @ S.T)[:, np.abs(x) < 150] ** 2).mean(1)).max(), 2)); print("largest change of the common profiles [1e-3]", 1e3 * np.abs(g).max().round(5), f"{time.time() - t0:.0f} s"); return np.savez(OUT / "lsf_1d.npz", **out)
+    global _one
+    _one = one
+    with get_context("fork").Pool(3) as p:  # the arrays are shared, not copied
+        for name, (text, d) in zip(VARIANTS, p.imap(_call, VARIANTS)):
+            print(text, flush=True); out |= d
+    print(f"{time.time() - t0:.0f} s"); np.savez(OUT / "lsf_1d.npz", **out)
+
+
+def _call(name):
+    return _one(name)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("what", choices=["windows", "build", "refine"]); ap.add_argument("-j", type=int, default=4); a = ap.parse_args()
+    windows(a.j) if a.what == "windows" else build(a.what == "refine")

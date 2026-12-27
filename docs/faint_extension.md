@@ -44,8 +44,50 @@ The pair improves chi2 by 70 000; the worst of 14 field stars gains 45. But this
 
 Download is the bottleneck. At 2.7 MB per star, G = 13-18 is about 14 TB (a month at 5 MB/s), G = 13-20 about 26 TB (two months).
 
-## Next step
+## Plan: selected samples, not a survey
 
-1. Inject pairs into real single stars at G = 14, 16, 18 and 19.5, over a grid of f and separation, with about 100 nulls per bin.
-2. Design a faint selection from the result instead of reusing this one.
-3. Small lists first, without RUWE or amplitude cuts: exoplanet and low-mass companion candidates, nearby white dwarfs and late M dwarfs.
+Decided 27 December 2026. A faint sample is best chosen by what a star is, not by RUWE or amplitude: near-equal pairs hardly move the photocentre. Nearby stars are the best targets,
+because at 20-50 pc our range of 40-250 mas is a few au, with periods of years.
+
+| Sample, G = 13-20 | Stars | Images |
+|---|---|---|
+| Exoplanet and low-mass companion candidates (`gaia_exoplanet_candidates`) | 3 638 | ~10 GB |
+| White dwarfs within 100 pc (rough colour cut) | ~29 000 | ~80 GB |
+
+1. LSF for 1-D windows (below).
+2. Injections into real single stars at G = 14, 16, 18 and 19.5, over a grid of f and separation, and about 100 nulls per magnitude bin.
+3. The exoplanet candidates: a luminous pair can pass for a planet or a brown dwarf. Then the white dwarfs.
+
+Ultracool dwarfs are left out: others work on them.
+
+## LSF for 1-D windows (27 December 2026)
+
+`scripts/faint_fields.py` (12 template fields, 1.1 GB), `scripts/lsf_1d.py` (correction and reader `LSF1D`), output in `data/faint/`. Ungated windows at G = 13-19.5 only.
+
+**v2 carries over; it needs a correction, not a replacement.** On 1-D windows its core is slightly too broad, by 0.05-0.1 % of the flux at every magnitude. We fit corrections to 1.5 million windows of
+4886 single stars and test them on stars left out. Residual of a star's mean profile that repeats between two halves of its transits, median [1e-3 of the flux], and chi2/dof of single windows:
+
+| | G 13-14 | 14-15 | 15-16 | 16-17 | 17-18 | 18-19.6 | BP-RP 1.7-2.5 | > 2.5 | chi2/dof, G 13-14 |
+|---|---|---|---|---|---|---|---|---|---|
+| v2 | 0.42 | 0.78 | 0.97 | 0.81 | 0.88 | 0.86 | 0.61 | 0.64 | 0.74 |
+| + magnitude, per window size | 0.05 | 0.14 | 0.12 | 0.14 | 0.19 | 0.18 | 0.42 | 0.56 | 0.72 |
+| + constant per CCD | 0.14 | 0.10 | 0.10 | 0.12 | 0.17 | 0.16 | 0.36 | 0.53 | 0.60 |
+| **+ time steps per FoV (adopted)** | 0.13 | 0.09 | 0.09 | 0.10 | 0.15 | 0.14 | 0.33 | 0.52 | 0.59 |
+| + charge-transfer term (time x faintness) | 0.16 | 0.11 | 0.10 | 0.10 | 0.15 | 0.14 | 0.34 | 0.51 | 0.59 |
+
+What the lessons of v2 mean here:
+
+- The charge term fades (Q < 0.5, all windows ungated). Charge-transfer losses do not replace it: no gain, not adopted.
+- Red nodes last, with the rest fixed. Red stars remain 3-4 times worse than the others and need more templates beyond BP-RP = 2.5 (301 here).
+- The background must be free in every window. Position, flux and background then hide in the corrections and must be constrained to zero *inside* the fit: left free, a hidden shift narrowed the
+  profiles; removed afterwards, it spoiled them.
+- Noise: A = 0.007, B = 0.0015 in the usual formula. The values of v2 (0.023, 0.0086) would swamp the photon noise.
+
+**What is left differs between fields**: -6 to +7 mas^2 of extra variance, the width of an equal pair about 7 mas apart (13 mas at f = 0.1). Well below 40 mas, but it sets the floor for faint companions. All
+template fields lie at |b| > 25 deg; nothing is tested in crowded fields.
+
+**Independent test** on the test star and 72 neighbours, a field not used for the LSF. The pair fit is better than with the LSF made from its own neighbours (chi2 5398 against 5761, about 5100 dof), with the same orbit within
+the errors. The single stars fit better too (median chi2/dof 1.25 against 1.27), but gain more from a false pair (median 0.07 per window against 0.04, 90 % below 0.27), because this field is among the broad ones. The thresholds must therefore come
+from nulls in many fields.
+
+Next: step 2 of the plan, injections and nulls.
