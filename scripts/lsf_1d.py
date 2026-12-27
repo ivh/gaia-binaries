@@ -6,7 +6,8 @@
     uv run scripts/lsf_1d.py export           # -> lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits, for the reader lsf_v2_release.py
 
 Position, flux and background of each window are free, so they are projected out of the residuals before the corrections are fitted. The background cannot be ignored as in the 2-D windows.
-Red nodes are fitted last, with everything else fixed, as in v2.
+The colour terms are per CCD, 4 profiles each with the constant. A red correction common to all CCDs, as in v2, does nothing: the two telescopes need nearly opposite ones. (That is why in v2 the red stars had to be fitted last,
+or they spoiled the rest.)
 """
 import argparse
 import sys
@@ -20,7 +21,7 @@ from scipy.interpolate import BSpline
 
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf as L  # noqa: E402
-from lsf_v2_release import LSF2  # noqa: E402
+from lsf_v2_release import LSF2, colour_terms  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "faint"
@@ -28,11 +29,10 @@ KX = np.r_[[-600.0] * 4, -350, -250, np.arange(-180, 181, 30.0), 250, 350, [600.
 NX, NFOLD, NMAX = len(KX) - 4, 5, 300
 NODES = {18: [13.0, 14.0, 15.0, 16.0], 12: [16.0, 17.0, 18.0, 19.5]}  # G nodes per window class (AL samples)
 NOISE = (0.007, 0.0015)  # A, B: model error of these windows; those of the v2 library (0.023, 0.0086) would swamp the photon noise
-RED = [1.7, 2.1, 2.5, 3.0, 3.5, 4.0, 5.0]
-VARIANTS = {"v2": "", "G": "g", "G+ccd": "gc", "G+ccd+steps": "gcs", "G+ccd+steps+cti": "gcst"}
+VARIANTS = {"v2": "", "G+ccd+steps": "gcs", "G+ccd+colour": "gck", "G+ccd+colour+steps": "gcks"}  # c: constant per CCD, k: colour terms per CCD, s: time steps, t: charge transfer
 
 V2 = ROOT / "lsf/v2/gaia_dr4_empirical_lsf_v2_faint.fits"; FILE = V2.with_name("gaia_dr4_empirical_lsf_v2_1d.fits")
-ADOPTED = "G+ccd+steps"  # charge-transfer terms gain nothing
+ADOPTED = "G+ccd+colour+steps"  # charge-transfer terms gain nothing
 
 
 class LSF1D:
@@ -44,6 +44,7 @@ class LSF1D:
         ny, ns = len(lib.year_edges) + 1, len(lib.steps) + 1
         self.fixed = np.array([[[get("base", f"{f}{r}{s}") + get("gate", "0") for s in range(2, 10)] for r in range(1, 8)] for f in (1, 2)]).reshape(112, -1)
         self.time = np.array([[get("year", y) + get("step", f"{f}:{k}") for k in range(ns)] for f in (1, 2) for y in range(ny)]).reshape(2, ny, ns, -1)
+        self.colour = np.array([[[[get(f"ccol{i}", f"{f}{r}{s}") for s in range(2, 10)] for r in range(1, 8)] for f in (1, 2)] for i in (1, 2, 3)]).reshape(3, 112, -1) if ("ccol1", "112") in lib.part else None
         self.terms = np.array([get("Q", "ungated"), get("Q2", "ungated"), get("colour", "D"), get("colour", "L"), *(get("red", i) for i in range(1, len(lib.nodes))),
                                *(get(f"mag{n}", i) for n, e in lib.mag.items() for i in range(len(e)))])
 
@@ -52,7 +53,7 @@ class LSF1D:
         z = np.stack([q, q * q, np.clip(c, lib.cmin - lib.clip, lib.cmax + lib.clip) - lib.c0, np.clip(c, 0, lib.nodes[0]) - 0.9,
                       *(np.interp(c, lib.nodes, e) for e in np.eye(len(lib.nodes))[1:]), *(np.interp(o["G"], e, h) * (o["n"] == n) for n, e in lib.mag.items() for h in np.eye(len(e)))], 1)
         p = self.fixed[ccd(o["fov"], o["row"], o["strip"])] + self.time[o["fov"] - 1, np.digitize(o["year"], lib.year_edges), np.digitize(o["year"], lib.steps)] + z @ self.terms
-        return p
+        return p if self.colour is None else p + np.einsum("kw,kwx->wx", colour_terms(o["c"]), self.colour[:, ccd(o["fov"], o["row"], o["strip"])])
 
     def profiles(self, o):
         p = self.parts(o); return p * 58.9 / ((self.x[1] - self.x[0]) * p.sum(1))[:, None]
@@ -173,8 +174,9 @@ def terms(o, kinds, steps):
     return np.array(z, "f4").T.reshape(len(o["G"]), -1)
 
 
-def red_terms(c):
-    return np.array([np.interp(np.nan_to_num(c, nan=1.0), RED, e) for e in np.eye(len(RED))[1:]], "f4").T
+def local(o, kinds):
+    """Values of the terms that each CCD has for itself: a constant and three in colour."""
+    c = colour_terms(o["c"]).T.astype("f4"); return np.c_[np.ones(len(c), "f4"), c if "k" in kinds else 0 * c]
 
 
 class Trained(LSF1D):
@@ -183,16 +185,16 @@ class Trained(LSF1D):
     def __init__(self, variant=ADOPTED):
         super().__init__(V2); self.kinds = VARIANTS[variant]
         with np.load(OUT / "lsf_1d.npz") as m:
-            self.g, self.c, self.r = (m[f"{variant}_{k}"] for k in "gcr")
+            self.g, self.c = (m[f"{variant}_{k}"] for k in "gc")
         x = np.abs(self.x); z = np.clip((x - 540) / 60, 0, 1)
         self.B = BSpline.design_matrix(np.clip(self.x, -599.9, 599.9), KX, 3).toarray() * ((1 - z) ** 2 * (1 + 2 * z))[:, None]
 
     def parts(self, o):
-        return super().parts(o) + (terms(o, self.kinds, self.lib.steps) @ self.g + self.c[ccd(o["fov"], o["row"], o["strip"])] + red_terms(o["c"]) @ self.r) @ self.B.T
+        return super().parts(o) + (terms(o, self.kinds, self.lib.steps) @ self.g + np.einsum("wk,wkb->wb", local(o, self.kinds), self.c[ccd(o["fov"], o["row"], o["strip"])])) @ self.B.T
 
 
 def export():
-    """The corrections per CCD, in time and for red stars go into the parts of the v2 file, the nodes in G are new parts."""
+    """The constants per CCD and the time steps go into the parts of the v2 file, the nodes in G and the colour terms per CCD are new parts."""
     import subprocess
     from astropy.io import fits
     m = Trained(); lib, parts = m.lib, dict(m.lib.part); g, i = m.g @ m.B.T, sum(map(len, NODES.values()))
@@ -200,13 +202,9 @@ def export():
     for f in (1, 2):
         for r in range(1, 8):
             for s in range(2, 10):
-                parts["base", f"{f}{r}{s}"] = parts["base", f"{f}{r}{s}"] + m.c[ccd(f, r, s)] @ m.B.T
+                c = m.c[ccd(f, r, s)] @ m.B.T; parts["base", f"{f}{r}{s}"] = parts["base", f"{f}{r}{s}"] + c[0]; parts |= {(f"ccol{k}", f"{f}{r}{s}"): c[k] for k in (1, 2, 3)}
         for k in range(len(lib.steps)):
             parts["step", f"{f}:{k + 1}"] = parts["step", f"{f}:{k + 1}"] + g[i + (f - 1) * len(lib.steps) + k]
-    red = m.r @ m.B.T
-    for k in range(1, len(lib.nodes)):  # same nodes, but ours end at 5.0 and stay constant beyond
-        assert k >= len(RED) or RED[k] == lib.nodes[k]
-        parts["red", str(k)] = parts["red", str(k)] + red[min(k, len(RED) - 1) - 1]
     code = subprocess.run(["git", "describe", "--always", "--dirty"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
     with fits.open(V2) as h:
         h[0].header.update(LIBRARY="1d", VARIANT="gvr+1d", NOISE_A=NOISE[0], NOISE_B=NOISE[1], CODE=code); del h[0].header["COMMENT"]
@@ -233,9 +231,11 @@ def build(refine=False):
         K = J * s[..., None]; H = np.linalg.solve(np.einsum("wsi,wsj->wij", K, K) + 1e-9 * np.eye(3), K.transpose(0, 2, 1))
         pr = lambda v: v - np.einsum("wsi,wi...->ws...", K, np.einsum("wis,ws...->wi...", H, v))
         A[i], y[i], chi[i], F[i], U[i], R[i], W[i] = pr(D * s[..., None]), pr(res * s), (res**2 * V).sum(1) / (q["n"] - 3), f, u, res / f[:, None], V * f[:, None] ** 2
-    ok = np.isfinite(chi) & (chi < 4) & (F > 0.5 * rate(o["G"])); print(f"{n} windows, {1 - ok.mean():.1%} outliers, {time.time() - t0:.0f} s", flush=True)
+    # bright red stars fit v2 badly throughout, so outliers are judged against the star itself
+    who = np.unique(o["src"], return_inverse=True)[1]; order = np.lexsort((np.nan_to_num(chi, nan=99), who)); first, cnt = np.unique(who[order], return_index=True, return_counts=True)[1:]; typical = chi[order][first + cnt // 2]
+    ok = np.isfinite(chi) & (chi < np.maximum(4, 4 * typical[who])) & (F > 0.5 * rate(o["G"])); print(f"{n} windows, {1 - ok.mean():.1%} outliers, {time.time() - t0:.0f} s", flush=True)
     srcs, star = np.unique(o["src"], return_inverse=True); fold = np.random.default_rng(1).permutation(len(srcs))[star] % NFOLD; k = ccd(o["fov"], o["row"], o["strip"])
-    blue = o["c"] < RED[0]; zr = red_terms(o["c"]); steps = B.lib.steps; out = {}
+    blue = o["c"] < 1.7; steps = B.lib.steps; out = {}
 
     # The projection hides a shift, a flux change and a constant in the corrections, and the fit would let them grow. A shift a added to a real profile narrows it by a^2, so each
     # correction is constrained to contain none: penalty on its components along l', l and 1.
@@ -251,17 +251,18 @@ def build(refine=False):
 
     use = lambda c: np.einsum("wsa,wa->ws", A, c.astype("f4"))
     def fit(kinds, tr):
-        Z = terms(o, kinds, steps); g, c = np.zeros((Z.shape[1], NX)), np.zeros((112, NX)); pg = pc = np.zeros_like(y)
-        for _ in range(3 if "c" in kinds else 1):
-            if Z.shape[1]:
-                g = solve(Z, y - pc, tr & blue); pg = use(Z @ g)
-            if "c" in kinds:
-                for j in range(112):
-                    i = np.flatnonzero((k == j) & tr & blue)
-                    if len(i) > 200:
-                        a = A[i].reshape(-1, NX); h = a.T @ a; c[j] = np.linalg.solve(h + np.trace(h) / NX * (3e-3 * np.eye(NX) + 10 * NN), a.T @ (y - pg)[i].ravel())
-                pc = use(c[k])
-        gr = solve(zr, y - pg - pc, tr & ~blue); return g, c, gr, Z @ g + c[k] + zr @ gr
+        Z, Y = terms(o, kinds, steps), local(o, kinds); g, c = np.zeros((Z.shape[1], NX)), np.zeros((112, Y.shape[1], NX)); pg = pc = np.zeros_like(y); pl = Y.shape[1] if "k" in kinds else 1
+        for _ in range(4):  # backfitting: common terms, terms of each CCD
+            g = solve(Z, y - pc, tr); pg = use(Z @ g)
+            for j in range(112):
+                i = np.flatnonzero((k == j) & tr)
+                if len(i) > 200:
+                    h, v = np.zeros((pl * NX, pl * NX)), np.zeros(pl * NX)
+                    for q in np.array_split(i, len(i) // 4000 + 1):
+                        a = (A[q][:, :, None, :] * Y[q][:, None, :pl, None]).reshape(-1, pl * NX); h += a.T @ a; v += a.T @ (y - pg)[q].ravel()
+                    d = np.repeat(np.array([np.trace(h[n * NX:(n + 1) * NX, n * NX:(n + 1) * NX]) / NX for n in range(pl)]), NX); c[j, :pl] = np.linalg.solve(h + np.diag(3e-3 * d) + 10 * np.sqrt(np.outer(d, d)) * np.kron(np.eye(pl), NN), v).reshape(pl, NX)
+            pc = use(np.einsum("wk,wkb->wb", Y, c[k]))
+        return g, c, Z @ g + np.einsum("wk,wkb->wb", Y, c[k])
 
     edges = np.arange(-165, 166, 30.0); h = np.digitize(U, edges) - 1; inside = (h >= 0) & (h < 11) & ok[:, None]; half = np.unique(o["tid"], return_inverse=True)[1] % 2; cell = ((star + half * len(srcs))[:, None] * 11 + h)[inside]; first = np.unique(star, return_index=True)[1]; ns = len(srcs)
     def report(name, held):
@@ -272,18 +273,18 @@ def build(refine=False):
         ex = (m[0] * m[1]).mean(1); G, c = o["G"][first], o["c"][first]; good = np.bincount(star, ok) > 100
         f = lambda s: f"{1e3 * np.sign(np.median(ex[s])) * np.sqrt(abs(np.median(ex[s]))):5.2f}/{1e3 * np.sqrt(np.clip(np.percentile(ex[s], 90), 0, None)):4.2f}" if s.sum() > 8 else "   -     "
         w = lambda a, b: np.mean(c2[ok & blue & (o["G"] >= a) & (o["G"] < b)])
-        return (f"{name:16s} chi2/dof G 13-14 {w(13, 14):.3f} 14-15 {w(14, 15):.3f} 15-16 {w(15, 16):.3f} 16-17 {w(16, 17):.3f} 17-18 {w(17, 18):.3f} 18-19.6 {w(18, 19.6):.3f}\n{'':16s} star mean, excess over noise, median/90 % [1e-3 F]: " + " ".join(f([(good & (c < 1.7) & (G >= a) & (G < a + 1))][0]) for a in range(13, 19)) + "  | red, G < 17, BP-RP 1.7 2.1 2.5 3 3.5 4.5 7: " + " ".join(f(good & (G < 17) & (c >= a) & (c < b)) for a, b in ((1.7, 2.1), (2.1, 2.5), (2.5, 3), (3, 3.5), (3.5, 4.5), (4.5, 7))))
+        return (f"{name:16s} chi2/dof G 13-14 {w(13, 14):.3f} 14-15 {w(14, 15):.3f} 15-16 {w(15, 16):.3f} 16-17 {w(16, 17):.3f} 17-18 {w(17, 18):.3f} 18-19.6 {w(18, 19.6):.3f} | red, G < 17 {np.mean(c2[ok & ~blue & (o["G"] < 17)]):.3f}\n{'':16s} star mean, excess over noise, median/90 % [1e-3 F]: " + " ".join(f([(good & (c < 1.7) & (G >= a) & (G < a + 1))][0]) for a in range(13, 19)) + "  | red, G < 17, BP-RP 1.7 2.1 2.5 3 3.5 4.5 7: " + " ".join(f(good & (G < 17) & (c >= a) & (c < b)) for a, b in ((1.7, 2.1), (2.1, 2.5), (2.5, 3), (3, 3.5), (3.5, 4.5), (4.5, 7))))
 
     def one(name):
         kinds, held = VARIANTS[name], np.zeros((n, NX))
         if not kinds:
             return report(name, held), {}
         for f in range(NFOLD):
-            held[fold == f] = fit(kinds, ok & (fold != f))[3][fold == f]
-        g, c, gr, _ = fit(kinds, ok); return report(name, held), {f"{name}_g": g, f"{name}_c": c, f"{name}_r": gr}
+            held[fold == f] = fit(kinds, ok & (fold != f))[2][fold == f]
+        g, c, _ = fit(kinds, ok); return report(name, held), {f"{name}_g": g, f"{name}_c": c}
 
     if refine:
-        g, c, gr, _ = fit(VARIANTS[ADOPTED], ok); out = {f"{ADOPTED}_g": lib.g + g, f"{ADOPTED}_c": lib.c + c, f"{ADOPTED}_r": lib.r + gr}
+        g, c, _ = fit(VARIANTS[ADOPTED], ok); out = {f"{ADOPTED}_g": lib.g + g, f"{ADOPTED}_c": lib.c + c}
         print(report("before refining", np.zeros((n, NX)))); print("rms change of the common profiles, core [1e-3]", np.round(1e3 * np.sqrt(((g @ S.T)[:, np.abs(x) < 150] ** 2).mean(1)).max(), 2)); print("largest change of the common profiles [1e-3]", 1e3 * np.abs(g).max().round(5), f"{time.time() - t0:.0f} s"); return np.savez(OUT / "lsf_1d.npz", **out)
     global _one
     _one = one

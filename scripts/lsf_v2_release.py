@@ -10,9 +10,10 @@ the interval between the break dates per FoV), MU (AC position on the CCD, only 
 flux of the window itself: that rises when the image is sharper. For a variable star take the median rate of a visit, not of the whole mission.
 Range of the calibration: 2-D windows, G 9-13 (Q 0.1-3; Q is clipped at 3), BP-RP 0.5-6.5, after OBMT revolution 1317, unflagged gates. Normalised so that the sum over samples spaced 58.9 mas is 1. Noise model as in v1: sigma^2 = p + (A p)^2 + (B F)^2 + SIGMA0^2.
 
-Fainter stars have 1-D windows, 18 samples long at G 13-16 and 12 beyond. They need the file ..._v2_1d.fits (scripts/lsf_1d.py), which adds MAG18 and MAG12 (nodes in G for each length):
+Fainter stars have 1-D windows, 18 samples long at G 13-16 and 12 beyond. They need the file ..._v2_1d.fits (scripts/lsf_1d.py), which adds MAG18 and MAG12 (nodes in G for each length)
+and CCOL1-3 (colour terms of each CCD: the two telescopes need nearly opposite corrections for red stars):
     prof = LSF2("gaia_dr4_empirical_lsf_v2_1d.fits").profile(fov=1, row=7, strip=2, gate=0, year=2016.4, charge=Q, bp_rp=0.9, g=17.5, samples=12)
-Its range: G 13-19.5, ungated, BP-RP 0.5-5 (few stars beyond 2.5). Fit a free background in every window: it is not negligible there and was free in the calibration.
+Its range: G 13-19.5, ungated, BP-RP 0.5-5. Fit a free background in every window: it is not negligible there and was free in the calibration.
 """
 import numpy as np
 from astropy.io import fits
@@ -29,6 +30,11 @@ def exposure(gate):
 def ac_position(transit_id):
     """AC position on the CCD, -1 to 1, from the acquisition pixel in the transit identifier."""
     return ((int(transit_id) & 0xFFF) - 990) / 980
+
+
+def colour_terms(c):
+    """Factors of the parts CCOL1, CCOL2, CCOL3 (colour terms of each CCD, only in the file for 1-D windows)."""
+    c = np.asarray(c, float); r = np.clip(c - 1.7, 0, 3.3); return np.where(np.isfinite(c), [np.clip(c, 0.4, 1.7) - 1, r, r * r], 0.0)
 
 
 def gate_group(g):
@@ -66,6 +72,8 @@ class LSF2:
                     p = p + a * get("red", i)
         if self.mag:
             p = p + sum(np.interp(g, self.mag[samples], e) * get(f"mag{samples}", i) for i, e in enumerate(np.eye(len(self.mag[samples]))))
+        if ("ccol1", f"{fov}{row}{strip}") in self.part:
+            p = p + sum(a * get(f"ccol{i + 1}", f"{fov}{row}{strip}") for i, a in enumerate(colour_terms(bp_rp)))
         # the terms were fitted with the flux of each window free, so their sum drifts (by 5 % for the reddest stars)
         return p * SAMPLE / ((self.x[1] - self.x[0]) * p.sum())
 
