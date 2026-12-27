@@ -49,7 +49,14 @@ No major error found. In order of value for effort; the first three need no refi
   bright (`poor_fit` and > 20 mas left out). Brighter companions: 62-64 %, a floor of ~2.0 mas fits better than 1.3.
   Calibrate the errors in f and rho on SOAR; until then add a warning.
 - **Flux ratios against SOAR dm** (in the tables, never compared): robust scatter ~0.15 mag for equal pairs, ~0.35 mag at dm = 2-3. Tests f at 40-150 mas.
-- **Null sample beyond the 1800 stars** (new fits): RUWE < 1.2, multi-peak <= 2, no NSS and A_h above the cut, ~500 000 exist, 50 000 would do for a q map. Bin in A_h, G, latitude. Keep the NSS nulls as well.
+- **Two kinds of nulls compared on the v1 fits (2026-12-27)**, `scripts/null_compare.py`; `qvalue.py --low-ruwe CONTROL` pools them, the default stays NSS only.
+  48 267 low-RUWE control stars (BP-RP < 2.6). Nulls accepted as pairs (40-250 mas) by the present map, out of fold: G > 11 NSS 113 of 29 839, low RUWE 4 of 40 577
+  (0 of 3943 above the A_h cut, ~12 expected at the NSS rate for the same A_h); G < 11 NSS 26 of 3203, low RUWE 13 of 7690, all 13 at G < 5.6.
+  - Probably many of the passing NSS nulls are real triples (not proven), so the quoted contamination is an upper limit. Pooling would add 14 500 pairs, mostly f ~ 0.015 at a gain of
+    0.3 per window: not adopted until that is settled. Test: refit the ~140 passing NSS nulls with v2, or in two halves of the mission; real companions stay in place.
+  - **G < 5.6 cannot be judged with v1**: all 16 low-RUWE stars there are "detected" (38-63 mas, f > 0.8), there is no NSS null, and the v1 catalogue has 59 pairs (58 with `poor_fit`,
+    32 of them at 40-65 mas and f > 0.75 like the false ones). Pooling does not cure it (G smoothing). Check v2 on the ~20 low-RUWE stars at G < 5.7, else exclude G < 5.6.
+  - New fits are needed only at A_h > 1.5 x the cut: 75 % of the targets, but only 837 low-RUWE control stars. About 80 000 exist in the sky, 10 000 would do.
 - **Fit everything at G < 13** (7.3 M stars): no target selection left to correct for. Scaled from the control run ~15 000 worker-hours, about a week with
   the 100 workers we had on boom. The download is the bottleneck: ~25 TB, two months at our 5 MB/s, so ask DZA first or run next to the data; ~8 TB to keep the
   windows. Needs the compiled fitter and all items of the next section first. A 10 % random sample (2.5 TB, 6 days, ~1500 worker-hours) may be enough

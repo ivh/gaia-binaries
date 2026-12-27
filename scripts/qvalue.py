@@ -1,6 +1,6 @@
 """False-discovery q-values for pair detections, evaluated near each fit, from the in-sample NSS nulls.
 
-    uv run scripts/qvalue.py CATALOGUE.parquet data/catalogue/qmap.npz [--smooth 1.0]
+    uv run scripts/qvalue.py CATALOGUE.parquet data/catalogue/qmap.npz [--smooth 1.0] [--low-ruwe CONTROL.parquet]
 
 Null fits do not land anywhere in (rho, f): they pile up at rho < 30 mas (LSF width changes absorbed as a close pair)
 and at f < 0.06 (wing mismatch). Where the fit puts the companion is therefore evidence by itself, which a threshold
@@ -14,7 +14,9 @@ upper bound, and that the in-sample nulls represent the target nulls (they have 
 the other way). Where no null lands nearby, S_null is floored at half a null times the fraction of all nulls at this G
 with dchi2/window >= t. q = min over t <= d of FDR(t) (Storey's q-value: the smallest FDR of an acceptance region that
 includes the target). Bright (G < 11) and faint libraries have different noise models and are mapped separately.
-Nulls: see null_mask (as in det_threshold.py, but without the detection-dependent flags).
+Nulls: see null_mask (as in det_threshold.py, but without the detection-dependent flags). --low-ruwe pools them with the
+low-RUWE stars of the control sample (low_ruwe_mask), which are not targets and enter only S_null and N_null; comparison
+of the two kinds in scripts/null_compare.py.
 """
 import argparse
 
@@ -35,6 +37,8 @@ SIGMA = {"bright": (4.0, 2.25, 3.0), "faint": (1.8, 2.25, 3.0)}
 BAD_MAX = 0.05  # stars with a larger share of saturated or mixed-gate windows (column bad_frac) are not judged at all
 PSEUDO = 0.5  # nulls added at the kernel peak (times the G-wide null tail fraction, see build_map)
 G_FLOOR = 5.0  # brighter targets use the first G bin
+LOW_RUWE, LOW_MP = 1.2, 2  # RUWE and per cent of multi-peak windows of the low-RUWE nulls
+LOW_BPRP = 2.6  # redder stars give false close pairs (ingest.RED_RULES) and are 5x more common in the control sample than in the targets
 
 
 def bad_windows(cat):
@@ -51,6 +55,14 @@ def null_mask(cat):
             & ~cat["warn"].fillna("").str.contains("red|lpv") & cat["dchi2_win"].notna()).to_numpy(bool) & ~bad_windows(cat)
 
 
+def low_ruwe_mask(cat):
+    """second kind of null, from the control sample: single by RUWE, multi-peak fraction and NSS. Unlike the NSS nulls they
+    have not passed the NSS quality cuts and have no orbit that could belong to a triple, but few reach the A_h of the targets."""
+    return ((cat["status"] == "ok") & (cat["ruwe"] < LOW_RUWE) & (cat["mp"] <= LOW_MP) & cat["nss_type"].isna()
+            & ~(cat["bp_rp"] > LOW_BPRP) & ~cat["warn"].fillna("").str.contains("red|lpv")
+            & cat["dchi2_win"].notna()).to_numpy(bool) & ~bad_windows(cat)
+
+
 def coords(g, rho, f):
     lr = np.log10(np.clip(np.asarray(rho, float), 10 ** LR_EDGES[0], 10 ** LR_EDGES[-1] * 0.999))
     lf = np.log10(np.clip(np.asarray(f, float), 10 ** LF_EDGES[0], 0.999))
@@ -64,16 +76,18 @@ def tail_hist(g, lr, lf, d, ge):
     return np.cumsum(H[..., ::-1], axis=-1)[..., ::-1][..., 1:]  # [k] = count with d >= T_GRID[k]
 
 
-def build_map(g, lr, lf, d, null, ge, sigma, smooth=1.0):
+def build_map(g, lr, lf, d, nulls, ge, sigma, smooth=1.0):
+    """nulls: (g, lr, lf, d) of the null stars"""
+    g0, lr0, lf0, d0 = nulls
     sig = tuple(s * smooth for s in sigma) + (0,)
     S1 = gaussian_filter(tail_hist(g, lr, lf, d, ge), sig, mode="nearest")
-    S0 = gaussian_filter(tail_hist(g[null], lr[null], lf[null], d[null], ge), sig, mode="nearest")
+    S0 = gaussian_filter(tail_hist(g0, lr0, lf0, d0, ge), sig, mode="nearest")
     N1 = gaussian_filter(np.histogram(g, ge)[0].astype(float), sig[0], mode="nearest")
-    N0 = gaussian_filter(np.histogram(g[null], ge)[0].astype(float), sig[0], mode="nearest")
+    N0 = gaussian_filter(np.histogram(g0, ge)[0].astype(float), sig[0], mode="nearest")
     peak = 1 / ((2 * np.pi) ** 1.5 * np.prod(sig[:3]))
     # floor: half a null at the kernel peak, scaled by the fraction of nulls at this G with dchi2/window >= t, so that
     # where no null lands nearby a gain beyond anything the nulls reach at this G still counts
-    S0G = gaussian_filter(tail_hist(g[null], lr[null], lf[null], d[null], ge).sum(axis=(1, 2)), (sig[0], 0), mode="nearest")
+    S0G = gaussian_filter(tail_hist(g0, lr0, lf0, d0, ge).sum(axis=(1, 2)), (sig[0], 0), mode="nearest")
     prior = PSEUDO * peak * (S0G + 0.5) / (N0[:, None] + 0.5)
     fdr = (N1 / N0)[:, None, None, None] * (S0 + prior[:, None, None, :]) / np.maximum(S1, peak)
     return np.minimum(np.minimum.accumulate(np.minimum(fdr, 1.0), axis=-1), 1.0)
@@ -90,15 +104,23 @@ def lookup(qmap, ge, g, lr, lf, d):
     return q
 
 
-def make(cat, smooth=1.0, null=None):
+def in_library(g, lib):
+    return (g < G_SPLIT) if lib == "bright" else (g >= G_SPLIT)
+
+
+def make(cat, smooth=1.0, null=None, extra=None):
+    """null: mask of the nulls in cat (default null_mask). extra: catalogue rows of further nulls that are not targets."""
     ok = ((cat["status"] == "ok") & cat["dchi2_win"].notna()).to_numpy(bool) & ~bad_windows(cat)
     null = null_mask(cat) if null is None else null
-    g, lr, lf = coords(cat["g"], cat["rho"], cat["f"])
-    d = cat["dchi2_win"].to_numpy(float)
+    x = (*coords(cat["g"], cat["rho"], cat["f"]), cat["dchi2_win"].to_numpy(float))
+    x0 = [v[ok & null] for v in x]
+    if extra is not None:
+        e = (*coords(extra["g"], extra["rho"], extra["f"]), extra["dchi2_win"].to_numpy(float))
+        x0 = [np.r_[u, v] for u, v in zip(x0, e)]
     maps = {}
     for lib, ge in G_EDGES.items():
-        m = ok & ((g < G_SPLIT) if lib == "bright" else (g >= G_SPLIT))
-        maps[lib] = build_map(g[m], lr[m], lf[m], d[m], null[m], ge, SIGMA[lib], smooth)
+        m, m0 = ok & in_library(x[0], lib), in_library(x0[0], lib)
+        maps[lib] = build_map(*(v[m] for v in x), [v[m0] for v in x0], ge, SIGMA[lib], smooth)
     return maps
 
 
@@ -119,7 +141,7 @@ def qvalues(maps, g, rho, f, d):
     d = np.asarray(d, float)
     q = np.ones(len(g))
     for lib, (qm, ge) in maps.items():
-        m = (g < G_SPLIT) if lib == "bright" else (g >= G_SPLIT)
+        m = in_library(g, lib)
         q[m] = lookup(qm, ge, g[m], lr[m], lf[m], d[m])
     return q
 
@@ -127,14 +149,19 @@ def qvalues(maps, g, rho, f, d):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("cat"); ap.add_argument("out"); ap.add_argument("--smooth", type=float, default=1.0)
+    ap.add_argument("--low-ruwe", metavar="CONTROL", help="add the low-RUWE stars of this control catalogue to the nulls")
     a = ap.parse_args()
     cat = pd.read_parquet(a.cat)
-    maps = make(cat, a.smooth)
+    extra = None
+    if a.low_ruwe:
+        ctl = pd.read_parquet(a.low_ruwe)
+        extra = ctl[low_ruwe_mask(ctl) & ~ctl["source_id"].isin(cat["source_id"])]
+    maps = make(cat, a.smooth, extra=extra)
     save(maps, a.out, a.smooth)
     ld = load(a.out)
     q = qvalues(ld, cat["g"], cat["rho"], cat["f"], cat["dchi2_win"])
     ok = (cat["status"] == "ok").to_numpy()
-    print(f"{null_mask(cat).sum()} nulls; q < 0.01: {np.sum(ok & (q < 0.01))}, q < 0.05: {np.sum(ok & (q < 0.05))} "
+    print(f"{null_mask(cat).sum()} NSS and {0 if extra is None else len(extra)} low-RUWE nulls; q < 0.01: {np.sum(ok & (q < 0.01))}, q < 0.05: {np.sum(ok & (q < 0.05))} "
           f"of {ok.sum()} fitted")
 
 
