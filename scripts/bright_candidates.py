@@ -4,7 +4,8 @@
     uv run scripts/bright_candidates.py images K N         # shard K of N: our mirror for the stars of our lists, else DZA (set DZA_MAX_MBPS) -> data/bright/images/
     uv run scripts/bright_candidates.py run SET [-j 3]     # SET: candidates | nulls | pairs -> data/bright/orbit_SET.ecsv, resumable
 
-nulls: low-RUWE stars of selections/nulls_v2.ecsv and red_v2.ecsv, each with the orbit of a candidate of similar colour; pairs: the same with an injected companion on that orbit, drawn with LSF v1.
+nulls: low-RUWE stars of selections/nulls_v2.ecsv and red_v2.ecsv, each with the orbit of a candidate of similar colour; pairs: the same with an injected companion on that orbit. It is drawn with the
+LSF of the fit; the real star brings the errors of the LSF with it.
 """
 import argparse
 import json
@@ -64,16 +65,15 @@ def images(k, n):
 
 
 class LSF2D:
-    """The LSF of joint_fit.py, with the interface of lsf_1d.LSF1D. v1: the first version, to draw companions with another LSF than that of the fit."""
+    """The LSF of joint_fit.py, with the interface of lsf_1d.LSF1D."""
 
-    def __init__(self, g, v1=False):
-        from lsf_release import LSFLibrary
+    def __init__(self, g):
         from lsf_v2_release import LSF2
-        n = "bright" if g < 11 else "faint"; self.v1, self.lib = v1, LSFLibrary(ROOT / f"lsf/gaia_dr4_empirical_lsf_{n}.fits") if v1 else LSF2(ROOT / f"lsf/v2/gaia_dr4_empirical_lsf_v2_{n}.fits"); self.x = np.arange(-650, 650.5, 1.0)
+        n = "bright" if g < 11 else "faint"; self.lib = LSF2(ROOT / f"lsf/v2/gaia_dr4_empirical_lsf_v2_{n}.fits"); self.x = np.arange(-650, 650.5, 1.0)
 
     def profiles(self, o):
         a = zip(*(o[k].tolist() for k in ("fov", "row", "strip", "gate", "year")), o["Q"].tolist(), o["c"].tolist())
-        return np.array([(self.lib.function(*w[:5], w[6]) if self.v1 else self.lib.function(*w))(self.x) for w in a])
+        return np.array([self.lib.function(*w)(self.x) for w in a])
 
 
 def windows(path, g, c):
@@ -93,9 +93,10 @@ def one(job):
     o = windows(path, g, c); d = dict(sig=sig, source_id=sid, orbit_of=r["source_id"], g=g, bp_rp=c, expected=r["expected"], nwin=len(o["src"]))
     if len(o["src"]) >= 100:
         if pair:
-            size, f = pair; T = LSF2D(g, True).profiles(o); lib = LSF2D(g, True); e = min(r["eccentricity"], 0.95); ti = np.array([r[k] for k in ("tia", "tib", "tif", "tig")]); E = np.linspace(0, 2 * np.pi, 200); X, Y = np.cos(E) - e, np.sqrt(1 - e * e) * np.sin(E)
+            size, f = pair; lib = LSF2D(g); T = lib.profiles(o); e = min(r["eccentricity"], 0.95); ti = np.array([r[k] for k in ("tia", "tib", "tif", "tig")]); E = np.linspace(0, 2 * np.pi, 200); X, Y = np.cos(E) - e, np.sqrt(1 - e * e) * np.sin(E)
             x0, flux = M.single(T, lib.x, o["X"], o["P"], F.weights(o))[:2]; k = size / np.hypot(ti[0] * X + ti[2] * Y, ti[1] * X + ti[3] * Y).max(); x, y = F.kepler(r["period"] / 365.25, e, r["t_periastron"] / 365.25, o["year"] - F.TREF); th = np.deg2rad(o["th"]); w = k * ((ti[1] * x + ti[3] * y) * np.sin(th) + (ti[0] * x + ti[2] * y) * np.cos(th))
-            add = f * np.clip(flux, 0, None)[:, None] * M.look(T, lib.x[0], lib.x[1] - lib.x[0], o["X"] - (x0 + w)[:, None]); o |= dict(P=o["P"] + np.random.default_rng(sid % 2**32).poisson(np.clip(add, 0, None)), Q=np.minimum(o["Q"] * (1 + f), 3), F=o["F"] * (1 + f), G=o["G"] - 2.5 * np.log10(1 + f)); d |= dict(size_true=size, f_true=f, expected=size)
+            add = f * np.clip(flux, 0, None)[:, None] * M.look(T, lib.x[0], lib.x[1] - lib.x[0], o["X"] - (x0 + w)[:, None]); # the charge stays that of the star, at which its image was taken: with that of the pair the fit would expect a broader core, which hides narrow pairs
+            o |= dict(P=o["P"] + np.random.default_rng(sid % 2**32).poisson(np.clip(add, 0, None)), F=o["F"] * (1 + f), G=o["G"] - 2.5 * np.log10(1 + f)); d |= dict(size_true=size, f_true=f, expected=size)
         s = F.Star(o, LSF2D(g)); q, amp = gains(s, r); l = F.row(s, "linear", F.fit(s, ("linear",))["linear"])
         d |= dict(gain=q[0, 0], size=q[0, 1], f=q[0, 2], best_other=q[1:, 0].max(), rank=float((q[1:, 0] >= q[0, 0]).mean()), chi_single=s.single / s.dof, dropped=s.dropped, free_gain=float(l["gain"]), free_rho=float(l["rho"]), free_f=float(l["f"]))
     fn.with_suffix(".tmp").write_text(json.dumps(d)); fn.with_suffix(".tmp").rename(fn); return 1
