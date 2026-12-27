@@ -55,7 +55,10 @@ No major error found. In order of value for effort; the first three need no refi
   - **Most of the passing NSS nulls are real third stars** (`scripts/null_refit.py`, `selections/null_refit.ecsv`; v2 on the whole mission and on each half). Companion stays in place (20 mas,
     f within 2x, half the gain; v1-v2 and first-second half): G > 11, 40-250 mas: 68 of 113 NSS nulls, 84 of 117 matched detected pairs, 3 of 52 low-RUWE stars, so 82 % real (95 %: 66-100).
     G < 11: 23 of 26, like the pairs (20 of 23). The contamination of the pairs at G > 11 is then ~0.13 % (< 0.25) instead of 0.72 %. Not so below 40 mas at G < 11: 1 of 7 stays, false with v1, gone with v2.
-  - For the v2 q map: pool both kinds after taking out the NSS nulls whose companion stays. Before that, test the pairs gained by pooling (f ~ 0.015, gain 0.3 per window) in the same way.
+  - **The pairs gained by pooling are mostly real too** (`scripts/gained_refit.py`, `selections/gained_refit.ecsv`; 15 500 gained pairs at 40-250 mas on v1, after taking the NSS nulls that stay out of
+    the null sample). Companion stays: 106 of 200 gained pairs, 4 of 150 nearest low-RUWE stars, 40 of 83 injected companions that v1 turns into gained pairs. So as often as real ones: share 1.1
+    (95 %: > 0.86, also after matching the gain); at f > 0.03 0.79 (0.57-1.13), few injections. Without the injections: at least 52 % real. Half of them have positions or f that do not reproduce: needs a warning.
+  - **For the v2 q map**: pool both kinds after taking out the NSS nulls whose companion stays. Needs the halves fitted for every NSS null that passes (~200 stars).
   - 28 % of the matched detected pairs do not stay either (36 % at f < 0.1), mostly by position: see the position errors at f < 0.1 above.
   - **G < 5.6 cannot be judged with v1**: all 16 low-RUWE stars there are "detected" (38-63 mas, f > 0.8), there is no NSS null, and the v1 catalogue has 59 pairs (58 with `poor_fit`,
     32 of them at 40-65 mas and f > 0.75 like the false ones). v2 lowers their gain 4-12x and moves them to 23-49 mas; 2 of 16 still pass the v1 map (G = 4.94 and 5.26). G 5.6-6: none of 15.

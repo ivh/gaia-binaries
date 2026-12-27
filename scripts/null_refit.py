@@ -53,6 +53,16 @@ def select():
     Table.from_pandas(o).write(OUT, overwrite=True)
 
 
+def split(src, base):
+    """transits up to the median one and after it, as two files in base/{first,second}/images"""
+    t = pq.read_table(src)
+    tid = t["transit_id"].to_numpy()
+    for part, m in (("first", tid <= np.median(tid)), ("second", tid > np.median(tid))):
+        d = base / part / "images"
+        d.mkdir(parents=True, exist_ok=True)
+        pq.write_table(t.filter(pa.array(m)), d / src.name)
+
+
 def fetch():
     from full_run import from_mirror
     bad = []
@@ -60,14 +70,8 @@ def fetch():
         sid = int(r["source_id"])
         bad += from_mirror(str(r["tile"]), [sid], DATA / "all/images")
         src = DATA / f"all/images/{sid}.parquet"
-        if not src.exists():
-            continue
-        t = pq.read_table(src)
-        tid = t["transit_id"].to_numpy()
-        for part, m in (("first", tid <= np.median(tid)), ("second", tid > np.median(tid))):
-            d = DATA / part / "images"
-            d.mkdir(parents=True, exist_ok=True)
-            pq.write_table(t.filter(pa.array(m)), d / src.name)
+        if src.exists():
+            split(src, DATA)
     print("missing:", bad)
 
 
@@ -98,20 +102,23 @@ def fit(j):
 NEAR, F_RATIO, EQUAL = 20.0, 2.0, 0.6  # a companion stays: positions within NEAR mas, flux ratios within F_RATIO; above f = EQUAL also the swapped pair
 
 
-def load(part):
+def read_fits(base, sids):
     """as the catalogue: quadratic model if chi2 drops by more than 0.5 per window"""
     from ingest import read_fit
     rows = {}
-    for r in Table.read(OUT):
-        sid = int(r["source_id"])
-        x = [DATA / part / m / f"{sid}_joint.ecsv" for m in ("lin", "quad")]
+    for sid in map(int, sids):
+        x = [base / m / f"{sid}_joint.ecsv" for m in ("lin", "quad")]
         if not all(p.exists() for p in x):
             continue
         a, b = ({k: float(v) if v not in ("", '""') else np.nan for k, v in read_fit(p).items()} for p in x)
         c = b if (a["chi2"] - b["chi2"]) / a["n_win"] > 0.5 else a
-        rows[sid] = dict(ra=c["dra*"], dec=c["ddec"], mra=c["mu_ra*"], mdec=c["mu_dec"], f=c["f"], t=c["tref"], rho=c["rho"], n_win=c["n_win"],
-                         gain=(c["chi2_single"] - c["chi2"]) / c["n_win"])
+        rows[sid] = dict(ra=c["dra*"], dec=c["ddec"], mra=c["mu_ra*"], mdec=c["mu_dec"], ara=c.get("acc_ra*", 0.0), adec=c.get("acc_dec", 0.0), f=c["f"],
+                         t=c["tref"], rho=c["rho"], n_win=c["n_win"], gain=(c["chi2_single"] - c["chi2"]) / c["n_win"])
     return pd.DataFrame.from_dict(rows, orient="index")
+
+
+def load(part):
+    return read_fits(DATA / part, Table.read(OUT)["source_id"])
 
 
 def shift(a, b, mu):
