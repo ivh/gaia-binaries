@@ -52,10 +52,13 @@ No major error found. In order of value for effort; the first three need no refi
 - **Two kinds of nulls compared on the v1 fits (2026-12-27)**, `scripts/null_compare.py`; `qvalue.py --low-ruwe CONTROL` pools them, the default stays NSS only.
   48 267 low-RUWE control stars (BP-RP < 2.6). Nulls accepted as pairs (40-250 mas) by the present map, out of fold: G > 11 NSS 113 of 29 839, low RUWE 4 of 40 577
   (0 of 3943 above the A_h cut, ~12 expected at the NSS rate for the same A_h); G < 11 NSS 26 of 3203, low RUWE 13 of 7690, all 13 at G < 5.6.
-  - Probably many of the passing NSS nulls are real triples (not proven), so the quoted contamination is an upper limit. Pooling would add 14 500 pairs, mostly f ~ 0.015 at a gain of
-    0.3 per window: not adopted until that is settled. Test: refit the ~140 passing NSS nulls with v2, or in two halves of the mission; real companions stay in place.
+  - **Most of the passing NSS nulls are real third stars** (`scripts/null_refit.py`, `selections/null_refit.ecsv`; v2 on the whole mission and on each half). Companion stays in place (20 mas,
+    f within 2x, half the gain; v1-v2 and first-second half): G > 11, 40-250 mas: 68 of 113 NSS nulls, 84 of 117 matched detected pairs, 3 of 52 low-RUWE stars, so 82 % real (95 %: 66-100).
+    G < 11: 23 of 26, like the pairs (20 of 23). The contamination of the pairs at G > 11 is then ~0.13 % (< 0.25) instead of 0.72 %. Not so below 40 mas at G < 11: 1 of 7 stays, false with v1, gone with v2.
+  - For the v2 q map: pool both kinds after taking out the NSS nulls whose companion stays. Before that, test the pairs gained by pooling (f ~ 0.015, gain 0.3 per window) in the same way.
+  - 28 % of the matched detected pairs do not stay either (36 % at f < 0.1), mostly by position: see the position errors at f < 0.1 above.
   - **G < 5.6 cannot be judged with v1**: all 16 low-RUWE stars there are "detected" (38-63 mas, f > 0.8), there is no NSS null, and the v1 catalogue has 59 pairs (58 with `poor_fit`,
-    32 of them at 40-65 mas and f > 0.75 like the false ones). Pooling does not cure it (G smoothing). Check v2 on the ~20 low-RUWE stars at G < 5.7, else exclude G < 5.6.
+    32 of them at 40-65 mas and f > 0.75 like the false ones). v2 lowers their gain 4-12x and moves them to 23-49 mas; 2 of 16 still pass the v1 map (G = 4.94 and 5.26). G 5.6-6: none of 15.
   - New fits are needed only at A_h > 1.5 x the cut: 75 % of the targets, but only 837 low-RUWE control stars. About 80 000 exist in the sky, 10 000 would do.
 - **Fit everything at G < 13** (7.3 M stars): no target selection left to correct for. Scaled from the control run ~15 000 worker-hours, about a week with
   the 100 workers we had on boom. The download is the bottleneck: ~25 TB, two months at our 5 MB/s, so ask DZA first or run next to the data; ~8 TB to keep the
