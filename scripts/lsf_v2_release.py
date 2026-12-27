@@ -6,7 +6,8 @@
     prof = lib.profile(fov=1, row=7, strip=2, gate=0, year=2016.4, charge=Q, bp_rp=0.9)     # on lib.x [mas]
 
 The LSF of a window is the sum of BASE(fov, row, strip), GATE(gate group), CHARGE (terms in Q and Q^2, for ungated or gated windows), TIME (v1 year bin, and
-the interval between the break dates per FoV), MU (AC position on the CCD, only in some variants) and COLOUR (linear term, and nodes for red stars). The core broadens with Q. Do not compute Q from the
+the interval between the break dates per FoV), MU (AC position on the CCD, only in some variants) and COLOUR (linear term, nodes for red stars, and for BP-RP > 1.7 CCOL2 and
+CCOL3 for each CCD: the two telescopes need nearly opposite corrections). The core broadens with Q. Do not compute Q from the
 flux of the window itself: that rises when the image is sharper. For a variable star take the median rate of a visit, not of the whole mission.
 Range of the calibration: 2-D windows, G 9-13 (Q 0.1-3; Q is clipped at 3), BP-RP 0.5-6.5, after OBMT revolution 1317, unflagged gates. Normalised so that the sum over samples spaced 58.9 mas is 1. Noise model as in v1: sigma^2 = p + (A p)^2 + (B F)^2 + SIGMA0^2.
 
@@ -33,7 +34,7 @@ def ac_position(transit_id):
 
 
 def colour_terms(c):
-    """Factors of the parts CCOL1, CCOL2, CCOL3 (colour terms of each CCD, only in the file for 1-D windows)."""
+    """Factors of the parts CCOL1, CCOL2, CCOL3 (colour terms of each CCD; the files for 2-D windows have only the last two, for red stars)."""
     c = np.asarray(c, float); r = np.clip(c - 1.7, 0, 3.3); return np.where(np.isfinite(c), [np.clip(c, 0.4, 1.7) - 1, r, r * r], 0.0)
 
 
@@ -72,7 +73,7 @@ class LSF2:
                     p = p + a * get("red", i)
         if self.mag:
             p = p + sum(np.interp(g, self.mag[samples], e) * get(f"mag{samples}", i) for i, e in enumerate(np.eye(len(self.mag[samples]))))
-        if ("ccol1", f"{fov}{row}{strip}") in self.part:
+        if ("ccol2", f"{fov}{row}{strip}") in self.part:
             p = p + sum(a * get(f"ccol{i + 1}", f"{fov}{row}{strip}") for i, a in enumerate(colour_terms(bp_rp)))
         # the terms were fitted with the flux of each window free, so their sum drifts (by 5 % for the reddest stars)
         return p * SAMPLE / ((self.x[1] - self.x[0]) * p.sum())

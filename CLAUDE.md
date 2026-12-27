@@ -14,7 +14,8 @@ merged into `v2`. At the release of v2, `main` moves to `v2` (fast-forward) with
 Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
 - **v1 = git tag `v1`** (c85a558; arXiv v1, Zenodo). The code on the branch `v2` has the current method only: no switches to reproduce v1, whose fits it reads but no longer makes or classifies. `data/catalogue/` holds the published
   v1 catalogue, write-protected, until the v2 full run; build elsewhere (`finalize.py --out DIR`).
-- **v2 (2026-12-26)**: the LSF of all new fits (charge, time steps per FoV, red stars): built by `lsf_v2.py`, exported to `lsf/v2/`, see `LATER.md`. Folders of fits record
+- **v2 (2026-12-27)**: the LSF of all new fits (charge, time steps per FoV, red stars per CCD): built by `lsf_v2.py`, exported to `lsf/v2/`, see `LATER.md`. For G = 13-19.5 (1-D windows) `lsf_1d.py` with its own file and
+  the fitter `fit_1d.py`, see `docs/faint_extension.md`. Folders of fits record
   their LSF in a file `LSF` (none = v1); tools that evaluate existing fits follow it (`lsf.match_fits`). The present catalogue and q map, and the numbers and the LSF item below, are v1. Paper: v2 in the main text, v1 only in Appendix app:v1; `\todo{}` = needs the v2 full run.
 - **LSF** (`lsf.py`): cubic B-spline per (FoV, CCD row, AF strip) from single template stars, plus additive corrections per gate, per time bin and
   linear in BP-RP. Two libraries, split at G = 11: `data/epoch_image/templates_all` and `templates_faint_all` (caches `*_lsf.pkl`; pooling them hurts

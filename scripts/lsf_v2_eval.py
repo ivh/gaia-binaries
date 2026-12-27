@@ -15,7 +15,7 @@ from astropy.table import Table
 
 ROOT = Path(__file__).resolve().parent.parent
 FITS = ROOT / "data/lsf_v2/fits"
-ORDER = ["released", "const", "charge", "mu", "steps", "full", "q2s", "gqs", "gqms", "released+w", "gqs+n", "gqs+w", "gvr", "gvmr", "ugvr"]  # the first ones: models of 2026-12-26, see lsf_v2.py
+ORDER = ["released", "const", "charge", "mu", "steps", "full", "q2s", "gqs", "gqms", "released+w", "gqs+n", "gqs+w", "gvr", "gvrc", "gvmr", "ugvr"]  # the first ones: models of 2026-12-26, see lsf_v2.py
 rng = np.random.default_rng(3)
 
 

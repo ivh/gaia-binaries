@@ -35,6 +35,8 @@ for lib in ("bright", "faint"):
                 parts["base", f"{fov}{row}{strip}"] = p + B @ m.c[V.ccd(dict(fov=fov, row=row, strip=strip))].reshape(-1, V.NX)[0]
                 if "m" in kinds:
                     parts["mu", f"{fov}{row}{strip}"], parts["mu2", f"{fov}{row}{strip}"] = m.c[V.ccd(dict(fov=fov, row=row, strip=strip))][1:] @ B.T
+                if "c" in kinds:
+                    parts["ccol2", f"{fov}{row}{strip}"], parts["ccol3", f"{fov}{row}{strip}"] = m.c[V.ccd(dict(fov=fov, row=row, strip=strip))].reshape(-1, V.NX)[1:] @ B.T
     g, n = m.g @ B.T, len(m.groups)
     new = {k if "u" in kinds else k.removeprefix(lib): g[i] for i, k in enumerate(m.groups) if "u" in kinds or k.startswith(lib)}
     old = {i: p for (k, i), p in b.corr.items() if k == "gate"}

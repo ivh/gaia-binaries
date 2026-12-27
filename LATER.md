@@ -20,7 +20,10 @@ Zenodo record: 10.5281/zenodo.25374000 (concept 10.5281/zenodo.25373999), one ta
 Never rsync the site with `--delete`: the residual plots and the image mirror (`html/images/`) live only on the web server.
 
 ## v2 of catalogue and paper, for the A&A submission (not before late January 2027)
-- **LSF v2 is settled (2026-12-26)**: variant `gvr` of `scripts/lsf_v2.py`. Base profiles of the two v1 libraries plus charge (Q, Q^2, separately for ungated and gated windows), ten break dates
+- **LSF v2 is settled (2026-12-27)**: variant `gvrc` of `scripts/lsf_v2.py`, which is `gvr` (below) plus red terms for each CCD, fitted last. Stars with BP-RP < 1.7 have the same LSF in both, so the tests of `gvr` on normal
+  stars stand. The two telescopes need nearly opposite corrections for red stars, which a common one cannot give. On 240 red nulls and injections: detected and right 57 -> 62 +- 2 % (BP-RP > 2.5: 39 -> 47 +- 5 %), false equal pairs
+  4.6 -> 1.7 %; in the sample of 600 red stars false pairs below 40 mas at BP-RP > 3.5 7.5 -> 0.6 %. The suspect rule for red stars (BP-RP > 2.6, < 40 mas) can probably go: check on the control sample after the full run.
+- **`gvr` (2026-12-26)**: Base profiles of the two v1 libraries plus charge (Q, Q^2, separately for ungated and gated windows), ten break dates
   with profiles per FoV (the telescopes drift in opposite senses), constants per gate and CCD, seven red nodes to BP-RP 6.5. Self-contained files in `lsf/v2/`, reader `lsf_v2_release.py`, written by
   `export_lsf_v2.py`. Model, fits and tests in `data/lsf_v2/` (`build.log`, `paper.txt`), evaluation `lsf_v2_eval.py`. Story and v1-v2 table: paper, Appendix app:v1. Charge = median rate x exposure of the gate, never the flux
   of the window. Fit the red nodes last, or they spoil the rest.
@@ -28,7 +31,7 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   - Tested without gain: one library for all magnitudes (`ugvr`: same detections, worse chi2 at G < 10.5), AC position on the CCD (variant `gvmr`: windows 8 % better, but +0.1 +- 0.7 % detections in 1560 injections; the first 750 had said +1.6 +- 0.8), linear time per CCD, smaller noise terms, weights from the measured errors.
 - **Larger null sample** `selections/nulls_v2.ecsv` (`scripts/null_sample.py`): 900 low-RUWE stars, half of them with high A_h, and 900 NSS nulls. Low-RUWE stars behave like the NSS nulls. All fitted with v1 and v2 (sets
   `nulls_a/b`, `inject_a/b`), so they can enter the q map.
-- **Red stars**: the v2 rule is suspect if BP-RP > 2.6 and rho < 40 mas, LPVs no longer (`ingest.RED_RULES`, chosen by the LSF of the fits; 600 stars in `selections/red_v2.ecsv`). About 1 in 9 of the targets that v1 made
+- **Red stars**: the v2 rule is suspect if BP-RP > 2.6 and rho < 40 mas, LPVs no longer (`ingest.RED_BPRP`, `RED_RHO`; 600 stars in `selections/red_v2.ecsv`). About 1 in 9 of the targets that v1 made
   suspect is detected above 40 mas with v2, mostly at f < 0.1.
 - **v2 full run**: on neon, no date set, no hurry; collect improvements first (see also "Method" below). Needs a benchmark there: the 1290 worker-hours are from boom, and neon is slower and serves the website.
   The epoch images are already on neon, as the mirror `html/images/`. In this order. The fitter uses v2 by default (since 2026-12-26). The v1 fits stay in `data/fullrun*/`: use new folders and link the images.
@@ -40,8 +43,8 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   Update the rules in `html/about.html` (still v1, like the catalogue it shows), and in `make_release.py` the list of validation folders and `release_README.md`.
 - **Paper**: main text has v2 only. `\todo{x}` marks about 120 numbers that need the full run, x is the v1 value (printed with `\vonetrue`); `\todonote{}` and `\vonefig` flag sections and figures. Tables and numbers of the validation come
   from `scripts/paper_v2.py gvr`; `paper_figs.py` still draws `resolved_calib` and `faint_validation` from v1 and would overwrite them.
-- **Faint part of the v2 LSF** (G 13-19.5, 1-D windows): `lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits`, same reader, belongs in every release of v2 (`make_release.py` and `data/release/lsf` still know only the
-  v1 files). It is built on the v2 faint file: after a new `export_lsf_v2.py` run `lsf_1d.py build`, `refine` and `export` again. Fitter `fit_1d.py`, tests and plan: `docs/faint_extension.md`.
+- **Faint part of the v2 LSF** (G 13-19.5, 1-D windows): `lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits`, same reader, belongs in every release of v2 (`make_release.py`
+  copies all of `lsf/v2`). It was built on the faint file of `gvr` (commit f1dbff7) and is self-contained; to rebuild it from the present faint file run `lsf_1d.py build`, `refine` twice and `export`. Fitter `fit_1d.py`, tests and plan: `docs/faint_extension.md`.
 - **Other project**: `~/gaia/novae/newlsf.md` says how to rerun the nova shells with v2.
 - **Comparison with the DPAC residual images** (`scripts/dpac_residuals.py`, `data/dpac_check/`): use it to judge every new LSF. Our excess at 150-400 mas (0.6 against 0.14) is largely core
   error (|AL| < 150 mas) spread across scan into that ring, not only the LSF wings. With v2: 1.0 in the core (DPAC 1.1), 0.39 at 150-400 (DPAC 0.13), of which the samples beyond 150 mas along scan leave
@@ -67,8 +70,9 @@ No major error found. In order of value for effort; the first three need no refi
   - **q map of v2 (2026-12-27, built in)**: from 60 mas outwards the NSS nulls without a confirmed companion (`null_companions.py`, both halves of the mission) and the low-RUWE nulls; closer
     in the NSS nulls alone, as in v1. Pooling fails there: at G < 11 below 40 mas 27 instead of 7 of 3183 NSS nulls pass, mostly at high A_h; at 40-60 mas only 68 % (46-101) of the gained pairs are real.
     On the v1 fits: +11 700 pairs, all with the warning `weak`. The contamination does *not* fall, as this note said before: 2.2 and 1.8 % came from different nulls (found by Astra). On the same nulls, without the 98
-    confirmed third stars, it is 1.1 % for the NSS map alone and 1.7 % for the pooled one (A_h-weighted, `q_validate.py` now compares the rules this way). The latter is an upper limit: 107 nulls that only the
-    pooled map admits had not been tested for a companion. `null_companions.py` now tests the nulls that pass either rule; the 107 are in `null_refit.py --pooled`.
+    confirmed third stars, it is 1.1 % for the NSS map alone and 1.7 % for the pooled one (A_h-weighted, `q_validate.py` now compares the rules this way). The latter was an upper limit: 107 nulls that only the
+    pooled map admits had not been tested for a companion; 59 of them have one (`null_refit.py --pooled`). Without these 157 in all: pooled map 1.4 %, 13 900 more detections than the NSS map alone. In the main range (40-250 mas), weighted per
+    library: 0.9 % against 0.4 %. `null_companions.py` now tests the nulls that pass either rule.
   - 28 % of the matched detected pairs do not stay either (36 % at f < 0.1), mostly by position: see the position errors at f < 0.1 above.
   - **G < 5.6 is not judged (built in, `qvalue.G_MIN`, flag `too_bright`)**: all 16 low-RUWE stars there look like a pair, also with v2 (23-49 mas, gain 2-25), and there is no NSS null. Refit of the v1
     detections with v2 (`data/null_refit/bright_targets`): 11 of 64 companions stay at G < 5.6, 41 of 58 at G = 5.6-6. The published v1 catalogue has 59 such pairs: mention it on the website and in the

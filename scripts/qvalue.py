@@ -38,7 +38,7 @@ PSEUDO = 0.5  # nulls added at the kernel peak (times the G-wide null tail fract
 G_MIN = 5.6  # brighter stars are not judged: LSF errors make every single star a close pair, with gains up to 25 per window, and there are no NSS nulls
 POOL_RHO = 60.0  # mas: the low-RUWE nulls count only beyond. Closer in, false pairs come from the LSF width at high A_h, which these stars do not have
 LOW_RUWE, LOW_MP = 1.2, 2  # RUWE and per cent of multi-peak windows of the low-RUWE nulls
-LOW_BPRP = 2.6  # redder stars give false close pairs (ingest.RED_RULES) and are 5x more common in the control sample than in the targets
+LOW_BPRP = 2.6  # redder stars give false close pairs (ingest.RED_BPRP) and are 5x more common in the control sample than in the targets
 
 
 def bad_windows(cat):

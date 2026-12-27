@@ -44,7 +44,7 @@ class LSF1D:
         ny, ns = len(lib.year_edges) + 1, len(lib.steps) + 1
         self.fixed = np.array([[[get("base", f"{f}{r}{s}") + get("gate", "0") for s in range(2, 10)] for r in range(1, 8)] for f in (1, 2)]).reshape(112, -1)
         self.time = np.array([[get("year", y) + get("step", f"{f}:{k}") for k in range(ns)] for f in (1, 2) for y in range(ny)]).reshape(2, ny, ns, -1)
-        self.colour = np.array([[[[get(f"ccol{i}", f"{f}{r}{s}") for s in range(2, 10)] for r in range(1, 8)] for f in (1, 2)] for i in (1, 2, 3)]).reshape(3, 112, -1) if ("ccol1", "112") in lib.part else None
+        self.colour = np.array([[[[get(f"ccol{i}", f"{f}{r}{s}") for s in range(2, 10)] for r in range(1, 8)] for f in (1, 2)] for i in (1, 2, 3)]).reshape(3, 112, -1) if ("ccol2", "112") in lib.part else None
         self.terms = np.array([get("Q", "ungated"), get("Q2", "ungated"), get("colour", "D"), get("colour", "L"), *(get("red", i) for i in range(1, len(lib.nodes))),
                                *(get(f"mag{n}", i) for n, e in lib.mag.items() for i in range(len(e)))])
 
