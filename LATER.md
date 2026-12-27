@@ -34,7 +34,7 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   The epoch images are already on neon, as the mirror `html/images/`. In this order. The fitter uses v2 by default (since 2026-12-26). The v1 fits stay in `data/fullrun*/`: use new folders and link the images.
   1. `full_run.py fit` for targets and control into new ROOTs (`X`, `X_control`). 2. `finalize.py --out DIR --root X --no-wide` for a first catalogue and q map. 3. New wide lists, lin and quad, from
   that catalogue (`wide_list.py`; the present lists in `data/targets` belong to v1), and the `--wide` refits. 4. `finalize.py --out DIR --root X`: stops for `null_companions.py` (~150 stars, two
-  halves each), then once more. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas). 6. Paper: `\todo`s, and the null samples in the section on detection.
+  halves each), then once more. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas). 6. Paper: `\todo`s.
 - **After the v2 full run, delete what only v1 needs** (all in git tag v1 and on Zenodo): `lsf.match_fits` and the v1 files in `lsf/`, `RED_V1` in `build_site.py`, `mirror_refit.py`,
   `hessian_refresh.py`, `null_refit.py`, `gained_refit.py`, and other one-off scripts whose result is in the paper. Keep what `lsf_v2.py` needs to build v2 (the v1 base profiles).
   Update the rules in `html/about.html` (still v1, like the catalogue it shows), and in `make_release.py` the list of validation folders and `release_README.md`.
@@ -68,8 +68,9 @@ No major error found. In order of value for effort; the first three need no refi
     in the NSS nulls alone, as in v1. Pooling fails there: at G < 11 below 40 mas 27 instead of 7 of 3183 NSS nulls pass, mostly at high A_h; at 40-60 mas only 68 % (46-101) of the gained pairs are real.
     On the v1 fits: +11 700 pairs, all with the warning `weak`, and the A_h-weighted contamination falls from 2.2 to 1.8 % (`q_validate.py`).
   - 28 % of the matched detected pairs do not stay either (36 % at f < 0.1), mostly by position: see the position errors at f < 0.1 above.
-  - **G < 5.6 cannot be judged with v1**: all 16 low-RUWE stars there are "detected" (38-63 mas, f > 0.8), there is no NSS null, and the v1 catalogue has 59 pairs (58 with `poor_fit`,
-    32 of them at 40-65 mas and f > 0.75 like the false ones). v2 lowers their gain 4-12x and moves them to 23-49 mas; 2 of 16 still pass the v1 map (G = 4.94 and 5.26). G 5.6-6: none of 15.
+  - **G < 5.6 is not judged (built in, `qvalue.G_MIN`, flag `too_bright`)**: all 16 low-RUWE stars there look like a pair, also with v2 (23-49 mas, gain 2-25), and there is no NSS null. Refit of the v1
+    detections with v2 (`data/null_refit/bright_targets`): 11 of 64 companions stay at G < 5.6, 41 of 58 at G = 5.6-6. The published v1 catalogue has 59 such pairs: mention it on the website and in the
+    README of `main`?
   - New fits are needed only at A_h > 1.5 x the cut: 75 % of the targets, but only 837 low-RUWE control stars. About 80 000 exist in the sky, 10 000 would do.
 - **Fit everything at G < 13** (7.3 M stars): no target selection left to correct for. Scaled from the control run ~15 000 worker-hours, about a week with
   the 100 workers we had on boom. The download is the bottleneck: ~25 TB, two months at our 5 MB/s, so ask DZA first or run next to the data; ~8 TB to keep the

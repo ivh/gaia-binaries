@@ -28,7 +28,7 @@ class ExtraNulls(unittest.TestCase):
         self.assertGreater(self.q(stars(300, 5.0)), base)
 
     def test_low_ruwe_mask(self):
-        bad = [dict(ruwe=1.3), dict(mp=3), dict(nss_type="SB1"), dict(bp_rp=2.7), dict(warn="lpv"), dict(bad_frac=0.1), dict(status="failed")]
+        bad = [dict(ruwe=1.3), dict(mp=3), dict(nss_type="SB1"), dict(bp_rp=2.7), dict(warn="lpv"), dict(bad_frac=0.1), dict(status="failed"), dict(g=5.5)]
         c = pd.concat([stars(1, 0.1), stars(1, 0.1, bp_rp=np.nan)] + [stars(1, 0.1, **b) for b in bad], ignore_index=True)
         self.assertEqual(Q.low_ruwe_mask(c).tolist(), [True, True] + [False] * len(bad))
 
@@ -42,6 +42,15 @@ class ExtraNulls(unittest.TestCase):
             q, q_nss = (Q.qvalues(Q.load(Path(d) / "q.npz", k), [12.0] * 2, [100.0, 45.0], [0.1] * 2, [5.0] * 2) for k in ("q", "nss"))
         self.assertLess(q[0], q_nss[0])
         self.assertEqual(q[1], q_nss[1])
+
+
+class TooBright(unittest.TestCase):
+    def test_not_in_the_map(self):
+        cat = pd.concat([stars(50, 5.0, g=5.7), stars(50, 0.1, g=5.7, nss_type="Orbital", nss_rmax=1.0)], ignore_index=True)
+        more = pd.concat([cat, stars(500, 5.0, g=5.5)], ignore_index=True)
+        with np.errstate(all="ignore"):
+            a, b = (Q.make(c)["bright"] for c in (cat, more))
+        np.testing.assert_array_equal(a, b)
 
 
 class Companions(unittest.TestCase):

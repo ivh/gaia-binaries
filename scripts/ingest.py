@@ -14,7 +14,7 @@ Rules (paper Sects. tref, disc_nulls, errors):
   NSS and low-RUWE nulls (scripts/qvalue.py, map CATALOGUE/qmap.npz). Without the map: dchi2/window > thr_det (per G
   bin and f >= / < 0.1 from selections/det_threshold.ecsv, or > 3 / > 5 without it); thr_det is kept as a column;
 - suspect (flag column, overrides the class): 'bad_windows' (more than 5 % of the windows saturated or with mixed gates, column
-  bad_frac from XMATCH/gates.parquet = scripts/saturation.py count) and single-star chi2 missing (detection cannot be judged); for detections,
+  bad_frac from XMATCH/gates.parquet = scripts/saturation.py count) 'too_bright' (G < 5.6, qvalue.G_MIN) and single-star chi2 missing (detection cannot be judged); for detections,
   rho > 600 mas or |mu_rel| > 100 mas/yr (runaway fits); 'red' (BP-RP > RED_BPRP and rho < RED_RHO), where
   false close pairs are many times more common than for other targets;
 - errors: formal x 4.1 (median bootstrap/formal ratio of the calibration) and, for positions, a floor of
@@ -208,11 +208,11 @@ def build(list_path, root, wide=None):
     else:
         cat["q"] = cat["q_nss"] = np.nan
         det = ok & (cat["dchi2_win"] > cat["thr_det"])
-    flags = {"no_single_chi2": cat["chi2_single"].isna(), f"rho>{RHO_MAX:.0f}": cat["rho"] > RHO_MAX,
+    flags = {"too_bright": cat["g"] < qvalue.G_MIN, "no_single_chi2": cat["chi2_single"].isna(), f"rho>{RHO_MAX:.0f}": cat["rho"] > RHO_MAX,
              f"mu_rel>{MU_MAX:.0f}": cat["mu_rel"] > MU_MAX}
     # pair parameters of a non-detection are unconstrained (f -> 0), so runaway values matter only for detections;
     # without a single-star chi2 the detection itself cannot be judged
-    gate = {"no_single_chi2": ok}
+    gate = {"no_single_chi2": ok, "too_bright": ok}
     cat["flag"] = [",".join(k for k, v in zip(flags, row) if v)
                    for row in zip(*[(gate.get(k, det) & m).to_numpy() for k, m in flags.items()])]
     suspect = cat["flag"] != ""

@@ -13,13 +13,13 @@ import pandas as pd
 from matplotlib.patches import FancyBboxPatch, Polygon
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
-from qvalue import BAD_MAX  # noqa: E402
+from qvalue import BAD_MAX, G_MIN  # noqa: E402
 from ingest import FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F, F_FAINT, MU_MAX, NEAR_FLOOR_RHO, NEAR_NEIGHBOUR, PAIR_MAX, POOR_FIT, Q_DET, RED_BPRP, RED_RHO, RHO_MAX, THR_QUAD  # noqa: E402
 
 d = pd.read_parquet(sys.argv[1])
 ok = d[d["status"] == "ok"]
 flag = ok["flag"].fillna("")
-badwin = flag.str.contains("bad_windows")
+badwin = flag.str.contains("bad_windows|too_bright")
 nosingle = flag.str.contains("no_single") & ~badwin
 runaway = flag.str.contains("rho>|mu_rel") & ~nosingle & ~badwin
 red = flag.str.contains("red") & ~nosingle & ~runaway & ~badwin
@@ -67,7 +67,7 @@ arrow(X, 108.5, X, 104.6, "yes")
 box(X, 101, 46, 7, f"fit with linear motion and with acceleration ({fmt('ok')})\n"
     f"acceleration kept if $\\chi^2$ drops by $> {THR_QUAD}$ per window ({fmt('quad')})", fc="white", size=7)
 arrow(X, 97.3, X, 93.6)
-diamond(X, 89.5, 38, 8, f"more than {100 * BAD_MAX:.0f} % of windows\nsaturated or mixed-gate?", size=6.8)
+diamond(X, 89.5, 38, 8, f"$G < {G_MIN:g}$, or more than {100 * BAD_MAX:.0f} % of\nwindows saturated or mixed-gate?", size=6.8)
 arrow(X + 19, 89.5, 80, 89.5, "yes", dy=1.3)
 arrow(X, 85.5, X, 81.1, "no")
 diamond(X, 77.5, 30, 7, "single-star $\\chi^2$\nmissing?", size=6.8)
@@ -84,7 +84,7 @@ arrow(X + 19, 53, 80, 53, "yes", dy=1.3)
 arrow(X, 49, X, 44.6, "no")
 diamond(X, 40.5, 40, 8.5, f"$G_{{BP}}-G_{{RP}} > {RED_BPRP:g}$,\nwith $\\rho < {RED_RHO:.0f}$ mas?", size=6.6)
 arrow(X + 20, 40.5, 80, 40.5, "yes", dy=1.3)
-box(88, 65, 18, 53, f"bad windows\n{fmt('bad')}\n\n\n\nno single $\\chi^2$\n{fmt('nosingle')}\n\n\n\n\nrunaway\n{fmt('runaway')}\n\n\n\n\nvery red\n{fmt('red')}", size=7)
+box(88, 65, 18, 53, f"bad windows,\n$G < {G_MIN:g}$\n{fmt('bad')}\n\n\n\nno single $\\chi^2$\n{fmt('nosingle')}\n\n\n\n\nrunaway\n{fmt('runaway')}\n\n\n\n\nvery red\n{fmt('red')}", size=7)
 ax.text(88, 93.3, "suspect", ha="center", fontsize=7.5, weight="bold")
 arrow(X, 36.25, X, 32.1, f"no ({n['det'] + n['outside']:,})".replace(",", " "))
 diamond(X, 28.5, 26, 7, "separation")

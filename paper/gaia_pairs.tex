@@ -250,7 +250,7 @@ sorted by \texttt{source\_id} within each Parquet file. We use the page index an
 requests to retrieve only the pages containing the requested rows, 3--4\,MB per source.
 For one pair we compared all 576 windows with the ESA archive product and found them identical.
 
-\subsection{Targets, control sample and in-sample nulls}
+\subsection{Targets, control sample and nulls}
 \label{sec:sample}
 
 Retrieving images of all 7.3 million stars with $G<13$ would require about 25\,TB.
@@ -308,14 +308,19 @@ The control uses \texttt{phot\_g\_mean\_mag} from \texttt{gaia\_source} and the 
 uses \texttt{raw\_g\_mean\_mag} from \texttt{all\_source\_astrometry}. The samples therefore
 differ slightly at the magnitude limit.
 
-\paragraph{In-sample nulls.}
+\paragraph{Nulls.}
+To locate spurious detections (Sect.~\ref{sec:detect}) we need stars that should look single. We use two kinds.
+
 About 33\,000 targets have a DR4 astrometric orbit so small that we should see a single
 image at every phase. For an assumed total mass of $1.5\,\mathrm{M}_\odot$ their maximum
 relative separation $a(1+e)$ is less than 10\mas, where $a$ and $e$ are the angular
-semi-major axis and eccentricity of the relative orbit. We use these stars to locate spurious
-detections (Sect.~\ref{sec:detect}). They passed the same selection as the other targets. About 90\,\% have
-periods above a year, for which the NSS processing applied its looser image-quality cuts. Some may have a
-wider third component.
+semi-major axis and eccentricity of the relative orbit. They passed the same selection as the other targets. About 90\,\% have
+periods above a year, for which the NSS processing applied its looser image-quality cuts. Some have a
+wider third component (Sect.~\ref{sec:disc_nulls}).
+
+The other 48\,000 are stars of the control sample with RUWE $<1.2$, multiple peaks in at most 2\,\% of the windows, no NSS solution
+and $G_\mathrm{BP}-G_\mathrm{RP}<2.6$. No quality cut of the NSS processing has shaped this group, and it is less likely to contain triples. Its weakness is $A_\mathrm{h}$: only 9\,\%
+exceed the threshold that all targets exceed, and only 2\,\% exceed it by half, as three quarters of the targets do.
 
 %--------------------------------------------------------------------
 \section{Method}
@@ -475,9 +480,10 @@ Smaller values gave no better detections in the injection tests.
   Kernel ($\sigma$) & 0.11\,dex in $\rho$, 0.15\,dex in $f$, 0.45\,mag in $G$ (1\,mag for the bright library) \\
   Sparse counts & $S_\mathrm{t}\geq$ one central target weight; $S_\mathrm{n}$ plus half a central null weight
     times the fraction of nulls at that $G$ with $d\geq t$ \\
+  Nulls & small orbits; for $\rho>60\mas$ without confirmed third stars and with the low-RUWE stars \\
   Suspect & runaway: $\rho>600\mas$ or relative motion $>100$\masyr; red: $G_\mathrm{BP}-G_\mathrm{RP}>2.6$
-    with $\rho<40\mas$ \\
-  Warnings & \emph{near\_neighbour}: DR4 neighbour within 1.6\arcsec; \emph{faint\_close}: $f<0.1$, $\rho<60\mas$;
+    with $\rho<40\mas$; $G<5.6$ \\
+  Warnings & \emph{near\_neighbour}: DR4 neighbour within 1.6\arcsec; \emph{weak}: $q\geq0.03$ from the small orbits alone; \emph{faint\_close}: $f<0.1$, $\rho<60\mas$;
     \emph{faint\_wide}: $f<0.06$, $\rho>150\mas$ without the extended search \\
   Main sample & $q<0.03$ and $40\leq\rho\leq250\mas$, excluding suspect fits \\
   \hline
@@ -525,7 +531,7 @@ distant faint companion is not mistaken for a closer one (Sect.~\ref{sec:inject}
 We quote positions at the mean epoch of the observations, where they are least correlated
 with the fitted motion. We fit every source with linear motion and with constant acceleration,
 and keep the acceleration if it lowers $\chi^2$ by more than 0.5 per window. This happens for
-about \todo{1}\,\% of the in-sample nulls.
+about \todo{1}\,\% of the nulls with small orbits.
 
 \subsection{Keplerian relative orbits}
 \label{sec:kepler}
@@ -587,7 +593,7 @@ The evidence for a pair is its gain per window,
 $d=(\chi^2_\mathrm{single}-\chi^2_\mathrm{pair})/N_\mathrm{win}$, where $N_\mathrm{win}$ is the
 number of fitted windows. Its value has no direct probabilistic meaning: the noise model
 includes the LSF errors measured on the templates, and the median reduced $\chi^2$ of the pair
-fits is only \todo{0.3}. We therefore calibrate $d$ on the in-sample nulls. They show two common ways of
+fits is only \todo{0.3}. We therefore calibrate $d$ on the nulls (Sect.~\ref{sec:sample}). They show two common ways of
 fitting a false pair (Fig.~\ref{fig:thresholds}). A small error in the width of the LSF often gives
 $\rho<30\mas$, and an error in the wings a companion with $f<0.06$. Elsewhere false pairs are rare,
 and the same gain is more persuasive there.
@@ -607,6 +613,11 @@ the cuts that admit this fit. This is the $q$-value of \citet{Storey2003}, evalu
 without their correction for the share of true nulls: we count every target as a potential null.
 Section~\ref{sec:disc_nulls} constrains the null population from the observed counts. The two
 libraries are calibrated separately. Figure~\ref{fig:breakdown} shows fits on either side of the threshold.
+
+The two kinds of nulls serve different ranges. Below 60\mas{} we use only the stars with small orbits. Here false pairs
+come from the width of the LSF and are most common at large $A_\mathrm{h}$, which the low-RUWE stars rarely reach. From 60\mas{} outwards we use both kinds, but leave out
+the stars with small orbits that have a third star. We recognise it by fitting the two halves of the mission separately: both must give
+the companion of the full fit to within 20\mas{} and a factor of two in $f$, each with at least half its gain per window.
 
 \begin{figure*}
   \centering
@@ -634,13 +645,13 @@ parameters for every fit, and Sect.~\ref{sec:disc_nulls} gives the effect of oth
 \paragraph{Classes and warnings.}
 Figure~\ref{fig:classes_tree} shows how we classify the fits. We exclude suspect fits from the
 detection count: stars with too many saturated or mixed-gate windows (\emph{bad\_windows},
-Sect.~\ref{sec:epochimages}), which we also leave out of the nulls, fits without a single-star
+Sect.~\ref{sec:epochimages}) and stars brighter than $G=5.6$ (\emph{too\_bright}, Sect.~\ref{sec:disc_nulls}), neither of which we use to derive $q$, fits without a single-star
 $\chi^2$, runaway fits, and companions of very red stars below 40\mas,
 which pass the rule far more often than those of other targets (Sect.~\ref{sec:disc_nulls}).
 Warnings leave the class unchanged. They mark the secondaries of DR4 resolved pairs
 (\emph{dr4\_secondary}), stars with a DR4 neighbour within 1.6\arcsec{} whose light can enter
 the window at some scan angles (\emph{near\_neighbour}), fits with a reduced $\chi^2$ above 1
-(\emph{poor\_fit}), unreliable positions of faint companions near the floor
+(\emph{poor\_fit}), pairs that we would not detect with the first kind of null alone (\emph{weak}), unreliable positions of faint companions near the floor
 (\emph{faint\_close}, Sect.~\ref{sec:inject}), and the remaining detections of red stars and
 long-period variables (\emph{red}, \emph{lpv}). The \emph{near\_neighbour} and \emph{poor\_fit}
 detections (\todo{0.5} and \todo{0.7}\,\%) should not be used without a look at the residuals.
@@ -969,7 +980,7 @@ the images better than our track, which allows for constant acceleration only. A
 \label{sec:disc_nulls}
 
 We checked how often the detection rule finds a companion to a star with a
-small astrometric orbit (Sect.~\ref{sec:sample}). In each of five folds we omitted one fifth of the nulls from
+small astrometric orbit and no confirmed third star (Sect.~\ref{sec:detect}). In each of five folds we omitted one fifth of the nulls of both kinds from
 the null counts in Eq.~(\ref{eq:qvalue}). They remained in the target counts.
 The test therefore measures the effect of withholding the null labels only.
 
@@ -999,14 +1010,26 @@ shows where the rule accepts pairs.
   five folds of held-out nulls to all targets before weighting by $A_\mathrm{h}$.}
 \end{table}
 
-\paragraph{Do these nulls represent the targets?}
-The NSS processing removed stars with distorted images, so stars with a small orbit might be better behaved than other targets. We therefore compared 900 of them with 900 control
-stars of the same magnitudes that have a RUWE below 1.2 and no NSS solution, half of them with $A_\mathrm{h}$ above the 90th percentile. For normal colours the two groups are alike. One star
+\paragraph{Do the nulls represent the targets?}
+The NSS processing removed stars with distorted images, so stars with a small orbit might be better behaved than other targets. We find no sign of this. We compared 900 of them with 900 low-RUWE stars
+of the same magnitudes, half of them with $A_\mathrm{h}$ above the 90th percentile. For normal colours one star
 in ten has a gain above 0.29 per window among the stars with orbits, above 0.19 among those with a low RUWE, and above 0.27 among the latter with a high $A_\mathrm{h}$.
 None of the low-RUWE stars resembles a pair at 40--250\mas{} with a gain above 3, and two of the others do.
 
+\paragraph{Third stars among the nulls.}
+Most of the stars with small orbits that pass the cuts at 40--250\mas{} do have a wider companion. We took the 139 that passed when all of them served as nulls, and repeated their fits with another version of the
+LSF (Appendix~\ref{app:v1}) and in the two halves of the mission. The companion stayed in place for 65\,\% of them. It did so for 74\,\% of ordinary detections with the same $G$, $\rho$, $f$ and gain, but for only
+5\,\% of the low-RUWE stars with the most similar fits. About 87\,\% (at least 73\,\% at 95\,\% confidence) are thus real.
+Below 40\mas{} and at $G<11$ the opposite holds: one companion in seven stayed.
+
+\paragraph{Are the additional detections real?}
+Without third stars and with the low-RUWE stars as nulls, the rule accepts \todo{11\,700} more pairs, most of them with $f\approx0.015$. We tested 148 of them beyond 60\mas{} in the same way.
+The companion stayed for 53\,\%, against 40\,\% for synthetic companions of the same kind in low-RUWE stars and 4\,\% for the low-RUWE stars themselves. The additional pairs
+are therefore as real as we can tell, but in half of them the position or the flux ratio does not repeat. This is the reason for the warning \emph{weak}. Between 40 and 60\mas{} only about 70\,\% would be real,
+and closer in the low-RUWE stars let four times as many of the bright stars with small orbits pass, so we do not use them there.
+
 \paragraph{How many catalogue entries are likely to be false?}
-Of 33\,042 held-out nulls, \todo{138} enter the main sample. Nulls and targets differ in
+Of \todo{33\,042} held-out nulls with small orbits, \todo{138} enter the main sample. Nulls and targets differ in
 $A_\mathrm{h}$, so we apply the null detection rate separately in bins of $A_\mathrm{h}$, divided at 1.2, 1.5, 2, 3 and 5 times
 the selection threshold. If every target were a potential null, \todo{2.0}\,\% of the main sample would be false.
 
@@ -1034,7 +1057,7 @@ $\mathrm{Beta}(k+1/2,m+1/2)$, a Jeffreys prior, holding the detection
 maps and target counts fixed.
 
 Both calculations assume that the null rates transfer to intrinsically
-unresolved targets in each bin. Real third stars among the nulls could
+unresolved targets in each bin. The third stars that we could not confirm
 inflate the rates. Image-quality cuts in the NSS processing
 \citep[Appendix~B]{Arenou2026} could reduce them. Counting errors do
 not cover either effect.
@@ -1042,6 +1065,11 @@ not cover either effect.
 \paragraph{Detections below 40\mas.}
 The same estimate gives \todo{4.3}\,\% of false pairs below 40\mas. This is \todo{six} times the rate of the main sample, but most of these detections are
 genuine. For systems with a DR4 orbit of 2--6\,yr (Sect.~\ref{sec:calib_nss}) the published orbit fits the images as often below 40\mas{} as above.
+
+\paragraph{The brightest stars.}
+At $G<5.6$ the LSF is not good enough to tell a close pair from a single star. All 16 low-RUWE stars there are best fitted by a pair at 23--49\mas, with gains of 2--25 per window.
+Few of the detected companions stay in place when we change the LSF (Appendix~\ref{app:v1}): 5 of 45 at $G<5.4$ and 6 of 19 at $G=5.4$--5.6, but 41 of 58 at $G=5.6$--6. There are no stars with small orbits to calibrate
+the detection. We therefore do not judge the 87 targets with $G<5.6$, but keep their fits in the catalogue.
 
 \paragraph{Very red stars and long-period variables.}
 Colour and photocentre can change over a pulsation cycle. The scanning law maps such changes onto scan
@@ -2028,6 +2056,11 @@ magnitude, at the price of higher thresholds. We excluded the red ones as \emph{
   \tablefoot{The fits for false pairs have not been cut at the detection threshold. The colour is $G_\mathrm{BP}-G_\mathrm{RP}$, and all other rows are for normal colours. The error of the
   difference in the recovered fraction is 1\,\% for normal colours and 4\,\% for red stars.}
 \end{table}
+
+\paragraph{Nulls.}
+Version 1 used only the stars with small orbits as nulls, third stars included. Among the low-RUWE stars the v1 rule accepted 4 of 40\,577 at $G\geq11$ and 40--250\mas, against 113 of 29\,839 stars with small orbits. This
+difference led us to look for third stars. The v1 catalogue also has 59 pairs at $G<5.6$, which should not be used without a check. We first added the low-RUWE stars at all separations. In the test with held-out nulls the number of stars with small orbits accepted below 40\mas{} at $G<11$ then rose from 7 to 27,
+and we kept the v1 rule below 60\mas.
 
 \paragraph{Injection tests of v1.}
 We had tested v1 with companions in six bright template stars, eight stars with $G=11$--13 and 170 in-sample nulls. Of six companions injected at 350\mas{} with $f=0.1$, the default search recovered three separations

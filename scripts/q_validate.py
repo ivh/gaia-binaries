@@ -75,7 +75,7 @@ def main():
     a = ap.parse_args()
     c, low = pd.read_parquet(a.dir / "fullrun.parquet"), pd.read_parquet(a.dir / "control.parquet")
     low = low[Q.low_ruwe_mask(low) & ~low["source_id"].isin(c["source_id"])]
-    ok = ((c["status"] == "ok") & c["dchi2_win"].notna()).to_numpy() & ~Q.bad_windows(c)
+    ok = ((c["status"] == "ok") & c["dchi2_win"].notna()).to_numpy() & ~Q.not_judged(c)
     clean = (c["flag"].fillna("") == "").to_numpy()
     nss = Q.null_mask(c)
     null = nss & ~c["source_id"].isin(Q.read_companions(a.companions)).to_numpy()

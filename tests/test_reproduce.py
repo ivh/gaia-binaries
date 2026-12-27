@@ -80,6 +80,7 @@ class Reproduction(unittest.TestCase):
             ingest.build("target.ecsv", ".")
         Path("fits/LSF").write_text("v2 test\n")
         row = ingest.build("target.ecsv", ".").iloc[0]
+        self.assertEqual(row.flag, "")  # too_bright (G = 1) is for fitted stars
         self.assertEqual(row.status, "failed")
         self.assertFalse(row.detected)
         self.assertTrue(np.isnan(row.rho))

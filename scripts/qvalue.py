@@ -35,7 +35,7 @@ T_GRID = np.geomspace(0.05, 500.0, 81)
 SIGMA = {"bright": (4.0, 2.25, 3.0), "faint": (1.8, 2.25, 3.0)}
 BAD_MAX = 0.05  # stars with a larger share of saturated or mixed-gate windows (column bad_frac) are not judged at all
 PSEUDO = 0.5  # nulls added at the kernel peak (times the G-wide null tail fraction, see build_map)
-G_FLOOR = 5.0  # brighter targets use the first G bin
+G_MIN = 5.6  # brighter stars are not judged: LSF errors make every single star a close pair, with gains up to 25 per window, and there are no NSS nulls
 POOL_RHO = 60.0  # mas: the low-RUWE nulls count only beyond. Closer in, false pairs come from the LSF width at high A_h, which these stars do not have
 LOW_RUWE, LOW_MP = 1.2, 2  # RUWE and per cent of multi-peak windows of the low-RUWE nulls
 LOW_BPRP = 2.6  # redder stars give false close pairs (ingest.RED_RULES) and are 5x more common in the control sample than in the targets
@@ -46,13 +46,17 @@ def bad_windows(cat):
     return (cat["bad_frac"].astype(float) > BAD_MAX).to_numpy(bool) if "bad_frac" in cat else np.zeros(len(cat), bool)
 
 
+def not_judged(cat):
+    return bad_windows(cat) | (cat["g"] < G_MIN).to_numpy(bool)
+
+
 def null_mask(cat):
     """in-sample nulls. Deliberately independent of the detection: the runaway and red/lpv flags exist only for
     detections, so excluding flagged fits made the map depend on the previous build's rule (not reproducible from
     scratch). Fits without a single-star chi2 drop out through dchi2_win; red/lpv warnings are set for all such stars."""
     return ((cat["status"] == "ok") & cat["nss_type"].isin(["Orbital", "AstroSpectroSB1"])
             & (cat["nss_rmax"].astype(float) < RMAX)
-            & ~cat["warn"].fillna("").str.contains("red|lpv") & cat["dchi2_win"].notna()).to_numpy(bool) & ~bad_windows(cat)
+            & ~cat["warn"].fillna("").str.contains("red|lpv") & cat["dchi2_win"].notna()).to_numpy(bool) & ~not_judged(cat)
 
 
 def low_ruwe_mask(cat):
@@ -60,7 +64,7 @@ def low_ruwe_mask(cat):
     have not passed the NSS quality cuts and have no orbit that could belong to a triple, but few reach the A_h of the targets."""
     return ((cat["status"] == "ok") & (cat["ruwe"] < LOW_RUWE) & (cat["mp"] <= LOW_MP) & cat["nss_type"].isna()
             & ~(cat["bp_rp"] > LOW_BPRP) & ~cat["warn"].fillna("").str.contains("red|lpv")
-            & cat["dchi2_win"].notna()).to_numpy(bool) & ~bad_windows(cat)
+            & cat["dchi2_win"].notna()).to_numpy(bool) & ~not_judged(cat)
 
 
 def coords(g, rho, f):
@@ -94,7 +98,7 @@ def build_map(g, lr, lf, d, nulls, ge, sigma, smooth=1.0):
 
 
 def lookup(qmap, ge, g, lr, lf, d):
-    gi = np.clip(np.digitize(np.maximum(g, G_FLOOR), ge) - 1, 0, len(ge) - 2)
+    gi = np.clip(np.digitize(g, ge) - 1, 0, len(ge) - 2)
     ri = np.clip(np.digitize(lr, LR_EDGES) - 1, 0, len(LR_EDGES) - 2)
     fi = np.clip(np.digitize(lf, LF_EDGES) - 1, 0, len(LF_EDGES) - 2)
     ti = np.searchsorted(T_GRID, d, side="right") - 1   # largest grid threshold <= d
@@ -110,7 +114,7 @@ def in_library(g, lib):
 
 def make(cat, smooth=1.0, null=None, extra=None):
     """null: mask of the nulls in cat (default null_mask). extra: catalogue rows of further nulls that are not targets."""
-    ok = ((cat["status"] == "ok") & cat["dchi2_win"].notna()).to_numpy(bool) & ~bad_windows(cat)
+    ok = ((cat["status"] == "ok") & cat["dchi2_win"].notna()).to_numpy(bool) & ~not_judged(cat)
     null = null_mask(cat) if null is None else null
     x = (*coords(cat["g"], cat["rho"], cat["f"]), cat["dchi2_win"].to_numpy(float))
     x0 = [v[ok & null] for v in x]
