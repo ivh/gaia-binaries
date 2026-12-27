@@ -65,7 +65,7 @@ the catalogue fits took about 1,290 worker-hours. Each run lists differences fro
   relying on a single star. A missing error means that the fit is not well determined. Do not trust the relative motions of faint companions.
 - **Statistics:** the target list misses many near-equal pairs. Use the random control sample, and read the sections on completeness first.
 - **LSF libraries:** `scripts/lsf_release.py` reads them with numpy and astropy alone. They work for any star with G < 13 until the calibrated LSF is
-  published with DR5.
+  published with DR5. `lsf/v2/` also has one for the 1-D windows of fainter stars (G = 13–19.5), read by `scripts/lsf_v2_release.py`; `scripts/fit_1d.py` fits pairs with it.
 
 ## What is where
 

@@ -8,8 +8,11 @@
 The LSF of a window is the sum of BASE(fov, row, strip), GATE(gate group), CHARGE (terms in Q and Q^2, for ungated or gated windows), TIME (v1 year bin, and
 the interval between the break dates per FoV), MU (AC position on the CCD, only in some variants) and COLOUR (linear term, and nodes for red stars). The core broadens with Q. Do not compute Q from the
 flux of the window itself: that rises when the image is sharper. For a variable star take the median rate of a visit, not of the whole mission.
-Range of the calibration: 2-D windows, G 9-13 (Q 0.1-3; Q is clipped at 3), BP-RP 0.5-6.5, after OBMT revolution 1317, unflagged gates. Fainter, 1-D windows
-are an extrapolation. Normalised so that the sum over samples spaced 58.9 mas is 1. Noise model as in v1: sigma^2 = p + (A p)^2 + (B F)^2 + SIGMA0^2.
+Range of the calibration: 2-D windows, G 9-13 (Q 0.1-3; Q is clipped at 3), BP-RP 0.5-6.5, after OBMT revolution 1317, unflagged gates. Normalised so that the sum over samples spaced 58.9 mas is 1. Noise model as in v1: sigma^2 = p + (A p)^2 + (B F)^2 + SIGMA0^2.
+
+Fainter stars have 1-D windows, 18 samples long at G 13-16 and 12 beyond. They need the file ..._v2_1d.fits (scripts/lsf_1d.py), which adds MAG18 and MAG12 (nodes in G for each length):
+    prof = LSF2("gaia_dr4_empirical_lsf_v2_1d.fits").profile(fov=1, row=7, strip=2, gate=0, year=2016.4, charge=Q, bp_rp=0.9, g=17.5, samples=12)
+Its range: G 13-19.5, ungated, BP-RP 0.5-5 (few stars beyond 2.5). Fit a free background in every window: it is not negligible there and was free in the calibration.
 """
 import numpy as np
 from astropy.io import fits
@@ -41,14 +44,17 @@ class LSF2:
             self.part = {(str(r["KIND"]).strip(), str(r["ID"]).strip()): r["PROFILE"].astype(float) for r in h["PARTS"].data}
             self.meta = {k: hd[k] for k in ("LIBRARY", "VERSION", "VARIANT", "CODE")}
             self.steps, self.nodes, self.year_edges = (h[k].data.astype(float) for k in ("STEPS", "NODES", "YEDGES"))
+            self.mag = {n: h[f"MAG{n}"].data.astype(float) for n in (18, 12) if f"MAG{n}" in h}  # only in the file for 1-D windows
         self.A, self.B, self.sigma0 = hd["NOISE_A"], hd["NOISE_B"], hd["SIGMA0"]
         self.c0, self.cmin, self.cmax, self.clip, self.qmax = (hd[k] for k in ("COL_C0", "COL_MIN", "COL_MAX", "COL_CLIP", "QMAX"))
 
-    def profile(self, fov, row, strip, gate, year, charge, bp_rp=np.nan, mu=0.0):
+    def profile(self, fov, row, strip, gate, year, charge, bp_rp=np.nan, mu=0.0, g=None, samples=None):
+        if self.mag and (g is None or samples not in self.mag):
+            raise ValueError("1-D windows: give g and samples (18 or 12)")
         get = lambda kind, i: self.part.get((kind, str(i)), 0.0)
         q = min(charge, self.qmax)
-        g = "gated" if gate else "ungated"
-        p = self.part[("base", f"{fov}{row}{strip}")] + get("gate", gate_group(gate)) + q * get("Q", g) + q * q * get("Q2", g)
+        gated = "gated" if gate else "ungated"
+        p = self.part[("base", f"{fov}{row}{strip}")] + get("gate", gate_group(gate)) + q * get("Q", gated) + q * q * get("Q2", gated)
         p = p + mu * get("mu", f"{fov}{row}{strip}") + mu * mu * get("mu2", f"{fov}{row}{strip}")
         p = p + get("year", int(np.digitize(year, self.year_edges))) + get("step", f"{fov}:{int(np.digitize(year, self.steps))}")
         if np.isfinite(bp_rp):
@@ -58,6 +64,8 @@ class LSF2:
                 a = np.interp(bp_rp, self.nodes, np.arange(len(self.nodes)) == i)
                 if a:
                     p = p + a * get("red", i)
+        if self.mag:
+            p = p + sum(np.interp(g, self.mag[samples], e) * get(f"mag{samples}", i) for i, e in enumerate(np.eye(len(self.mag[samples]))))
         # the terms were fitted with the flux of each window free, so their sum drifts (by 5 % for the reddest stars)
         return p * SAMPLE / ((self.x[1] - self.x[0]) * p.sum())
 

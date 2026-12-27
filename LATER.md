@@ -36,6 +36,8 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   `--wide` refits; the present lists belong to v1 (paths in `finalize.py`). 4. `finalize.py --control`. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas). 6. Paper: `\todo`s.
 - **Paper**: main text has v2 only. `\todo{x}` marks about 120 numbers that need the full run, x is the v1 value (printed with `\vonetrue`); `\todonote{}` and `\vonefig` flag sections and figures. Tables and numbers of the validation come
   from `scripts/paper_v2.py gvr`; `paper_figs.py` still draws `resolved_calib` and `faint_validation` from v1 and would overwrite them.
+- **Faint part of the v2 LSF** (G 13-19.5, 1-D windows): `lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits`, same reader, belongs in every release of v2 (`make_release.py` and `data/release/lsf` still know only the
+  v1 files). It is built on the v2 faint file: after a new `export_lsf_v2.py` run `lsf_1d.py build`, `refine` and `export` again. Fitter `fit_1d.py`, tests and plan: `docs/faint_extension.md`.
 - **Other project**: `~/gaia/novae/newlsf.md` says how to rerun the nova shells with v2.
 - **Comparison with the DPAC residual images** (`scripts/dpac_residuals.py`, `data/dpac_check/`): use it to judge every new LSF. Our excess at 150-400 mas (0.6 against 0.14) is largely core
   error (|AL| < 150 mas) spread across scan into that ring, not only the LSF wings. With v2: 1.0 in the core (DPAC 1.1), 0.39 at 150-400 (DPAC 0.13), of which the samples beyond 150 mas along scan leave

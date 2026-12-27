@@ -90,4 +90,27 @@ template fields lie at |b| > 25 deg; nothing is tested in crowded fields.
 the errors. The single stars fit better too (median chi2/dof 1.25 against 1.27), but gain more from a false pair (median 0.07 per window against 0.04, 90 % below 0.27), because this field is among the broad ones. The thresholds must therefore come
 from nulls in many fields.
 
-Next: step 2 of the plan, injections and nulls.
+The LSF is part of v2: `lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits`, for the same reader (`lsf_v2_release.py`, with `g` and `samples` as extra arguments). It equals the fit to 1e-8. Before the last refinement, v2 and
+the corrections were normalised in a different order; the independent test above was made with that version (differences below 2e-4 for normal colours).
+
+## Fitter, false alarms and completeness (27 December 2026)
+
+`scripts/fit_1d.py` fits static, linear, quadratic and Keplerian motion to one star in 2 s (6 s with the orbit). On the test star it finds the known orbit without a starting value.
+
+`scripts/faint_inject.py`: 865 single stars of the 12 fields that the LSF had not used, and 1920 companions injected into them (480 per magnitude, 24 per cell). Same criteria as in the paper: position within 30 % of rho,
+f within a factor 1.65, threshold at 3 % of the nulls. Detected and right [%]:
+
+| f = 0.1 | rho = 40 | 60 | 90 | 130 | 200 mas |
+|---|---|---|---|---|---|
+| G = 14 | 100 | 96 | 100 | 100 | 100 |
+| G = 16 | 75 | 96 | 100 | 100 | 100 |
+| G = 18 | 46 | 83 | 100 | 100 | 100 |
+| G = 19-19.5 | 21 | 83 | 88 | 100 | 100 |
+
+From f = 0.25 the recovery is at least 96 % everywhere, except at 40 mas for G = 19-19.5 (75 % at f = 0.25, 92-96 % above). G is that of the primary.
+
+- **This is the best case**: uncrowded fields, normal colours (BP-RP < 1.7), motion below 10 mas/yr, and a companion of the same colour. It cannot be compared directly with the 78 % of the paper, whose grid goes to 25 mas and f = 0.03.
+- **The thresholds are uncertain.** With 145-240 nulls per magnitude, 3 % are only 4-7 stars, and some of those are probably real pairs. Above a gain of 1 per window the nulls hold mostly faint companions (f < 0.1), the least certain class.
+- **Errors**: median position error 0.5 mas at G = 14, about 1 mas at G = 19. That is 3 times the formal error at G = 14-16, 2 times at G = 18 and 1.5 times at G = 19 (checked on a quarter of the sample).
+
+Next: the exoplanet candidates (step 3), with nulls of the same magnitude from the same fits.
