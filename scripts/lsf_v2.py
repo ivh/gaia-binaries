@@ -32,6 +32,7 @@ from scipy.interpolate import BSpline
 
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf as L  # noqa: E402
+from lsf_v2_release import colour_terms  # noqa: E402
 
 OUT = ROOT / "data" / "lsf_v2"
 EPOCH = ROOT / "data" / "epoch_image"
@@ -45,8 +46,10 @@ NX = len(KX) - 4
 STEPS = [2015.08, 2015.44, 2015.60, 2016.20, 2016.64, 2017.44, 2017.52, 2018.16, 2018.60, 2018.92]
 RED = [1.7, 2.1, 2.5, 3.0, 3.5, 4.0, 5.0, 6.5]  # as lsf_red.py; zero at the first node
 QMAX, NFOLD = 3.0, 5
-# 2: Q^2; G: Q and Q^2, separately for ungated and gated windows; v: time steps per FoV; r: red nodes; m: AC position mu and mu^2 per CCD; u: one library for all magnitudes
-VARIANTS = {"gvr": "Gvr", "gvmr": "Gvmr", "ugvr": "Gvru"}
+# 2: Q^2; G: Q and Q^2, separately for ungated and gated windows; v: time steps per FoV; r: red nodes; m: AC position mu and mu^2 per CCD; u: one library for all magnitudes; k: colour terms
+# for each CCD instead of the red nodes, fitted to stars of all colours together (as in lsf_1d.py), which costs the normal stars a little;
+# c: red terms for each CCD on top of the red nodes, fitted last, so that stars with BP-RP < 1.7 keep the LSF of gvr
+VARIANTS = {"gvr": "Gvr", "gvrc": "Gvrc", "gvk": "Gvk", "gvmr": "Gvmr", "ugvr": "Gvru"}
 NCHARGE = {"2": 1, "G": 4}
 _read, _get, _cached, _sig = L.read_windows, L.get_lsf, L.cached_lsfs, L.sig
 
@@ -97,6 +100,10 @@ def terms(w, lib, kinds, groups):
 
 def local(w, kinds):
     """Values of the terms that each CCD has for itself."""
+    if "k" in kinds:
+        return np.r_[1.0, colour_terms(w.get("bp_rp", np.nan))]
+    if "c" in kinds:
+        return np.r_[1.0, colour_terms(w.get("bp_rp", np.nan))[1:]]
     return np.array([1.0, w["mu"], w["mu"] ** 2] if "m" in kinds else [1.0])
 
 
@@ -222,7 +229,7 @@ def widths(r, X, src, g, colour):
     return pd.DataFrame(dict(g=g[first], c=colour[first], rms=1e3 * np.sqrt((m**2).mean(1)), centre=1e3 * m[:, 5]))
 
 
-def build(j):
+def build(j, only=None):
     s, red = singles(), singles(red=True)
     jobs = [(p, l, f) for t in (s, red) for p, l, f in zip(t.path, t.lib, t.fold)]
     jobs += [(p, l, -1) for p, l in zip(*red_stars(False)[["path", "lib"]].values.T)] + [(p, l, 9) for p, l in zip(*red_stars(True)[["path", "lib"]].values.T)]
@@ -246,19 +253,21 @@ def build(j):
         B = design(X)
         BB = np.einsum("nsa,nsb->nab", B, B).reshape(len(W), -1)
         for name, kinds in VARIANTS.items():
-            if ("u" in kinds) != bool(b):
+            if ("u" in kinds) != bool(b) or (only and name not in only):
                 continue
             keys = pd.Series([group(w, l, kinds) for w, l in zip(W, lib)])
             groups = sorted(k for k, n in keys[fold != 9].value_counts().items() if n >= 500)
             Z = np.array([terms(w, l, kinds, groups) for w, l in zip(W, lib)], "f4")
             Y = np.array([local(w, kinds) for w in W], "f4")
+            YR = Y[:, 1:] if "c" in kinds else None  # red terms of each CCD
+            Y = Y[:, :1] if "c" in kinds else Y
             nl = Y.shape[1]
             cell = {}
             for k, i in cells.items():
                 for f in range(-1, NFOLD):
-                    q = i[(fold[i] == f) & ~(colour[i] >= RED[0])]
+                    q = i[(fold[i] == f) & (("k" in kinds) | ~(colour[i] >= RED[0]))]
                     cell[k, f] = ((Y[q][:, :, None] * Y[q][:, None]).reshape(len(q), -1).T @ BB[q]).reshape(nl, nl, NX, NX).transpose(0, 2, 1, 3).reshape(nl * NX, -1)
-            n, nr, blue = Z.shape[1] - len(RED) + 1, len(RED) - 1, ~(colour >= RED[0])
+            n, nr, blue = Z.shape[1] - len(RED) + 1, len(RED) - 1, ("k" in kinds) | ~(colour >= RED[0])
 
             def normal(cols, sel):
                 h = np.zeros((cols.stop - cols.start, NX) * 2)
@@ -274,8 +283,9 @@ def build(j):
             def inverse(h):
                 return np.linalg.inv(h + 1e-3 * np.trace(h) / len(h) * np.eye(len(h)))
 
+            nodes = "k" not in kinds
             first, last = slice(0, n), slice(n, n + nr)
-            H = {f: (normal(first, blue & (fold == f)), normal(last, ~blue & (fold == f))) for f in range(-1, NFOLD)}
+            H = {f: (normal(first, blue & (fold == f)), normal(last, ~blue & (fold == f)) if nodes else np.eye(nr * NX)) for f in range(-1, NFOLD)}
             held = np.zeros_like(E)
             for f in [*range(NFOLD), "all"]:
                 tr = (fold != 9) & (fold != f) if f != "all" else fold != 9
@@ -283,20 +293,28 @@ def build(j):
                 pc, y = np.zeros_like(E), E
                 for _ in range(4):  # backfitting: common terms, per-CCD constants, flux and position of each window
                     g1 = (inv1 @ rhs(first, y - pc, tr & blue)).reshape(n, NX)
-                    pg, c = np.einsum("nsa,na->ns", B, Z[:, first] @ g1), np.zeros((150, nl, NX))
+                    pg, c = np.einsum("nsa,na->ns", B, Z[:, first] @ g1), np.zeros((150, nl + 2 * ("c" in kinds), NX))
                     for k, i in cells.items():
                         q = sum(cell[k, m] for m in range(-1, NFOLD) if m != f)
                         i_ = i[(tr & blue)[i]]
                         v = (Y[i_].T @ np.einsum("nsa,ns->na", B[i_], (y - pg)[i_])).ravel()
-                        c[k] = np.linalg.solve(q + (1e-3 * np.trace(q) / len(q) + 1e-9) * np.eye(len(q)), v).reshape(nl, NX)
-                        pc[i] = np.einsum("nsa,na->ns", B[i], Y[i] @ c[k])
+                        c[k, :nl] = np.linalg.solve(q + np.diag(np.repeat(1e-3 * np.diag(q).reshape(nl, NX).mean(1) + 1e-9, NX)), v).reshape(nl, NX)
+                        pc[i] = np.einsum("nsa,na->ns", B[i], Y[i] @ c[k, :nl])
                     y = y - recentre(y - pg - pc, M + pg + pc, D, S)
-                fixed, y = pg + pc, E
-                for _ in range(4):
-                    g2 = (inv2 @ rhs(last, y - fixed, tr & ~blue)).reshape(nr, NX)
+                fixed, y, pg, g2, pr = pg + pc, E, 0, np.zeros((nr, NX)), 0
+                for _ in range(4 * nodes):
+                    g2 = (inv2 @ rhs(last, y - fixed - pr, tr & ~blue)).reshape(nr, NX)
                     pg = np.einsum("nsa,na->ns", B, Z[:, last] @ g2)
-                    y = y - recentre(y - fixed - pg, M + fixed + pg, D, S)
-                pc, g = fixed, np.vstack([g1, g2])
+                    if YR is not None:
+                        pr = np.zeros_like(E)
+                        for k, i in cells.items():
+                            i_ = i[(tr & ~blue)[i]]
+                            q = ((YR[i_][:, :, None] * YR[i_][:, None]).reshape(len(i_), -1).T @ BB[i_]).reshape(2, 2, NX, NX).transpose(0, 2, 1, 3).reshape(2 * NX, -1)
+                            v = (YR[i_].T @ np.einsum("nsa,ns->na", B[i_], (y - fixed - pg)[i_])).ravel()
+                            c[k, nl:] = np.linalg.solve(q + np.diag(np.repeat(1e-3 * np.diag(q).reshape(2, NX).mean(1) + 1e-9, NX)), v).reshape(2, NX)
+                            pr[i] = np.einsum("nsa,na->ns", B[i], YR[i] @ c[k, nl:])
+                    y = y - recentre(y - fixed - pg - pr, M + fixed + pg + pr, D, S)
+                pc, g = fixed + pr, np.vstack([g1, g2])
                 out |= {f"{name}_{f}_g": g, f"{name}_{f}_c": c}
                 te = fold == (9 if f == "all" else f)
                 held[te] = (y - pg - pc)[te]
@@ -307,6 +325,9 @@ def build(j):
             show(name, held, X)
             print(f"      {n} common profiles; noise A, B:", *(np.round(out[f"{name}_noise_{l}"], 4) for l in TDIR), flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
+    if only and (OUT / "model.npz").exists():  # keep the other variants
+        with np.load(OUT / "model.npz") as m:
+            out = {**{k: m[k] for k in m.files}, **out}
     np.savez(OUT / "model.npz", **out)
 
 
@@ -315,6 +336,9 @@ def report(name, r, X, core, test, src, G, colour, C, year):
     print(f"{name:9s} normal colours, rms per window [1e-3 F]: core {1e3 * np.sqrt((r[n][core[n]] ** 2).mean()):.3f} wings {1e3 * np.sqrt((r[n][~core[n]] ** 2).mean()):.3f}")
     w = widths(r[test], X[test], src[test], G[test], colour[test])
     a, b = w[w.c < 1.7], w[w.c >= 1.7]
+    e = [1.7, 2.1, 2.5, 3, 4, 5, 7]
+    m = [test & (colour >= x) & (colour < y) for x, y in zip(e[:-1], e[1:])]
+    print("      red, rms per window, core, by colour (1.7 2.1 2.5 3 4 5 7):", " ".join(f"{1e3 * np.sqrt((r[q][core[q]] ** 2).mean()):.2f}" for q in m))
     f = lambda t, k, e: "  ".join(f"{q.rms.median():.2f}/{q.centre.mean():+.1f}" for _, q in t.groupby(pd.cut(t[k], e), observed=False))
     print("      star mean, median rms / mean centre: by G (9 10.5 11 11.3 11.6 12.2 12.4 12.6)", f(a, "g", [9, 10.5, 11, 11.3, 11.6, 12.2, 12.4, 12.6]))
     print("      by colour (1.7 2.1 2.5 3 4 5 7)", f(b, "c", [1.7, 2.1, 2.5, 3, 4, 5, 7]), flush=True)
@@ -398,12 +422,13 @@ def main():
     ap.add_argument("set", nargs="?")
     ap.add_argument("-j", type=int, default=3)
     ap.add_argument("--variants", nargs="+", default=["released", *VARIANTS])
-    ap.add_argument("--limit", type=int)
+    ap.add_argument("--limit", type=int); ap.add_argument("--red", action="store_true", help="only stars with BP-RP > 1.7 (variants that agree for the others)"); ap.add_argument("--only", nargs="+", help="build only these variants, keep the others of model.npz")
     a = ap.parse_args()
     os.nice(10)
     if a.what == "build":
-        return build(a.j)
-    todo = [(OUT / "fits" / a.set, v, x) for x in jobs(a.set)[:a.limit] for v in a.variants]
+        return build(a.j, a.only)
+    red = lambda x: any(str(e).startswith("--cached-colour=") and float(str(e).split(",")[1]) > RED[0] for e in x[4])
+    todo = [(OUT / "fits" / a.set, v, x) for x in [x for x in jobs(a.set) if red(x) or not a.red][:a.limit] for v in a.variants]
     t0 = time.time()
     with Pool(a.j) as p:
         bad = sum(p.imap_unordered(fit, todo, chunksize=len(a.variants)))
