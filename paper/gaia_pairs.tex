@@ -409,11 +409,16 @@ decontaminations of 2015 June and 2016 August and the refocusing of 2018 Decembe
 \paragraph{Gate and colour.}
 A constant profile for each gate completes the dependence on the exposure. For normal colours one term linear in $G_\mathrm{BP}-G_\mathrm{RP}$ suffices.
 Redder stars have less light in the centre and more at 50--100\mas. For $G_\mathrm{BP}-G_\mathrm{RP}>1.7$ we add profiles at seven
-colours up to 6.5 and interpolate between them. We fit these last, with all other terms fixed. For a pair we use its combined colour.
+colours up to 6.5 and interpolate between them. For a pair we use its combined colour.
+
+Red stars also need a correction for each CCD, because the two telescopes change with colour in nearly opposite ways. A correction common to all CCDs averages over the two
+and describes neither. For each combination of field of view, CCD row and strip we therefore add two profiles, multiplied by the excess of the colour over 1.7 and by its square. They
+halve the residuals of single windows of red stars, from 0.65--0.88\,\% to 0.35\,\% of the flux at $G_\mathrm{BP}-G_\mathrm{RP}=2.5$--5. We fit all red terms last, with the others fixed, so
+they leave the LSF of normal stars unchanged.
 
 \paragraph{Accuracy.}
 We test the LSF on stars left out of the fit (Table~\ref{tab:lsf}). The mean residual of a star in the core is 0.03--0.09\,\% of the window flux per sample at all
-magnitudes and at most 0.11\,\% for the reddest stars. Single windows scatter by 0.44\,\%, because the image also changes from one transit to the next.
+magnitudes and at most 0.08\,\% for the reddest stars. Single windows scatter by 0.44\,\%, because the image also changes from one transit to the next.
 In the core the LSF is as good as the PSF of DPAC, in the wings it is not (Appendix~\ref{app:dpac}).
 
 \begin{table}
@@ -425,11 +430,11 @@ In the core the LSF is as good as the PSF of DPAC, in the wings it is not (Appen
   $G$ & rms & $G_\mathrm{BP}-G_\mathrm{RP}$ & rms \\
   \hline
   9--10.5    & 0.04 & 1.7--2.1 & 0.05 \\
-  10.5--11   & 0.05 & 2.1--2.5 & 0.05 \\
-  11--11.3   & 0.09 & 2.5--3   & 0.06 \\
-  11.3--11.6 & 0.08 & 3--4     & 0.08 \\
-  11.6--12.2 & 0.04 & 4--5     & 0.10 \\
-  12.2--12.6 & 0.03 & 5--6.5   & 0.11 \\
+  10.5--11   & 0.05 & 2.1--2.5 & 0.04 \\
+  11--11.3   & 0.09 & 2.5--3   & 0.05 \\
+  11.3--11.6 & 0.08 & 3--4     & 0.05 \\
+  11.6--12.2 & 0.04 & 4--5     & 0.07 \\
+  12.2--12.6 & 0.03 & 5--6.5   & 0.08 \\
   \hline
   \end{tabular}
   \tablefoot{Median over the stars of the rms of the mean residual profile within 165\mas{} of the centre. The left half is for
@@ -469,6 +474,7 @@ Smaller values gave no better detections in the injection tests.
   Knots, other terms & every 30\mas{} to $|x|=180\mas$, then 250, 350\mas; ends at $\pm600\mas$ \\
   Break dates & 2015.08, 2015.44, 2015.60, 2016.20, 2016.64, 2017.44, 2017.52, 2018.16, 2018.60, 2018.92 \\
   Red nodes & $G_\mathrm{BP}-G_\mathrm{RP}=1.7$ (zero), 2.1, 2.5, 3, 3.5, 4, 5, 6.5 \\
+  Red terms per CCD & linear and quadratic in $G_\mathrm{BP}-G_\mathrm{RP}-1.7$, constant beyond $G_\mathrm{BP}-G_\mathrm{RP}=5$ \\
   Charge & $Q\leq3\times10^6$\,e$^-$ \\
   Noise model & $\sigma_0=5$\,e$^-$; $(A,B)=(0.012,0.0048)$ bright, $(0.023,0.0086)$ faint \\
   \multicolumn{2}{@{}l}{\emph{Fit}} \\
@@ -720,7 +726,7 @@ fit, as it would for a real companion of another colour. The original stars, fit
 For normal colours we recover 78\,\% of the companions, counting only those within 30\,\% of $\rho$ from the injected position and with $f$ correct to a factor of 1.65.
 From 50\mas{} out we recover nearly every companion with $f\geq0.12$, and from 110\mas{} out nearly every one down to $f=0.03$, with a median error in separation below
 1\mas{} for most of them. At 25\mas{} only the bright companions are measured correctly, and faint ones at 35--50\mas{} are often misplaced, which the warning \emph{faint\_close} marks.
-Recovery is lowest at $G=11$--11.6 (67\,\%), where stars reach the largest charge without a gate. For stars redder than $G_\mathrm{BP}-G_\mathrm{RP}=1.7$ it is 57\,\%.
+Recovery is lowest at $G=11$--11.6 (67\,\%), where stars reach the largest charge without a gate. For stars redder than $G_\mathrm{BP}-G_\mathrm{RP}=1.7$ it is 62\,\%.
 
 \begin{table}
   \caption{Percentage of injected companions detected and placed correctly, with the median
@@ -1074,8 +1080,9 @@ the detection. We therefore do not judge the 87 targets with $G<5.6$, but keep t
 \paragraph{Very red stars and long-period variables.}
 Colour and photocentre can change over a pulsation cycle. The scanning law maps such changes onto scan
 angle, where they can imitate a pair. We fitted 400 control stars that are redder than $G_\mathrm{BP}-G_\mathrm{RP}=3$ or long-period variables, none of them used for the LSF. At a threshold that 3\,\% of
-normal single stars pass, 26\,\% of the red ones appear as a pair below 40\mas{} (2\,\% of the normal ones), but only 2.5\,\% at wider separations (1.5\,\%). The excess sets in at $G_\mathrm{BP}-G_\mathrm{RP}\approx2.6$. Variables
-of normal colour show no such excess. We therefore exclude detections of very red stars below 40\mas{} (Sect.~\ref{sec:detect}). The main sample needs no exception.
+normal single stars pass, 2.3\,\% of the red ones appear as a pair below 40\mas{} (1.7\,\% of the normal ones) and 1.6\,\% at wider separations (1.2\,\%). Variables
+of normal colour show no excess either. This depends on the red terms for each CCD (Sect.~\ref{sec:lsf}): with a correction common to all CCDs, 26\,\% of the red stars passed as close pairs.
+\todonote{With these terms the rule for very red stars below 40\mas{} is not needed: remove it at the full run.}
 
 \paragraph{Chance alignments.}
 Unrelated stars are a minor contaminant. From the density of stars we roughly expect tens to hundreds
@@ -2013,12 +2020,13 @@ libraries met.
 \paragraph{What was missing.}
 The width of the core depends on the charge (Sect.~\ref{sec:lsf}). Each v1 library was right only for the average charge of its templates. At first the sign seemed to contradict this: within one star and gate, windows with more
 flux are sharper, because a sharp image loses less light at the edges of the window. Only the charge expected from the mean brightness gave a consistent
-picture. The second error was in time. The v1 correction averaged over the two telescopes, whose drifts largely cancel.
+picture. The second error was in time. The v1 correction averaged over the two telescopes, whose drifts largely cancel. The third was the same mistake in colour. We found it last, in fits of stars
+fainter than $G=13$: extending the colours alone, with one correction for all CCDs, had left a quarter of the very red single stars looking like close pairs.
 
 \paragraph{What did not help.}
 The LSF also depends on the across-scan position on the CCD, which the PSF of DPAC takes into account. Including it lowered the residuals of single windows by 8\,\%, but the position changes from transit to transit and averages out over a star. In 1560 injections it changed the
 recovered fraction by $0.1\pm0.7$\,\%, after a gain of 1.6\,\% in the first half had looked promising. The same holds for a drift in time of each CCD. When we fitted the red stars together with the others, their larger residuals spoiled the profiles
-of the normal ones. Smaller values of $A$ and $B$, or weights taken from the measured LSF error at each level of the profile, detected no more injected pairs.
+of the normal ones, as long as they shared one correction for all CCDs. Smaller values of $A$ and $B$, or weights taken from the measured LSF error at each level of the profile, detected no more injected pairs.
  A single library for all magnitudes recovered as many injected pairs as two but described the brightest stars less well.
 
 \paragraph{What changed.}
@@ -2039,15 +2047,15 @@ magnitude, at the price of higher thresholds. We excluded the red ones as \emph{
   Single windows, wings & 0.11 & 0.09 \\
   Mean of a star, $G=10.5$--11 & 0.22 & 0.05 \\
   Mean of a star, $G=11$--11.3 & 0.21 & 0.09 \\
-  Mean of a star, $G_\mathrm{BP}-G_\mathrm{RP}=3$--4 & 0.83 & 0.08 \\
+  Mean of a star, $G_\mathrm{BP}-G_\mathrm{RP}=3$--4 & 0.83 & 0.05 \\
   \multicolumn{3}{l}{\emph{False pairs, 1800 null stars}} \\
   Gain exceeded by 10\,\%, small orbit & 0.97 & 0.29 \\
   Gain exceeded by 10\,\%, low RUWE & 0.83 & 0.19 \\
   $f>0.2$, $\rho>20\mas$, $G=11$--11.6 & 40\,\% & 2\,\% \\
-  $f>0.2$, $\rho>20\mas$, colour $>2.5$ & 98\,\% & 14\,\% \\
+  $f>0.2$, $\rho>20\mas$, colour $>2.5$ & 98\,\% & 2\,\% \\
   \multicolumn{3}{l}{\emph{Injected pairs recovered at 3\,\% false alarms}} \\
   Normal colours & 67\,\% & 78\,\% \\
-  $G_\mathrm{BP}-G_\mathrm{RP}>1.7$ & 35\,\% & 57\,\% \\
+  $G_\mathrm{BP}-G_\mathrm{RP}>1.7$ & 35\,\% & 62\,\% \\
   \multicolumn{3}{l}{\emph{Median position difference [mas]}} \\
   13 visual binaries & 1.9 & 2.1 \\
   71 DR4 pairs & 0.59 & 0.53 \\
@@ -2271,16 +2279,16 @@ each window, whereas DPAC fits one position per transit. Both favour our LSF.
   \hline
   0.5--0.8 & 100 & 1.1 & 1.0 & 0.14 & 0.38 \\
   0.9--1.3 & 99 & 1.0 & 1.0 & 0.14 & 0.39 \\
-  1.8--2.3 & 100 & 0.9 & 1.1 & 0.14 & 0.47 \\
-  2.7--4 & 100 & 1.2 & 1.6 & 0.21 & 0.65 \\
-  4--7 & 49 & 3.3 & 2.1 & 0.77 & 0.80 \\
+  1.8--2.3 & 100 & 0.9 & 0.8 & 0.14 & 0.42 \\
+  2.7--4 & 100 & 1.2 & 0.9 & 0.21 & 0.49 \\
+  4--7 & 49 & 3.3 & 1.2 & 0.76 & 0.57 \\
   \hline
   \end{tabular}
   \tablefoot{Median over the stars of the rms in a ring around the star, in $10^{-5}$ of the stellar flux per pixel of
   30\mas. The brightest pixel of a star contains about $10^{-2}$. Photon noise is below 0.1.}
 \end{table}
 
-Within 150\mas{} our residuals equal those of DPAC for normal colours and are smaller for the reddest stars, for which \citet{Harrison2026} report large
+Within 150\mas{} our residuals equal those of DPAC for normal colours and are smaller for red stars, most of all for the reddest, for which \citet{Harrison2026} report large
 residuals (Table~\ref{tab:dpac}). At 150--400\mas{} they are about three times as large, but much of this is the error of the core, which our stacking
 spreads across scan into this ring. The samples beyond 150\mas{} along scan alone leave 0.20, against 0.13 for DPAC. The wings limit the search for faint companions farther out.
 

@@ -32,7 +32,7 @@ RINGS = ((0, 150), (150, 400), (400, 700))
 B1870 = 5947703426287548288
 R = np.hypot(*np.meshgrid(*[(np.arange(N) - N / 2 + 0.5) * PX] * 2))
 KINDS = ("dpac", "v1", "v2", "noise")
-VARIANT = os.environ.get("V2_VARIANT", "gvr")
+VARIANT = os.environ.get("V2_VARIANT", "gvrc")
 
 
 def windows(r):

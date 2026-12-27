@@ -22,7 +22,8 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
 ## v2 of catalogue and paper, for the A&A submission (not before late January 2027)
 - **LSF v2 is settled (2026-12-27)**: variant `gvrc` of `scripts/lsf_v2.py`, which is `gvr` (below) plus red terms for each CCD, fitted last. Stars with BP-RP < 1.7 have the same LSF in both, so the tests of `gvr` on normal
   stars stand. The two telescopes need nearly opposite corrections for red stars, which a common one cannot give. On 240 red nulls and injections: detected and right 57 -> 62 +- 2 % (BP-RP > 2.5: 39 -> 47 +- 5 %), false equal pairs
-  4.6 -> 1.7 %; in the sample of 600 red stars false pairs below 40 mas at BP-RP > 3.5 7.5 -> 0.6 %. The suspect rule for red stars (BP-RP > 2.6, < 40 mas) can probably go: check on the control sample after the full run.
+  4.6 -> 1.7 %; in the sample of 600 red stars false pairs below 40 mas at BP-RP > 3.5 7.5 -> 0.6 %. Of 309 control stars
+  with BP-RP > 3, 2.3 % pass as close pairs instead of 26 % (normal stars 1.7 %), so the suspect rule for red stars (BP-RP > 2.6, < 40 mas) should go at the full run: `ingest.red_fakes`, `build_site.RED`, `classes_tree.py`, the paper.
 - **`gvr` (2026-12-26)**: Base profiles of the two v1 libraries plus charge (Q, Q^2, separately for ungated and gated windows), ten break dates
   with profiles per FoV (the telescopes drift in opposite senses), constants per gate and CCD, seven red nodes to BP-RP 6.5. Self-contained files in `lsf/v2/`, reader `lsf_v2_release.py`, written by
   `export_lsf_v2.py`. Model, fits and tests in `data/lsf_v2/` (`build.log`, `paper.txt`), evaluation `lsf_v2_eval.py`. Story and v1-v2 table: paper, Appendix app:v1. Charge = median rate x exposure of the gate, never the flux
