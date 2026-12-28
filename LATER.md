@@ -46,6 +46,9 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   from `scripts/paper_v2.py gvr`; `paper_figs.py` still draws `resolved_calib` and `faint_validation` from v1 and would overwrite them.
 - **Faint part of the v2 LSF** (G 13-19.5, 1-D windows): `lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits`, same reader, belongs in every release of v2 (`make_release.py`
   copies all of `lsf/v2`). It was built on the faint file of `gvr` (commit f1dbff7) and is self-contained; to rebuild it from the present faint file run `lsf_1d.py build`, `refine` twice and `export`. Fitter `fit_1d.py`, tests and plan: `docs/faint_extension.md`.
+- **Planet candidates** (paper Sect. sec:planets, `scripts/planet_candidates.py` -> `data/planet_candidates/`): done with v2 and independent of the full run. Inputs: `bright_candidates.py` (G < 13), `faint_orbit_test.py` (G > 13),
+  `faint_split.py`, `faint_red.py`, `selections/spectroscopy.ecsv`; black holes `faint_bh.py`. The result is unpublished: **do not push `v2` before Tom decides** (2026-12-27). For the release: the table, and the images of the tested stars
+  (DZA has them all). Open: masses from Gaia instead of the rough M_G relation, an independent review, thanks to the reader who asked about the faint white dwarf (ask first), ADS entry of Shahaf2026bh.
 - **Other project**: `~/gaia/novae/newlsf.md` says how to rerun the nova shells with v2.
 - **Comparison with the DPAC residual images** (`scripts/dpac_residuals.py`, `data/dpac_check/`): use it to judge every new LSF. Our excess at 150-400 mas (0.6 against 0.14) is largely core
   error (|AL| < 150 mas) spread across scan into that ring, not only the LSF wings. With v2: 1.0 in the core (DPAC 1.1), 0.39 at 150-400 (DPAC 0.13), of which the samples beyond 150 mas along scan leave

@@ -60,6 +60,9 @@ because at 20-50 pc our range of 40-250 mas is a few au, with periods of years.
 
 Ultracool dwarfs are left out: others work on them.
 
+**The state of 28 December 2026 is in the paper** (LSF, validation, planet candidates). What follows is the history: the numbers for red stars, the fitter and the injections below were superseded the same day, by colour terms for each CCD,
+a final fit on the windows, and continuous injections.
+
 ## LSF for 1-D windows (27 December 2026)
 
 `scripts/faint_fields.py` (12 template fields, 1.1 GB), `scripts/lsf_1d.py` (correction and reader `LSF1D`), output in `data/faint/`. Ungated windows at G = 13-19.5 only.

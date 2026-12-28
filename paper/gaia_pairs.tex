@@ -62,6 +62,8 @@ for \todo{472} pairs measured by speckle interferometry during the DR4 observati
 orbits, and 0.5\mas{} for 71 pairs resolved by DR4.
 A random control sample shows that the selection keeps three quarters of the pairs we can detect at 40--200\mas,
 but misses many nearly equal pairs and most of those at 200--250\mas.
+With an LSF extended to $G=19.5$ we also test the exoplanet candidates of DR4 for luminous companions. Images that follow the photocentre orbit show
+that half of the candidates around red dwarfs with $G=13$--17 whose orbits are wide enough for this test are pairs of similar stars, but only 2\,\% of those around bluer stars with $G<13$.
 We release the catalogue, the LSF, all fits, the epoch images used and the code, from which every result in this paper
 can be reproduced.}
 
@@ -179,7 +181,7 @@ shape of the image. This gives the separation, position angle, flux ratio and re
 injected companions and on stars whose orbits are too small to resolve, and the catalogue as a whole
 against the motion of the photocentre. We apply the method to $3.5\times10^5$ stars with $G<13$ whose
 astrometry and images suggest a companion, and use a random sample of bright stars to measure which
-pairs this selection misses. Figure~\ref{fig:gallery} shows typical detections: the residuals that a
+pairs this selection misses. We then extend the LSF to $G=19.5$ and use it to look for luminous companions of the DR4 exoplanet candidates. Figure~\ref{fig:gallery} shows typical detections: the residuals that a
 single star leaves in the images, and what remains after adding a companion.
 
 \begin{figure*}
@@ -213,7 +215,8 @@ The epoch images cover 66 months, from 2014 July 25 to 2020 January 20 \citep{Ga
 We use the bias-corrected windows from strips AF2--AF9 of the astrometric field.
 For $G\lesssim13$ each window has 18 samples along scan (AL) and 12 across
 scan (AC), each $58.9\mas\times177\mas$. Summing across scan gives a profile of 18 samples.
-Fainter stars have windows without across-scan resolution, which we do not use.
+Fainter stars have windows without across-scan resolution, with 18 samples along scan down to $G\approx16$ and 12 beyond. We use these only for the
+planet candidates of Sect.~\ref{sec:planets}.
 We also omit AF1, which has a different AC binning, and the sky mapper, whose AL errors are
 underestimated \citep{Hernandez2026}.
 
@@ -441,6 +444,35 @@ In the core the LSF is as good as the PSF of DPAC, in the wings it is not (Appen
   $G_\mathrm{BP}-G_\mathrm{RP}<1.7$ (200 stars), the right half for redder stars at all magnitudes (322 stars). A sample at the peak of the LSF contains about 45\,\%.}
 \end{table}
 
+\paragraph{Fainter stars.}
+The one-dimensional windows of stars with $G>13$ are summed over the same width across scan on board, so their LSF is nearly the same. Applied to them unchanged, the LSF above
+leaves a mean residual of 0.04--0.10\,\% per star, always with a core that is too broad. We correct it with 5361 single stars of $13<G<19.5$: about 4900 from twelve fields at $|b|>25\degr$ and 477 M~dwarfs from all
+over the sky. The correction consists of profiles at three or four magnitudes for each window length, a constant and three colour terms for each CCD, and the time steps of
+each telescope. The residual of stars left out falls to 0.004--0.015\,\%, and to at most 0.02\,\% for red stars up to $G_\mathrm{BP}-G_\mathrm{RP}=4.5$ (Table~\ref{tab:lsf1d}). We found no trace of charge-transfer
+losses that grow with time and faintness.
+
+At these magnitudes the background matters. It is free in every window, in the calibration and in all fits. The noise coefficients are $A=0.007$ and $B=0.0015$.
+
+\begin{table}
+  \caption{Systematic residuals of single stars with one-dimensional windows, in \% of the window flux per sample.}
+  \label{tab:lsf1d}
+  \centering
+  \begin{tabular}{lcc@{\qquad}lcc}
+  \hline\hline
+  $G$ & (1) & (2) & $G_\mathrm{BP}-G_\mathrm{RP}$ & (1) & (2) \\
+  \hline
+  13--14   & 0.04 & 0.006 & 1.7--2.1 & 0.05 & 0.011 \\
+  14--15   & 0.08 & 0.006 & 2.1--2.5 & 0.06 & 0.015 \\
+  15--16   & 0.10 & 0.010 & 2.5--3   & 0.05 & 0.013 \\
+  16--17   & 0.08 & 0.006 & 3--3.5   & 0.07 & 0.011 \\
+  17--18   & 0.09 & 0.012 & 3.5--4.5 & 0.09 & 0.017 \\
+  18--19.5 & 0.09 & 0.014 & 4.5--7   & 0.14 & 0.036 \\
+  \hline
+  \end{tabular}
+  \tablefoot{(1) LSF for $G<13$, (2) with the correction, for stars left out of it. Median over the stars of the part of the mean residual profile within 165\mas{} that repeats between two halves of
+  the transits. It is free of photon noise and therefore lower than the rms of Table~\ref{tab:lsf}. The left half is for $G_\mathrm{BP}-G_\mathrm{RP}<1.7$, the right half for redder stars with $G<17$.}
+\end{table}
+
 \paragraph{Noise model.}
 The variance of a sample with value $p$ in a window of total flux $F$ is
 \begin{equation}
@@ -516,6 +548,9 @@ solution, so the motion of the photocentre remains an independent test (Sect.~\r
 We fit the five or seven global parameters by Levenberg--Marquardt. The Jacobian is taken at
 fixed $x_{0,k}$ and $F_k$, with these two directions projected out \citep{GolubPereyra2003}. We fit
 $\log f$ without bounds and interchange the stars if $f>1$.
+
+For $G>13$ we use a separate program with the same model and a free background in each window. It tabulates $\chi^2$ of every window over $w$ and $f$, finds the minima of static, linear, quadratic
+or Keplerian motion in these tables, and refines them on the windows.
 
 \subsection{Seeds and mirror solutions}
 \label{sec:seeds}
@@ -974,6 +1009,16 @@ position by a median of \todo{0.5}\mas, three times as much as random removal, b
 for one in \todo{five} companions with $f<0.1$. The catalogue carries no warning for these. The test measures
 sensitivity to the choice of windows, not which position is closer to the truth.
 
+\subsection{Stars fainter than $G=13$}
+\label{sec:valid_faint}
+
+We injected 2133 companions with $\rho=40$--250\mas{} and $f=0.05$--1 into 711 single stars that we had not used for the LSF, a third of them redder than $G_\mathrm{BP}-G_\mathrm{RP}=1.7$. The thresholds come from 2810 single stars, by
+magnitude and colour, after we had removed 59 stars whose companion stays in place in both halves of the mission. At 3\,\% false alarms we recover at least 96\,\% in every group of magnitude and colour between $G=13$ and 19.5.
+Only faint companions close in are lost: for $f<0.1$ at 40--50\mas{} the recovery falls to 67\,\% at $G=19$, and to about half for red stars. The median position error rises from 0.5\mas{} at $G=14$ to 1.3\mas{} at $G=19$, about twice
+the formal error at $G<17$ and equal to it at $G=19$.
+
+This is a best case. The stars lie in uncrowded fields, move by less than 10\masyr, and the companion has the colour of its primary.
+
 \subsection{Red binaries}
 \label{sec:faint}
 
@@ -1337,6 +1382,91 @@ $M_G$ and $q_\mathrm{M}$.
 Both the angular semi-major axis and the parallax enter the mass to the third
 power. We regard these masses as provisional.
 
+\subsection{Luminous companions of planet candidates}
+\label{sec:planets}
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/candidate_example.pdf}
+  \caption{A planet candidate that is a pair of stars, \gdr{} 610387184306604160 ($G=13.3$). Its spectrum shows two sets of lines \citep{Petigura2026}. (a) Separation along scan in each of its 56 transits, measured
+  from the shape of the image, against that predicted by the photocentre orbit of DR4 scaled to a largest separation of 48\mas. The scale and the flux ratio are the only free parameters. (b, c) Gain in $\chi^2$ per window over a single star when we turn this orbit on
+  the sky or shift it in time.}
+  \label{fig:candidate}
+\end{figure*}
+
+DR4 lists more than 8000 candidates for planets and brown dwarfs with companion masses below about 30 Jupiter masses, most of them found from the motion of the photocentre \citep{Sozzetti2026}. Two similar stars imitate
+such a companion, because their photocentre hardly moves. The candidates were selected against such twins by their position in the colour--magnitude diagram, where an equal pair lies 0.75\,mag above single stars. Among red dwarfs this
+has not been enough: spectra of 24 candidates with M1.5--M4 hosts showed two sets of lines in 16, against none for 32 Sun-like hosts \citep{Petigura2026}. In DR3 most candidates around low-mass
+stars were twins as well \citep{MarcussenAlbrecht2023,Stefansson2025,Kalinowski2026}. The images can test for the light of the companion directly.
+
+\paragraph{Test.}
+A luminous companion moves on the photocentre orbit, enlarged by the unknown factor $s$ (Eq.~\ref{eq:photo}). We therefore take the shape, orientation and phase of the orbit from DR4 and fit only its scale and the flux ratio (Fig.~\ref{fig:candidate}). A dark
+companion leaves the image of a single star. An error of the LSF may broaden the image, but it does not know the orbit. We compare the fit with those of the same orbit turned by 11 angles and shifted by 7 phases, and call a companion luminous if
+at most three of these 18 fit as well, the gain exceeds 0.25 per window, and the largest separation agrees within a factor of 1.5 with that of two equal stars of the same total light, distance and period. For the last condition we use a
+rough relation between mass and $M_G$. The known orbit makes narrower pairs accessible than a free fit does. Companions injected on DR4 orbits come back in 75--85\,\% of the cases at a largest separation of 16--20\mas{} and in more
+than 95\,\% beyond 20\mas. Below 12\mas{} the test is blind.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{figs/candidates.pdf}
+  \caption{Luminous companions of planet candidates. (a) Largest separation fitted to the images against that expected for two equal stars, for all candidates that pass the other two conditions. The band marks a factor of 1.5. (b) Fraction of luminous pairs, corrected for
+  completeness and false alarms, by expected separation. (c) The same by colour for $G<17$ and expected separations above 16\mas, with the number of candidates tested. (d) Brightness above the median of the candidates of the same colour without a companion. The
+  dotted line marks two equal stars. Error bars show 68\,\% counting errors.}
+  \label{fig:candidates}
+\end{figure*}
+
+\begin{table}
+  \caption{Luminous pairs among the planet candidates.}
+  \label{tab:planets}
+  \centering
+  \small
+  \begin{tabular}{lrrr@{$\,\pm\,$}l}
+  \hline\hline
+  Selection & Tested & Flagged & \multicolumn{2}{c}{Share [\%]} \\
+  \hline
+  \multicolumn{5}{l}{\emph{$G_\mathrm{BP}-G_\mathrm{RP}<1.7$, $G<13$}} \\
+  All & 2483 & 71 & 2.1 & 0.6 \\
+  \quad ExoProba & 1290 & 30 & 1.6 & 0.6 \\
+  \quad ExoProba and PDark & 538 & 2 & $-0.3$ & 0.6 \\
+  \quad LowmassProba & 498 & 34 & 7.0 & 1.4 \\
+  \multicolumn{5}{l}{\emph{$G_\mathrm{BP}-G_\mathrm{RP}<1.7$, $13<G<17$}} \\
+  All & 207 & 10 & 5 & 2 \\
+  \multicolumn{5}{l}{\emph{$G_\mathrm{BP}-G_\mathrm{RP}>1.7$, $G<13$}} \\
+  All & 142 & 38 & 28 & 4 \\
+  \multicolumn{5}{l}{\emph{$G_\mathrm{BP}-G_\mathrm{RP}>1.7$, $13<G<17$}} \\
+  All & 963 & 455 & 50 & 2 \\
+  \quad ExoProba & 821 & 408 & 52 & 2 \\
+  \quad ExoProba and PDark & 32 & 3 & 14 & 6 \\
+  \quad LowmassProba & 51 & 10 & 23 & 6 \\
+  \hline
+  \end{tabular}
+  \tablefoot{Candidates with an expected largest separation above 16\mas. The share is corrected for completeness and for false alarms, 1.1\,\% for the first group and 0.4--1.0\,\% for the others, and has counting errors only. The selections are those of the column \texttt{origin}
+  \citep{Sozzetti2026,Segransan2026}. Stars with other entries are included in the totals.}
+\end{table}
+
+\paragraph{Result.}
+Where the test applies, half of the candidates around red dwarfs of $G=13$--17 are pairs of similar stars (Table~\ref{tab:planets}, Fig.~\ref{fig:candidates}). Of 6108 candidates with an orbit that we tested, 709 have a luminous companion, 602 of them redder than $G_\mathrm{BP}-G_\mathrm{RP}=1.7$. The share rises steeply at this colour, from a
+few per cent to 55\,\%, and does not depend on the expected separation between 16 and 45\mas{}, as it should if the test is complete there. It falls for wider orbits, probably because the NSS processing rejects sources with strongly
+distorted images \citep{Arenou2026}. Candidates around bluer stars are nearly free of such pairs. For those selected both by the main criterion and by that of \citet{Segransan2026} we find none beyond the expected false alarms. Statistics based
+on Sun-like hosts are therefore safe from this contaminant, while those of M~dwarfs are not.
+
+These shares are robust against the details of the test. When we change the limits on the gain and the separation, or the expected separations by 15\,\%, the first stays between 43 and 55\,\% and that of the bluer bright stars between 1.6 and 2.3\,\%.
+They are lower limits in one respect: a pair whose DR4 orbit is wrong fails the test.
+
+\paragraph{Independent evidence.}
+Three observations that did not enter the test support it. Spectroscopy has classified 100 of the stars. All 38 double-lined ones with expected separations above 16\mas{} gain more than 0.25 per window on their DR4 orbit, and 33 meet all three conditions. None of the seven confirmed
+brown dwarfs and planets does, nor do 40 of the 42 single-lined stars. The other two are Gaia-ASOI-016, whose variable line profiles already suggested a binary, and Gaia-ASOI-049, which spectra have not covered over its whole orbit \citep{Stefansson2025,Kalinowski2026}. Second, the
+fitted separations follow the expected ones star by star, with a scatter of 22\,\% compared with 59\,\% when we shuffle them, although the first two conditions do not constrain the scale. Third, the flagged stars are brighter than others of their colour, by 0.31\,mag in the median for bluer and
+0.17\,mag for red ones. This is less than the up to 0.75\,mag of equal pairs, as expected after a selection that favours stars on the main sequence.
+
+\paragraph{A double white dwarf.}
+For white dwarfs the colour--magnitude diagram is a weak test, and \citet{Sozzetti2026} could not exclude a second white dwarf for \gdr{} 2055988582479610240. The images show one. The two stars are equally bright, and their largest separation of 38\mas{} agrees with the 40\mas{} expected for two white dwarfs of
+$0.65\,\mathrm{M}_\odot$.
+
+\paragraph{Black holes.}
+The opposite case is a companion that should be dark. The 126 black-hole candidates of DR4 are distant, and only four of their orbits are wider than 13\mas. For the widest of those with $G>13$, Gaia~BH26, the photocentre moves by about 20\mas, yet the image remains that of a single star. A
+companion at the expected separation of 29\mas{} contributes less than 2\,\% of the light. We found no convincing third star at 40--250\mas{} near any of the 126. \citet{Shahaf2026bh} used the epoch images in the same way for a companion at 358\mas{} from Gaia~BH42.
+
 \subsection{Which of the two stars varies?}
 \label{sec:variable}
 
@@ -1484,7 +1614,7 @@ sample could show how the anticorrelation of binary fraction with metallicity we
 (Sect.~\ref{sec:res_nss}) are candidate hierarchical triples, which are common among solar-type stars
 \citep{Tokovinin2010,Tokovinin2018}. Where the close pair eclipses, the images show which star it is (Sect.~\ref{sec:variable}). Companions at these separations also suppress planet occurrence
 \citep{Kraus2016,MoeKratter2021}, and nearly equal binaries are a main source of false positives among
-the DR4 astrometric planet candidates \citep{Segransan2026}. The images can test nearby hosts directly.
+the DR4 astrometric planet candidates \citep{Segransan2026}, for which the images provide a direct test (Sect.~\ref{sec:planets}).
 
 Individual pairs are useful without any correction for selection. Known visual binaries gain a position in
 2014--2020, and HU~1320 shows that this can matter. The image also tells which star is brighter in $G$, which
@@ -1522,10 +1652,12 @@ Our main findings are the following.
 \item The target selection keeps \todo{73}\,\% of the pairs we can detect at 40--200\mas{} but only \todo{12}\,\% at 200--250\mas,
   and loses nearly equal pairs preferentially. Population studies, twin fractions in particular, should start from the
   random control sample, which we fitted in the same way.
+\item Combined with a photocentre orbit the images show whether a companion shines. Of the DR4 planet candidates with orbits wide enough for this test, half of those around red dwarfs with $G=13$--17 turn out to be pairs of similar stars,
+  but only 2\,\% of those around bluer stars with $G<13$.
 \end{itemize}
 
 We release the fits of all targets and control stars, non-detections included, so that readers can choose their own
-detection threshold. The two LSF libraries allow pixel-level work on stars brighter than $G=13$ until the DPAC
+detection threshold. The LSF libraries allow pixel-level work on stars brighter than $G=19.5$ until the DPAC
 calibration appears with DR5. With 10.5 years of data, DR5 will also extend the arcs, settle many of the orbits that
 are now degenerate, and test our empirical calibration.
 %--------------------------------------------------------------------
@@ -1542,10 +1674,10 @@ is at \url{https://github.com/ivh/gaia-binaries}. \todonote{archive of v2}
 % TODO Add the CDS catalogue reference when assigned.
 % TODO Sect. sec:variable is not in the archived release (v1): add its scripts, per-transit scans and eclipsing_gaia.csv to the next one.
 
-The release includes the two LSF libraries, the $q$-value map,
+The release includes the three LSF libraries, the table of tested planet candidates, the $q$-value map,
 the input lists and cross-matches, the validation samples and the saved fits.
 The libraries are FITS tables with a short reader that needs only numpy and astropy. Until the
-DPAC calibration appears with DR5 they allow pixel-level work on stars brighter than $G=13$ without
+DPAC calibration appears with DR5 they allow pixel-level work on stars brighter than $G=19.5$ without
 building an LSF first.
 The catalogue tables are supplied in Parquet, FITS and CSV formats. The epoch
 images are distributed separately, from a mirror at \url{https://www.astro.uu.se/gaia-dr4-binaries/images/},
@@ -1660,6 +1792,7 @@ Zentrum f\"ur Astrophysik (DZA) for its mirror of \gdr{} (\url{https://gaia.dzas
 epoch images and epoch astrometry. Particular thanks to Thomas Nordlander for providing the computational resources,
 and to Oleg Kochukhov, Ulrike Heiter and Andreas Korn for early feedback.
 % TODO thank the reader whose question led to Sect. sec:variable (ask first)
+% TODO thank the reader whose question about a faint white dwarf led to the extension beyond G = 13 (ask first)
 This research has made use of the Washington Double Star Catalog and the Sixth Catalog of Orbits of Visual Binary
 Stars maintained at the U.S.\ Naval Observatory.
 This research has made use of the VizieR catalogue access tool, CDS, Strasbourg, France.
@@ -1997,6 +2130,22 @@ sets share a noise model when pooled. We therefore split the library at $G=11$
 and fitted separate noise models. For the faint hosts the bias at $f=0.1$
 and 90--130\mas{} fell from 6--14\mas{} to 2--5\mas. With only eight hosts
 we saw little change in the recovery rate.
+
+\subsection{Fainter stars}
+\label{app:faint}
+
+\paragraph{A constraint that hid the colours.}
+A free background, flux and position in every window leave three directions in which a correction of the LSF can grow without changing $\chi^2$. Left alone, a hidden shift narrowed the profiles. Removing it afterwards spoiled them, so we constrained it
+within the fit. With this constraint the red stars no longer improved, because a red correction common to all CCDs could hardly do anything else. This led us to the colour terms for each CCD, first at $G>13$ and then for
+all stars (Sect.~\ref{sec:lsf}). Before, 557 planet candidates had looked like close pairs below 40\mas. With the new terms and the final fit (below) 333 remained.
+
+\paragraph{Flux ratios between grid points.}
+The first program for faint stars interpolated $\chi^2$ between tabulated flux ratios with a function that jumped halfway between them. A quarter of the fits stopped at such a jump. Our injections had missed this, because we had drawn the flux ratios close to the grid. Astra
+found it in a review of the code. The final fit now uses the windows themselves, and the injected values are continuous.
+
+\paragraph{The charge of injected pairs.}
+In a first test of the planet candidates with $G<13$ we recovered only a quarter of the pairs at 20--30\mas. We had raised the charge of the window with the added light, so the fit expected a broader core and absorbed the companion. The image of the host was taken at its
+own charge, which the test now keeps.
 
 \subsection{The first version of this paper}
 \label{app:v1}
