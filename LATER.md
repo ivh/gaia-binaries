@@ -37,11 +37,9 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   1. On neon merge the newer `neon.py` (its `pack` adds the tile markers), `pack default`; copy the archive here and unpack. 2. `finalize.py --no-wide`: first catalogue, q map, wide lists. 3. `neon.py manifest`, commit, copy
   `data/targets/v2/` to neon; there `check`, `start wide`, `pack wide`. 4. `finalize.py`: stops for `null_companions.py` (~150 stars, two halves each), then once more. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas).
   6. Residual maps: `neon.py manifest` again (the final `finalize.py` writes `data/targets/v2/maps*.parquet`), commit, copy the lists, on neon `check`, `start maps` -> `html/plots_v2` (0.14 s per map on the laptop, 18 GB in all).
-  7. Site, in one step and **together with the new arXiv version** (Tom, 2026-12-28): `build_site.py`, `html/js/source.js` from `plots/` to `plots_v2/` (a new name also avoids stale browser caches), texts in `html/about.html`.
-     - Site info: a short summary of what is new in v2, with links to v1 (arXiv:2612.32202v1, Zenodo).
-     - v2 is what the site shows, but **a target page can switch to v1 and back**: numbers, class and residuals, for people who have used v1. Not in the explorer. The version belongs in the URL (e.g. `&v=1`), and the page says which one it
-       shows and if the class changed. So keep `html/plots` (v1 maps).
-     - `build_site.py` deletes `html/data/{col,src}`: first copy the v1 `html/data/src` and `meta.json` (index of the shards, rules for the explanations) to `html/data_v1/`.
+  7. Site, **together with the new arXiv version** (Tom, 2026-12-28): branch `site-v2`, not merged because the site would change at once. Built and tested with 357 stars: v2 everywhere, v1 (numbers, class, residuals) selectable on the
+     page of a star (`&v=1`, key `v`), summary of what is new with links to v1 in `html/about.html`. To do: `git merge site-v2`; the rest of `html/about.html` (Method, rules, numbers, columns: still v1), start page (0.7 % false
+     pairs, example), Zenodo link of v2; `build_site.py`, which first moves the v1 data to `html/data_v1/` (it must run where `html/data` is still the v1 build). On the server copy `html/data_v1` before `html/data`; keep `html/plots`.
   8. Paper: `\todo`s. Until the wide fits are done, do not change the fitter files listed in `neon.CODE`.
   **The live site is the `html/` of neon's checkout** (branch `v2` since 2026-12-28): every change to `html/` goes public when it is merged there. Keep those of step 7 out of `v2` until then.
 - **After the v2 full run, delete what only v1 needs** (all in git tag v1 and on Zenodo): `lsf.match_fits` and the v1 files in `lsf/`,
