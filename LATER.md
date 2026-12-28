@@ -13,7 +13,6 @@ Zenodo record: 10.5281/zenodo.25374000 (concept 10.5281/zenodo.25373999), one ta
   so no new Zenodo version for this alone.
 - CDS at acceptance, then replace the `% TODO` in the paper's release section with the reference.
 - Ask J. A. Docobo for the 2023.6 measure of HU 1320: not published (circular 213 gives only the date, INT4 closed in 2018).
-- Site: re-render all residual maps on neon with `site_plots.py --redo` (both catalogues), after 82204cc.
 - Gallery figures: the residual maps now use the fitter's own profiling (82204cc). For detected pairs the change is invisible
   (rms 3 % of the colour scale, at most 10 %), so the arXiv v1 figures can stay; only runaway nulls at rho > 400 mas change visibly.
 
@@ -37,7 +36,10 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
 - **v2 full run**: default fits running on neon since 2026-12-28 (`scripts/neon.py`, commit 844028d). Folders: `scripts/paths.py`. Then:
   1. On neon merge the newer `neon.py` (its `pack` adds the tile markers), `pack default`; copy the archive here and unpack. 2. `finalize.py --no-wide`: first catalogue, q map, wide lists. 3. `neon.py manifest`, commit, copy
   `data/targets/v2/` to neon; there `check`, `start wide`, `pack wide`. 4. `finalize.py`: stops for `null_companions.py` (~150 stars, two halves each), then once more. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas).
-  6. Paper: `\todo`s. Until the wide fits are done, do not change the fitter files listed in `neon.CODE`.
+  6. Residual maps: `neon.py manifest` again (the final `finalize.py` writes `data/targets/v2/maps*.parquet`), commit, copy the lists, on neon `check`, `start maps` -> `html/plots_v2` (0.14 s per map on the laptop, 18 GB in all).
+  7. Site, in one step: `build_site.py`, `html/js/source.js` from `plots/` to `plots_v2/` (a new name also avoids stale browser caches), texts in `html/about.html`, a line that v1 is on Zenodo; then remove `html/plots`.
+  8. Paper: `\todo`s. Until the wide fits are done, do not change the fitter files listed in `neon.CODE`.
+  **The live site is the `html/` of neon's checkout** (branch `v2` since 2026-12-28): every change to `html/` goes public when it is merged there. Keep those of step 7 out of `v2` until then.
 - **After the v2 full run, delete what only v1 needs** (all in git tag v1 and on Zenodo): `lsf.match_fits` and the v1 files in `lsf/`,
   `null_refit.py`, `gained_refit.py`, and other one-off scripts whose result is in the paper. Keep what `lsf_v2.py` needs to build v2 (the v1 base profiles).
   Update the rules in `html/about.html` (still v1, like the catalogue it shows), and in `make_release.py` the list of validation folders and `release_README.md`.
