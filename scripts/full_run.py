@@ -27,6 +27,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from queue import SimpleQueue
 
 import pyarrow.parquet as pq
 import requests
@@ -145,11 +146,18 @@ def fit(a):
     for model in a.models:
         (dest / model).mkdir(parents=True, exist_ok=True)
 
-    def run(kjob):
-        k, (sid, g, img, models) = kjob
+    workers = SimpleQueue()
+    for k in range(a.j):
+        workers.put(fit_jobs.Worker(NODES[k % len(NODES)] if NODES else None))
+
+    def run(job):
+        sid, g, img, models = job
         dirs = {m: dest / m for m in models}
-        node = NODES[k % len(NODES)] if NODES else None
-        rc = fit_jobs.run(img, library(g), dirs, ["--noplot", *a.extra.split(), f"--g={g}"], sid, colours, node)
+        worker = workers.get()
+        try:
+            rc = worker.run(img, library(g), dirs, ["--noplot", *a.extra.split(), f"--g={g}"], sid, colours)
+        finally:
+            workers.put(worker)
         if rc in (-signal.SIGTERM, -signal.SIGINT):
             return  # the run is being stopped: fit this source again next time
         for d in dirs.values():
@@ -180,13 +188,15 @@ def fit(a):
                 colours = fit_jobs.colours()
             print(f"{sum(len(job[3]) for job in jobs)} fits for {len(jobs)} sources", flush=True)
             with ThreadPoolExecutor(a.j) as ex:
-                for k, _ in enumerate(ex.map(run, enumerate(jobs), buffersize=max(256, 8 * a.j)), 1):
+                for k, _ in enumerate(ex.map(run, jobs, buffersize=max(256, 8 * a.j)), 1):
                     if k % 500 == 0:
                         print(f"{k}/{len(jobs)} sources done", flush=True)
             continue
         if not a.follow or all((root / "fetched" / f"{t}.done").exists() for t in tiles):
             break
         time.sleep(300)
+    for _ in range(a.j):
+        workers.get().close()
 
 
 def status(a):

@@ -37,7 +37,7 @@ MANIFEST = ROOT / "selections/neon_inputs.sha256"
 UNIT = "gaia-fits.service"
 UNIT_FILE = Path.home() / ".config/systemd/user" / UNIT
 CODE = [*(f"scripts/{x}" for x in ("joint_fit.py", "lsf.py", "lsf_v2_release.py", "window_quality.py", "fit_solutions.py", "fit_errors.py", "fit_native.py", "fit_windows.c",
-                                   "fit_jobs.py", "full_run.py")), "lsf/v2/gaia_dr4_empirical_lsf_v2_bright.fits", "lsf/v2/gaia_dr4_empirical_lsf_v2_faint.fits", "uv.lock"]
+                                   "fit_jobs.py", "fit_worker.py", "full_run.py")), "lsf/v2/gaia_dr4_empirical_lsf_v2_bright.fits", "lsf/v2/gaia_dr4_empirical_lsf_v2_faint.fits", "uv.lock"]
 DATA = "data/fullrun_v2"
 STAGES = {"default": [("data/targets/targets.ecsv", DATA, []), ("data/targets/control_list.ecsv", f"{DATA}_control", [])],
           "wide": [("data/targets/v2/refit_wide_q.ecsv", DATA, ["--fits", "fits_wide", "--extra=--wide"]),

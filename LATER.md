@@ -93,8 +93,8 @@ No major error found. In order of value for effort; the first three need no refi
 - The tangential acceleration of the quadratic fits scatters by 3x its error, so nominal 5 sigma is weaker than it sounds (partly real orbits).
 
 ## Method, to do before the v2 full run
-- Full run on neon: `scripts/neon.py` (setup, check, bench, start, pack; systemd part untested, there is no Linux here). Each star starts its own Python: 4.7 instead of 2.7 CPU-seconds per star on the laptop. A pool of
-  workers as in `lsf_v2.py run` would save ~40 %, decide after `bench`.
+- Full run on neon: `scripts/neon.py` (setup, check, bench, start, pack; systemd part untested, there is no Linux here). On neon (2026-12-28, 24 workers, one Python per star) 14.9 worker-seconds per star, 3.1 days for the default fits; native and NumPy give the same chi2.
+  Reused processes (`fit_worker.py`) take 28 % less time on the laptop, with identical results.
 - Before the v2 finalize: `finalize.py`, `make_release.py` and `reproduce.py` still take the wide lists and `null_companions.ecsv` of v1 from `data/targets/`. `neon.py` expects those of v2 in `data/targets/v2/`.
 - Catalogue fits now use `joint_fit.py --g G` (from the target or control list), reject flagged gates and predicted saturation before estimating charge and keep only 18×12 windows. Use fresh fit roots (`clean2d-1` in the LSF marker). The > 5 % rule now excludes only stars with < 100 good windows or a DR4 neighbour < 2" (88 % of them come back; `window_eval.py`, 2026-12-28: false alarms 3.8 +- 1.2 % against 3.3 % for other stars, injections alike). Not shown: that the cuts improve positions (SOAR: no change). Repeat bright validation with `lsf_v2.py run SET --clean` (separate `fits_clean` tree), `lsf_v2_eval.py --clean` and `paper_v2.py gvrc --clean`. Older fits used the earlier selection.
 - Short periods: a search seeded on the images (grid in P, e, phase). BAG 7 (P = 2.8 yr) shows that the signal is there: chi2 3844 on the ORB6 track against 63 209
