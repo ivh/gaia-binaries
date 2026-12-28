@@ -193,7 +193,7 @@ def main():
     inputs += [str(p) for p in sorted(Path("data/dza/index").glob("EpochImage-*.json"))] + ["data/dza/healpix-tiles-min-max-source-id.csv"]
     inputs += files_under("data/gate_test", (".csv", "sample.parquet", "_joint.ecsv"), exclude_dirs=("local47",)) + [str(p) for p in sorted(Path("data/ac8").glob("*.csv"))]
     # DR4 orbits, saved tests and fits of the planet candidates (their images are on the DZA mirror)
-    inputs += [str(p) for d in ("faint", "bright", "planet_candidates") for p in sorted(Path("data", d).glob("*.ecsv"))] + files_under("data/planet_candidates", (".json",)) + files_under("data/faint/candidate_fits", (".json",))
+    inputs += [str(p) for d in ("faint", "bright", "planet_candidates") for p in sorted(Path("data", d).glob("*.ecsv"))] + files_under("data/planet_candidates", (".json",)) + files_under("data/faint/candidate_fits", (".json",)) + files_under("data/faint/epoch_astrometry", (".parquet",))
     inputs += [f for d in ("null_fits", "red_fits") for f in files_under(f"data/faint/{d}", (".json",))]
     tar(out / "inputs.tar.zst", inputs)
     rev = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
