@@ -5,6 +5,7 @@
                                                            # SET: missed | singles | discrepant | sb2: orbit search without a start, for unflagged candidates with a strong free fit, single stars like that,
                                                            # flagged pairs that contradict DR4 and double-lined ones
     uv run scripts/candidate_orbits.py collect SET         # -> data/planet_candidates/orbits_SET.ecsv
+    uv run scripts/candidate_orbits.py table               # -> data/planet_candidates/orbits.ecsv, orbit_numbers.json
 
 Three fits per star, all on the windows: `fixed`: scale and light fraction on the DR4 orbit; `prior`: all elements, with those of DR4 and their covariance as a prior; `free`: all elements, started at DR4.
 Star 2 is the one opposite to the photocentre: its share of the mass exceeds its share of the light, as for the fainter star of a main-sequence pair. Its light fraction beta passes smoothly through 0.5, where the flux ratio
@@ -298,6 +299,85 @@ def collect(what):
     Table({k: [x.get(k, np.nan) for x in o] for k in c}).write(D / f"orbits_{what}.ecsv", overwrite=True); print(len(o), "stars")
 
 
+STRONG = 5.0  # gain per window of a pair without a usable DR4 orbit; no single star at G < 13 and 2 % of the red ones at G > 13 reach it
+FAINT = 0.4  # flux ratio: a photocentre that hardly moves needs two similar stars
+
+
+def flags(t, mass):
+    """Quality of a search result: a well-determined orbit of two stars, better than a quadratic motion. mass: expected total mass [Msun]."""
+    f = np.minimum(t.free_beta, 1 - t.free_beta); f = f / (1 - f)
+    return ((t.chi2_quad - t.free_chi2) / t.soft**2 > 20) & (t["mass"] / mass).between(1 / 3, 3) & (f > 0.25) & (t.free_e < 0.9) & (t.free_e_a / t.free_a < 0.15) & (t.free_e_P_yr / t.free_P_yr < 0.15)
+
+
+def results():
+    """All fits with the columns needed for the table and the numbers: injected, flagged, and the searches."""
+    import pandas as pd
+    o = orbits(); c = Table.read(D / "candidates.ecsv").to_pandas().set_index("source_id"); r = {k: Table.read(D / f"orbits_{k}.ecsv").to_pandas() for k in ("injected", "flagged", *BLIND)}
+    for k, t in r.items():
+        t["gain"] = (t.chi2_single - (t.free_chi2 if k in BLIND else t.fixed_chi2)) / t.nwin; like = t.orbit_of if "orbit_of" in t else t.source_id
+        for n in ("assumed_mass_msun", "expected", "wd_candidate"):
+            t[n] = c[n].reindex(like).to_numpy()
+        t["dr4_P_yr"] = c.period.reindex(like).to_numpy() / 365.25
+        if k in BLIND:
+            t["plx"], t["e_plx"] = [o[i]["plx"] for i in like], [o[i]["e_plx"] for i in like]; t["mass"] = (t.free_a / t.plx) ** 3 / t.free_P_yr**2
+            t["good"] = flags(t, t.assumed_mass_msun) & (t.gain > STRONG)
+    f = r["flagged"]; i = r["injected"] = r["injected"][r["injected"].gain > 0.25].copy(); i["mass_ratio"] = (i.prior_a / i.true_a) ** 3 / (i.prior_P_yr / i.true_P) ** 2; i["free_mass_ratio"] = (i.free_a / i.true_a) ** 3 / (i.free_P_yr / i.true_P) ** 2
+    for t in (i, f):
+        t["agrees"] = t.prior_penalty < LIMIT; t["good"] = t.agrees & (t.prior_e_a / t.prior_a < 0.15) & (t.prior_e < 0.8); t["faint"] = t.prior_beta + 3 * t.prior_e_beta < FAINT / (1 + FAINT)
+        t["free_ok"] = t.agrees & (t.free_e < 0.9) & (t.free_P_yr < t.span) & (t.free_e_P_yr / t.free_P_yr < 0.05) & (t.free_e_a / t.free_a < 0.1)
+    f["good"] &= ~f.faint; f["free_ok"] &= ~f.faint; return r
+
+
+def table():
+    """data/planet_candidates/orbits.ecsv: one row per pair. origin: dr4 (the elements of DR4 improved by the images), images (from the images alone, where they contradict DR4), none (a pair without a usable orbit), faint (the companion cannot be the orbiting body)."""
+    import pandas as pd
+    r = results(); c = Table.read(D / "candidates.ecsv").to_pandas().set_index("source_id"); el = ("P_yr", "e", "T0", "a", "i", "omega", "Omega"); out = []
+    search_ = pd.concat([r["discrepant"], r["missed"][r["missed"].gain > STRONG]]).set_index("source_id")
+    for t in (r["flagged"], r["missed"][r["missed"].gain > STRONG]):
+        for x in t.itertuples():
+            y = c.loc[x.source_id]; d = dict(source_id=x.source_id, gaia_candidate_id=y.gaia_candidate_id, g=x.g, bp_rp=x.bp_rp, luminous=bool(y.luminous), wd_candidate=bool(y.wd_candidate), gain=x.gain, dr4_P_yr=x.dr4_P_yr, dr4_e=y.eccentricity)
+            z = search_.loc[x.source_id] if x.source_id in search_.index else None; beta = e_beta = np.nan
+            if y.luminous and x.faint:
+                d["orbit"] = "faint"
+            elif y.luminous and x.agrees:
+                d |= dict(orbit="dr4", good=bool(x.good)) | {k: getattr(x, f"prior_{k}") for k in el} | {f"e_{k}": getattr(x, f"prior_e_{k}") for k in ("P_yr", "e", "T0", "a", "i", "omega", "Omega")}
+                beta, e_beta = x.prior_beta, x.prior_e_beta; d |= dict(parallax=x.parallax, e_parallax=x.e_parallax, mass=x.mass, e_mass=x.e_mass, size=x.prior_size)
+                if x.prior_size > 40:  # the images do not measure the flux ratio of narrower pairs well enough
+                    d |= dict(mass_ratio=x.q, e_mass_ratio=x.e_q)
+                if x.free_ok:
+                    d |= {f"free_{k}": getattr(x, f"free_{k}") for k in ("P_yr", "e", "a", "e_P_yr", "e_e", "e_a")}
+            elif z is not None and z.good:
+                d |= dict(orbit="images", good=True) | {k: z[f"free_{k}"] for k in el} | {f"e_{k}": z[f"free_e_{k}"] for k in ("P_yr", "e", "T0", "a")}; beta, e_beta = z.free_beta, z.free_e_beta
+                d |= dict(parallax=z.plx, e_parallax=z.e_plx, mass=z["mass"], e_mass=z["mass"] * np.sqrt((3 * z.free_e_a / z.free_a) ** 2 + (2 * z.free_e_P_yr / z.free_P_yr) ** 2 + (3 * z.e_plx / z.plx) ** 2), size=z.free_size)
+            else:
+                d["orbit"] = "none"
+            if np.isfinite(beta):
+                d |= dict(light_fraction=beta, e_light_fraction=e_beta)
+            out.append(d)
+    k = list(dict.fromkeys(k for x in out for k in x)); t = Table({n: [x.get(n, False if n == "good" else np.nan) for x in out] for n in k}); t.sort("source_id"); t.write(D / "orbits.ecsv", overwrite=True)
+    print(len(t), "rows;", {n: int((t["orbit"] == n).sum()) for n in np.unique(t["orbit"])}, "good", int(t["good"].sum())); numbers(r, t)
+
+
+def numbers(r, t):
+    """The numbers of the paper -> data/planet_candidates/orbit_numbers.json"""
+    from faint_split import nulls
+    i, f, m, s = (r[k] for k in ("injected", "flagged", "missed", "singles")); q = lambda x: [round(float(v), 3) for v in np.quantile(x, [0.16, 0.5, 0.84])]; within = lambda x: int((np.abs(np.log(x.free_P_yr / x.dr4_P_yr)) < np.log(1.1)).sum()); N = {}
+    for k, x in (("injected", i), ("flagged", f)):
+        N[k] = dict(n=len(x), disagree=int((~x.agrees).sum()), faint=int(x.faint.sum()), good=int(x.good.sum()), free_ok=int(x.free_ok.sum()))
+    N["injected"] |= dict(mass_good=q(i[i.good].mass_ratio), free_wrong_P=int((np.abs(np.log(i[i.free_ok].free_P_yr / i[i.free_ok].true_P)) > np.log(1.1)).sum()), free_mass=q(i[i.free_ok].free_mass_ratio))
+    for lab, a, b in (("G<13", 0, 13), ("G>13", 13, 21)):
+        x = i[i.g.between(a, b)]; rob = lambda v: float(1.4826 * np.median(np.abs(v - np.median(v)))); N["injected"][lab] = {k: round(rob(np.log(x[f"{k}_a"] / x.true_a)), 3) for k in ("fixed", "prior", "free")} | dict(n=len(x), pull_a=round(rob(np.log(x.prior_a / x.true_a) / (x.prior_e_a / x.prior_a)), 2), pull_beta=round(rob((x.prior_beta - x.true_f / (1 + x.true_f)) / x.prior_e_beta), 2))
+    w = i[i.true_size > 40]; v = lambda b: np.minimum(b, 1 - b) / (1 - np.minimum(b, 1 - b)); N["injected"]["f_offset_wide"] = q(v(w.prior_beta) - w.true_f)
+    g = f[f.good & ~f.wd_candidate.astype(bool)]; N["flagged"] |= dict(both=int((f.faint & ~f.agrees).sum()), mass=q(g["mass"]), mass_over_assumed=q(g["mass"] / g.assumed_mass_msun), free_within_10=within(f[f.free_ok]), wide_good=int((g.prior_size > 40).sum()), q_wide=q(g[g.prior_size > 40].q), e_q_wide=round(float(g[g.prior_size > 40].e_q.median()), 3))
+    z = Table.read(ROOT / "selections/spectroscopy.ecsv"); z = set(z["source_id"][z["verdict"] == "SB2"].tolist()); x = f[f.source_id.isin(z)]; b = r["sb2"]; N["sb2"] = dict(n=len(x), disagree=int((~x.agrees).sum()), free_within_10=within(x), search_within_10=within(b), searched=len(b))
+    c = Table.read(D / "candidates.ecsv").to_pandas(); c = c[~c.wd_candidate]; red = lambda x: x[(x.bp_rp > 1.7) & x.g.between(13, 17)]; e = Table.read(ROOT / "selections/faint_red.ecsv")["source_id"].tolist(); n = nulls(); n = n[~n.confirmed & n.id.isin(e) & n.g.between(13, 17)]
+    A = red(c); A = A[A.expected > 16]; un = A[~A.luminous]; mm, ss = red(m), red(s); N["unflagged"] = dict(tested=len(A), flagged=int(A.luminous.sum()), singles=len(n))
+    for th in (1, 2, 5):
+        k, l = int((mm.source_id.isin(un.source_id) & (mm.gain > th)).sum()), int((ss.gain > th).sum()); fa = l / len(n); N["unflagged"][f"gain>{th}"] = dict(strong=k, singles=l, extra_percent=round(100 * (k - fa * len(un)) / len(A), 1), error=round(100 * np.sqrt(k + (len(un) / len(n)) ** 2 * l) / len(A), 1))
+    N["search"] = dict(candidates=len(m), strong=int((m.gain > STRONG).sum()), good=int(m.good.sum()), singles=len(s), singles_strong=int((s.gain > STRONG).sum()), singles_good=int(s.good.sum()), mass_over_assumed=q((m[m.good]["mass"] / m[m.good].assumed_mass_msun)), discrepant=len(r["discrepant"]), discrepant_good=int(r["discrepant"].good.sum()))
+    x = np.array([str(v) for v in t["orbit"]]); N["table"] = {k: int((x == k).sum()) for k in np.unique(x)} | dict(rows=len(t)); (D / "orbit_numbers.json").write_text(json.dumps(N, indent=1)); print(json.dumps(N, indent=1))
+
+
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("what", choices=["dr4", "run", "collect"]); ap.add_argument("set", nargs="?"); ap.add_argument("-j", type=int, default=3); ap.add_argument("--limit", type=int); a = ap.parse_args()
-    {"dr4": dr4, "run": lambda: run(a.set, a.j, a.limit), "collect": lambda: collect(a.set)}[a.what]()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ap.add_argument("what", choices=["dr4", "run", "collect", "table"]); ap.add_argument("set", nargs="?"); ap.add_argument("-j", type=int, default=3); ap.add_argument("--limit", type=int); a = ap.parse_args()
+    {"dr4": dr4, "run": lambda: run(a.set, a.j, a.limit), "collect": lambda: collect(a.set), "table": table}[a.what]()
