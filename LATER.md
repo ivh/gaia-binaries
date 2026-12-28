@@ -105,6 +105,13 @@ No major error found. In order of value for effort; the first three need no refi
 - More template stars over many fields, matched in G and colour; more ORB6 pairs with recent speckle below 70 mas and at larger contrast.
 
 ## Science for a follow-up (or for others)
+- **Double white dwarfs within 100 pc** (2026-12-28; not for this paper). Free pair search at 40-250 mas with `fit_1d.py`; the nearest pairs would show orbital motion and give total masses. A cut in the colour-magnitude diagram
+  (parallax > 10 mas, parallax/error > 20, M_G > 10 + 2.6 (BP-RP), M_G > 9) gives 39 900 stars with G > 13, 21 900 of them at G = 13-19.5. It is rough and lets other stars in (6200 within 40 pc are too many): use a proper white-dwarf
+  catalogue or probability.
+  - First: blue templates for the 1-D LSF, as `faint_red.py` did for M dwarfs. Only 24 of 5361 template stars have BP-RP < 0.5, but 4400 of the sample have BP-RP < 0.4. Single hot white dwarfs would serve as templates and nulls.
+  - Cost: ~60 GB from the DZA mirror (6-8 h at 5 MB/s with three processes), about as long for the fits. Quick look: only the stars within 40 pc.
+  - Already seen among the planet candidates (13 white dwarfs, 8 with orbits wide enough): 2055988582479610240 is an equal pair (38 mas, 40 expected for 2 x 0.65 M_sun; in the paper). Four hot ones (BP-RP < 0: 6471102606408911360 =
+    Gaia-ASOI-033, 643183348419998336, 2098419251579450880, 5911567667393548288) show weak signals, all at f = 0.2, the lowest value of the test: probably LSF errors in the blue, the first may be real. Check them with the blue LSF.
 - Epoch radial velocities for all detections with G_RVS < 14: line-of-sight acceleration and total masses. 1246037121434919552: double-lined fit of its spectra.
 - Per-window forward model of the blend centroid (the astrometric fits of the pilot pairs stay at chi2/dof 60-200); Hipparcos-Gaia astrometry for HIP 69214.
 - Seasonal relative positions with covariances for orbit computers. Scan-angle signal of the epoch photometry per pair.
