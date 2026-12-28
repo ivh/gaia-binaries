@@ -14,6 +14,19 @@
   <button class="theme" title="toggle light/dark">◐</button>
 </header>
 <main>
+<h1 id="new">What is new in version 2</h1>
+<div style="max-width:52em">
+<ul>
+<li><b>Better image profiles.</b> The line-spread function now also depends on the charge in the window, on time and, for red stars, on the CCD. In injection
+tests we find 78 instead of 67 % of the companions in the right place.</li>
+<li><b>Bad windows left out one by one.</b> We drop saturated windows and those with a gate change instead of the whole star. Most stars that version 1 excluded for this are back.</li>
+<li><b>Detection.</b> A larger sample of single stars calibrates the detections beyond 60 mas. Real third stars no longer count as false alarms. Pairs accepted only because of the larger sample carry the warning <i>weak</i>.</li>
+<li><b>Red and bright stars.</b> Fewer red stars are suspect: only those with BP−RP &gt; 2.6 and ρ &lt; 40 mas. We no longer judge stars brighter than G = 5.6.</li>
+</ul>
+<p>Version 1 remains available: the page of each star can switch between both versions (or press <span class="mono">v</span>). Its paper is
+<a href="https://arxiv.org/abs/2612.32202v1">arXiv:2612.32202v1</a>, its tables and fits are on <a href="https://doi.org/10.5281/zenodo.25374000">Zenodo</a>.</p>
+</div>
+
 <h1>Method</h1>
 <div style="max-width:52em">
 <p><b>Data.</b> Gaia DR4 epoch images (window samples of the AF CCDs, 2014.6–2020.0) for sources with G &lt; 13,
