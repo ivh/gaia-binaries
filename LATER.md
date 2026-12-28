@@ -37,7 +37,11 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   1. On neon merge the newer `neon.py` (its `pack` adds the tile markers), `pack default`; copy the archive here and unpack. 2. `finalize.py --no-wide`: first catalogue, q map, wide lists. 3. `neon.py manifest`, commit, copy
   `data/targets/v2/` to neon; there `check`, `start wide`, `pack wide`. 4. `finalize.py`: stops for `null_companions.py` (~150 stars, two halves each), then once more. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas).
   6. Residual maps: `neon.py manifest` again (the final `finalize.py` writes `data/targets/v2/maps*.parquet`), commit, copy the lists, on neon `check`, `start maps` -> `html/plots_v2` (0.14 s per map on the laptop, 18 GB in all).
-  7. Site, in one step: `build_site.py`, `html/js/source.js` from `plots/` to `plots_v2/` (a new name also avoids stale browser caches), texts in `html/about.html`, a line that v1 is on Zenodo; then remove `html/plots`.
+  7. Site, in one step, **at the same time as arXiv v2** (Tom, 2026-12-28): `build_site.py`, `html/js/source.js` from `plots/` to `plots_v2/` (a new name also avoids stale browser caches), texts in `html/about.html`, there also a short "What is new in v2" with
+     links to v1 (arXiv:2612.32202v1, Zenodo, git tag `v1`). **Keep `html/plots`** (v1 residual maps, 18 GB): whoever has used v1 can switch a source page between v1 and v2. The maps alone are not enough, the page also needs the v1 numbers:
+     - Before `build_site.py` runs, copy `html/data/src` (296 MB) and `html/data/meta.json` to `html/data_v1/`: it overwrites both, and v1 is no longer built from the present code. Same for `html/download/` if v1 is to stay downloadable here and not only on Zenodo.
+     - `source.html?id=...&v=1` reads `data_v1/` and `plots/`, with a switch v1 / v2 that keeps the source, and a line on v1 pages that this is the superseded version. Rules and classes there are those of v1. Only the source pages, not the explorer.
+     - Not checked: free space on neon for both sets of maps (36 GB with those of v2).
   8. Paper: `\todo`s. Until the wide fits are done, do not change the fitter files listed in `neon.CODE`.
   **The live site is the `html/` of neon's checkout** (branch `v2` since 2026-12-28): every change to `html/` goes public when it is merged there. Keep those of step 7 out of `v2` until then.
 - **After the v2 full run, delete what only v1 needs** (all in git tag v1 and on Zenodo): `lsf.match_fits` and the v1 files in `lsf/`,
