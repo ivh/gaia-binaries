@@ -90,6 +90,23 @@ class Neon(unittest.TestCase):
             self.assertEqual(sum(n.endswith("_joint.ecsv") for n in t.getnames()), 8)
             self.assertIn(f"{neon.DATA}/fetched/a.done", t.getnames())
 
+    def test_maps(self):
+        import pandas as pd
+        (self.root / neon.paths.LISTS).mkdir(parents=True)
+        for f, n in ((neon.paths.MAPS, 3), (neon.paths.MAPS_CONTROL, 1)):
+            pd.DataFrame(dict(source_id=range(n))).to_parquet(self.root / f)
+        (self.root / "scripts/site_plots.py").write_text(
+            "import sys\nfrom pathlib import Path\nimport pandas as pd\nd = Path(sys.argv[3]); d.mkdir(parents=True, exist_ok=True)\n"
+            "for s in pd.read_parquet(sys.argv[1]).source_id: (d / f'{Path(sys.argv[2]).name}_{s}.rmap').touch()\n")
+        neon.same_catalogue()
+        neon.work(argparse.Namespace(stage="maps"))
+        s = self.status()
+        self.assertEqual((s["state"], s["stars"], s["maps"]), ("finished", 4, 4))
+        neon.same_catalogue()
+        pd.DataFrame(dict(source_id=range(2))).to_parquet(self.root / neon.paths.MAPS)
+        with self.assertRaises(SystemExit):
+            neon.same_catalogue()
+
     def test_changed_code(self):
         threading.Timer(1, (self.root / "scripts/one").write_text, ("other",)).start()
         with self.assertRaises(SystemExit):

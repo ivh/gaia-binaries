@@ -4,12 +4,14 @@
     uv run scripts/neon.py setup --images DIR [--status DIR] [--nodes 1,2,3] [-j 24]     # once; DIR/<tile>/<source_id>.parquet
     uv run scripts/neon.py check                       # inputs, code, compiler, images, disk; required before start
     uv run scripts/neon.py bench                       # speed with all workers, native against NumPy, projected time
-    uv run scripts/neon.py start default|wide [--foreground]     # systemd user service, resumes after a reboot; --foreground for tmux
+    uv run scripts/neon.py start default|wide|maps [--foreground]     # systemd user service, resumes after a reboot; --foreground for tmux
     uv run scripts/neon.py status | stop
     uv run scripts/neon.py pack default|wide           # one archive with checksum, to be copied back
 
 Stage default: both models for targets and control. Stage wide: the --wide refits, both models, for data/targets/v2/{refit,control}_wide_q.ecsv, which
 finalize.py --no-wide makes on the laptop from the default fits. Fits go to data/fullrun_v2 and data/fullrun_v2_control.
+Stage maps: the residual maps of the website (site_plots.py) for the final catalogue, in html/plots_v2, from the lists paths.MAPS of finalize.py. Nothing to pack:
+the web server reads them there.
 
 Everything else on the machine goes first: idle CPU and I/O class, a CPU quota, a memory limit and one of the four dies (NUMA nodes) left free. During a run
 status.json is renewed every five minutes in the --status folder, and check and bench write their output there (for the web server; counts, load and log lines without paths). The code and the LSF must not change
@@ -44,7 +46,8 @@ DATA = paths.FITS
 STAGES = {"default": [(paths.TARGETS, DATA, []), (paths.CONTROL, f"{DATA}_control", [])],
           "wide": [(paths.WIDE, DATA, ["--fits", "fits_wide", "--extra=--wide"]),
                    (paths.WIDE_CONTROL, f"{DATA}_control", ["--fits", "fits_wide", "--extra=--wide"])]}
-EVERY, MIN_FREE_GB, KB_PER_STAR = 300, 20, 16
+MAPS = {"maps": [(paths.MAPS, DATA, []), (paths.MAPS_CONTROL, f"{DATA}_control", [])]}
+EVERY, MIN_FREE_GB, KB_PER_STAR = 300, 20, 60  # fits 16 kB, maps 42 kB
 
 
 def sha(path):
@@ -73,7 +76,7 @@ def environment(c):
 
 
 def manifest(a):
-    files = sorted({"data/colours.ecsv", *(x for s in STAGES.values() for x, *_ in s)})
+    files = sorted({"data/colours.ecsv", *(x for s in (STAGES | MAPS).values() for x, *_ in s)})
     MANIFEST.write_text("".join(f"{sha(ROOT / f)}  {f}\n" for f in files if (ROOT / f).exists()))
     print(MANIFEST.read_text(), end="")
 
@@ -156,7 +159,7 @@ def check(a):
     changed = git("status", "--porcelain", "--untracked-files=no")
     say(not changed, f"code {git('rev-parse', '--short', 'HEAD')} on {git('branch', '--show-current')}, unchanged" + (f": {changed}" if changed else ""))
     known = dict(reversed(x.split()) for x in MANIFEST.read_text().splitlines())
-    stages = {s: jobs for s, jobs in STAGES.items() if all((ROOT / x).exists() for x, *_ in jobs) or s == "default"}
+    stages = {s: jobs for s, jobs in (STAGES | MAPS).items() if all((ROOT / x).exists() for x, *_ in jobs) or s == "default"}
     for f in ["data/colours.ecsv", *(x for jobs in stages.values() for x, *_ in jobs)]:
         p = ROOT / f
         say(p.exists() and sha(p) == known.get(f), f"checksum of {f}")
@@ -201,6 +204,28 @@ def checked():
     if k.get("code") != code_hash():
         sys.exit("run check first (not done, failed, or the code has changed since)")
     return k
+
+
+def maps_cmd(lst, root, c):
+    pin = ["numactl", f"--cpunodebind={','.join(map(str, c['nodes']))}"] if c["nodes"] else []
+    return [*pin, sys.executable, str(HERE / "site_plots.py"), lst, root, paths.PLOTS, "-j", str(c["j"])]
+
+
+def rows(lst):
+    if lst.endswith(".parquet"):
+        import pyarrow.parquet as pq
+        return pq.read_metadata(ROOT / lst).num_rows
+    from astropy.table import Table
+    return len(Table.read(ROOT / lst))
+
+
+def same_catalogue():
+    """site_plots.py skips existing maps, so all of a folder must come from the same catalogue"""
+    out, mark = ROOT / paths.PLOTS, ROOT / DATA / "maps.sha256"
+    now_ = "".join(sha(ROOT / x) + "\n" for x, *_ in MAPS["maps"])
+    if out.exists() and any(out.iterdir()) and (not mark.exists() or mark.read_text() != now_):
+        sys.exit(f"{paths.PLOTS} holds maps of another catalogue: remove or rename it first")
+    mark.write_text(now_)
 
 
 def full_run_cmd(lst, root, extra, j):
@@ -281,8 +306,10 @@ def systemctl(*x, **k):
 def start(a):
     c = config()
     checked()
-    if missing := [x for x, *_ in STAGES[a.stage] if not (ROOT / x).exists()]:
+    if missing := [x for x, *_ in (STAGES | MAPS)[a.stage] if not (ROOT / x).exists()]:
         sys.exit("missing: " + ", ".join(missing))
+    if a.stage in MAPS:
+        same_catalogue()
     if a.foreground:
         os.sched_setscheduler(0, os.SCHED_IDLE, os.sched_param(0))
         return work(a)
@@ -302,7 +329,10 @@ def stop(a):
 
 
 def count(stage):
-    """fits by model from the folders, without opening them"""
+    """fits by model, or maps, from the folders, without opening them"""
+    if stage in MAPS:
+        d = ROOT / paths.PLOTS
+        return dict(maps=sum(e.name.endswith(".rmap") for e in os.scandir(d)) if d.exists() else 0)
     o = dict(lin=0, quad=0, failed=0)
     for _, root, extra in STAGES[stage]:
         for m in ("lin", "quad"):
@@ -320,7 +350,7 @@ def clean(text):
 
 def report(c, stage, state, total, history):
     n = count(stage)
-    history.append((time.time(), n["lin"]))
+    history.append((time.time(), n["maps" if stage in MAPS else "lin"]))
     del history[:-13]  # the rate of the last hour
     (t0, n0), (t1, n1) = history[0], history[-1]
     rate = 3600 * (n1 - n0) / (t1 - t0) if t1 > t0 else None
@@ -332,10 +362,9 @@ def report(c, stage, state, total, history):
 
 
 def work(a):
-    from astropy.table import Table
     c, k = config(), checked()
-    jobs, history, state = STAGES[a.stage], [], "running"
-    total = sum(len(Table.read(ROOT / x)) for x, *_ in jobs)
+    jobs, history, state = (STAGES | MAPS)[a.stage], [], "running"
+    total = sum(rows(x) for x, *_ in jobs)
     current = None
 
     def end(*_):
@@ -347,7 +376,7 @@ def work(a):
             for lst, root, extra in jobs:
                 log.write(f"{now()} {a.stage}: {lst}\n"); log.flush()
                 # a session of its own, so that all fits can be ended together
-                current = subprocess.Popen(full_run_cmd(lst, root, extra, c["j"]), cwd=ROOT, env=environment(c), stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                current = subprocess.Popen(maps_cmd(lst, root, c) if a.stage in MAPS else full_run_cmd(lst, root, extra, c["j"]), cwd=ROOT, env=environment(c), stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
                 while current.poll() is None:
                     report(c, a.stage, state, total, history)
                     if code_hash() != k["code"]:
@@ -358,7 +387,7 @@ def work(a):
                     except subprocess.TimeoutExpired:
                         pass
                 if current.returncode:
-                    state = f"failed: full_run.py exit {current.returncode}"
+                    state = f"failed: exit {current.returncode}, see run.log"
                     raise SystemExit(state)
         state = "finished"
         if UNIT_FILE.exists():
@@ -403,7 +432,7 @@ def main():
     p = sub.add_parser("setup"); p.add_argument("--images", required=True); p.add_argument("--status"); p.add_argument("--nodes", default="1,2,3"); p.add_argument("-j", type=int, default=24)
     p = sub.add_parser("bench"); p.add_argument("-n", type=int, default=480)
     for name in ("start", "_work", "pack"):
-        p = sub.add_parser(name); p.add_argument("stage", choices=STAGES)
+        p = sub.add_parser(name); p.add_argument("stage", choices=STAGES if name == "pack" else STAGES | MAPS)
         if name == "start":
             p.add_argument("--foreground", action="store_true")
         if name == "pack":

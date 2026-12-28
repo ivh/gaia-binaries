@@ -49,7 +49,7 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
 3. `finalize.py --out DIR --root ROOT` (control in ROOT_control): local files only; stops once for `null_companions.py`. ingest -> q map -> ingest -> control -> classes_tree, nss_orbit_summary, paper_figs, results_figs, paper;
    writes `DIR/BUILD_INFO`. `--keep-thresholds` keeps the q map. Then `results_gallery.py --redraw` (needs images; the caption of
    fig:breakdown describes one of the listed stars) and, if inputs changed, `q_validate.py`, `fig_concept.py`, `fig_firstlook.py`.
-4. Site: `site_plots.py CAT data/fullrun html/plots -j N` (residual maps, only if fits changed), `build_site.py CAT --code-version REV`; view with
+4. Site: residual maps on neon with `neon.py start maps` (`site_plots.py`; needs the final catalogue), `build_site.py CAT --code-version REV`; view with
    `cd html && python3 -m http.server 8765 --bind 127.0.0.1` (never bind publicly).
 5. Release (into a new folder): `export_lsf_v2.py`, `make_release.py --server` (on the server with the fits: fits only) then `--local` (laptop: validation and the rest, after copying both fits archives). Use `--prepare` for the laptop files alone. Check with `reproduce.py` (--paper, --sample N, --all). Epoch images (453 GB) are mirrored separately.
 
@@ -58,7 +58,7 @@ Every script has a docstring with its usage. Tests: `uv run python -m unittest d
 
 ## Machines
 - **neon** (server, EPYC 7551P with 32 cores in 4 NUMA nodes, 256 GB, also hosts the website and the image mirror; other services go first): the full run goes through `scripts/neon.py` (see its docstring), which Tom starts there. **Default fits running since 2026-12-28 09:36** with commit 844028d into `data/fullrun_v2{,_control}` there; progress: https://neon.physics.uu.se/gaia-dr4-binaries/status/status.json. Nothing may be merged there until they are finished and packed. All further server work happens on neon too. Slower than boom, and the
-  website must stay responsive: few workers, niced. No ssh from here, give Tom the commands. Our own HTTPS access: https://neon.physics.uu.se/gaia-dr4-binaries/ (www.astro.uu.se is only a proxy for it, but the address for readers).
+  website must stay responsive: few workers, niced. No ssh from here, give Tom the commands. Its checkout is also the live site: changes in `html/` go public on merge. Our own HTTPS access: https://neon.physics.uu.se/gaia-dr4-binaries/ (www.astro.uu.se is only a proxy for it, but the address for readers).
 - **boom**: no longer used for computing (since 2026-12-26), stays as a backup. The v1 full run was made there (~/gaia); the timings in the paper and in `LATER.md` are from boom with up to 100 workers.
 - While fits or Hessians run, `joint_fit.py`, `lsf.py`, `fit_errors.py` and the LSF caches must not change there: every fit process re-reads them.
 - Fits: one thread each, `NUMPY_MADVISE_HUGEPAGE=0` (with RAM full of page cache, huge-page faults make fits 4x slower), pin with

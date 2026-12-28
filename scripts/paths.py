@@ -7,3 +7,5 @@ RELEASE = "data/release/archive_v2"
 TARGETS, CONTROL = "data/targets/targets.ecsv", "data/targets/control_list.ecsv"  # independent of the fits
 LISTS = "data/targets/v2"  # made from the default fits (wide_list.py, null_companions.py), frozen with them
 WIDE, WIDE_CONTROL, COMPANIONS = (f"{LISTS}/{x}.ecsv" for x in ("refit_wide_q", "control_wide_q", "null_companions"))
+MAPS, MAPS_CONTROL = (f"{LISTS}/{x}.parquet" for x in ("maps", "maps_control"))  # what site_plots.py needs of the final catalogue, for the server
+PLOTS = "html/plots_v2"  # residual maps of the site. The v1 site reads html/plots

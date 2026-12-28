@@ -19,6 +19,7 @@ c (-128 = no data) of residual / window flux x = s sinh(c / 127 asinh(R / s)) wi
 steps near zero than a linear code, and a range well beyond the default colour limit header["vmax"].
 """
 import argparse
+import gc
 import gzip
 import importlib.util
 import io
@@ -131,6 +132,8 @@ def render(row, root, out, redo_wide=False, webp=False, redo=False):
                     data, rel = rmap(tmp / img.name, fits, lib, row.model)
         except Exception as e:
             return sid, "failed", f"{type(e).__name__}: {e}", False, np.nan
+        finally:
+            gc.collect()  # the data model of a star refers to itself: memory grew to 1.2 GB per worker
         part = dst.with_suffix(".part")
         part.write_bytes(data)
         part.replace(dst)

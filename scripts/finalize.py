@@ -10,7 +10,7 @@ ROOT holds the fits of the targets, ROOT_control those of the 1 % control sample
 catalogue is write-protected and refused. NSS nulls with a real companion are listed in paths.COMPANIONS; without that list the run stops
 after the first ingest and says how to make it (--no-wide does without).
 Steps: ingest both -> qvalue -> ingest both -> control_stats -> classes_tree -> nss_orbit_summary -> paper_figs -> results_figs -> paper.
-The site (site_plots, build_site) is left out: run it afterwards. Writes OUT/BUILD_INFO.
+The site is left out: run site_plots (on the server: neon.py start maps, with the lists paths.MAPS written here) and build_site afterwards. Writes OUT/BUILD_INFO.
 """
 import argparse
 import datetime
@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from paths import CATALOGUE, COMPANIONS, CONTROL, FITS, TARGETS, WIDE, WIDE_CONTROL  # noqa: E402
+from paths import CATALOGUE, COMPANIONS, CONTROL, FITS, MAPS, MAPS_CONTROL, TARGETS, WIDE, WIDE_CONTROL  # noqa: E402
 DRY = False
 
 
@@ -33,6 +33,15 @@ def run(*cmd, cwd=None):
 
 def uv(script, *args):
     run("nice", "uv", "run", f"scripts/{script}", *args)
+
+
+def map_lists(cat, ctl):
+    """The fits that the residual maps of the site show (neon.py start maps). Stars of both samples have their target fits there."""
+    import pandas as pd
+    c, k = (pd.read_parquet(p, columns=["source_id", "tile", "g", "model", "status", "wide"]) for p in (cat, ctl))
+    k = k[~k["source_id"].isin(c["source_id"])]
+    for t, path in ((c, MAPS), (k, MAPS_CONTROL)):
+        t[t["status"] == "ok"].to_parquet(path, index=False)
 
 
 def main():
@@ -74,6 +83,8 @@ def main():
             sys.exit(f"{COMPANIONS} is missing. Run\n  uv run scripts/null_companions.py {cat} {ctl} {a.root} {COMPANIONS}\nand this script again.")
         uv("qvalue.py", cat, ctl, "none" if a.no_wide else COMPANIONS, qmap)
         ingest()
+    if not a.no_wide and not DRY:
+        map_lists(cat, ctl)
     uv("control_stats.py", "analyse", ctl, f"{a.out}/control_stats.md")
     if a.no_wide:
         for lst, _, dest, _, wide in samples:
