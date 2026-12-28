@@ -11,8 +11,8 @@
 Stage default: both models for targets and control. Stage wide: the --wide refits, both models, for data/targets/v2/{refit,control}_wide_q.ecsv, which
 wide_list.py makes on the laptop from the default fits. Fits go to data/fullrun_v2 and data/fullrun_v2_control.
 
-Everything else on the machine goes first: idle CPU and I/O class, a CPU quota, a memory limit and one of the four dies (NUMA nodes) left free. While it runs,
-status.json is renewed every five minutes in the --status folder (for the web server; counts, load and log lines without paths). The code and the LSF must not change
+Everything else on the machine goes first: idle CPU and I/O class, a CPU quota, a memory limit and one of the four dies (NUMA nodes) left free. During a run
+status.json is renewed every five minutes in the --status folder, and check and bench write their output there (for the web server; counts, load and log lines without paths). The code and the LSF must not change
 during a run, as every fit reads them again: the run stops if they do, and does not resume with other code.
 """
 import argparse
@@ -117,11 +117,35 @@ def images_of(lst, root):
     return len(jobs), missing
 
 
+def publish(c, **fields):
+    """status.json in the data folder and in the --status folder"""
+    for d in {ROOT / DATA, Path(c["status"] or ROOT / DATA)}:
+        tmp = d / ".status.tmp"
+        tmp.write_text(json.dumps(dict(updated=now(), **fields), indent=1))
+        tmp.chmod(0o644)
+        tmp.replace(d / "status.json")
+
+
+def narrator(c, stage):
+    """print, and publish all lines so far"""
+    lines = []
+
+    def tell(text, state="running"):
+        print(text, flush=True)
+        lines.extend(clean(text).splitlines())
+        publish(c, stage=stage, state=state, load=[round(x, 1) for x in os.getloadavg()], log=lines)
+    return tell
+
+
 def check(a):
     c, bad = config(), []
+    if c["status"] and not os.access(c["status"], os.W_OK):
+        sys.exit("the status folder cannot be written")
+    tell = narrator(c, "check")
+    tell("started")
 
     def say(ok, text):
-        print("ok     " if ok else "FAILED ", text, flush=True)
+        tell(("ok      " if ok else "FAILED  ") + text)
         if not ok:
             bad.append(text)
 
@@ -156,14 +180,14 @@ def check(a):
     have = {int(p.name[4:]) for p in Path("/sys/devices/system/node").glob("node[0-9]*")}
     say(set(c["nodes"]) <= have or not have, f"NUMA nodes {c['nodes']} of {sorted(have)}")
     say(not c["nodes"] or bool(shutil.which("numactl")), "numactl")
-    say(not c["status"] or os.access(c["status"], os.W_OK), "status folder can be written")
     group = Path(f"/sys/fs/cgroup/user.slice/user-{os.getuid()}.slice/user@{os.getuid()}.service/cgroup.controllers")
-    print("info    cgroup controllers for the service (cpu, io and memory limits work only if listed):", group.read_text().strip() if group.exists() else "none")
-    print("info    load", [round(x, 1) for x in os.getloadavg()], "on", os.cpu_count(), "CPUs")
+    tell(f"info    cgroup controllers for the service (cpu, io and memory limits work only if listed): {group.read_text().strip() if group.exists() else 'none'}")
+    tell(f"info    load {[round(x, 1) for x in os.getloadavg()]} on {os.cpu_count()} CPUs")
     if bad:
-        sys.exit(f"{len(bad)} problems")
+        tell(f"{len(bad)} problems", "failed")
+        sys.exit(1)
     CHECKED.write_text(json.dumps(dict(code=code_hash(), commit=git("rev-parse", "--short", "HEAD"), stars=stars, at=now())))
-    print("ready")
+    tell("ready", "finished")
 
 
 def now():
@@ -186,6 +210,8 @@ def bench(a):
     import numpy as np
     from astropy.table import Table, vstack
     c, k = config(), checked()
+    tell = narrator(c, "bench")
+    tell("started")
     rng, base = np.random.default_rng(1), ROOT / "data/bench_neon"
     if base.exists():
         shutil.rmtree(base)
@@ -210,14 +236,14 @@ def bench(a):
         sec[name] = time.time() - t0
         res[name] = {f.name: Table.read(f)[0] for m in ("lin", "quad") for f in (root / "fits" / m).glob("*_joint.ecsv")}
         n_fail = len(list(root.glob("fits/*/*.failed")))
-        print(f"{name:13s} {len(s):4d} stars  {sec[name]:6.0f} s  {sec[name] * c['j'] / len(s):5.1f} worker-seconds per star  {n_fail} failed fits", flush=True)
+        tell(f"{name:13s} {len(s):4d} stars  {sec[name]:6.0f} s  {sec[name] * c['j'] / len(s):5.1f} worker-seconds per star  {n_fail} failed fits")
     both = {m: ([Table.read(base / x / "fits" / m / f"{i}_joint.ecsv")["chi2"][0] for i in sets["random_numpy"]["source_id"] if all((base / y / "fits" / m / f"{i}_joint.ecsv").exists() for y in ("random", "random_numpy"))]
                 for x in ("random", "random_numpy")) for m in ("lin", "quad")}
     for m, (x, y) in both.items():
         d = np.abs(np.array(x) - np.array(y))
-        print(f"native against NumPy, {m}: {len(d)} fits, largest difference of chi2 {d.max():.2g}")
-    print(f"most transits among the large ones: {max((int(r['n_tr']) for r in res['large'].values()), default=0)}")
-    print(f"projected for {k['stars']} stars with {c['j']} workers: {k['stars'] * sec['random'] / len(sets['random']) / 86400:.1f} days")
+        tell(f"native against NumPy, {m}: {len(d)} fits, largest difference of chi2 {d.max():.2g}")
+    tell(f"most transits among the large ones: {max((int(r['n_tr']) for r in res['large'].values()), default=0)}")
+    tell(f"projected for {k['stars']} stars with {c['j']} workers: {k['stars'] * sec['random'] / len(sets['random']) / 86400:.1f} days", "finished")
 
 
 def service(stage, c):
@@ -298,14 +324,9 @@ def report(c, stage, state, total, history):
     rate = 3600 * (n1 - n0) / (t1 - t0) if t1 > t0 else None
     log = ROOT / DATA / "run.log"
     mem = {x.split(":")[0]: int(x.split()[1]) for x in Path("/proc/meminfo").read_text().splitlines()} if Path("/proc/meminfo").exists() else {}
-    s = dict(updated=now(), stage=stage, state=state, stars=total, **n, stars_per_hour=rate and round(rate), hours_left=round((total - n1) / rate, 1) if rate else None,
+    publish(c, stage=stage, state=state, stars=total, **n, stars_per_hour=rate and round(rate), hours_left=round((total - n1) / rate, 1) if rate else None,
              workers=c["j"], load=[round(x, 1) for x in os.getloadavg()], memory_free_gb=round(mem.get("MemAvailable", 0) / 1e6), disk_free_gb=round(shutil.disk_usage(ROOT / DATA).free / 1e9),
              **{x: v for x, v in json.loads(CHECKED.read_text()).items() if x in ("commit", "code")}, log=clean(log.read_text()).splitlines()[-12:] if log.exists() else [])
-    for d in {ROOT / DATA, Path(c["status"] or ROOT / DATA)}:
-        tmp = d / ".status.tmp"
-        tmp.write_text(json.dumps(s, indent=1))
-        tmp.chmod(0o644)
-        tmp.replace(d / "status.json")
 
 
 def work(a):
