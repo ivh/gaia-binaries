@@ -2,14 +2,16 @@
 
     uv run scripts/lsf_1d.py windows [-j 4]   # -> data/faint/windows.npz
     uv run scripts/lsf_1d.py build            # compare sets of terms on held-out stars, write data/faint/lsf_1d.npz
-    uv run scripts/lsf_1d.py refine           # second iteration of the adopted one
+    uv run scripts/lsf_1d.py refine           # run twice after build
     uv run scripts/lsf_1d.py export           # -> lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits, for the reader lsf_v2_release.py
 
+The pinned gvr base also supplies the injected companion profiles. The later gvrc release has its own CCD colour corrections.
 Position, flux and background of each window are free, so they are projected out of the residuals before the corrections are fitted. The background cannot be ignored as in the 2-D windows.
 The colour terms are per CCD, 4 profiles each with the constant. A red correction common to all CCDs, as in v2, does nothing: the two telescopes need nearly opposite ones. (That is why in v2 the red stars had to be fitted last,
 or they spoiled the rest.)
 """
 import argparse
+import hashlib
 import sys
 import time
 from multiprocessing import Pool, get_context
@@ -31,7 +33,9 @@ NODES = {18: [13.0, 14.0, 15.0, 16.0], 12: [16.0, 17.0, 18.0, 19.5]}  # G nodes 
 NOISE = (0.007, 0.0015)  # A, B: model error of these windows; those of the v2 library (0.023, 0.0086) would swamp the photon noise
 VARIANTS = {"v2": "", "G+ccd+steps": "gcs", "G+ccd+colour": "gck", "G+ccd+colour+steps": "gcks"}  # c: constant per CCD, k: colour terms per CCD, s: time steps, t: charge transfer
 
-V2 = ROOT / "lsf/v2/gaia_dr4_empirical_lsf_v2_faint.fits"; FILE = V2.with_name("gaia_dr4_empirical_lsf_v2_1d.fits")
+V2 = ROOT / "lsf/calibration/gvr_faint.fits"  # gvr from 10edcd0, before the 2-D CCD colour terms
+BASE_SHA256 = "32a4748127b4067f4b1523bb427b69e20f589b16b8afdd9e7b90697fae8955d3"
+FILE = ROOT / "lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits"
 ADOPTED = "G+ccd+colour+steps"  # charge-transfer terms gain nothing
 
 
@@ -39,6 +43,8 @@ class LSF1D:
     """profiles(o): LSFs (windows, grid) on self.x for many ungated windows at once, as LSF2.profile gives them one by one. o: dict of arrays fov, row, strip, year, G, c (BP-RP), n (samples)."""
 
     def __init__(self, path=FILE):
+        if path == V2 and hashlib.sha256(V2.read_bytes()).hexdigest() != BASE_SHA256:
+            raise ValueError(f"{V2}: the 1-D calibration and injections require the original gvr library")
         self.lib = lib = LSF2(path)
         self.x, get = lib.x, lambda k, i: lib.part.get((k, str(i)), np.zeros(len(lib.x)))
         ny, ns = len(lib.year_edges) + 1, len(lib.steps) + 1
@@ -207,14 +213,14 @@ def export():
             parts["step", f"{f}:{k + 1}"] = parts["step", f"{f}:{k + 1}"] + g[i + (f - 1) * len(lib.steps) + k]
     code = subprocess.run(["git", "describe", "--always", "--dirty"], capture_output=True, text=True, cwd=ROOT).stdout.strip()
     with fits.open(V2) as h:
-        h[0].header.update(LIBRARY="1d", VARIANT="gvr+1d", NOISE_A=NOISE[0], NOISE_B=NOISE[1], CODE=code); del h[0].header["COMMENT"]
+        h[0].header.update(LIBRARY="1d", VARIANT="gvr+1d", NOISE_A=NOISE[0], NOISE_B=NOISE[1], CODE=code, BASESHA=BASE_SHA256); del h[0].header["COMMENT"]
         import lsf_v2_release
         for line in lsf_v2_release.__doc__.splitlines():
             h[0].header.add_comment(line.replace("^", "**"))
         t = fits.BinTableHDU.from_columns([fits.Column("KIND", "7A", array=[k[0] for k in parts]), fits.Column("ID", "8A", array=[k[1] for k in parts]), fits.Column("PROFILE", f"{len(lib.x)}E", array=np.array(list(parts.values())))], name="PARTS")
         fits.HDUList([h[0], h["X"], t, h["STEPS"], h["NODES"], h["YEDGES"], *(fits.ImageHDU(np.array(e), name=f"MAG{n}") for n, e in NODES.items())]).writeto(FILE, overwrite=True)
     z = np.load(OUT / "windows.npz"); i = np.random.default_rng(0).choice(len(z["src"]), 1500, replace=False); o = {k: z[k][i] for k in ("fov", "row", "strip", "year", "G", "c", "n")}
-    a, new = m.profiles(o), LSF1D(); b = new.profiles(o)
+    a, new = m.profiles(o), LSF1D(FILE); b = new.profiles(o)
     one = np.array([new.lib.profile(o["fov"][j], o["row"][j], o["strip"][j], 0, o["year"][j], rate(o["G"][j]) / 1e6, o["c"][j], g=o["G"][j], samples=o["n"][j]) for j in range(300)])
     print(f"{FILE}: {len(parts)} profiles, {FILE.stat().st_size / 1e6:.1f} MB; largest difference to the fit {np.abs(a - b).max():.1e}, single against many windows {np.abs(one - b[:300]).max():.1e} (peak ~0.3)")
 

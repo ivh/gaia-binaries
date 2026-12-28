@@ -5,7 +5,7 @@
 
 Hosts, none of them used for the LSF: single stars of the template fields with BP-RP < 1.7 and a harmonic amplitude above the median of their field and magnitude, and the red nulls of faint_red.py. One companion per fit,
 rho = 40-250 mas and f = 0.05-1, both continuous (uniform in the logarithm), up to 10 mas/yr of motion, drawn with the uncorrected v2 LSF and with Poisson noise. Criteria as for G < 13: right = position within 30 % of
-rho (mirror allowed) and f within a factor 1.65; detected = gain above the threshold for 3 % false alarms (faint_split.thresholds). Hosts that are pairs themselves are left out.
+rho (mirror allowed) and f within a factor 1.65. A detection requires fitted rho = 40-250 mas and gain above faint_split.threshold (3 % nominal allowance). Hosts confirmed as pairs are left out.
 """
 import argparse
 import json
@@ -89,7 +89,13 @@ def report():
     from faint_split import nulls, threshold
     x = [json.loads(f.read_text()) for f in OUT.glob("*.json")]; t = pd.DataFrame([r for y in x if y["sig"] == F.signature() for r in y["fits"]]); null = nulls(); t = t[~t.host.isin(null[null.confirmed].id)].copy()
     d = np.minimum(np.hypot(t.dra - t.dra_true, t.ddec - t.ddec_true), np.hypot(t.dra + t.dra_true, t.ddec + t.ddec_true)); t["d"] = d; t["right"] = (d < 0.3 * t.rho_true) & (np.abs(np.log(t.f / t.f_true)) < 0.5)
-    t["thr"] = [threshold(null, *k) for k in zip(t.g - 2.5 * np.log10(1 + t.f_true), t.c, t.rho, t.f)]; t["det"] = t.gain > t.thr; t["ok"] = t.right & t.det; t["pull"] = d / np.hypot(t.e_dra, t.e_ddec); t["r"], t["q"] = pd.cut(t.rho_true, RHO), pd.cut(t.f_true, RATIO, include_lowest=True)
+    clean = null[~null.confirmed]
+    alarms = sum(r.gain > threshold(clean.drop(i), r.g, r.c, r.rho, r.f)
+                 for i, r in clean[clean.rho.between(40, 250)].iterrows())
+    print(f"Leave-one-out at 40-250 mas: {alarms}/{len(clean)} ({alarms/len(clean):.2%}), {null.confirmed.sum()} confirmed pairs excluded")
+    t["thr"] = [threshold(null, *k) for k in zip(t.g - 2.5 * np.log10(1 + t.f_true), t.c, t.rho, t.f)]
+    t["det"] = (t.gain > t.thr) & t.rho.between(40, 250)
+    t["ok"] = t.right & t.det; t["pull"] = d / np.hypot(t.e_dra, t.e_ddec); t["r"], t["q"] = pd.cut(t.rho_true, RHO), pd.cut(t.f_true, RATIO, include_lowest=True)
     for b in BINS:
         y = t[t.bin == b]; k = y[y.ok]; print(f"\n{b}: {len(y)} injections, detected and right {y.ok.mean():.0%}, detected but wrong {(y.det & ~y.right).mean():.0%}; position error median {k.d.median():.1f} mas = {k.pull.median() / 0.83:.1f} x formal, f/f_true {(k.f / k.f_true).median():.2f} (scatter {1.48 * np.log(k.f / k.f_true).abs().median():.0%} = {1.48 * ((k.f - k.f_true) / k.e_f).abs().median():.1f} x formal)")
         print((100 * y.pivot_table(index="r", columns="q", values="ok", observed=False)).round(0).to_string(float_format="%.0f"))

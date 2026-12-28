@@ -45,7 +45,7 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
 - **Paper**: main text has v2 only. `\todo{x}` marks about 120 numbers that need the full run, x is the v1 value (printed with `\vonetrue`); `\todonote{}` and `\vonefig` flag sections and figures. Tables and numbers of the validation come
   from `scripts/paper_v2.py gvr`; `paper_figs.py` still draws `resolved_calib` and `faint_validation` from v1 and would overwrite them.
 - **Faint part of the v2 LSF** (G 13-19.5, 1-D windows): `lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits`, same reader, belongs in every release of v2 (`make_release.py`
-  copies all of `lsf/v2`). It was built on the faint file of `gvr` (commit f1dbff7) and is self-contained; to rebuild it from the present faint file run `lsf_1d.py build`, `refine` twice and `export`. Fitter `fit_1d.py`, tests and plan: `docs/faint_extension.md`.
+  copies all of `lsf/v2`). It is self-contained. Calibration and injections use the frozen `lsf/calibration/gvr_faint.fits`. To rebuild, run `lsf_1d.py build`, `refine` twice and `export`. Subsequent changes to the 2-D library leave this calibration alone. Fitter `fit_1d.py`, tests and plan in `docs/faint_extension.md`.
 - **Planet candidates** (paper Sect. sec:planets, `scripts/planet_candidates.py` -> `data/planet_candidates/`): done with v2 and independent of the full run. Inputs: `bright_candidates.py` (G < 13), `faint_orbit_test.py` (G > 13),
   `faint_split.py`, `faint_red.py`, `selections/spectroscopy.ecsv`; black holes `faint_bh.py`. The result is unpublished: **do not push `v2` before Tom decides** (2026-12-27). For the release: the table, and the images of the tested stars
   (DZA has them all). Open: masses from Gaia instead of the rough M_G relation, an independent review, thanks to the reader who asked about the faint white dwarf (ask first), ADS entry of Shahaf2026bh.
@@ -110,8 +110,9 @@ No major error found. In order of value for effort; the first three need no refi
   catalogue or probability.
   - First: blue templates for the 1-D LSF, as `faint_red.py` did for M dwarfs. Only 24 of 5361 template stars have BP-RP < 0.5, but 4400 of the sample have BP-RP < 0.4. Single hot white dwarfs would serve as templates and nulls.
   - Cost: ~60 GB from the DZA mirror (6-8 h at 5 MB/s with three processes), about as long for the fits. Quick look: only the stars within 40 pc.
-  - Already seen among the planet candidates (13 white dwarfs, 8 with orbits wide enough): 2055988582479610240 is an equal pair (38 mas, 40 expected for 2 x 0.65 M_sun; in the paper). Four hot ones (BP-RP < 0: 6471102606408911360 =
-    Gaia-ASOI-033, 643183348419998336, 2098419251579450880, 5911567667393548288) show weak signals, all at f = 0.2, the lowest value of the test: probably LSF errors in the blue, the first may be real. Check them with the blue LSF.
+  - Among the planet candidates the photometric cut alone selects 13 WD candidates. For two components of 0.65 M_sun each, six have a predicted maximum projected separation above 16 mas. Two likely pairs in the paper are
+    2055988582479610240 (Gaia-ASOI-02560) and 2707796667595813248 (Gaia-ASOI-03036). For the latter the image orbit spans only part of a cycle and disagrees with DR4. Check the period with a longer baseline.
+    Revisit the hot stars 6471102606408911360, 643183348419998336, 2098419251579450880 and 5911567667393548288 with the blue LSF. All four favour the grid floor f = 0.2. The first three pass the cuts.
 - Epoch radial velocities for all detections with G_RVS < 14: line-of-sight acceleration and total masses. 1246037121434919552: double-lined fit of its spectra.
 - Per-window forward model of the blend centroid (the astrometric fits of the pilot pairs stay at chi2/dof 60-200); Hipparcos-Gaia astrometry for HIP 69214.
 - Seasonal relative positions with covariances for orbit computers. Scan-angle signal of the epoch photometry per pair.

@@ -38,10 +38,26 @@ def orbits():
     t = t[np.isfinite(np.asarray(t["tia"], float))]; t = t[np.argsort(-np.ma.filled(t["significance"].astype(float), 0))]; t = t[np.unique(t["source_id"], return_index=True)[1]]; t.write(ORB, overwrite=True); print(len(t))
 
 
+def sky_max(eccentricity, tia, tib, tif, tig):
+    """Maximum sky separation in the units of the Thiele-Innes coefficients."""
+    e, a, b, f, g = (np.asarray(z, float)[..., None] for z in (eccentricity, tia, tib, tif, tig))
+    E = np.linspace(0, 2 * np.pi, 200)  # same sampling as the stored orbit scans
+    x, y = np.cos(E) - e, np.sqrt(1 - e * e) * np.sin(E)
+    return np.hypot(a * x + f * y, b * x + g * y).max(axis=-1)
+
+
+def projected_size(semimajor, eccentricity, tia, tib, tif, tig):
+    """Scale the apparent photocentre orbit to a given relative semi-major axis."""
+    # The largest singular value of the Thiele-Innes matrix is the unprojected a.
+    a = (np.hypot(tia + tig, tib - tif) + np.hypot(tia - tig, tib + tif)) / 2
+    sky = sky_max(np.minimum(eccentricity, 0.95), tia, tib, tif, tig)
+    return semimajor * sky / np.where(a > 0, a, np.nan)
+
+
 def gains(s, r):
     """Gain per window and best (largest separation, f) for the true orbit, the turned and the shifted ones."""
-    P, e, tp = r["period"] / 365.25, min(r["eccentricity"], 0.95), r["t_periastron"] / 365.25; o = []; ti = np.array([r[k] for k in ("tia", "tib", "tif", "tig")], float); E = np.linspace(0, 2 * np.pi, 200); X, Y = np.cos(E) - e, np.sqrt(1 - e * e) * np.sin(E)
-    size = np.hypot(ti[0] * X + ti[2] * Y, ti[1] * X + ti[3] * Y).max()
+    P, e, tp = r["period"] / 365.25, min(r["eccentricity"], 0.95), r["t_periastron"] / 365.25; o = []; ti = np.array([r[k] for k in ("tia", "tib", "tif", "tig")], float)
+    size = sky_max(e, *ti)
     for turn, shift in [(0, 0)] + [(a, 0) for a in range(15, 180, 15)] + [(0, k / 8) for k in range(1, 8)]:
         x, y = F.kepler(P, e, tp + shift * P, s.t); dd, da = ti[0] * x + ti[2] * y, ti[1] * x + ti[3] * y; c, n = np.cos(np.radians(turn)), np.sin(np.radians(turn)); w = ((da * c + dd * n) * s.S + (dd * c - da * n) * s.C) / size
         g = np.array([[min(s.chi2(k * w, f).sum(), s.chi2(-k * w, f).sum() if f < 1 else np.inf) for f in FT] for k in SMAX])  # either star may be the one that leads the photocentre
@@ -51,8 +67,8 @@ def gains(s, r):
 
 def inject(o, r, size, f):
     """A second star of flux ratio f on the orbit r, `size` mas at its widest, drawn with the uncorrected v2 LSF (as in faint_inject.py)."""
-    lib = M.LSF1D(M.V2); T = lib.profiles(o); x0, flux = M.single(T, lib.x, o["X"], o["P"], M.variance(o["P"], M.rate(o["G"])))[:2]; e = min(r["eccentricity"], 0.95); ti = np.array([r[k] for k in ("tia", "tib", "tif", "tig")], float); E = np.linspace(0, 2 * np.pi, 200); X, Y = np.cos(E) - e, np.sqrt(1 - e * e) * np.sin(E)
-    k = size / np.hypot(ti[0] * X + ti[2] * Y, ti[1] * X + ti[3] * Y).max(); x, y = F.kepler(r["period"] / 365.25, e, r["t_periastron"] / 365.25, o["year"] - F.TREF); th = np.deg2rad(o["th"]); w = k * ((ti[1] * x + ti[3] * y) * np.sin(th) + (ti[0] * x + ti[2] * y) * np.cos(th))
+    lib = M.LSF1D(M.V2); T = lib.profiles(o); x0, flux = M.single(T, lib.x, o["X"], o["P"], M.variance(o["P"], M.rate(o["G"])))[:2]; e = min(r["eccentricity"], 0.95); ti = np.array([r[k] for k in ("tia", "tib", "tif", "tig")], float)
+    k = size / sky_max(e, *ti); x, y = F.kepler(r["period"] / 365.25, e, r["t_periastron"] / 365.25, o["year"] - F.TREF); th = np.deg2rad(o["th"]); w = k * ((ti[1] * x + ti[3] * y) * np.sin(th) + (ti[0] * x + ti[2] * y) * np.cos(th))
     c = f * np.clip(flux, 0, None)[:, None] * M.look(T, lib.x[0], lib.x[1] - lib.x[0], np.nan_to_num(o["X"] - (x0 + w)[:, None], nan=1e4)); rng = np.random.default_rng(int(o["src"][0]) % 2**32); return o | dict(P=o["P"] + rng.poisson(np.clip(c, 0, None)), G=o["G"] - 2.5 * np.log10(1 + f))
 
 
@@ -80,9 +96,17 @@ def run(j, nulls, limit, add=False, pairs=False):
     o = [dict(zip(old.colnames, r)) for r in old] + o; Table(rows=o).write(f, overwrite=True); summary(f)
 
 
-def expected_size(g, parallax, period, eccentricity):
-    """Largest separation [mas] of two equal stars with this total light, distance and period; masses from a rough relation with M_G for the main sequence."""
-    mg = g + 5 * np.log10(parallax) - 10; m = np.clip(10 ** (-0.095 * (mg - 4.7)), 0.09, 1.3); return parallax * (1.9 * m * (period / 365.25) ** 2) ** (1 / 3) * (1 + np.where(np.isfinite(eccentricity), eccentricity, 0))
+def pair_mass(g, parallax, bp_rp):
+    """Total mass assumed for two similar stars [solar masses] and the photometric WD flag."""
+    mg = g + 5 * np.log10(parallax) - 10
+    wd = (mg > 9) & (mg > 10 + 2.6 * bp_rp)
+    m = np.clip(10 ** (-0.095 * (mg - 4.7)), 0.09, 1.3)
+    return np.where(wd, 2 * 0.65, 1.9 * m), wd
+
+
+def expected_axis(mass, parallax, period):
+    """Relative semi-major axis [mas] for total mass in solar units and period in days."""
+    return parallax * (mass * (period / 365.25) ** 2) ** (1 / 3)
 
 
 def luminous(gain, rank, size, expected):

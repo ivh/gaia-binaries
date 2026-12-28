@@ -40,10 +40,14 @@ def candidates():
 
 
 def sample(least=12.0):
-    """Candidates whose orbit would be wider than `least` mas for two equal stars, with the orbit; below, the test cannot tell."""
-    from faint_orbit_test import expected_size
+    """Keep the original apastron preselection for the downloads and random orbit donors."""
+    from faint_orbit_test import expected_axis, pair_mass, projected_size
     t = join(Table.read(LIST), Table.read(ROOT / "data/faint/orbits.ecsv")["source_id", "period", "eccentricity", "t_periastron", "tia", "tib", "tif", "tig"], "source_id"); f = lambda c: np.ma.filled(t[c].astype(float), np.nan)
-    t["expected"] = expected_size(f("g"), f("parallax"), f("period"), f("eccentricity")); return t[t["expected"] > least]
+    mass, _ = pair_mass(f("g"), f("parallax"), f("bp_rp"))
+    a = expected_axis(mass, f("parallax"), f("period"))
+    e = f("eccentricity")
+    t["expected"] = projected_size(a, e, *(f(k) for k in ("tia", "tib", "tif", "tig")))
+    return t[a * (1 + np.nan_to_num(e)) > least]
 
 
 def images(k, n):
@@ -86,15 +90,15 @@ def windows(path, g, c):
 def one(job):
     import fit_1d as F
     import lsf_1d as M
-    from faint_orbit_test import gains
+    from faint_orbit_test import gains, sky_max
     r, sid, path, g, c, pair, out = job; os.nice(5); fn = Path(out) / f"{sid}.json"; sig = f"{F.VERSION}-{LSF2D(g).lib.meta['CODE']}"
     if fn.exists() and json.loads(fn.read_text()).get("sig") == sig:
         return 0
     o = windows(path, g, c); d = dict(sig=sig, source_id=sid, orbit_of=r["source_id"], g=g, bp_rp=c, expected=r["expected"], nwin=len(o["src"]))
     if len(o["src"]) >= 100:
         if pair:
-            size, f = pair; lib = LSF2D(g); T = lib.profiles(o); e = min(r["eccentricity"], 0.95); ti = np.array([r[k] for k in ("tia", "tib", "tif", "tig")]); E = np.linspace(0, 2 * np.pi, 200); X, Y = np.cos(E) - e, np.sqrt(1 - e * e) * np.sin(E)
-            x0, flux = M.single(T, lib.x, o["X"], o["P"], F.weights(o))[:2]; k = size / np.hypot(ti[0] * X + ti[2] * Y, ti[1] * X + ti[3] * Y).max(); x, y = F.kepler(r["period"] / 365.25, e, r["t_periastron"] / 365.25, o["year"] - F.TREF); th = np.deg2rad(o["th"]); w = k * ((ti[1] * x + ti[3] * y) * np.sin(th) + (ti[0] * x + ti[2] * y) * np.cos(th))
+            size, f = pair; lib = LSF2D(g); T = lib.profiles(o); e = min(r["eccentricity"], 0.95); ti = np.array([r[k] for k in ("tia", "tib", "tif", "tig")])
+            x0, flux = M.single(T, lib.x, o["X"], o["P"], F.weights(o))[:2]; k = size / sky_max(e, *ti); x, y = F.kepler(r["period"] / 365.25, e, r["t_periastron"] / 365.25, o["year"] - F.TREF); th = np.deg2rad(o["th"]); w = k * ((ti[1] * x + ti[3] * y) * np.sin(th) + (ti[0] * x + ti[2] * y) * np.cos(th))
             add = f * np.clip(flux, 0, None)[:, None] * M.look(T, lib.x[0], lib.x[1] - lib.x[0], o["X"] - (x0 + w)[:, None]); # the charge stays that of the star, at which its image was taken: with that of the pair the fit would expect a broader core, which hides narrow pairs
             o |= dict(P=o["P"] + np.random.default_rng(sid % 2**32).poisson(np.clip(add, 0, None)), F=o["F"] * (1 + f), G=o["G"] - 2.5 * np.log10(1 + f)); d |= dict(size_true=size, f_true=f, expected=size)
         s = F.Star(o, LSF2D(g)); q, amp = gains(s, r); l = F.row(s, "linear", F.fit(s, ("linear",))["linear"])
@@ -121,7 +125,16 @@ def run(what, j):
             n += x
             if k % 200 == 199:
                 print(k + 1, f"{time.time() - t0:.0f} s", flush=True)
-    o = [json.loads(f.read_text()) for f in out.glob("*.json")]; c = list(dict.fromkeys(k for x in o for k in x)); Table({k: [x.get(k, np.nan) for x in o] for k in c}).write(OUT / f"orbit_{what}.ecsv", overwrite=True); print(len(o), "written")
+    collect(what, t)
+
+
+def collect(what, t):
+    """Recompute expected separations even when reusing fits from before the projection correction."""
+    o = [json.loads(f.read_text()) for f in (OUT / what).glob("*.json")]
+    expected = dict(zip(t["source_id"], t["expected"]))
+    for x in o:
+        x["expected"] = x["size_true"] if "size_true" in x else expected[x["orbit_of"]]
+    c = list(dict.fromkeys(k for x in o for k in x)); Table({k: [x.get(k, np.nan) for x in o] for k in c}).write(OUT / f"orbit_{what}.ecsv", overwrite=True); print(len(o), "written")
 
 
 if __name__ == "__main__":

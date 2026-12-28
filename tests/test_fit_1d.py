@@ -7,6 +7,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import fit_1d as F  # noqa: E402
+from faint_orbit_test import expected_axis, pair_mass, projected_size  # noqa: E402
 from lsf_1d import LSF1D, V2, rate  # noqa: E402
 from lsf_v2_release import LSF2  # noqa: E402
 
@@ -28,6 +29,33 @@ def thiele_innes(a, i, w, O):
     return np.array([a * (cw * cO - sw * sO * ci), a * (cw * sO + sw * cO * ci), a * (-sw * cO - cw * sO * ci), a * (-sw * sO + cw * cO * ci)])
 
 
+class TestProjectedSize(unittest.TestCase):
+    def test_mass_from_colour_magnitude_only(self):
+        # At 10 pc G = M_G. The red dwarf and the first WD have the same absolute magnitude.
+        g = np.array([12.7, 12.7, 10.1, 8.9, 11.3])
+        mass, wd = pair_mass(g, 100., np.array([3., 0.4, -0.2, -0.5, 0.5]))
+        np.testing.assert_array_equal(wd, [False, True, True, False, False])
+        np.testing.assert_allclose(mass[~wd], 1.9 * 10**(-0.095 * (g[~wd] - 4.7)))
+        np.testing.assert_allclose(expected_axis(mass[wd], 100., 365.25), 100 * 1.3**(1/3))
+
+    def test_face_on_and_edge_on(self):
+        # With periastron along the line of sight only the minor axis is visible.
+        ti = np.stack([thiele_innes(0.7, inc, 90, 47) for inc in (0, 90, 180)])
+        np.testing.assert_allclose(projected_size(20, 0.6, *ti.T), [32, 16, 32], atol=0.003)
+
+    def test_sky_rotation_and_photocentre_scale(self):
+        for inc in (25, 115):
+            ti = thiele_innes(1, inc, 61, 0)
+            E = np.linspace(0, 2*np.pi, 20000)
+            x, y = np.cos(E) - 0.8, 0.6*np.sin(E)
+            expected = 35*np.hypot(ti[0]*x + ti[2]*y, ti[1]*x + ti[3]*y).max()
+            for a, node in [(0.01, 175), (-2.4, 23)]:
+                self.assertAlmostEqual(projected_size(35, 0.8, *thiele_innes(a, inc, 61, node)), expected, delta=0.006)
+
+    def test_missing_orientation(self):
+        self.assertTrue(np.isnan(projected_size(35, 0.5, 0, 0, 0, 0)))
+
+
 class TestReader1D(unittest.TestCase):
     def setUp(self):
         self.lib = LSF2(ROOT / "lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits"); self.arg = dict(fov=1, row=3, strip=5, gate=0, year=2017.0, charge=0.05, bp_rp=0.9)
@@ -35,6 +63,12 @@ class TestReader1D(unittest.TestCase):
     def test_needs_magnitude_and_window(self):
         self.assertRaises(ValueError, self.lib.profile, **self.arg)
         self.assertAlmostEqual(np.interp(np.arange(-530, 531, 58.9), self.lib.x, self.lib.profile(**self.arg, g=17.0, samples=12)).sum(), 1, delta=0.03)
+
+    def test_frozen_calibration_base(self):
+        base = LSF1D(V2)
+        self.assertEqual(base.lib.meta["VARIANT"], "gvr")
+        self.assertIsNone(base.colour)
+        self.assertEqual(self.lib.meta["VARIANT"], "gvr+1d")
 
     def test_core_sharper_than_v2(self):
         """On average over the CCDs, in width (the peak also depends on the normalisation)."""
