@@ -1507,7 +1507,15 @@ at most twice as far out as expected, against 2.4\,\% of the single stars. None 
 The epoch astrometry helps to distinguish the two. We fit one relative orbit to the images and the astrometry together. It moves the photocentre in proportion to the difference of light and mass fraction (Eq.~\ref{eq:photo}), with a mass fraction between 0 and 1 and a total mass within a factor of 3 of the assumed one.
 We then ask by how much an additional inner orbit improves the scaled $\chi^2$. The centroid of a partly resolved pair needs care. In the 40 pairs of the control sample below, it departs from the centre of light by $48\pm8\,\%$ of what we expect from fitting a single star with our mean LSF. We adopt this value and repeat the fits with 0 and 100\,\%.
 
-We calibrate the statistic empirically, with a limit of 50. Of 40 flagged pairs drawn from those that agree with DR4, 37 stay below it. We also simulate three hierarchical triples for each of the 69 stars, in which the companion of the images is the outer star and the inner orbit has the amplitude found by DR4, but the period and shape of a random candidate
+\begin{figure}
+  \centering
+  \includegraphics[width=\columnwidth]{figs/candidate_companions.pdf}
+  \caption{One orbit or two? Decrease of the scaled $\chi^2$ of images and epoch astrometry when we add an inner orbit to that of the companion in the images. Top: flagged pairs that agree with DR4. Middle: strong companions that the orbit test misses. Bottom: simulated hierarchical triples, three for each star of the middle panel.
+  Below the limit of 50 (dashed) one shared orbit suffices. One of the 56 missed companions below it fails the condition on the total mass.}
+  \label{fig:candidate_companions}
+\end{figure}
+
+We calibrate the statistic empirically, with a limit of 50 (Fig.~\ref{fig:candidate_companions}). Of 40 flagged pairs drawn from those that agree with DR4, 37 stay below it. We also simulate three hierarchical triples for each of the 69 stars, in which the companion of the images is the outer star and the inner orbit has the amplitude found by DR4, but the period and shape of a random candidate
 and a random orientation and phase. Of these, 14 of 207 stay below the limit, all with inner periods above 3\,yr. Without the motion of the outer star, 10 of 207 do.
 
 Of the 69 real cases 55 are consistent with a single shared orbit (45 and 52 for the two extreme centroid models). Corrected for the pass rates of the controls this corresponds to 59 pairs. Most of the additional companions thus account for the astrometric signal themselves.

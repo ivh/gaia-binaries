@@ -4,6 +4,7 @@
     uv run scripts/candidate_companions.py run [N]                    # 3 processes, 1-2 min per star -> data/planet_candidates/companions/, resumable; N: only the first N stars
     uv run scripts/candidate_companions.py centroid                   # measures PART on the `agree` stars
     uv run scripts/candidate_companions.py table                      # -> data/planet_candidates/companions.ecsv, companion_numbers.json
+    uv run scripts/candidate_companions.py figure                     # -> paper/figs/candidate_companions.pdf
 
 Stars in selections/candidate_companions.ecsv: `missed` (69 red candidates, G = 13-17, expected size > 16 mas, not flagged, gain > 5) and `agree` (40 flagged pairs whose images agree with DR4).
 One orbit (h1): the relative orbit of the images also moves the photocentre. Free besides the orbit are the mass fraction 0 < B < 1 and the five astrometric parameters; the total mass may differ from the assumed one by a factor of 3 without penalty. The centroid of the
@@ -270,6 +271,21 @@ def table():
     (C.D / "companion_numbers.json").write_text(json.dumps(N, indent=1, default=float)); print(json.dumps(N, default=float)); print(d[(d.set == "missed") & ~d.one_orbit][["source_id", "dr4_P_yr", "inner_P", "gain2", "gain2_linear", "gain2_full", "excess", "h1_P", "h1_B", "mass_ratio", "corr_rank"]].round(2).to_string())
 
 
+def figure():
+    """paper/figs/candidate_companions.pdf: gain of an inner orbit for known pairs, the missed companions and simulated triples."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from planet_candidates import BLUE, CW, GREY, ORANGE  # sets the fonts
+    R = [json.loads(f.read_text()) for f in sorted(OUT.glob("*.json"))]; real = lambda k: [r["real"]["gain2"] for r in R if r["set"] == k]; rows = ((real("agree"), BLUE, "Known pairs"), (real("missed"), ORANGE, "Missed companions"), ([z["gain2"] for r in R if r["set"] == "missed" for z in r["triple"]], GREY, "Simulated triples"))
+    edges = PASS * 10 ** np.arange(-1.05, 3.31, 0.15)  # the limit is an edge
+    fig, ax = plt.subplots(3, 1, figsize=(CW, 3.0), sharex=True)
+    for a, (v, c, lab) in zip(ax, rows):
+        assert edges[0] < min(v) and max(v) < edges[-1]
+        a.hist(v, edges, color=c, rwidth=0.88); a.axvline(PASS, color="k", lw=0.8, ls="--"); a.text(0.98, 0.9, f"{lab} ({len(v)})", transform=a.transAxes, ha="right", va="top"); a.spines[["top", "right"]].set_visible(False); a.yaxis.set_major_locator(matplotlib.ticker.MaxNLocator(3, integer=True)); a.set_ylim(0, a.get_ylim()[1] * 1.12)
+    ax[0].text(PASS * 1.12, 0.62, "limit", transform=ax[0].get_xaxis_transform(), fontsize=7); ax[1].set_ylabel("Number"); ax[2].set(xscale="log", xlim=(edges[0], edges[-1]), xlabel=r"Decrease of $\chi^2$ with an additional inner orbit"); fig.tight_layout(h_pad=0.4); fig.savefig(C.ROOT / "paper/figs/candidate_companions.pdf"); plt.close(fig)
+
+
 def run(n=None):
     OUT.mkdir(parents=True, exist_ok=True); J = jobs()[:n]; t0 = time.time(); print(len(J), flush=True)
     with Pool(3) as p:
@@ -279,4 +295,4 @@ def run(n=None):
 
 
 if __name__ == "__main__":
-    a = sys.argv[1:]; dict(fetch=fetch, run=lambda: run(int(a[1]) if len(a) > 1 else None), centroid=centroid, table=lambda: table())[a[0]]()
+    a = sys.argv[1:]; dict(fetch=fetch, run=lambda: run(int(a[1]) if len(a) > 1 else None), centroid=centroid, table=lambda: table(), figure=figure)[a[0]]()
