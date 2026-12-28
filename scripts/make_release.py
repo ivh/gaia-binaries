@@ -9,6 +9,7 @@ OUT_DIR (default paths.RELEASE) gets:
   catalogue/    gaia_pairs{,_control}.{parquet,csv.gz,fits}, qmap.npz, q_validate.json, results_numbers.json,
                 control_stats.md, BUILD_INFO
   lsf/          the LSF libraries as FITS (scripts/export_lsf_v2.py; reader scripts/lsf_v2_release.py)
+  planet_candidates/  the tested DR4 planet candidates and the orbits of the pairs among them (planet_candidates.py, candidate_orbits.py)
   inputs.tar.zst      target/control/rule lists, cross-matches, window counts, index of the DZA tiles, colours, astrometry, epoch RVs, the calibration,
                       validation and selection tables of data/, ORB6 and WDS copies
   validation.tar.zst  data/epoch_image: template images and LSF caches, null/calibration/injection fits (links resolved)
@@ -89,6 +90,9 @@ def catalogue(out):
     for f in ("qmap.npz", "q_validate.json", "results_numbers.json", "control_stats.md", "BUILD_INFO"):
         shutil.copy(Path(CATALOGUE) / f, d / f)
     shutil.copytree("lsf/v2", out / "lsf", dirs_exist_ok=True)
+    (out / "planet_candidates").mkdir(exist_ok=True)
+    for f in ("candidates.ecsv", "orbits.ecsv", "numbers.json", "orbit_numbers.json"):
+        shutil.copy(Path("data/planet_candidates") / f, out / "planet_candidates" / f)
 
 
 def file_md5(path):
@@ -188,6 +192,9 @@ def main():
     # indexing a tile of the DZA mirror takes a minute, and a random sample needs about one tile per star
     inputs += [str(p) for p in sorted(Path("data/dza/index").glob("EpochImage-*.json"))] + ["data/dza/healpix-tiles-min-max-source-id.csv"]
     inputs += files_under("data/gate_test", (".csv", "sample.parquet", "_joint.ecsv"), exclude_dirs=("local47",)) + [str(p) for p in sorted(Path("data/ac8").glob("*.csv"))]
+    # DR4 orbits, saved tests and fits of the planet candidates (their images are on the DZA mirror)
+    inputs += [str(p) for d in ("faint", "bright", "planet_candidates") for p in sorted(Path("data", d).glob("*.ecsv"))] + files_under("data/planet_candidates", (".json",)) + files_under("data/faint/candidate_fits", (".json",))
+    inputs += [f for d in ("null_fits", "red_fits") for f in files_under(f"data/faint/{d}", (".json",))]
     tar(out / "inputs.tar.zst", inputs)
     rev = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     code = subprocess.run(["git", "archive", "--format=tar", "--prefix=gaia/", "HEAD"], capture_output=True, check=True).stdout

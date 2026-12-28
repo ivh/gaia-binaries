@@ -170,24 +170,24 @@ def shape(r, name):
     return {f"{name}_{k}": float(v) for k, v in (o | dict(size=float(sky_max(min(o["e"], EMAX), *ti)))).items()}
 
 
-PERIODS = (0.8, 1.1, 1.5, 2, 2.7, 3.5, 4.5, 6, 9)
+PERIODS = (0.3, 0.42, 0.58, 0.8, 1.1, 1.5, 2, 2.7, 3.5, 4.5, 6, 9)
 
 
-def search(s, seed=0):
-    """Best orbit from random starts at every period of a grid, and the best one more than 20 % away in period."""
-    r = []
-    for P in PERIODS:
+def search(s, o, seed=0, periods=PERIODS):
+    """Best orbit from random starts at every period of a grid and from the DR4 orbit o, and the best one more than 20 % away in period."""
+    ti = thiele_innes(1, o["x"][1] + np.pi, *o["x"][2:4]); e = np.clip(o["x"][4], 0.02, 0.9); r = [fit(s, by_thiele_innes, np.r_[np.log(o["x"][5]), np.log(e / (EMAX - e)), o["x"][6], a * ti, 0.45], STEP_FREE) for a in (15, 30, 60)]
+    for P in periods:
         q = F.orbit(s, np.random.default_rng([seed, int(10 * P)]), periods=(P,))[1]; f = F.ratio(q[-1]); r.append(fit(s, by_thiele_innes, np.r_[q[:7], f / (1 + f)], STEP_FREE))
     b = best(r); far = [z for z in r if abs(z["x"][0] - b["x"][0]) > np.log(1.2)]; return b, best(far) if far else None
 
 
 def blind(job):
-    sid, path, g, c, faint, like, out = job; os.nice(10); fn = out / f"{sid}.json"
+    sid, path, g, c, faint, like, orb, out = job; os.nice(10); fn = out / f"{sid}.json"
     if current(fn, g):
         return 0
     t0 = time.time(); s = star(path, g, c, faint); d = dict(version=VERSION, source_id=sid, orbit_of=like, g=g, bp_rp=c, nwin=s.nwin, ntransit=len(s.tid), dof=s.dof, chi2_single=s.single, soft=float(inflate(g)), span=float(np.ptp(s.wt)))
     if s.nwin >= 80:
-        m = F.fit(s, ("static", "linear", "quad")); d |= {f"chi2_{k}": float(v[0]) for k, v in m.items()} | dict(linear_rho=float(np.hypot(*m["linear"][1][:2]))); b, other = search(s); d |= shape(b, "free") | dict(free_x=b["x"].tolist(), free_cov=b["cov"].tolist())
+        m = F.fit(s, ("static", "linear", "quad")); d |= {f"chi2_{k}": float(v[0]) for k, v in m.items()} | dict(linear_rho=float(np.hypot(*m["linear"][1][:2]))); b, other = search(s, orb); d |= shape(b, "free") | dict(free_x=b["x"].tolist(), free_cov=b["cov"].tolist())
         if other:
             d |= dict(other_P_yr=float(np.exp(other["x"][0])), other_chi2=other["chi2"], other_a=F.elements(np.r_[other["x"][:7], 0])["a"])
     d["seconds"] = time.time() - t0; fn.with_suffix(".tmp").write_text(json.dumps(d)); fn.with_suffix(".tmp").rename(fn); return 1
@@ -286,7 +286,7 @@ BLIND = dict(missed=missed, singles=singles, discrepant=again, sb2=lambda: again
 
 
 def run(what, j, limit):
-    out = D / f"orbits_{what}"; out.mkdir(parents=True, exist_ok=True); jobs = [(*x, out) for x in (BLIND[what]() if what in BLIND else SETS[what](orbits()))][:limit]; t0 = time.time(); print(len(jobs), what, flush=True)
+    out = D / f"orbits_{what}"; out.mkdir(parents=True, exist_ok=True); o = orbits(); jobs = [(*x, out) for x in ([(*x, o[x[-1]]) for x in BLIND[what]()] if what in BLIND else SETS[what](o))][:limit]; t0 = time.time(); print(len(jobs), what, flush=True)
     with Pool(j) as p:
         for k, _ in enumerate(p.imap_unordered(blind if what in BLIND else one, jobs, chunksize=1)):
             if k % 50 == 49:
@@ -300,6 +300,7 @@ def collect(what):
 
 
 STRONG = 5.0  # gain per window of a pair without a usable DR4 orbit; no single star at G < 13 and 2 % of the red ones at G > 13 reach it
+TESTED = 8.0  # yr: longest period among the injected pairs
 FAINT = 0.4  # flux ratio: a photocentre that hardly moves needs two similar stars
 
 
@@ -323,13 +324,14 @@ def results():
             t["good"] = flags(t, t.assumed_mass_msun) & (t.gain > STRONG)
     f = r["flagged"]; i = r["injected"] = r["injected"][r["injected"].gain > 0.25].copy(); i["mass_ratio"] = (i.prior_a / i.true_a) ** 3 / (i.prior_P_yr / i.true_P) ** 2; i["free_mass_ratio"] = (i.free_a / i.true_a) ** 3 / (i.free_P_yr / i.true_P) ** 2
     for t in (i, f):
-        t["agrees"] = t.prior_penalty < LIMIT; t["good"] = t.agrees & (t.prior_e_a / t.prior_a < 0.15) & (t.prior_e < 0.8); t["faint"] = t.prior_beta + 3 * t.prior_e_beta < FAINT / (1 + FAINT)
+        t["agrees"] = t.prior_penalty < LIMIT; t["good"] = t.agrees & (t.prior_e_a / t.prior_a < 0.15) & (t.prior_e < 0.8); t["faint"] = np.minimum(t.prior_beta, 1 - t.prior_beta) + 3 * t.prior_e_beta < FAINT / (1 + FAINT)
         t["free_ok"] = t.agrees & (t.free_e < 0.9) & (t.free_P_yr < t.span) & (t.free_e_P_yr / t.free_P_yr < 0.05) & (t.free_e_a / t.free_a < 0.1)
-    f["good"] &= ~f.faint; f["free_ok"] &= ~f.faint; return r
+    f["good"] &= ~f.faint & (f["mass"] / f.assumed_mass_msun).between(1 / 3, 3); i["good"] &= i.mass_ratio.between(1 / 3, 3); f["free_ok"] &= ~f.faint; return r
 
 
 def table():
-    """data/planet_candidates/orbits.ecsv: one row per pair. origin: dr4 (the elements of DR4 improved by the images), images (from the images alone, where they contradict DR4), none (a pair without a usable orbit), faint (the companion cannot be the orbiting body)."""
+    """data/planet_candidates/orbits.ecsv: one row per pair. origin: dr4 (the elements of DR4 improved by the images), images (from the images alone, where they contradict DR4), none (a pair without a usable orbit), faint (the companion cannot be the orbiting body).
+    Elements are those of star 2 relative to star 1, light_fraction is that of star 2."""
     import pandas as pd
     r = results(); c = Table.read(D / "candidates.ecsv").to_pandas().set_index("source_id"); el = ("P_yr", "e", "T0", "a", "i", "omega", "Omega"); out = []
     search_ = pd.concat([r["discrepant"], r["missed"][r["missed"].gain > STRONG]]).set_index("source_id")
@@ -347,7 +349,7 @@ def table():
                 if x.free_ok:
                     d |= {f"free_{k}": getattr(x, f"free_{k}") for k in ("P_yr", "e", "a", "e_P_yr", "e_e", "e_a")}
             elif z is not None and z.good:
-                d |= dict(orbit="images", good=True) | {k: z[f"free_{k}"] for k in el} | {f"e_{k}": z[f"free_e_{k}"] for k in ("P_yr", "e", "T0", "a")}; beta, e_beta = z.free_beta, z.free_e_beta
+                d |= dict(orbit="images", good=bool(z.free_P_yr < TESTED)) | {k: z[f"free_{k}"] for k in el} | {f"e_{k}": z[f"free_e_{k}"] for k in ("P_yr", "e", "T0", "a")}; beta, e_beta = z.free_beta, z.free_e_beta
                 d |= dict(parallax=z.plx, e_parallax=z.e_plx, mass=z["mass"], e_mass=z["mass"] * np.sqrt((3 * z.free_e_a / z.free_a) ** 2 + (2 * z.free_e_P_yr / z.free_P_yr) ** 2 + (3 * z.e_plx / z.plx) ** 2), size=z.free_size)
             else:
                 d["orbit"] = "none"
@@ -355,7 +357,31 @@ def table():
                 d |= dict(light_fraction=beta, e_light_fraction=e_beta)
             out.append(d)
     k = list(dict.fromkeys(k for x in out for k in x)); t = Table({n: [x.get(n, False if n == "good" else np.nan) for x in out] for n in k}); t.sort("source_id"); t.write(D / "orbits.ecsv", overwrite=True)
-    print(len(t), "rows;", {n: int((t["orbit"] == n).sum()) for n in np.unique(t["orbit"])}, "good", int(t["good"].sum())); numbers(r, t)
+    print(len(t), "rows;", {n: int((t["orbit"] == n).sum()) for n in np.unique(t["orbit"])}, "good", int(t["good"].sum())); figure(r, t); numbers(r, t)
+
+
+def figure(r, t):
+    """paper/figs/candidate_orbits.pdf: periods and masses."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from planet_candidates import BLUE, GREY, ORANGE, RED, TW  # sets the fonts
+    fig, ax = plt.subplots(1, 2, figsize=(TW, 2.7)); f, u = r["flagged"], t.to_pandas(); f = f[f.free_ok]; w = u[(u.orbit == "images")]; e = np.array([0.2, 12])
+    ax[0].fill_between(e, e / 1.1, e * 1.1, color=GREY, alpha=0.25, lw=0); ax[0].plot(e, e, "k-", lw=0.6); ax[0].axhline(float(np.median(r["flagged"].span)), color="k", lw=0.5, ls=":")
+    kw = dict(ls="none", ms=3, lw=0.6, mew=0.6)
+    ax[0].errorbar(f.dr4_P_yr, f.free_P_yr, f.free_e_P_yr, marker="o", color=BLUE, label="DR4 orbit confirmed", **kw); ax[0].errorbar(w.dr4_P_yr, w.P_yr, w.e_P_yr, marker="s", color=ORANGE, mfc="none", label="DR4 orbit contradicted or test failed", **kw)
+    ax[0].set(xscale="log", yscale="log", xlim=(0.4, 9), ylim=(0.4, 40), xlabel="Period in DR4 [yr]", ylabel="Period from the images [yr]"); ax[0].legend(frameon=False, loc="upper left")
+    ax[0].set_xticks([0.5, 1, 2, 4, 8]); ax[0].set_yticks([0.5, 1, 2, 5, 10, 20])
+    k = u[u.good.astype(bool) & ~u.wd_candidate.astype(bool)]; mg = k.g + 5 * np.log10(k.parallax) - 10; m = (k.orbit == "dr4").to_numpy()
+    for sel, col, mk, lab in ((m & (k.bp_rp > RED), ORANGE, "o", r"red"), (m & (k.bp_rp <= RED), BLUE, "o", "bluer")):
+        ax[1].errorbar(mg[sel], k["mass"][sel], k.e_mass[sel], marker=mk, color=col, alpha=0.55, label=lab, **(kw | dict(ms=2.4, mew=0)))
+    ax[1].errorbar(mg[~m], k["mass"][~m], k.e_mass[~m], marker="s", color="k", mfc="none", label="orbit from the images", **kw)
+    g = np.linspace(2, 14, 100); ax[1].plot(g, 1.9 * np.clip(10 ** (-0.095 * (g - 4.7)), 0.09, 1.3), "k-", lw=0.9, label="assumed relation"); ax[1].set(yscale="log", xlim=(2, 13.5), ylim=(0.1, 8), xlabel="$M_G$ of the pair [mag]", ylabel=r"Total mass [M$_\odot$]"); ax[1].set_yticks([0.1, 0.2, 0.5, 1, 2, 5]); ax[1].legend(frameon=False, loc="lower left")
+    for a in (ax[0].xaxis, ax[0].yaxis, ax[1].yaxis):
+        a.set_major_formatter(matplotlib.ticker.FormatStrFormatter("%g")); a.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    for a, l in zip(ax, "ab"):
+        a.text(0.93, 0.05 if l == "a" else 0.91, f"({l})", transform=a.transAxes, weight="bold")
+    fig.tight_layout(); fig.savefig(ROOT / "paper/figs/candidate_orbits.pdf"); plt.close(fig)
 
 
 def numbers(r, t):
