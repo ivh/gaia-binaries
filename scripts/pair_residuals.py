@@ -18,11 +18,13 @@ from astropy.table import Table
 EDGES = np.arange(-400, 405, 10.0)
 
 
-def setup(target, tdir):
+def setup(target, tdir, fit=None):
     """joint_fit's data section for TARGET: windows, LSF tables, single-star chi2. Run with --quad, so sepv() takes
     accelerations; a linear fit is the same with zero acceleration."""
     argv = sys.argv
     sys.argv = ["joint_fit", str(target), str(tdir), "--start", "0", "0", "--quad"]
+    if fit is not None and "window_g" in fit.colnames:
+        sys.argv.append(f"--g={fit['window_g']}")
     src = open(Path(__file__).parent / "joint_fit.py").read().split("if a.start:")[0]
     g = {"__file__": str(Path(__file__).parent / "joint_fit.py")}
     try:
@@ -67,7 +69,7 @@ def residual_maps(g, fits):
 def maps(target, tdir):
     """Both maps for the fit in TARGET_joint.ecsv, rows sorted by scan angle."""
     res = Table.read(str(Path(target).with_suffix("")) + "_joint.ecsv")[0]
-    g = setup(target, tdir)
+    g = setup(target, tdir, res)
     m, mid = residual_maps(g, {"pair": res})
     theta = np.array([w["theta"] for w in g["wins"]])
     o = np.argsort(theta)

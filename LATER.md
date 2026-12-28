@@ -93,12 +93,13 @@ No major error found. In order of value for effort; the first three need no refi
 - The tangential acceleration of the quadratic fits scatters by 3x its error, so nominal 5 sigma is weaker than it sounds (partly real orbits).
 
 ## Method, to do before the v2 full run
-- Benchmark the compiled fitter on neon before budgeting the full run. Build with `uv run scripts/fit_native.py`, use `GAIA_FIT_BACKEND=native`
-  and check against `GAIA_FIT_BACKEND=numpy` in separate fit directories. Include sources with >200 transits. The local tests cover the laptop only.
-- Decode the gate bits in `lsf.read_windows` (drop `gates & 0xF0`) and drop saturated windows, instead of excluding stars.
+- Full run on neon: `scripts/neon.py` (setup, check, bench, start, pack; systemd part untested, there is no Linux here). Each star starts its own Python: 4.7 instead of 2.7 CPU-seconds per star on the laptop. A pool of
+  workers as in `lsf_v2.py run` would save ~40 %, decide after `bench`.
+- Before the v2 finalize: `finalize.py`, `make_release.py` and `reproduce.py` still take the wide lists and `null_companions.ecsv` of v1 from `data/targets/`. `neon.py` expects those of v2 in `data/targets/v2/`.
+- Catalogue fits now use `joint_fit.py --g G` (from the target or control list), reject flagged gates and predicted saturation before estimating charge and keep only 18×12 windows. Use fresh fit roots (`clean2d-1` in the LSF marker). The > 5 % rule now excludes only stars with < 100 good windows or a DR4 neighbour < 2" (88 % of them come back; `window_eval.py`, 2026-12-28: false alarms 3.8 +- 1.2 % against 3.3 % for other stars, injections alike). Not shown: that the cuts improve positions (SOAR: no change). Repeat bright validation with `lsf_v2.py run SET --clean` (separate `fits_clean` tree), `lsf_v2_eval.py --clean` and `paper_v2.py gvrc --clean`. Older fits used the earlier selection.
 - Short periods: a search seeded on the images (grid in P, e, phase). BAG 7 (P = 2.8 yr) shows that the signal is there: chi2 3844 on the ORB6 track against 63 209
   for our best fit.
-- Faint pairs (f < 0.1) sometimes have several minima; report the runner-up, not only the mirror.
+- The fits store the best distinct alternative as well as the mirror penalty. Calibrate `alt_dchi2_win` on the full injection sample before using it as a warning or cut.
 - 26 stars with G < 13 have 1-D windows and fail an assert; 4 singular matrices, 2 non-finite starts (the `.failed` markers list them).
 - Why fits run away (rho > 600 mas, f -> 0), and a criterion from orbital physics instead of fixed cuts. Plausibility flag for accelerations.
 - A detection statistic that does not dilute a signal seen in only part of the scans. Is 40 mas enough as a floor for the bright library?

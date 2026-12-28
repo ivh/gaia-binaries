@@ -2,7 +2,8 @@
 
     uv run scripts/null_sample.py select     # -> selections/nulls_v2.ecsv
     uv run scripts/null_sample.py red        # -> selections/red_v2.ecsv: red stars and long-period variables, for the rule that excludes them (ingest.RED_*)
-    uv run scripts/null_sample.py fetch      # epoch images of both from our mirror -> data/epoch_image/{nulls_v2,red_v2}/
+    uv run scripts/null_sample.py flagged    # -> selections/flagged_v2.ecsv: stars with > 5 % saturated or flagged windows, for the rule that excludes them (qvalue.BAD_MAX)
+    uv run scripts/null_sample.py fetch [NAME ...]   # epoch images from our mirror -> data/epoch_image/{nulls_v2,red_v2,flagged_v2}/
 
 lowruwe: 1 % control, RUWE < 1.2, multi-peak <= 2 %, no NSS solution; half of each G bin above the 90th percentile of A_h of single stars, where there are
 enough. The NSS nulls lack such shapes. nss: astrometric NSS orbit with a(1+e) < 10 mas (qvalue.null_mask), targets and control. Low-RUWE stars do not
@@ -64,9 +65,31 @@ def select():
     Table.from_pandas(o).write(OUT, overwrite=True)
 
 
+def flagged(n_null=150, n_clean=100):
+    """Nulls of both kinds with > 5 % affected windows and at least n_clean good ones, first all those with > 10 % or G < 11. soar: speckle pairs with any affected window."""
+    rng, o, cat = np.random.default_rng(SEED), [], {}
+    for k, x in (("fullrun", "xmatch"), ("control", "xmatch_control")):
+        n = pd.read_parquet(ROOT / f"data/{x}/gates.parquet").set_index("source_id")
+        c = pd.read_parquet(ROOT / f"data/catalogue/{k}.parquet")
+        c = c.assign(n_clean=c.source_id.map(n.n_win - n.n_bad), n_sat=c.source_id.map(n.n_sat))
+        cat[k] = c[(c.bad_frac > 0) & (c.g >= 5.6) & (c.n_clean >= n_clean) & (c.bp_rp < 2.6)]
+    t, c = cat["fullrun"], cat["control"]
+    for kind, q in (("nss", t[t.nss_type.isin(["Orbital", "AstroSpectroSB1"]) & (t.nss_rmax < 10)]),
+                    ("lowruwe", c[(c.ruwe < 1.2) & (c.mp <= 2) & c.nss_type.isna()])):
+        q = q[q.bad_frac > 0.05]
+        q = q.iloc[rng.permutation(len(q))]
+        first = (q.bad_frac > 0.1) | (q.g < 11)
+        o.append(pd.concat([q[first], q[~first]])[:n_null].assign(kind=kind))
+    o.append(t[t.source_id.isin(Table.read(ROOT / "selections/soar.ecsv")["source_id"])].assign(kind="soar"))
+    o = pd.concat(o)[["source_id", "tile", "kind", "g", "bp_rp", "ruwe", "hamp_rel", "ecl_lat", "n_win", "n_clean", "n_sat", "bad_frac"]].reset_index(drop=True)
+    print(o.groupby("kind").agg(n=("g", "size"), g=("g", "median"), bright=("g", lambda x: (x < 11).sum()), bad=("bad_frac", "median"), over5=("bad_frac", lambda x: (x > 0.05).sum()),
+                                over20=("bad_frac", lambda x: (x > 0.2).sum()), clean=("n_clean", "median"), saturated=("n_sat", lambda x: (x > 0).sum())).round(3).to_string())
+    Table.from_pandas(o).write(OUT.with_name("flagged_v2.ecsv"), overwrite=True)
+
+
 def fetch():
     from full_run import from_mirror
-    for name in ("nulls_v2", "red_v2"):
+    for name in sys.argv[2:] or ("nulls_v2", "red_v2", "flagged_v2"):
         t, t0, bad = Table.read(OUT.with_name(f"{name}.ecsv")), time.time(), []
         for i, r in enumerate(t):
             bad += from_mirror(str(r["tile"]), [int(r["source_id"])], IMAGES.with_name(name))
@@ -76,4 +99,4 @@ def fetch():
 
 
 if __name__ == "__main__":
-    {"select": select, "red": red, "fetch": fetch}[sys.argv[1]]()
+    {"select": select, "red": red, "flagged": flagged, "fetch": fetch}[sys.argv[1]]()

@@ -4,7 +4,8 @@
     uv run scripts/full_run.py fit LIST.ecsv ROOT [-j 6] [--follow]
     uv run scripts/full_run.py status LIST.ecsv ROOT
 
-ROOT/<fits>/LSF records the LSF, and fits with another one are refused there. Fits with the first LSF need the code of git tag v1.
+ROOT/<fits>/LSF records the LSF and window selection. Resuming a different generation there is refused.
+All fits use LIST.g to predict saturation. Fits with the first LSF need the code of git tag v1.
 
 For the compiled window profiler, run uv run scripts/fit_native.py once on the fitting machine.
 GAIA_FIT_BACKEND=native requires it, numpy forces the reference implementation. By default the fitter
@@ -21,6 +22,7 @@ to retry). With --follow, fit keeps polling for newly fetched tiles until every 
 import argparse
 import os
 import shutil
+import signal
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -37,9 +39,12 @@ import dza  # noqa: E402
 LIBRARIES = [(11.0, "data/epoch_image/templates_all"), (99.0, "data/epoch_image/templates_faint_all")]
 # seconds of quiet between tiles, on top of the DZA_MAX_MBPS cap
 PAUSE = float(os.environ.get("DZA_PAUSE", "5"))
-MIRROR = os.environ.get("GAIA_IMAGE_MIRROR", "https://www.astro.uu.se/gaia-dr4-binaries/images")   # <tile>/<source_id>.parquet, our targets and controls
+MIRROR = os.environ.get("GAIA_IMAGE_MIRROR", "https://neon.physics.uu.se/gaia-dr4-binaries/images")   # public address: www.astro.uu.se, a proxy for it. <tile>/<source_id>.parquet, our targets and controls
 # the scheduler piled most fits onto one socket (same fit 9.6 s vs 16.2 s): alternate them over the NUMA nodes
-NODES = len(list(Path("/sys/devices/system/node").glob("node[0-9]*"))) if shutil.which("numactl") else 0
+# (all of them, or those in GAIA_NODES, e.g. 1,2,3)
+NODES = sorted(int(p.name[4:]) for p in Path("/sys/devices/system/node").glob("node[0-9]*")) if shutil.which("numactl") else []
+if os.environ.get("GAIA_NODES"):
+    NODES = [n for n in NODES if n in {int(x) for x in os.environ["GAIA_NODES"].split(",")}]
 
 
 def library(g):
@@ -130,7 +135,7 @@ def pending(root, tiles, models=("lin", "quad"), fits="fits"):
 def fit(a):
     import fit_jobs
     import fit_native
-    from lsf import lsf_version
+    from lsf import fit_version
 
     root = Path(a.root)
     tiles = by_tile(Table.read(a.list))
@@ -143,13 +148,15 @@ def fit(a):
     def run(kjob):
         k, (sid, g, img, models) = kjob
         dirs = {m: dest / m for m in models}
-        node = k % NODES if NODES > 1 else None
-        rc = fit_jobs.run(img, library(g), dirs, ["--noplot", *a.extra.split()], sid, colours, node)
+        node = NODES[k % len(NODES)] if NODES else None
+        rc = fit_jobs.run(img, library(g), dirs, ["--noplot", *a.extra.split(), f"--g={g}"], sid, colours, node)
+        if rc in (-signal.SIGTERM, -signal.SIGINT):
+            return  # the run is being stopped: fit this source again next time
         for d in dirs.values():
             if not (d / f"{sid}_joint.ecsv").exists():
                 (d / f"{sid}.failed").write_text(f"exit {rc}\n")
 
-    version = lsf_version()  # one LSF per directory of fits
+    version = fit_version()  # one LSF and window selection per directory of fits
     if version == "v1":
         sys.exit("GAIA_RELEASE_LSF selects LSF v1: use the code of git tag v1")
     mark = dest / "LSF"
@@ -159,6 +166,11 @@ def fit(a):
     if mark.read_text().strip() != version:
         sys.exit(f"{dest} holds fits with LSF {mark.read_text().strip()}, this run would use {version}: use another ROOT")
     print("LSF:", version, flush=True)
+    if not a.follow:
+        unmarked = sum(len(s) for t, s in tiles.items() if not (root / "fetched" / f"{t}.done").exists())
+        absent = sum(not (root / "images" / t / f"{sid}.parquet").exists() for t, s in tiles.items() for sid, _ in s)
+        if unmarked or absent:
+            print(f"WARNING: skipping {unmarked} sources in tiles that are not marked as fetched, {absent} sources have no image", flush=True)
 
     colours = None
     while True:

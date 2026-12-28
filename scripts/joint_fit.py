@@ -1,6 +1,6 @@
 """Joint pixel-level fit of a close pair to all DR4 epoch-image windows of one source.
 
-    uv run scripts/joint_fit.py TARGET.csv TEMPLATE_DIR [--orb6 NAME] [--quad] [--nboot 30]
+    uv run scripts/joint_fit.py TARGET.csv TEMPLATE_DIR --g G [--orb6 NAME] [--quad] [--nboot 30]
 
 Global parameters: relative position of the fainter component at the mean data epoch (dra*, ddec) [mas],
 linear relative motion [mas/yr] (+ acceleration with --quad), flux ratio f <= 1.
@@ -24,6 +24,7 @@ from scipy.optimize import least_squares
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf as L  # noqa: E402
 from fit_errors import formal_errors  # noqa: E402
+from fit_solutions import alternative  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("target"); ap.add_argument("tdir")
@@ -31,6 +32,7 @@ ap.add_argument("--orb6"); ap.add_argument("--quad", action="store_true")
 ap.add_argument("--also-quad", type=Path, metavar="DIR", help="reuse setup and seeds for a second, quadratic fit in DIR")
 ap.add_argument("--output-dir", type=Path, help="write the fit here instead of beside the input")
 ap.add_argument("--cached-colour", help=argparse.SUPPRESS)
+ap.add_argument("--g", type=float, help="catalogue G for clean 2-D window selection (omit for older fits)")
 ap.add_argument("--nboot", type=int, default=0)
 ap.add_argument("--powell", action="store_true", help="old optimiser (Powell, cold x0 profiling) for comparison")
 ap.add_argument("--noplot", action="store_true")
@@ -50,16 +52,22 @@ if a.output_dir:
 if a.also_quad and (a.quad or a.also_quad.resolve() == out.parent.resolve()):
     ap.error("--also-quad requires a linear fit and a separate output directory")
 t0 = time.time()
+rejected = dict(shape=0, gate=0, sat=0)
+cuts = dict(g=a.g, rejected=rejected) if a.g is not None else {}
 if a.cached_colour:
     sid, colour = a.cached_colour.split(",")
     previous = L._COLOURS
     try:
         L._COLOURS = {int(sid): float(colour)}
-        wins = L.read_windows(a.target)
+        wins = L.read_windows(a.target, **cuts)
     finally:
         L._COLOURS = previous  # a library rebuild also needs the template colours
 else:
-    wins = L.read_windows(a.target)
+    wins = L.read_windows(a.target, **cuts)
+if cuts:
+    print("Rejected windows:", rejected)
+    if not wins:
+        sys.exit("no usable 2-D windows after gate and saturation cuts")
 if a.inject:
     dra_i, dde_i, mra_i, mde_i, f_i = map(float, a.inject[:5])
     tl = L.cached_lsfs(a.inject[5])
@@ -402,21 +410,21 @@ def fit_model(out):
         if not a.powell and any(min(np.hypot(*(q0[:2] - z[1][:2])), 1e9) < 5 for z in sols):
             continue  # seed already on a converged solution
         r = fit(q0)
-        sols.append((r.fun, r.x, getattr(r, "x0", None)))
+        sols.append((r.fun, r.x, getattr(r, "x0", None), r.success))
         print(f"  start {np.round(q0[:2]).astype(int)} -> {np.round(r.x, 1)}  chi2 {r.fun:.0f}  nfev {getattr(r, 'nfev_total', r.nfev)}", flush=True)
     sols.sort(key=lambda z: z[0])
-    chi_b, q, X0B = sols[0]
+    chi_b, q, X0B, _ = sols[0]
     if not a.powell:
         # start from the mirror of the best solution (components' roles swapped, f <= 1). If it ends lower, it is the
         # better solution: adopt it and look at its own mirror (once more); every converged solution stays a candidate
         for _ in range(2):
             rm = fit_lm(np.r_[-q[:4], min(q[4], 0.95), -q[5:]], fle1=True)
-            sols.append((rm.fun, rm.x, getattr(rm, "x0", None)))
+            sols.append((rm.fun, rm.x, getattr(rm, "x0", None), rm.success))
             sols.sort(key=lambda z: z[0])
             if sols[0][0] >= chi_b - 1e-6:
                 break
             print(f"  mirror start found a better solution: chi2 {chi_b:.0f} -> {sols[0][0]:.0f}", flush=True)
-            chi_b, q, X0B = sols[0]
+            chi_b, q, X0B, _ = sols[0]
     # single-star chi2 with the same profiling as the pair fit (cold, or Gauss-Newton from the best-fit x0)
     # (per window the lower of cold and warm profiling, as for the pair fit; a warm start from a far-out companion
     # solution can fail, so the cold one is always computed too)
@@ -428,6 +436,7 @@ def fit_model(out):
     # best solution that ends in the opposite orientation (A/B ambiguity); NaN if no fit ended there
     opp = [z for z in sols if (z[1][0] * q[0] + z[1][1] * q[1]) < 0]
     chi_m = min(z[0] for z in opp) if opp else np.nan
+    chi_alt, alt, alt_rms = alternative(q, sols, np.bincount(TID, TAU) / np.bincount(TID))
     dof = P.size - npar - 2 * NW
     e, er, epa = formal_errors(chi2, q, chi_b, dof)
     rho = np.hypot(q[0], q[1]); pa = np.degrees(np.arctan2(q[0], q[1])) % 360
@@ -518,6 +527,10 @@ def fit_model(out):
                chi2_opp=chi_m, chi2_orb6track=chi_orb, dof=dof, rho=rho, e_rho=er, pa=pa, e_pa=epa)
     for n, v, s_ in zip(names, q, e):
         row[n] = v; row["e_" + n] = s_
+    row.update(chi2_alt=chi_alt, alt_rms=alt_rms)
+    row.update({"alt_" + name: v for name, v in zip(names, alt)})
+    if cuts:
+        row.update(window_g=a.g, n_drop_gate=rejected["gate"], n_drop_sat=rejected["sat"], n_drop_shape=rejected["shape"])
     if orb:
         ox, oy = orb(np.array([TREF - 0.5, TREF, TREF + 0.5]))
         row.update(orb_dra=ox[1], orb_ddec=oy[1], orb_mura=ox[2] - ox[0], orb_mudec=oy[2] - oy[0],

@@ -1,6 +1,6 @@
 """Validation tables, numbers and figures of the paper for the v2 LSF, from the fits of scripts/lsf_v2.py.
 
-    uv run scripts/paper_v2.py VARIANT      # -> paper/figs/{resolved_calib,faint_validation}.pdf, data/lsf_v2/paper.txt (LaTeX rows and numbers)
+    uv run scripts/paper_v2.py VARIANT [--clean]  # -> paper/figs/{resolved_calib,faint_validation}.pdf, data/lsf_v2/paper.txt (LaTeX rows and numbers)
 """
 import sys
 from pathlib import Path
@@ -16,6 +16,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 import lsf_v2_eval as E  # noqa: E402
 
 ROOT = E.ROOT
+if "--clean" in sys.argv:
+    E.FITS = E.FITS.with_name("fits_clean")
 V = sys.argv[1]
 TW = 6.69
 plt.rcParams.update({"font.size": 7.5, "axes.titlesize": 7.5, "pdf.fonttype": 42, "legend.fontsize": 6.5})

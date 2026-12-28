@@ -33,7 +33,9 @@ T_GRID = np.geomspace(0.05, 500.0, 81)
 # kernel sigmas in bins (G, log rho, log f), scaled by --smooth. The bright library has ~30x fewer nulls per G bin
 # and a null distribution that hardly changes with G (old thresholds 8.3 at G 5-9, 8.2 at 9-11): smooth G over 1 mag.
 SIGMA = {"bright": (4.0, 2.25, 3.0), "faint": (1.8, 2.25, 3.0)}
-BAD_MAX = 0.05  # stars with a larger share of saturated or mixed-gate windows (column bad_frac) are not judged at all
+BAD_MAX = 0.05  # with a larger share of saturated or mixed-gate windows (column bad_frac) a star is judged only if at least
+MIN_CLEAN = 100  # that many good windows are left and
+BAD_NEIGHBOUR = 2000.0  # no star resolved in DR4 is closer than this [mas]: its light gives faint false companions (scripts/window_eval.py)
 PSEUDO = 0.5  # nulls added at the kernel peak (times the G-wide null tail fraction, see build_map)
 G_MIN = 5.6  # brighter stars are not judged: LSF errors make every single star a close pair, with gains up to 25 per window, and there are no NSS nulls
 POOL_RHO = 60.0  # mas: the low-RUWE nulls count only beyond. Closer in, false pairs come from the LSF width at high A_h, which these stars do not have
@@ -43,7 +45,13 @@ LOW_BPRP = 2.6  # redder stars give false close pairs (ingest.RED_BPRP) and are 
 
 def bad_windows(cat):
     """stars excluded for their windows (scripts/saturation.py count); none where the catalogue lacks the counts"""
-    return (cat["bad_frac"].astype(float) > BAD_MAX).to_numpy(bool) if "bad_frac" in cat else np.zeros(len(cat), bool)
+    if "bad_frac" not in cat:
+        return np.zeros(len(cat), bool)
+    bad = (cat["bad_frac"].astype(float) > BAD_MAX).to_numpy(bool, copy=True)
+    if "neighbour_sep" in cat and "n_drop_gate" in cat:  # fits without the affected windows; the older ones contain them
+        fine = cat["n_drop_gate"].notna() & (cat["n_win"] >= MIN_CLEAN) & ~(cat["neighbour_sep"].astype(float) < BAD_NEIGHBOUR)
+        bad &= ~fine.to_numpy(bool)
+    return bad
 
 
 def not_judged(cat):

@@ -13,6 +13,7 @@ from scipy.interpolate import BSpline, make_lsq_spline
 from scipy.optimize import least_squares
 
 from lsf_v2_release import ac_position, exposure
+from window_quality import E_SAT, expected, flagged
 
 XMAX = 600.0
 GRID_MAX = 650.0
@@ -107,8 +108,10 @@ def colour_of(source_id):
     return _COLOURS[sid]
 
 
-def read_windows(fn, *, ac_trim=0):
-    """AF2..AF9 profiles. Apply the original window cuts before any AC trimming."""
+def read_windows(fn, *, ac_trim=0, g=None, rejected=None):
+    """AF2..AF9 profiles. Supply catalogue G for clean 2-D fits. Without G reproduce the calibration input."""
+    if g is not None and not np.isfinite(g):
+        raise ValueError("the saturation cut needs finite G")
     if str(fn).endswith(".parquet"):
         import pyarrow.parquet as pq
         t = pq.read_table(fn).to_pylist()
@@ -132,8 +135,26 @@ def read_windows(fn, *, ac_trim=0):
             if n == 0:
                 continue
             w = flat[k:k + n].reshape(nal[i], nac[i]); k += n
-            if i == 1 or not np.isfinite(a0[i]) or gates[i] >= 64:
-                continue  # gate ids >= 64 (= base gate + 96, flagged) have their own, strongly distorted LSF
+            if i == 1 or not np.isfinite(a0[i]):
+                continue
+            if g is not None:
+                reason = None
+                if w.shape != (18, 12):
+                    reason = "shape"
+                elif not np.isfinite(gates[i]) or flagged(gates[i]):
+                    reason = "gate"
+                else:
+                    charge = expected(g, gates[i])
+                    if not np.isfinite(charge):
+                        reason = "gate"
+                    elif charge > E_SAT:
+                        reason = "sat"
+                if reason:
+                    if rejected is not None:
+                        rejected[reason] += 1
+                    continue
+            elif gates[i] >= 64:
+                continue
             p = np.nansum(w, axis=1)
             j = int(np.nanargmax(p))
             if j < 2 or j > len(p) - 3 or np.nanmax(p) <= 0:
@@ -474,6 +495,12 @@ def lsf_version(directory=None):
         return "v1"
     from lsf_v2_release import LSF2
     return " ".join(LSF2(f).meta[k] for k in ("VERSION", "VARIANT", "CODE"))
+
+
+def fit_version():
+    """Keep the original and clean-window fits out of each other's resume queues."""
+    version = lsf_version()
+    return version if version == "v1" else version + " clean2d-1"
 
 
 def match_fits(fits, lsf=None):

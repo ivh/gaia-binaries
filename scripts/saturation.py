@@ -10,8 +10,8 @@ Saturation: all gates share one flux zero point (ZP, +-1 %) until the window sho
 flux is missing (17 % at 3-3.5e6, 40 % at 8e6) and the core is flattened, like a close near-equal pair. The expected flux
 follows from G and the gate, so `count` needs no samples.
 Gate flags (DR4 data model, epoch_image.gates): bits 0-3 gate, 4 affected by a gate release, 5 several gates in the window,
-6 gate differs from the on-board table, 7 gate reconstructed on ground (negative in a signed byte). lsf.read_windows drops
-only bit 6 (ids >= 64); windows with bits 4, 5 or 7 are fitted with an LSF for a single gate, or without a gate term.
+6 gate differs from the on-board table, 7 gate reconstructed on ground (negative in a signed byte). Counts refer to
+the original selection (gate < 64). Catalogue fits now drop all flagged and saturated windows.
 
 `refit` takes, per G range, the -n detections with most affected windows and -n random affected sources, and fits each with
 the current code and (all) all windows, (nosat) without saturated ones, (strict) also without gate flags, so that the
@@ -32,23 +32,16 @@ import pandas as pd
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
-ZP = 18.12                # G + 2.5 log10(window flux [e-] / TDI lines)
-LINES = {4: 16, 7: 128, 8: 256, 9: 512, 10: 1024, 11: 2048, 12: 2900, 0: 4494}
-E_SAT = 3e6
+from window_quality import E_SAT, expected, flagged  # noqa: E402
 GBINS = [0, 7, 8, 9, 10, 11, 11.5, 13.1]
-LUT = np.full(16, np.nan); LUT[list(LINES)] = list(LINES.values())
 VARIANTS = ("all", "nosat", "strict")
 TEST_VARIANTS = ("all", "strict", "random")
 TEST_BINS = ((0.01, 0.02, 40), (0.02, 0.03, 35), (0.03, 0.05, 45))   # share of affected windows, number of stars
 
 
-def expected(g, gate):
-    """expected electrons in a window for the gate at its central sample"""
-    return 10 ** (0.4 * (ZP - g)) * LUT[np.asarray(gate, int) & 15]
-
-
 def keep(variant, g, gate):
-    sat, flag = expected(g, gate) > E_SAT, (np.asarray(gate, int) & 0xB0) > 0
+    charge = expected(g, gate)
+    sat, flag = charge > E_SAT, flagged(gate) | ~np.isfinite(charge)
     if variant == "random":
         good = np.flatnonzero(~(sat | flag)); out = np.ones(len(sat), bool)
         out[np.random.default_rng(1).choice(good, int((sat | flag).sum()), replace=False)] = False
@@ -74,7 +67,7 @@ def count_one(job):
     sat = e > E_SAT
     return dict(source_id=sid, g=g, n_win=int(used.sum()), n_tr=len(tid), n_sat=int(sat.sum()), n_sat_tr=int(sat.any(axis=1).sum()),
                 n_2p5=int((e > 2.5e6).sum()), n_multi=int((used & (gi & 32 > 0)).sum()), n_release=int((used & (gi & 16 > 0)).sum()), n_ground=int((used & (gi < 0)).sum()),
-                n_bad=int((used & (sat | (gi & 0xB0 > 0))).sum()),
+                n_bad=int((used & (sat | flagged(gi) | ~np.isfinite(e))).sum()),
                 e_max=float(np.nanmax(e)) if np.isfinite(e).any() else np.nan)
 
 
@@ -121,7 +114,9 @@ def _fit(argv):
     import runpy
     import lsf as L
     g, variant, target = float(argv[0]), argv[1], argv[2]
-    if variant != "all":
+    if variant == "strict":
+        argv = [*argv, f"--g={g}"]
+    elif variant != "all":
         read = L.read_windows
 
         def filtered(fn, **k):

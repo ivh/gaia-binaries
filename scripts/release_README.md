@@ -11,8 +11,11 @@ Use `cls == "pair"` for the main sample (40–250 mas inclusive). `detected` als
 `cls == "outside_range"` and `detected == False`. The warning `dr4_secondary` marks
 a secondary in a DR4 resolved pair at any separation. Light from the primary may bias the fit.
 `near_neighbour` marks a DR4-resolved companion within 1.6″, whose light can reach the window.
-`poor_fit` marks accepted fits with reduced χ² > 1 (the median is 0.3). Stars with more than 5 % of saturated or mixed-gate
-windows (`bad_frac`) are `suspect` with the flag `bad_windows`. Empty errors mean that the Hessian of the fit is not positive definite.
+`poor_fit` marks accepted fits with reduced χ² > 1. Catalogue fits reject nonstandard windows, flagged gates and predicted saturation before estimating the charge.
+`n_drop_shape`, `n_drop_gate` and `n_drop_sat` count those exclusions in order, before checking the peak.
+`bad_frac` refers to the original window selection. Stars above 5 % are `suspect` with the flag `bad_windows` if fewer than 100 good windows remain or DR4 resolves another star within 2″ (`neighbour_sep`, mas). Empty errors mean that the Hessian of the fit is not positive definite.
+
+`alt_*` gives the best distinct alternative found for the chosen motion model, at the same epoch. Its relative track differs by at least 5 mas rms across transits after allowing a global sign flip, or its flux ratio differs by a factor of at least 1.5. `alt_rms` is in mas and `alt_dchi2_win` is the χ² penalty per window. Missing values mean no such fit was found. The opposite-orientation diagnostic remains separate.
 
 ## Contents
 

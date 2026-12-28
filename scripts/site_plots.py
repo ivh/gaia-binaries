@@ -82,7 +82,7 @@ def pack(header, arrays):
 def rmap(img, fits, lib, chosen):
     """the .rmap bytes for the images IMG and the fit files FITS (model -> path)"""
     res = {m: Table.read(f)[0] for m, f in fits.items()}
-    g = PR.setup(img, lib)
+    g = PR.setup(img, lib, res[chosen])
     M, mid = PR.residual_maps(g, res)
     wins = g["wins"]
     vmax = float(np.nanpercentile(np.abs(M["single"]), 98))

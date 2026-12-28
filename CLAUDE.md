@@ -20,17 +20,18 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
 - **LSF** (`lsf.py`): cubic B-spline per (FoV, CCD row, AF strip) from single template stars, plus additive corrections per gate, per time bin and
   linear in BP-RP. Two libraries, split at G = 11: `data/epoch_image/templates_all` and `templates_faint_all` (caches `*_lsf.pkl`; pooling them hurts
   the bright fits). The cache does not notice changes in `read_windows`. Windows dropped: OBMT rev < 1317 (before the first decontamination), gate
-  ids >= 64, peak within 2 samples of the edge.
+  flags or expected saturation (>3e6 electrons from G and gate), shape other than 18×12 or peak within 2 samples of the edge. For catalogue fits pass `joint_fit.py --g G` (automatic in full_run and null_companions). Omitting G retains the original selection for calibration and older fits.
 - **Fit** (`joint_fit.py`): companion position and linear motion (+ acceleration with `--quad`) at the mean epoch, flux ratio f = exp(s); position and
   flux of each window profiled out, so only the image shape counts. Levenberg-Marquardt from many seeds incl. the mirror solution. Acceleration kept if
   chi2 drops by > 0.5 per window. x0 warm starts only from the best point so far; the reported chi2 is the per-window minimum of warm and cold profiling.
+- **Competing solutions**: `alt_*` is the best distinct alternative found for the same model. Require 5 mas rms track difference (one vote per transit, modulo a global sign flip) or a factor of 1.5 in f. No detection cut on the penalty.
 - **Wide seeds** (`--wide`): refit for f < 0.1 and q < 0.3 in the *default* fit (`wide_list.py`), nulls included. The lists
   `data/targets/{refit,control}_wide_q.ecsv` are frozen within one generation of default fits: never regenerate them from a catalogue that has adopted the wide fits.
   After a refit of the default fits (e.g. a new LSF), regenerate them (lin and quad) from a `finalize.py --no-wide` catalogue.
 - **Detection** (`qvalue.py`): q-value (tail-area false-discovery rate, not the "local FDR" of the statistics literature) near (G, rho, f); q < 0.03. Nulls: targets with an astrometric NSS
   orbit, a(1+e) < 10 mas; from 60 mas outwards without those that have a confirmed third star (`null_companions.py`) and with the low-RUWE stars of the control sample. Do not use the latter closer in (false pairs at high A_h). Null fits pile up at rho < 30 mas and f < 0.06. The older threshold per G bin is only kept as column `thr_det`.
 - **Classes** (`ingest.py`): pair (40-250 mas), near_floor (< 40), outside_range (> 250, mostly neighbour light), null, suspect. Suspect = bad_windows
-  (> 5 % of the windows saturated or mixed-gate, also out of the nulls and the q map; counts in `data/xmatch*/gates.parquet` from `saturation.py count`),
+  (> 5 % of the windows saturated or mixed-gate *and* fewer than 100 good ones left or a DR4 neighbour < 2", `qvalue.bad_windows`, tested by `window_eval.py`; also out of the nulls and the q map; counts in `data/xmatch*/gates.parquet` from `saturation.py count`),
   too_bright (G < 5.6, likewise out of the q map), no single-star chi2, runaway, stars with BP-RP > 2.6 and rho < 40. Warnings leave the class: poor_fit (reduced chi2 > 1), dr4_secondary, near_neighbour (DR4 companion < 1.6"),
   weak (not detected with the NSS nulls alone), faint_close, faint_wide, red, lpv. `reclass.py` re-applies the window and range rules to a finished catalogue.
 - **Errors**: 4.1 x formal, plus 1.3 mas per axis in quadrature for positions. NaN where the Hessian is not positive definite; for faint pairs a missing error
@@ -57,8 +58,8 @@ Validation sets live in `data/epoch_image/*_v7_*`, `resolved_calib`, `nss_orbit_
 Every script has a docstring with its usage. Tests: `uv run python -m unittest discover -s tests`.
 
 ## Machines
-- **neon** (server, also hosts the website and the image mirror): all further server work, including the v2 full run, for which there is no date and no hurry. Slower than boom, and the
-  website must stay responsive: few workers, niced. No ssh from here, give Tom the commands.
+- **neon** (server, EPYC 7551P with 32 cores in 4 NUMA nodes, 256 GB, also hosts the website and the image mirror; other services go first): the full run goes through `scripts/neon.py` (see its docstring), which Tom starts there; all further server work, including the v2 full run, for which there is no date and no hurry. Slower than boom, and the
+  website must stay responsive: few workers, niced. No ssh from here, give Tom the commands. Our own HTTPS access: https://neon.physics.uu.se/gaia-dr4-binaries/ (www.astro.uu.se is only a proxy for it, but the address for readers).
 - **boom**: no longer used for computing (since 2026-12-26), stays as a backup. The v1 full run was made there (~/gaia); the timings in the paper and in `LATER.md` are from boom with up to 100 workers.
 - While fits or Hessians run, `joint_fit.py`, `lsf.py`, `fit_errors.py` and the LSF caches must not change there: every fit process re-reads them.
 - Fits: one thread each, `NUMPY_MADVISE_HUGEPAGE=0` (with RAM full of page cache, huge-page faults make fits 4x slower), pin with

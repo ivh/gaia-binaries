@@ -14,7 +14,8 @@ Rules (paper Sects. tref, disc_nulls, errors):
   NSS and low-RUWE nulls (scripts/qvalue.py, map CATALOGUE/qmap.npz). Without the map: dchi2/window > thr_det (per G
   bin and f >= / < 0.1 from selections/det_threshold.ecsv, or > 3 / > 5 without it); thr_det is kept as a column;
 - suspect (flag column, overrides the class): 'bad_windows' (more than 5 % of the windows saturated or with mixed gates, column
-  bad_frac from XMATCH/gates.parquet = scripts/saturation.py count) 'too_bright' (G < 5.6, qvalue.G_MIN) and single-star chi2 missing (detection cannot be judged); for detections,
+  bad_frac from XMATCH/gates.parquet = scripts/saturation.py count, and fewer than 100 windows left without them or a star resolved in DR4 within 2 arcsec,
+  column neighbour_sep [mas]; qvalue.bad_windows), 'too_bright' (G < 5.6, qvalue.G_MIN) and single-star chi2 missing (detection cannot be judged); for detections,
   rho > 600 mas or |mu_rel| > 100 mas/yr (runaway fits); 'red' (BP-RP > RED_BPRP and rho < RED_RHO), where
   false close pairs are many times more common than for other targets;
 - errors: formal x 4.1 (median bootstrap/formal ratio of the calibration) and, for positions, a floor of
@@ -22,7 +23,11 @@ Rules (paper Sects. tref, disc_nulls, errors):
 
 With --wide, the wide-seed refits (joint_fit --wide) replace the default fits for the sources of the rule list
 (column wide: which models came from them). Unprefixed parameters are those of the chosen model; lin_* and quad_* hold both fits (with recipe errors), so that
-users can apply their own model choice. Kepler checks of the quadratic fit (a projected relative acceleration
+users can apply their own model choice. alt_* describes the lowest-chi2 distinct solution found for the chosen
+model, at the same tref. alt_rms is the rms track difference in mas over transit epochs, allowing a global sign
+flip. Require at least 5 mas or a factor of 1.5 in f. alt_dchi2_win is its penalty per fitted window.
+n_drop_gate, n_drop_sat and n_drop_shape count rejected AF2-9 windows before the peak cut (shape, gate, then saturation).
+Kepler checks of the quadratic fit (a projected relative acceleration
 points from the companion to the primary and is at most G M / rho^2): quad_acc_angle (deg between a and -r),
 quad_acc_tan_sig (tangential component / its error), quad_mdyn_min (M_sun needed for |a| at r = rho, from the
 parallax). lq_dpos: distance between the lin and quad positions at tref.
@@ -142,6 +147,11 @@ def build(list_path, root, wide=None):
     Q, failQ = fits_table(root / "fits" / "quad", sids)
     wide_lin = wide_quad = pd.Index([], dtype=np.int64)
     if wide:
+        wide_mark = root / wide[0] / "LSF"
+        if not wide_mark.exists() and any(next((wide_mark.parent / m).glob("*_joint.ecsv"), None) for m in ("lin", "quad")):
+            sys.exit(f"{root}: wide fits have no LSF marker")
+        if wide_mark.exists() and wide_mark.read_text().strip() != mark.read_text().strip():
+            sys.exit(f"{root}: wide and default fits differ in LSF or window selection")
         # members of the wide-refit rule (scripts/wide_list.py, frozen list from the default fits): their wide fits
         # replace the default ones; the wide seeds are a superset, so chi2 can only drop
         members = np.intersect1d(sids, np.asarray(Table.read(wide[1])["source_id"], np.int64))
@@ -153,6 +163,13 @@ def build(list_path, root, wide=None):
         print(f"wide fits adopted: lin {len(wide_lin)}, quad {len(wide_quad)} of {len(members)} rule members")
     both = L.index.intersection(Q.index)
     L, Q = L.loc[both], Q.loc[both]
+    if "clean2d-" in mark.read_text() and len(both):
+        mags = cat.set_index("source_id").loc[both, "g"]
+        if any("window_g" not in m or not np.allclose(m.window_g, mags, rtol=0, atol=1e-5) for m in (L, Q)):
+            raise ValueError(f"{root}: missing or mismatched G in clean-window fits")
+        for key in ("n_win", "n_tr", "tref", "n_drop_gate", "n_drop_sat", "n_drop_shape"):
+            if not np.array_equal(L[key], Q[key]):
+                raise ValueError(f"{root}: linear and quadratic fits disagree on {key}")
     if both.empty:
         # A small reproduction sample can contain only failed fits. Keep the catalogue schema.
         empty = ["chi2", "chi2_single", "chi2_opp", "n_win", "n_tr", "dof", "tref"]
@@ -188,6 +205,11 @@ def build(list_path, root, wide=None):
     out["dchi2_win"] = (C["chi2_single"] - C["chi2"]) / C["n_win"]
     out["quad_gain_win"] = gain
     out["mirror_dchi2_win"] = (C["chi2_opp"] - C["chi2"]) / C["n_win"]
+    out["alt_dchi2_win"] = (C.get("chi2_alt", np.nan) - C["chi2"]) / C["n_win"]
+    for key in ("alt_rms", "alt_dra*", "alt_ddec", "alt_mu_ra*", "alt_mu_dec", "alt_f", "alt_acc_ra*", "alt_acc_dec"):
+        out[key.rstrip("*")] = C.get(key, np.nan)
+    for key in ("n_drop_gate", "n_drop_sat", "n_drop_shape"):
+        out[key] = pd.array(C.get(key, np.full(len(C), np.nan)), dtype="Int64")
     par = params(C)
     out[par.columns] = par
     out = out.drop(columns=[c for c in out.columns if c.endswith("_formal") and not c.startswith(("e_dra", "e_ddec"))])
@@ -232,6 +254,9 @@ def apply_gates(cat, xmatch):
         return
     n = pd.read_parquet(path, columns=["source_id", "n_bad", "n_win"]).set_index("source_id")
     cat["bad_frac"] = cat["source_id"].map(n["n_bad"] / n["n_win"])
+    pairs = Path(xmatch) / "resolved_pair.parquet"
+    if pairs.exists():
+        cat["neighbour_sep"] = cat["source_id"].map(pd.read_parquet(pairs, columns=["target", "separation"]).groupby("target")["separation"].min())
     flag = cat["flag"].fillna("")
     had = flag.str.contains("bad_windows")
     flag = flag.str.replace(",?bad_windows", "", regex=True)

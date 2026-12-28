@@ -1,6 +1,6 @@
 """Compare the pair fits of the experimental LSF variants (scripts/lsf_v2.py) with the released LSF.
 
-    uv run scripts/lsf_v2_eval.py [SET ...]
+    uv run scripts/lsf_v2_eval.py [--clean] [SET ...]
 
 Linear or quadratic model as in the catalogue (quadratic if chi2 drops by > 0.5 per window). gain = chi2 drop from one to two stars per window.
 Errors are the scatter over bootstrap samples of the targets, paired between variants.
@@ -237,6 +237,9 @@ def margin(name="inject"):
 
 
 if __name__ == "__main__":
+    if "--clean" in sys.argv:
+        sys.argv.remove("--clean")
+        FITS = FITS.with_name("fits_clean")
     for k in sys.argv[1:] or ["singles", "nulls", "orb6", "resolved", "inject", "margin"]:
         print(f"\n===== {k}")
         f, _, arg = k.partition(":")  # margin:inject_rel

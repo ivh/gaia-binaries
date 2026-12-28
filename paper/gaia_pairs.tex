@@ -220,16 +220,15 @@ planet candidates of Sect.~\ref{sec:planets}.
 We also omit AF1, which has a different AC binning, and the sky mapper, whose AL errors are
 underestimated \citep{Hernandez2026}.
 
-Bright stars are observed with gates, which shorten the exposure. We drop windows with a peak
-within two samples of an edge and the 2\,\% that DR4 marks as taken with another gate than planned
-on board, whose profiles are distorted. We also drop all observations before the first
+Bright stars are observed with gates, which shorten the exposure. For the catalogue we use only $18\times12$ windows and drop those with a peak
+within two samples of an edge. We reject windows with any gate flag set (gate release, several gates, change from the planned gate or reconstruction on the ground). We also drop all observations before the first
 decontamination on 2014 September 23 (revolution 1317), when the LSF was broader
 (Appendix~\ref{app:revmin}).
 
 No LSF describes saturated windows or those in which the gate changed during the exposure.
-A saturated core is flat, like that of a close pair. We exclude stars with more than 5\,\% of
-such windows (1.7\,\% of the targets), among them every star brighter than $G=4.9$. Below this
-cut such windows can still shift a faint companion by several mas (Sect.~\ref{sec:errors}).
+A saturated core is flat, like that of a close pair. We discard windows for which the catalogue $G$ and gate imply more than $3\times10^6$ electrons.
+We estimate the flux rate for the LSF from the remaining windows. If more than 5\,\% of the windows are affected, we judge a star only if at least 100 good ones remain
+and DR4 resolves no other star within 2\arcsec{} (Appendix~\ref{app:windows}). This excludes 0.2\,\% of the targets, and we also exclude all stars brighter than $G=5.6$.
 
 We take the epoch of each transit from its identifier, with on-board mission time (OBMT)
 revolution 1078.3795 at 2014 July 25, 10:30\,UTC and four revolutions per day. This differs from
@@ -563,6 +562,8 @@ and keep the result if it fits better. We record the best fit and the best fit i
 orientation. Their difference in $\chi^2$ shows how well the orientation is determined. A fit with
 $f=0$ gives the single-star $\chi^2$.
 
+We also record the lowest $\chi^2$ among the other converged solutions of the same motion model that differ in track or flux ratio. We require an rms difference of at least 5\mas{} between the relative positions at the transit epochs, or a factor of at least 1.5 in $f$. We weight each transit equally and allow one overall reversal of the track.
+
 For faint preliminary companions we repeat the search out to the edge of the window, so that a
 distant faint companion is not mistaken for a closer one (Sect.~\ref{sec:inject}).
 
@@ -745,6 +746,7 @@ We retained the windows for both samples (Sect.~\ref{sec:release}).
 %--------------------------------------------------------------------
 \section{Validation}
 \label{sec:validation}
+\todonote{Repeat the bright-star validation with the catalogue gate and saturation cuts.}
 
 We test the method on injected companions, on pairs with known positions or orbits, and on stars that
 should show no companion. The random control sample then measures what the target selection misses.
@@ -1003,10 +1005,10 @@ flux ratios, motions and accelerations is an extrapolation. Where the Hessian is
 definite (\todo{0.19}\,\% of detections) we leave the errors blank.
 
 No error of this kind covers a fit that settles in another minimum or one pulled by a few bad
-windows. For 120 detections with 1--5\,\% saturated or mixed-gate windows we repeated the fit
+windows. To test the window cuts we started with 120 detections fitted with the earlier window selection and 1--5\,\% saturated or mixed-gate windows. We repeated the fit
 without these windows, and again without as many good windows chosen at random. The detections survived. Removing the affected windows shifted the
 position by a median of \todo{0.5}\mas, three times as much as random removal, but by more than 3\mas{}
-for one in \todo{five} companions with $f<0.1$. The catalogue carries no warning for these. The test measures
+for one in \todo{five} companions with $f<0.1$. We therefore remove the affected windows before fitting. The test measures
 sensitivity to the choice of windows, not which position is closer to the truth.
 
 \subsection{Stars fainter than $G=13$}
@@ -1570,9 +1572,7 @@ tests brighter stars and includes errors in the ephemerides. It cannot isolate t
 calibrating the LSF ourselves. Repeated observations reduce photon noise very effectively,
 but do little to correct a common error in the shape of the profile.
 
-For faint companions, also check the fraction of saturated or mixed-gate windows
-(\texttt{bad\_frac}). In the main sample it exceeds 1\,\% for one in \todo{five} pairs with $f<0.1$.
-For a precise comparison, repeat such fits without the affected windows (Sect.~\ref{sec:errors}).
+For faint companions, inspect the alternative fit (\texttt{alt\_*}) and its penalty per window (\texttt{alt\_dchi2\_win}). A small penalty indicates an ambiguity. A blank entry means the search found no distinct alternative and does not guarantee a unique solution.
 
 Extrapolating the position requires more care. BAG~7, one of the pilot controls
 (Appendix~\ref{sec:pilot}), completes nearly two revolutions during DR4. Putting
@@ -2089,6 +2089,12 @@ many good windows chosen at random. More than 3\mas{} separated the new position
 16 of 119 in the second. With the revised LSF the large shifts
 disappeared in the random test but persisted when we removed the
 affected windows (Sect.~\ref{sec:errors}).
+
+For v2 we therefore drop the windows and not the stars. As a test we fitted 273 stars without a known companion in our range, all with more than 5\,\% of affected windows and
+at least 100 good ones. The thresholds came from 1560 similar stars with few affected windows, of which 3.2\,\% pass. With all windows 12.8\,\% of the 273 pass, without the affected ones
+$5.5\pm1.4$\,\%. The rest of the excess comes from neighbours resolved by DR4, whose light also causes many of the mixed gates. Five of the eleven stars with a neighbour
+within 2\arcsec{} pass, but only $3.8\pm1.2$\,\% of the others. We chose this limit after seeing the result. Of companions injected into these stars we recover $77\pm3$\,\%, as in the
+other sample (78\,\%). The new rule returns 88\,\% of the stars that v1 excluded. For 57 SOAR pairs with affected windows the median distance from the speckle position stays at 3.5\mas.
 
 \subsection{Transits before the first decontamination}
 \label{app:revmin}

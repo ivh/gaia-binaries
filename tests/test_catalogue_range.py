@@ -52,3 +52,13 @@ class CatalogueRangeTest(unittest.TestCase):
             counts([5] * n)
         for c in ("cls", "detected", "flag", "warn"):
             self.assertEqual(cat[c].tolist(), before[c].tolist())
+
+    def test_bad_windows_removed_before_the_fit(self):
+        cat = pd.DataFrame(dict(source_id=range(5), status="ok", rho=80., q=.01, cls="pair", detected=True, flag="", warn="",
+                                n_win=[100, 99, 500, 500, 500], n_drop_gate=pd.array([6, 6, 6, 6, None], dtype="Int64")))
+        with tempfile.TemporaryDirectory() as root:
+            pd.DataFrame(dict(source_id=range(5), n_win=100, n_bad=6)).to_parquet(Path(root) / "gates.parquet")
+            pd.DataFrame(dict(target=[2, 2, 3], source_id_secondary=9, separation=[3000., 1900., 2100.])).to_parquet(Path(root) / "resolved_pair.parquet")
+            ingest.apply_gates(cat, root)
+        self.assertEqual(cat.cls.tolist(), ["pair", "suspect", "suspect", "pair", "suspect"])
+        self.assertEqual(cat.neighbour_sep.fillna(0).tolist(), [0, 0, 1900, 2100, 0])

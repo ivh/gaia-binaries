@@ -33,7 +33,7 @@ def scan(job):
         if c["library"] not in LIB:
             LIB[c["library"]] = L.cached_lsfs("data/epoch_image/templates_" + ("faint_all" if c["library"] == "faint" else "all"))
         transits = {}
-        for w in L.read_windows(images / c["tile"] / f"{sid}.parquet"):
+        for w in L.read_windows(images / c["tile"] / f"{sid}.parquet", g=c["g"] if c.get("n_drop_gate") is not None else None):
             transits.setdefault(w["tid"], []).append(w)
         r = [V.transit_chi2(ws, LIB[c["library"]], c) for ws in transits.values()]
         tmp = out / f".{sid}.npz"

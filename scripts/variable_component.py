@@ -90,7 +90,7 @@ def main():
     L._COLOURS = {sid: c["bp_rp"]}
     lib = L.cached_lsfs("data/epoch_image/templates_faint_all" if c["library"] == "faint" else "data/epoch_image/templates_all")
     transits = {}
-    for w in L.read_windows(a.images):
+    for w in L.read_windows(a.images, g=c["g"] if c.get("n_drop_gate") is not None else None):
         transits.setdefault(w["tid"], []).append(w)
     t, sep, f, e, rc, n = np.array([fit_transit(ws, lib, c) for ws in transits.values()]).T
     phase = ((t - a.t0) * a.freq - a.phase0) % 1

@@ -2,6 +2,7 @@
 
     uv run scripts/lsf_v2.py build                          # -> data/lsf_v2/model.npz (5 cross-validation folds + all stars), test on held-out stars
     uv run scripts/lsf_v2.py run SET [-j 3] [--variants ..] # pair fits with joint_fit.py -> data/lsf_v2/fits/SET/VARIANT/{lin,quad}
+    Add --clean for the catalogue window cuts and a separate fits_clean/ tree. For injections use G of the observed host.
 
 Training: the templates of both libraries, data/dpac_check/stars.csv (cross-validated) and the training stars of data/lsf_red (its holdout stars
 stay unused). Residuals from a released library are modelled as splines in x times: a constant per gate and per FoV x row x strip, the charge,
@@ -349,33 +350,40 @@ def image(d, sid):
     return next(p for p in (Path(d) / f"{sid}.{e}" for e in ("parquet", "csv")) if p.exists())
 
 
-def jobs(name):
+def jobs(name, clean=False):
     """(output name, image, library, fold, extra arguments) of a validation set."""
+    def cuts(g):
+        return [f"--g={float(g)}"] if clean else []
+
     if name == "singles":
-        return [(str(i), p, lib, f, []) for i, p, lib, f in s_cols(singles())]
+        return [(str(r.source_id), r.path, r.lib, r.fold, cuts(r.g)) for r in singles().itertuples()]
     if name == "nulls":
-        o = [(str(r["source_id"]), image(EPOCH / d, r["source_id"]), "bright" if r["g"] < 11 else "faint", "all", [])
+        o = [(str(r["source_id"]), image(EPOCH / d, r["source_id"]), "bright" if r["g"] < 11 else "faint", "all", cuts(r["g"]))
              for d, f in (("nss_hosts", "inject_nss_hosts"), ("nss_hosts_bright", "inject_q_bright_hosts")) for r in Table.read(ROOT / f"selections/{f}.ecsv")]
         return o
     if name == "orb6":
-        return [(str(r["source_id"]), image(EPOCH / d, r["source_id"]), lib, "all", ["--orb6", str(r["name"])])
+        return [(str(r["source_id"]), image(EPOCH / d, r["source_id"]), lib, "all", [*cuts(r["g"]), "--orb6", str(r["name"])])
                 for d, f, lib in (("calib", "calib_targets", "bright"), ("faint_orb6", "faint_orb6", "faint")) for r in Table.read(ROOT / f"data/{f}.ecsv")]
     if name == "orb6_boot":  # bootstrap errors of the calibration pairs
-        return [(*j[:4], [*j[4], "--nboot", "30"]) for j in jobs("orb6") if j[2] == "bright"]
+        return [(*j[:4], [*j[4], "--nboot", "30"]) for j in jobs("orb6", clean) if j[2] == "bright"]
     if name == "resolved":
-        return [(str(r["target"]), image(EPOCH / "resolved_calib/images", r["target"]), "bright" if r["g"] < 11 else "faint", "all", [])
+        return [(str(r["target"]), image(EPOCH / "resolved_calib/images", r["target"]), "bright" if r["g"] < 11 else "faint", "all", cuts(r["g"]))
                 for r in Table.read(ROOT / "selections/resolved_calib.ecsv")]
     if name in ("nulls_a", "nulls_b"):  # scripts/null_sample.py; two halves with the same mix of G and kind
         t = Table.read(ROOT / "selections/nulls_v2.ecsv")[int(name == "nulls_b")::2]
         return [(str(r["source_id"]), EPOCH / f"nulls_v2/{r['source_id']}.parquet", "bright" if r["g"] < 11 else "faint", "all",
-                 [f"--cached-colour={r['source_id']},{r['bp_rp']:.4f}"]) for r in t]
+                 [*cuts(r["g"]), f"--cached-colour={r['source_id']},{r['bp_rp']:.4f}"]) for r in t]
     if name == "red":
         return [(str(r["source_id"]), EPOCH / f"red_v2/{r['source_id']}.parquet", "bright" if r["g"] < 11 else "faint", "all",
-                 [f"--cached-colour={r['source_id']},{r['bp_rp']:.4f}"]) for r in Table.read(ROOT / "selections/red_v2.ecsv")]
-    if name in ("inject_a", "inject_b"):  # one companion in each of these nulls, drawn with the released LSF
-        rng, o, truth = np.random.default_rng([2027, int(name == "inject_b")]), [], []
+                 [*cuts(r["g"]), f"--cached-colour={r['source_id']},{r['bp_rp']:.4f}"]) for r in Table.read(ROOT / "selections/red_v2.ecsv")]
+    if name in ("nulls_flagged", "soar"):  # scripts/null_sample.py flagged
+        return [(str(r["source_id"]), EPOCH / f"flagged_v2/{r['source_id']}.parquet", "bright" if r["g"] < 11 else "faint", "all",
+                 [*cuts(r["g"]), f"--cached-colour={r['source_id']},{r['bp_rp']:.4f}"])
+                for r in Table.read(ROOT / "selections/flagged_v2.ecsv") if (r["kind"] == "soar") == (name == "soar")]
+    if name in ("inject_a", "inject_b", "inject_flagged"):  # one companion in each of these nulls, drawn with the released LSF
+        rng, o, truth = np.random.default_rng([2027, ("inject_a", "inject_b", "inject_flagged").index(name)]), [], []
         grid = [(r, f) for r in (25, 35, 50, 75, 110, 160) for f in (0.03, 0.06, 0.12, 0.25, 0.5, 0.9)]
-        for n, (sid, p, lib, _, extra) in enumerate(jobs(name.replace("inject", "nulls"))):
+        for n, (sid, p, lib, _, extra) in enumerate(jobs(name.replace("inject", "nulls"), clean)):
             if n % 36 == 0:
                 cell = rng.permutation(36)
             r, f = grid[cell[n % 36]]
@@ -383,14 +391,11 @@ def jobs(name):
             par = (r * np.sin(pa), r * np.cos(pa), mu * np.sin(mpa), mu * np.cos(mpa), f)
             o.append((f"inj{n:03d}_{sid}", p, lib, "all", [*extra, "--inject", *(f"{v:.3f}" for v in par), f"{lib}@released"]))
             truth.append(dict(name=o[-1][0], host=sid, rho=r, f=f, dra=par[0], ddec=par[1]))
-        (OUT / "fits" / name).mkdir(parents=True, exist_ok=True)
-        Table(rows=truth).write(OUT / "fits" / name / "truth.ecsv", overwrite=True)
+        dest = OUT / ("fits_clean" if clean else "fits") / name
+        dest.mkdir(parents=True, exist_ok=True)
+        Table(rows=truth).write(dest / "truth.ecsv", overwrite=True)
         return o
     raise SystemExit(f"unknown set {name}")
-
-
-def s_cols(s):
-    return zip(s.source_id, s.path, s.lib, s.fold)
 
 
 def fit(job):
@@ -420,15 +425,20 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=["build", "run"])
     ap.add_argument("set", nargs="?")
+    ap.add_argument("--clean", action="store_true", help="use the catalogue window cuts for validation fits")
     ap.add_argument("-j", type=int, default=3)
     ap.add_argument("--variants", nargs="+", default=["released", *VARIANTS])
+    ap.add_argument("--affected", action="store_true", help="only stars with saturated or flagged windows; the fits of the others do not depend on --clean")
     ap.add_argument("--limit", type=int); ap.add_argument("--red", action="store_true", help="only stars with BP-RP > 1.7 (variants that agree for the others)"); ap.add_argument("--only", nargs="+", help="build only these variants, keep the others of model.npz")
     a = ap.parse_args()
     os.nice(10)
     if a.what == "build":
         return build(a.j, a.only)
     red = lambda x: any(str(e).startswith("--cached-colour=") and float(str(e).split(",")[1]) > RED[0] for e in x[4])
-    todo = [(OUT / "fits" / a.set, v, x) for x in [x for x in jobs(a.set) if red(x) or not a.red][:a.limit] for v in a.variants]
+    directory = OUT / ("fits_clean" if a.clean else "fits") / a.set
+    counts = pd.concat([pd.read_parquet(ROOT / f"data/{x}/gates.parquet") for x in ("xmatch", "xmatch_control")]) if a.affected else None
+    hit = set(counts.source_id[counts.n_bad > 0]) if a.affected else ()
+    todo = [(directory, v, x) for x in [x for x in jobs(a.set, a.clean) if (red(x) or not a.red) and (not a.affected or int(Path(x[1]).stem) in hit)][:a.limit] for v in a.variants]
     t0 = time.time()
     with Pool(a.j) as p:
         bad = sum(p.imap_unordered(fit, todo, chunksize=len(a.variants)))

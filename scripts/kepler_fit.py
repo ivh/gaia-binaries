@@ -30,6 +30,8 @@ k_args = ap.parse_args()
 seed = Table.read(k_args.seed)[0]
 quad = "acc_ra*" in seed.colnames
 sys.argv = ["joint_fit", k_args.target, k_args.tdir, "--start", "0", "0"] + (["--quad"] if quad else [])
+if "window_g" in seed.colnames:
+    sys.argv.append(f"--g={seed['window_g']}")
 src = open(Path(__file__).parent / "joint_fit.py").read().split("if a.start:")[0]
 g = {"__file__": str(Path(__file__).parent / "joint_fit.py")}
 exec(compile(src, "joint_fit", "exec"), g)

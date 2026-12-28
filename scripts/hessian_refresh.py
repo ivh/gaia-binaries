@@ -37,6 +37,8 @@ def errors(target, tdir, fitfile):
     quad = "acc_ra*" in t.colnames
     argv = sys.argv
     sys.argv = ["joint_fit", str(target), str(tdir), "--start", "0", "0"] + (["--quad"] if quad else [])
+    if "window_g" in t.colnames:
+        sys.argv.append(f"--g={r['window_g']}")
     g = {"__file__": str(HERE / "joint_fit.py")}
     try:
         with open(os.devnull, "w") as dn, redirect_stdout(dn):

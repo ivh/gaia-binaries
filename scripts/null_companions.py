@@ -91,9 +91,9 @@ def candidates(cat, low):
 def fit(s, root, work, j):
     import fit_jobs
     from full_run import from_mirror, library
-    from lsf import lsf_version
+    from lsf import fit_version
     mark = Path(root) / "fits/LSF"
-    if not mark.exists() or mark.read_text().strip() != lsf_version():
+    if not mark.exists() or mark.read_text().strip() != fit_version():
         sys.exit(f"{root}: fits made with another LSF than the present one")
     cache, jobs = fit_jobs.colours(), []
     for r in s.itertuples():
@@ -109,7 +109,7 @@ def fit(s, root, work, j):
             dirs = {m: work / part / m for m in ("lin", "quad")}
             for d in dirs.values():
                 d.mkdir(parents=True, exist_ok=True)
-            jobs.append((work / part / "images" / name, library(r.g), dirs, ["--noplot"] + (["--wide"] if r.wide else []), r.source_id))
+            jobs.append((work / part / "images" / name, library(r.g), dirs, ["--noplot", f"--g={r.g}"] + (["--wide"] if r.wide else []), r.source_id))
     t0 = time.time()
     with ThreadPoolExecutor(j) as ex:
         bad = [str(x[0]) for x, code in zip(jobs, ex.map(lambda x: fit_jobs.run(*x, cache), jobs)) if code]
