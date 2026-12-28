@@ -108,10 +108,6 @@ No major error found. In order of value for effort; the first three need no refi
 - More template stars over many fields, matched in G and colour; more ORB6 pairs with recent speckle below 70 mas and at larger contrast.
 
 ## Science for a follow-up (or for others)
-- **Suggest that someone runs the method on all faint stars with 1-D windows** (Tom, 2026-12-28): find the right place in the paper for it. Candidates: Sect. sec:disc_outlook ("What the catalogue can be used for") or the
-  last paragraph of the conclusions, which already offers the LSF to G = 19.5. More than we can do ourselves in storage, computing and bandwidth. Rough scale: 0.56 billion stars at G = 13-19, ~0.8 billion to G = 19.5
-  (`docs/faint_extension.md`); at 2 s per star (static to quadratic fits, no orbit) ~50 core-years; the EpochImage table is 104 TB, eight months at our 5 MB/s, so it should run next to the data (DZA, ESA, a DPAC centre).
-  Say what is still missing: thresholds from many more nulls, crowded fields (no template field below |b| = 25 deg), blue templates, neighbours offset across scan. The RUWE and amplitude cuts do not carry over, so fit all stars or select by type.
 - **Double white dwarfs within 100 pc** (2026-12-28; not for this paper). Free pair search at 40-250 mas with `fit_1d.py`; the nearest pairs would show orbital motion and give total masses. A cut in the colour-magnitude diagram
   (parallax > 10 mas, parallax/error > 20, M_G > 10 + 2.6 (BP-RP), M_G > 9) gives 39 900 stars with G > 13, 21 900 of them at G = 13-19.5. It is rough and lets other stars in (6200 within 40 pc are too many): use a proper white-dwarf
   catalogue or probability.
