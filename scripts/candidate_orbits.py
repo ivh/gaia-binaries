@@ -2,7 +2,8 @@
 
     uv run scripts/candidate_orbits.py dr4                 # archive: DR4 orbits with covariances -> data/planet_candidates/dr4_orbits.ecsv
     uv run scripts/candidate_orbits.py run SET [-j 3] [--limit N]    # SET: flagged | injected -> data/planet_candidates/orbits_SET/, resumable
-                                                           # SET: missed | singles: orbit search without a start, for unflagged candidates with a strong free fit and for single stars like that
+                                                           # SET: missed | singles | discrepant | sb2: orbit search without a start, for unflagged candidates with a strong free fit, single stars like that,
+                                                           # flagged pairs that contradict DR4 and double-lined ones
     uv run scripts/candidate_orbits.py collect SET         # -> data/planet_candidates/orbits_SET.ecsv
 
 Three fits per star, all on the windows: `fixed`: scale and light fraction on the DR4 orbit; `prior`: all elements, with those of DR4 and their covariance as a prior; `free`: all elements, started at DR4.
@@ -219,6 +220,15 @@ def singles(seed=12):
     return jobs
 
 
+LIMIT = 16.8  # of the prior's penalty: 1 % for 6 degrees of freedom; 3 % of the injected pairs exceed it
+
+
+def again(verdict=None):
+    """Flagged pairs whose images contradict the DR4 orbit, or those with a spectroscopic verdict."""
+    t = Table.read(D / "orbits_flagged.ecsv"); s = Table.read(ROOT / "selections/spectroscopy.ecsv"); s = set(s["source_id"][s["verdict"] == verdict].tolist()); keep = set(t["source_id"][t["prior_penalty"] > LIMIT].tolist()) if verdict is None else s
+    return [(*x[:5], x[0]) for x in flagged(orbits()) if x[0] in keep]
+
+
 def star(path, g, c, faint, pair=None):
     import bright_candidates as B
     from lsf_1d import LSF1D
@@ -270,13 +280,14 @@ def injected(o, seed=11):
     return [jobs[i] for i in rng.permutation(len(jobs)) if jobs[i][1].exists()]
 
 
-SETS = dict(flagged=flagged, injected=injected, missed=missed, singles=singles)
+SETS = dict(flagged=flagged, injected=injected)
+BLIND = dict(missed=missed, singles=singles, discrepant=again, sb2=lambda: again("SB2"))
 
 
 def run(what, j, limit):
-    out = D / f"orbits_{what}"; out.mkdir(parents=True, exist_ok=True); jobs = [(*x, out) for x in (SETS[what]() if what in ("missed", "singles") else SETS[what](orbits()))][:limit]; t0 = time.time(); print(len(jobs), what, flush=True)
+    out = D / f"orbits_{what}"; out.mkdir(parents=True, exist_ok=True); jobs = [(*x, out) for x in (BLIND[what]() if what in BLIND else SETS[what](orbits()))][:limit]; t0 = time.time(); print(len(jobs), what, flush=True)
     with Pool(j) as p:
-        for k, _ in enumerate(p.imap_unordered(blind if what in ("missed", "singles") else one, jobs, chunksize=1)):
+        for k, _ in enumerate(p.imap_unordered(blind if what in BLIND else one, jobs, chunksize=1)):
             if k % 50 == 49:
                 print(k + 1, f"{time.time() - t0:.0f} s", flush=True)
     collect(what)
