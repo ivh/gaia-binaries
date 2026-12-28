@@ -1572,7 +1572,7 @@ tests brighter stars and includes errors in the ephemerides. It cannot isolate t
 calibrating the LSF ourselves. Repeated observations reduce photon noise very effectively,
 but do little to correct a common error in the shape of the profile.
 
-For faint companions, inspect the alternative fit (\texttt{alt\_*}) and its penalty per window (\texttt{alt\_dchi2\_win}). A small penalty indicates an ambiguity. A blank entry means the search found no distinct alternative and does not guarantee a unique solution.
+For faint companions, inspect the alternative fit (\texttt{alt\_*}) and its penalty per window (\texttt{alt\_dchi2\_win}). In our injection tests a third of the detections with a penalty below 0.1 had a wrong position or flux ratio, against 4\,\% of the others. The gain $d$ singles out wrong solutions equally well, and the alternative was the right one in only 5 of 58 cases. A blank entry means the search found no distinct alternative and does not guarantee a unique solution.
 
 Extrapolating the position requires more care. BAG~7, one of the pilot controls
 (Appendix~\ref{sec:pilot}), completes nearly two revolutions during DR4. Putting
