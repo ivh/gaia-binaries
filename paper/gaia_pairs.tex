@@ -14,8 +14,8 @@
 \newcommand{\masyr}{\ensuremath{\,\mathrm{mas\,yr^{-1}}}}
 \newcommand{\dra}{\Delta\alpha^{*}}
 \newcommand{\dde}{\Delta\delta}
-% Numbers that need the full run with the v2 LSF. The argument is the v1 value (arXiv:2612.32202v1), printed only with \vonetrue.
-\newif\ifvone\vonefalse
+% Numbers that need the full run with the v2 LSF. The argument is the v1 value (arXiv:2612.32202v1), printed with \vonetrue; \vonefalse prints [todo] instead.
+\newif\ifvone\vonetrue
 \newcommand{\todo}[1]{\ifmmode{\color{red}\ifvone #1\else[\mathrm{todo}]\fi}\else\textcolor{red}{\ifvone #1\else{\small[todo]}\fi}\fi}
 \newcommand{\todonote}[1]{\textcolor{red}{[todo: #1]}}
 \newcommand{\vonefig}{\todonote{shows v1, redraw from the v2 run}}
@@ -1833,24 +1833,28 @@ unedited, tool calls condensed and third-party names removed. We did not
 track token use in detail. For both agents together we estimate the equivalent
 of about three weeks of a Claude Team Standard seat.
 
+For version 2 \todo{insert date} of this work, the agent models used were Claude Opus 5.6 and Astra
+6.3. The mode of work with several sessions checking on each other's results remained unchanged.
+The additional token usage amounts to roughly another week's worth each of a Claude Pro
+and ChatGPT Plus subscription, bringing the total up to five. The code repository again
+holds the transcripts of the sessions.
+
 The author has found no reason to doubt the results within the limitations stated above, and takes
 responsibility for the contents of the paper.
 
-\begin{acknowledgements}
-This work has made use of data from the European Space Agency (ESA) mission \gaia{}
-\citep{GaiaMission2016} (\url{https://www.cosmos.esa.int/gaia}), processed by the \gaia{} Data Processing and Analysis Consortium
-(DPAC, \url{https://www.cosmos.esa.int/web/gaia/dpac/consortium}). Funding for the DPAC has been provided by
-national institutions, in particular the institutions participating in the \gaia{} Multilateral Agreement.
-We thank the Deutsches
-Zentrum f\"ur Astrophysik (DZA) for its mirror of \gdr{} (\url{https://gaia.dzastro.de/}), from which we obtained the
-epoch images and epoch astrometry. Particular thanks to Thomas Nordlander for providing the computational resources,
-and to Oleg Kochukhov, Ulrike Heiter and Andreas Korn for early feedback.
-% TODO thank the reader whose question led to Sect. sec:variable (ask first)
-% TODO thank the reader whose question about a faint white dwarf led to the extension beyond G = 13 (ask first)
-This research has made use of the Washington Double Star Catalog and the Sixth Catalog of Orbits of Visual Binary
-Stars maintained at the U.S.\ Naval Observatory.
-This research has made use of the VizieR catalogue access tool, CDS, Strasbourg, France.
-\end{acknowledgements}
+\begin{acknowledgements} This work has made use of data from the European Space Agency (ESA) mission
+\gaia{} \citep{GaiaMission2016} (\url{https://www.cosmos.esa.int/gaia}), processed by the \gaia{}
+Data Processing and Analysis Consortium (DPAC,
+\url{https://www.cosmos.esa.int/web/gaia/dpac/consortium}). Funding for the DPAC has been provided
+by national institutions, in particular the institutions participating in the \gaia{} Multilateral
+Agreement. We thank the Deutsches Zentrum f\"ur Astrophysik (DZA) for its mirror of \gdr{}
+(\url{https://gaia.dzastro.de/}), from which we obtained the epoch images and epoch astrometry.
+Particular thanks to Thomas Nordlander for providing part of the computational resources, and to Oleg
+Kochukhov, Ulrike Heiter and Andreas Korn for early feedback. Furthermore, we acknowledge private
+communication with Ethan Mitchell that helped trigger the extension to fainter targets.
+This research has made use of the Washington Double Star Catalog and the Sixth Catalog of Orbits of
+Visual Binary Stars maintained at the U.S.\ Naval Observatory. This research has made use of the
+VizieR catalogue access tool, CDS, Strasbourg, France. \end{acknowledgements}
 
 \bibliographystyle{aa}
 \bibliography{gaia_pairs}
