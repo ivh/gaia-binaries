@@ -34,13 +34,12 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   `nulls_a/b`, `inject_a/b`), so they can enter the q map.
 - **Red stars**: the v2 rule is suspect if BP-RP > 2.6 and rho < 40 mas, LPVs no longer (`ingest.RED_BPRP`, `RED_RHO`; 600 stars in `selections/red_v2.ecsv`). About 1 in 9 of the targets that v1 made
   suspect is detected above 40 mas with v2, mostly at f < 0.1.
-- **v2 full run**: default fits running on neon since 2026-12-28 (`scripts/neon.py`, commit 844028d). Then: `pack default`, wide lists on the laptop, `start wide`. Needs a benchmark there: the 1290 worker-hours are from boom, and neon is slower and serves the website.
-  The epoch images are already on neon, as the mirror `html/images/`. In this order. The fitter uses v2 by default (since 2026-12-26). The v1 fits stay in `data/fullrun*/`: use new folders and link the images.
-  1. `full_run.py fit` for targets and control into new ROOTs (`X`, `X_control`). 2. `finalize.py --out DIR --root X --no-wide` for a first catalogue and q map. 3. New wide lists, lin and quad, from
-  that catalogue (`wide_list.py`; the present lists in `data/targets` belong to v1), and the `--wide` refits. 4. `finalize.py --out DIR --root X`: stops for `null_companions.py` (~150 stars, two
-  halves each), then once more. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas). 6. Paper: `\todo`s.
-- **After the v2 full run, delete what only v1 needs** (all in git tag v1 and on Zenodo): `lsf.match_fits` and the v1 files in `lsf/`, `RED_V1` in `build_site.py`, `mirror_refit.py`,
-  `hessian_refresh.py`, `null_refit.py`, `gained_refit.py`, and other one-off scripts whose result is in the paper. Keep what `lsf_v2.py` needs to build v2 (the v1 base profiles).
+- **v2 full run**: default fits running on neon since 2026-12-28 (`scripts/neon.py`, commit 844028d). Folders: `scripts/paths.py`. Then:
+  1. On neon merge the newer `neon.py` (its `pack` adds the tile markers), `pack default`; copy the archive here and unpack. 2. `finalize.py --no-wide`: first catalogue, q map, wide lists. 3. `neon.py manifest`, commit, copy
+  `data/targets/v2/` to neon; there `check`, `start wide`, `pack wide`. 4. `finalize.py`: stops for `null_companions.py` (~150 stars, two halves each), then once more. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas).
+  6. Paper: `\todo`s. Until the wide fits are done, do not change the fitter files listed in `neon.CODE`.
+- **After the v2 full run, delete what only v1 needs** (all in git tag v1 and on Zenodo): `lsf.match_fits` and the v1 files in `lsf/`,
+  `null_refit.py`, `gained_refit.py`, and other one-off scripts whose result is in the paper. Keep what `lsf_v2.py` needs to build v2 (the v1 base profiles).
   Update the rules in `html/about.html` (still v1, like the catalogue it shows), and in `make_release.py` the list of validation folders and `release_README.md`.
 - **Paper**: main text has v2 only. `\todo{x}` marks about 120 numbers that need the full run, x is the v1 value (printed with `\vonetrue`); `\todonote{}` and `\vonefig` flag sections and figures. Tables and numbers of the validation come
   from `scripts/paper_v2.py gvr`; `paper_figs.py` still draws `resolved_calib` and `faint_validation` from v1 and would overwrite them.
@@ -95,7 +94,6 @@ No major error found. In order of value for effort; the first three need no refi
 ## Method, to do before the v2 full run
 - Full run on neon: `scripts/neon.py` (setup, check, bench, start, pack; systemd part untested, there is no Linux here). On neon (2026-12-28, 24 workers, one Python per star) 14.9 worker-seconds per star, 3.1 days for the default fits; native and NumPy give the same chi2.
   Reused processes (`fit_worker.py`) take 28 % less time on the laptop, with identical results.
-- Before the v2 finalize: `finalize.py`, `make_release.py` and `reproduce.py` still take the wide lists and `null_companions.ecsv` of v1 from `data/targets/`. `neon.py` expects those of v2 in `data/targets/v2/`.
 - Catalogue fits now use `joint_fit.py --g G` (from the target or control list), reject flagged gates and predicted saturation before estimating charge and keep only 18×12 windows. Use fresh fit roots (`clean2d-1` in the LSF marker). The > 5 % rule now excludes only stars with < 100 good windows or a DR4 neighbour < 2" (88 % of them come back; `window_eval.py`, 2026-12-28: false alarms 3.8 +- 1.2 % against 3.3 % for other stars, injections alike). Not shown: that the cuts improve positions (SOAR: no change). Repeat bright validation with `lsf_v2.py run SET --clean` (separate `fits_clean` tree), `lsf_v2_eval.py --clean` and `paper_v2.py gvrc --clean`. Older fits used the earlier selection.
 - Short periods: a search seeded on the images (grid in P, e, phase). BAG 7 (P = 2.8 yr) shows that the signal is there: chi2 3844 on the ORB6 track against 63 209
   for our best fit.

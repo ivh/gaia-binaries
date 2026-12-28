@@ -5,7 +5,7 @@ paper with scripts/finalize.py (no network access, no refitting). The epoch imag
     uv run scripts/make_release.py --prepare [OUT_DIR]  # local files including validation, before server files arrive
     uv run scripts/make_release.py --local [OUT_DIR]    # complete release, after copying both server files into OUT_DIR
 
-OUT_DIR (default data/release/archive) gets:
+OUT_DIR (default paths.RELEASE) gets:
   catalogue/    gaia_pairs{,_control}.{parquet,csv.gz,fits}, qmap.npz, q_validate.json, results_numbers.json,
                 control_stats.md, BUILD_INFO
   lsf/          the LSF libraries as FITS (scripts/export_lsf_v2.py; reader scripts/lsf_v2_release.py)
@@ -15,7 +15,7 @@ OUT_DIR (default data/release/archive) gets:
   fits_targets.tar.zst, fits_control.tar.zst   all full-run fit results and logs (default and wide seeds), tile markers
   code.tar.zst        git archive of HEAD (scripts, selections, paper, site sources, session logs)
   README.md, SHA256SUMS
---prepare and --local stop unless html/ was built (build_site.py) from data/catalogue.
+--prepare and --local stop unless html/ was built (build_site.py) from the catalogue in paths.CATALOGUE.
 """
 import argparse
 import datetime
@@ -31,6 +31,10 @@ from compression import zstd
 
 import pandas as pd
 from astropy.table import Table
+
+from paths import CATALOGUE, CONTROL, FITS, LISTS, RELEASE, TARGETS
+
+SAMPLES = [Path(CATALOGUE) / f for f in ("fullrun.parquet", "control.parquet")]
 
 # Python's own zstd (3.14+): the conda zstd binary on the server is broken, and this needs no external tool
 ZOPT = {zstd.CompressionParameter.compression_level: 10, zstd.CompressionParameter.nb_workers: 32}
@@ -72,7 +76,7 @@ def tar(out, paths, deref=True):
 
 def catalogue(out):
     d = out / "catalogue"; d.mkdir(parents=True, exist_ok=True)
-    for src, name in (("data/catalogue/fullrun.parquet", "gaia_pairs"), ("data/catalogue/control.parquet", "gaia_pairs_control")):
+    for src, name in zip(SAMPLES, ("gaia_pairs", "gaia_pairs_control")):
         c = pd.read_parquet(src)
         c = c[c["status"] != "unfetched"]
         c.to_parquet(d / f"{name}.parquet", index=False)
@@ -83,7 +87,7 @@ def catalogue(out):
                 t[col] = t[col].astype(str)
         t.write(d / f"{name}.fits", overwrite=True)
     for f in ("qmap.npz", "q_validate.json", "results_numbers.json", "control_stats.md", "BUILD_INFO"):
-        shutil.copy(Path("data/catalogue") / f, d / f)
+        shutil.copy(Path(CATALOGUE) / f, d / f)
     shutil.copytree("lsf/v2", out / "lsf", dirs_exist_ok=True)
 
 
@@ -100,10 +104,10 @@ def check_site(site=Path("html")):
     """the site's downloads must come from the catalogue being released (build_site.py records its md5)"""
     meta = site / "data" / "meta.json"
     have = json.loads(meta.read_text()).get("catalogue_md5") if meta.exists() else None
-    want = dict(fullrun=file_md5("data/catalogue/fullrun.parquet"), control=file_md5("data/catalogue/control.parquet"))
+    want = dict(zip(("fullrun", "control"), map(file_md5, SAMPLES)))
     if have != want:
-        raise SystemExit(f"{site} was not built from data/catalogue/{{fullrun,control}}.parquet ({have} != {want}): "
-                         "run build_site.py data/catalogue/fullrun.parquet, then rsync html/ to the web server")
+        raise SystemExit(f"{site} was not built from {CATALOGUE}/{{fullrun,control}}.parquet ({have} != {want}): "
+                         f"run build_site.py {CATALOGUE}/fullrun.parquet, then rsync html/ to the web server")
 
 
 def validation_files():
@@ -134,17 +138,15 @@ def validation_files():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("out", nargs="?", default="data/release/archive")
+    ap.add_argument("out", nargs="?", default=RELEASE)
     part = ap.add_mutually_exclusive_group(required=True)
     part.add_argument("--server", action="store_true"); part.add_argument("--local", action="store_true")
     part.add_argument("--prepare", action="store_true")
     a = ap.parse_args()
     out = Path(a.out)
-    if (out / "lsf/gaia_dr4_empirical_lsf_bright.fits").exists():
-        raise SystemExit(f"{out} holds the first release: choose another folder")
     out.mkdir(parents=True, exist_ok=True)
     if a.server:
-        for root, name in (("data/fullrun", "fits_targets"), ("data/fullrun_control", "fits_control")):
+        for root, name in ((FITS, "fits_targets"), (f"{FITS}_control", "fits_control")):
             fl = files_under(f"{root}/fetched")
             for sub in ("fits", "fits_wide"):
                 fl += files_under(f"{root}/{sub}", (".ecsv", ".failed", ".log", "/LSF"))
@@ -161,7 +163,7 @@ def main():
     if missing := [f for f in big if not (out / f"{f}.tar.zst").exists()]:
         raise SystemExit(f"run --server first and copy its files to {out}: {missing}")
     # the fits in the archive must not predate the ingest of the catalogue (later changes of classes or warnings do not matter)
-    built = Path("data/catalogue/BUILD_INFO").read_text().split("built ", 1)[1].split()[0]
+    built = (Path(CATALOGUE) / "BUILD_INFO").read_text().split("built ", 1)[1].split()[0]
     made = datetime.datetime.fromisoformat(built).timestamp()
     if old := [f for f in big if (out / f"{f}.tar.zst").stat().st_mtime < made]:
         raise SystemExit(f"older than the catalogue build, run --server again: {old}")
@@ -169,7 +171,7 @@ def main():
         raise SystemExit("commit first: the code archive is made from HEAD")
     check_site()
     # the packed caches must cover the catalogue (older copies have only part of the stars)
-    cat = pd.concat([pd.read_parquet(f, columns=["source_id", "ra", "bp_rp"]) for f in ("data/catalogue/fullrun.parquet", "data/catalogue/control.parquet")])
+    cat = pd.concat([pd.read_parquet(f, columns=["source_id", "ra", "bp_rp"]) for f in SAMPLES])
     astro = pd.read_parquet("data/astrometry.parquet", columns=["source_id"])["source_id"]
     col = Table.read("data/colours.ecsv")["source_id"]
     for name, need, have in (("astrometry.parquet", cat["ra"].notna(), astro), ("colours.ecsv", cat["bp_rp"].notna(), col)):
@@ -179,7 +181,7 @@ def main():
     catalogue(out)
 
     inputs = [str(p) for p in sorted(Path("data").glob("*.ecsv"))] + ["data/orb6orbits.txt", "data/astrometry.parquet"]
-    inputs += [str(p) for p in sorted(Path("data/targets").glob("*.ecsv"))]
+    inputs += [TARGETS, CONTROL, "data/targets/control_1pc.ecsv"] + [str(p) for p in sorted(Path(LISTS).glob("*.ecsv"))]
     for d in ("data/xmatch", "data/xmatch_control"):
         inputs += [str(p) for p in sorted(Path(d).glob("*.parquet"))]
     inputs += files_under("data/wds") + files_under("data/epoch_astrometry") + files_under("data/epoch_rv", (".csv",))

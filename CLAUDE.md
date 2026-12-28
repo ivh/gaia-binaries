@@ -12,8 +12,8 @@ merged into `v2`. At the release of v2, `main` moves to `v2` (fast-forward) with
 
 ## The method as it is now
 Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
-- **v1 = git tag `v1`** (c85a558; arXiv v1, Zenodo). The code on the branch `v2` has the current method only: no switches to reproduce v1, whose fits it reads but no longer makes or classifies. `data/catalogue/` holds the published
-  v1 catalogue, write-protected, until the v2 full run; build elsewhere (`finalize.py --out DIR`).
+- **v1 = git tag `v1`** (c85a558; arXiv v1, Zenodo). The code on the branch `v2` has the current method only: no switches to reproduce v1, whose fits it reads but no longer makes or classifies. Folders of v2: `scripts/paths.py`
+  (fits `data/fullrun_v2{,_control}`, catalogue `data/catalogue_v2`, lists `data/targets/v2`). `data/catalogue/` holds the published v1 catalogue, write-protected; the frozen validation samples were drawn from it.
 - **v2 (2026-12-27)**: the LSF of all new fits (charge, time steps per FoV, red stars per CCD): built by `lsf_v2.py`, exported to `lsf/v2/`, see `LATER.md`. For G = 13-19.5 (1-D windows) `lsf_1d.py` with its own file and
   the fitter `fit_1d.py`, see `docs/faint_extension.md`. Folders of fits record
   their LSF in a file `LSF` (none = v1); tools that evaluate existing fits follow it (`lsf.match_fits`). The present catalogue and q map, and the numbers and the LSF item below, are v1. Paper: v2 in the main text, v1 only in Appendix app:v1; `\todo{}` = needs the v2 full run.
@@ -25,9 +25,8 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
   flux of each window profiled out, so only the image shape counts. Levenberg-Marquardt from many seeds incl. the mirror solution. Acceleration kept if
   chi2 drops by > 0.5 per window. x0 warm starts only from the best point so far; the reported chi2 is the per-window minimum of warm and cold profiling.
 - **Competing solutions**: `alt_*` is the best distinct alternative found for the same model. Require 5 mas rms track difference (one vote per transit, modulo a global sign flip) or a factor of 1.5 in f. No detection cut on the penalty.
-- **Wide seeds** (`--wide`): refit for f < 0.1 and q < 0.3 in the *default* fit (`wide_list.py`), nulls included. The lists
-  `data/targets/{refit,control}_wide_q.ecsv` are frozen within one generation of default fits: never regenerate them from a catalogue that has adopted the wide fits.
-  After a refit of the default fits (e.g. a new LSF), regenerate them (lin and quad) from a `finalize.py --no-wide` catalogue.
+- **Wide seeds** (`--wide`): refit for f < 0.1 and q < 0.3 in the *default* fit (`wide_list.py`), nulls included. `finalize.py --no-wide` writes the
+  lists (one per sample, both models are refitted). They are frozen within one generation of default fits: `wide_list.py` neither overwrites them nor accepts a catalogue that has adopted wide fits.
 - **Detection** (`qvalue.py`): q-value (tail-area false-discovery rate, not the "local FDR" of the statistics literature) near (G, rho, f); q < 0.03. Nulls: targets with an astrometric NSS
   orbit, a(1+e) < 10 mas; from 60 mas outwards without those that have a confirmed third star (`null_companions.py`) and with the low-RUWE stars of the control sample. Do not use the latter closer in (false pairs at high A_h). Null fits pile up at rho < 30 mas and f < 0.06. The older threshold per G bin is only kept as column `thr_det`.
 - **Classes** (`ingest.py`): pair (40-250 mas), near_floor (< 40), outside_range (> 250, mostly neighbour light), null, suspect. Suspect = bad_windows
@@ -46,7 +45,7 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
 
 ## Pipeline
 1. `fetch_inputs.py [--control] [--images]`: all network access (lists, cross-matches, colours, astrometry, DZA images). `saturation.py count` needs the images.
-2. `full_run.py fetch|fit` per list (be gentle with the DZA mirror: 3 shards, DZA_MAX_MBPS=1.6, DZA_PAUSE=5, ~5 MB/s in total), `--wide` refits, `mirror_refit.py` / `hessian_refresh.py` only for fits made before 2026-12-15.
+2. `full_run.py fetch|fit` per list (be gentle with the DZA mirror: 3 shards, DZA_MAX_MBPS=1.6, DZA_PAUSE=5, ~5 MB/s in total), `--wide` refits. On neon: `neon.py`.
 3. `finalize.py --out DIR --root ROOT` (control in ROOT_control): local files only; stops once for `null_companions.py`. ingest -> q map -> ingest -> control -> classes_tree, nss_orbit_summary, paper_figs, results_figs, paper;
    writes `DIR/BUILD_INFO`. `--keep-thresholds` keeps the q map. Then `results_gallery.py --redraw` (needs images; the caption of
    fig:breakdown describes one of the listed stars) and, if inputs changed, `q_validate.py`, `fig_concept.py`, `fig_firstlook.py`.

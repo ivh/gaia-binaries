@@ -1,6 +1,6 @@
 """Gallery of residual maps (data - single star, data - pair) for typical detections across the rho-f plane.
 
-    uv run scripts/results_gallery.py [--cat data/catalogue/fullrun.parquet] [--root data/fullrun] [--ids ID ...]
+    uv run scripts/results_gallery.py [--cat FULLRUN.parquet] [--root DIR] [--ids ID ...]
                                       [--redraw] [--out paper/figs/gallery.pdf]
 
 Needs the epoch images and fit files of the full run (ROOT/images/<tile>/<sid>.parquet, ROOT/fits/<model>/<sid>_joint.ecsv),
@@ -28,6 +28,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).parent))
 from lsf import match_fits  # noqa: E402
 from pair_residuals import maps  # noqa: E402
+from paths import CATALOGUE, FITS  # noqa: E402
 from site_plots import LIBRARIES  # noqa: E402
 from qvalue import bad_windows  # noqa: E402
 
@@ -154,8 +155,8 @@ def draw(rows, root, ncols, out, col_titles=None, row_titles=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cat", default="data/catalogue/fullrun.parquet")
-    ap.add_argument("--root", default="data/fullrun")
+    ap.add_argument("--cat", default=f"{CATALOGUE}/fullrun.parquet")
+    ap.add_argument("--root", default=FITS)
     ap.add_argument("--ids", type=int, nargs=len(RHOS) * len(FS))
     ap.add_argument("--out", default="paper/figs/gallery.pdf")
     ap.add_argument("--breakdown-out", default="paper/figs/gallery_breakdown.pdf")

@@ -1,7 +1,7 @@
 """Re-apply the window exclusion (ingest.apply_gates), the separation limit and its warnings (ingest.apply_range) to finished catalogues, without the fit files.
 A full ingest gives the same classes as long as the q map is the same; finalize.py also rebuilds the map without the excluded stars.
 
-    uv run scripts/reclass.py data/catalogue/fullrun.parquet data/xmatch [data/catalogue/control.parquet data/xmatch_control]
+    uv run scripts/reclass.py data/catalogue_v2/fullrun.parquet data/xmatch [data/catalogue_v2/control.parquet data/xmatch_control]
 """
 import sys
 from pathlib import Path

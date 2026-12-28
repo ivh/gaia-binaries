@@ -2,7 +2,7 @@
 
     uv run scripts/variable_component.py IMAGES.parquet --freq 3.2391592 --t0 2468.74696 --phase0 0.274848 [--out TABLE.txt]
 
-IMAGES: epoch images of one source, file name = source_id (boom: data/fullrun/images/<tile>/). Position and motion of the pair are
+IMAGES: epoch images of one source, file name = source_id (on our server: html/images/<tile>/). Position and motion of the pair are
 held at the catalogue values; per transit only f is fitted (window positions and fluxes profiled out). --freq [1/d], --t0 [d since
 J2010.0] and --phase0 (phase of minimum) as in vari_eclipsing_binary (frequency, reference_time, derived_primary_ecl_phase).
 f falls at minimum light if the fainter star varies and rises if the brighter one does. Two half-period harmonics are fitted, which
@@ -18,6 +18,7 @@ import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf as L  # noqa: E402
+from paths import CATALOGUE, FITS  # noqa: E402
 
 DF = 0.01
 FGRID = np.arange(0, 1.5, DF)
@@ -75,13 +76,13 @@ def fit_curve(phase, f, s, orders=(2, 4)):
 
 
 def main():
-    L.match_fits("data/fullrun/fits")
+    L.match_fits(f"{FITS}/fits")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("images", type=Path)
     ap.add_argument("--freq", type=float, required=True)
     ap.add_argument("--t0", type=float, required=True)
     ap.add_argument("--phase0", type=float, default=0.0)
-    ap.add_argument("--catalogue", default="data/catalogue/fullrun.parquet")
+    ap.add_argument("--catalogue", default=f"{CATALOGUE}/fullrun.parquet")
     ap.add_argument("--out", type=Path, help="write the per-transit table here")
     a = ap.parse_args()
 

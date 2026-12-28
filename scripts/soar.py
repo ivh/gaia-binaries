@@ -19,6 +19,8 @@ import pandas as pd
 from astropy.coordinates import SkyCoord
 from astropy.table import Table
 
+from paths import CATALOGUE
+
 SAMPLE = Path("selections/soar.ecsv")
 SAMPLE_CLOSE = Path("selections/soar_close.ecsv")
 VIZIER = "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source="
@@ -148,7 +150,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["fetch"]:
         fetch()
         sys.exit()
-    cat = pd.read_parquet("data/catalogue/fullrun.parquet",
+    cat = pd.read_parquet(f"{CATALOGUE}/fullrun.parquet",
                           columns=["source_id", "status", "g", "ra", "dec", "pmra", "pmdec"])
     for path, lo, hi in ((SAMPLE, 40, 250), (SAMPLE_CLOSE, 0, 40)):
         table = Table.from_pandas(select(cat[cat.status == "ok"], lo, hi))

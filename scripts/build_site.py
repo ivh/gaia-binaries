@@ -27,6 +27,7 @@ from astropy.table import Table
 sys.path.insert(0, str(Path(__file__).parent))
 import qvalue  # noqa: E402
 from qvalue import BAD_MAX  # noqa: E402
+from paths import CATALOGUE  # noqa: E402
 from ingest import (BOOT_FACTOR, FLOOR, NEAR_NEIGHBOUR, PAIR_MAX, POOR_FIT, Q_DET, Q_MAP, RED_BPRP, RED_RHO)  # noqa: E402
 
 # name, label, unit, description, decimals; order = order in the explorer menus
@@ -70,7 +71,6 @@ DET = dict(f_faint=0.1, quad=0.5, near_floor=40.0, boot=BOOT_FACTOR, floor=FLOOR
            faint_wide_f=0.06, q_det=Q_DET, pair_max=PAIR_MAX, poor_fit=POOR_FIT, bad_max=100 * BAD_MAX, neighbour=NEAR_NEIGHBOUR / 1000)
 QM = qvalue.load(Q_MAP)
 RED = dict(bprp=RED_BPRP, rho=RED_RHO, f=0.0, lpv=False)
-RED_V1 = dict(bprp=3.0, rho=60.0, f=0.4, lpv=True)  # the published catalogue, which the site shows until the v2 full run
 
 
 def completeness(path, hosts):
@@ -119,7 +119,7 @@ def file_md5(path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("catalogue"); ap.add_argument("--site", default="html")
-    ap.add_argument("--control", default="data/catalogue/control.parquet", help="1 %% control sample, shown as a second sample")
+    ap.add_argument("--control", default=f"{CATALOGUE}/control.parquet", help="1 %% control sample, shown as a second sample")
     ap.add_argument("--code-version", default="unknown"); ap.add_argument("--shard", type=int, default=500)
     a = ap.parse_args()
     site = Path(a.site); data = site / "data"
@@ -178,7 +178,7 @@ def main():
                       ndet=int(ok["detected"][(ok["sample"] & 1) == 1].sum())),
                  dict(id="control", label="control sample (1 %, no selection)", n=int(((ok["sample"] & 2) == 2).sum()),
                       ndet=int(ok["detected"][(ok["sample"] & 2) == 2].sum()))],
-        models=MODELS, rules=DET | {f"red_{k}": v for k, v in (RED if "lsf" in cat else RED_V1).items()}, det_summary=det_summary(tok),
+        models=MODELS, rules=DET | {f"red_{k}": v for k, v in RED.items()}, det_summary=det_summary(tok),
         columns=[dict(name=n, label=l, unit=u, desc=d, nd=k) for n, l, u, d, k in COLUMNS],
         shards=first,
         completeness=dict(bright=completeness(D / "inject_grid_v7" / "eval.ecsv", "selections/inject_hosts.ecsv"),

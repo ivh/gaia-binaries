@@ -1,7 +1,7 @@
 """Compare the full-run fits with refits using wide seeds (joint_fit --wide): how often the default search ended in
 a wrong minimum because the companion lies beyond 250 mas.
 
-    uv run scripts/wide_compare.py LIST.ecsv ROOT [--fits fits_wide] [--cat data/catalogue/fullrun.parquet]
+    uv run scripts/wide_compare.py LIST.ecsv ROOT [--fits fits_wide] [--cat FULLRUN.parquet]
 
 Per source (lin model): chi2 gain per window (old - wide; >= 0 by construction, the wide seeds are a superset) and
 the position change. A source counts as moved if the wide solution is a different minimum: |dpos| > max(10 mas,
@@ -14,9 +14,11 @@ import numpy as np
 import pandas as pd
 from astropy.table import Table
 
+from paths import CATALOGUE
+
 ap = argparse.ArgumentParser()
 ap.add_argument("list"); ap.add_argument("root")
-ap.add_argument("--fits", default="fits_wide"); ap.add_argument("--cat", default="data/catalogue/fullrun.parquet")
+ap.add_argument("--fits", default="fits_wide"); ap.add_argument("--cat", default=f"{CATALOGUE}/fullrun.parquet")
 ap.add_argument("--gain", type=float, default=0.1)
 ap.add_argument("--out")
 a = ap.parse_args()

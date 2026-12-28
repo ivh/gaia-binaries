@@ -1,6 +1,6 @@
 """Catalogue-level figures, a table and the numbers quoted in the Results section of paper/gaia_pairs.tex.
 
-    uv run scripts/results_figs.py [--cat data/catalogue/fullrun.parquet] [--ctl data/catalogue/control.parquet]
+    uv run scripts/results_figs.py [--cat FULLRUN.parquet] [--ctl CONTROL.parquet]
 
 Local files only (run after finalize.py). Writes paper/figs/{rho_f,sky,det_frac,consistency,separations,cmd,triples,nss_acc,soar}.pdf,
 paper/figs/tab_nss_types.tex and the numbers as JSON next to the catalogue (results_numbers.json). Only the columns
@@ -26,6 +26,7 @@ from matplotlib.ticker import FixedLocator, NullLocator, ScalarFormatter
 
 sys.path.insert(0, str(Path(__file__).parent))
 import soar  # noqa: E402
+from paths import CATALOGUE  # noqa: E402
 from ingest import FAINT_CLOSE, F_FAINT, NEAR_FLOOR_RHO, PAIR_MAX, POOR_FIT, RHO_MAX  # noqa: E402
 
 OUT = Path("paper/figs")
@@ -481,8 +482,8 @@ def numbers_range(t, acc_path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cat", default="data/catalogue/fullrun.parquet")
-    ap.add_argument("--ctl", default="data/catalogue/control.parquet")
+    ap.add_argument("--cat", default=f"{CATALOGUE}/fullrun.parquet")
+    ap.add_argument("--ctl", default=f"{CATALOGUE}/control.parquet")
     ap.add_argument("--wds", default="data/wds/wdsnewerweb*.txt")
     ap.add_argument("--resolved", default="data/xmatch/resolved_pair.parquet")
     ap.add_argument("--acc", default="data/xmatch/nss_acceleration.parquet")

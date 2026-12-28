@@ -9,7 +9,7 @@
     uv run scripts/neon.py pack default|wide           # one archive with checksum, to be copied back
 
 Stage default: both models for targets and control. Stage wide: the --wide refits, both models, for data/targets/v2/{refit,control}_wide_q.ecsv, which
-wide_list.py makes on the laptop from the default fits. Fits go to data/fullrun_v2 and data/fullrun_v2_control.
+finalize.py --no-wide makes on the laptop from the default fits. Fits go to data/fullrun_v2 and data/fullrun_v2_control.
 
 Everything else on the machine goes first: idle CPU and I/O class, a CPU quota, a memory limit and one of the four dies (NUMA nodes) left free. During a run
 status.json is renewed every five minutes in the --status folder, and check and bench write their output there (for the web server; counts, load and log lines without paths). The code and the LSF must not change
@@ -30,6 +30,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import paths
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 CONFIG, CHECKED = ROOT / "data/neon.json", ROOT / "data/neon_checked.json"
@@ -38,10 +40,10 @@ UNIT = "gaia-fits.service"
 UNIT_FILE = Path.home() / ".config/systemd/user" / UNIT
 CODE = [*(f"scripts/{x}" for x in ("joint_fit.py", "lsf.py", "lsf_v2_release.py", "window_quality.py", "fit_solutions.py", "fit_errors.py", "fit_native.py", "fit_windows.c",
                                    "fit_jobs.py", "fit_worker.py", "full_run.py")), "lsf/v2/gaia_dr4_empirical_lsf_v2_bright.fits", "lsf/v2/gaia_dr4_empirical_lsf_v2_faint.fits", "uv.lock"]
-DATA = "data/fullrun_v2"
-STAGES = {"default": [("data/targets/targets.ecsv", DATA, []), ("data/targets/control_list.ecsv", f"{DATA}_control", [])],
-          "wide": [("data/targets/v2/refit_wide_q.ecsv", DATA, ["--fits", "fits_wide", "--extra=--wide"]),
-                   ("data/targets/v2/control_wide_q.ecsv", f"{DATA}_control", ["--fits", "fits_wide", "--extra=--wide"])]}
+DATA = paths.FITS
+STAGES = {"default": [(paths.TARGETS, DATA, []), (paths.CONTROL, f"{DATA}_control", [])],
+          "wide": [(paths.WIDE, DATA, ["--fits", "fits_wide", "--extra=--wide"]),
+                   (paths.WIDE_CONTROL, f"{DATA}_control", ["--fits", "fits_wide", "--extra=--wide"])]}
 EVERY, MIN_FREE_GB, KB_PER_STAR = 300, 20, 16
 
 
@@ -377,7 +379,7 @@ def status(a):
 
 
 def pack(a):
-    """fits, failures and logs of one stage; stops if fits are missing, unless --partial"""
+    """fits, failures and logs of one stage and the tile markers, without which ingest.py takes no fit; stops if fits are missing, unless --partial"""
     sources = [(root, fits_dir(root, extra)) for _, root, extra in STAGES[a.stage]]
     f = ROOT / DATA / "status.json"
     if not a.partial and (not f.exists() or (s := json.loads(f.read_text()))["stage"] != a.stage or s["state"] != "finished"):
@@ -385,8 +387,8 @@ def pack(a):
     out = ROOT / f"data/fits_v2_{a.stage}.tar.zst"
     tmp = out.with_suffix(".part")
     with tarfile.open(tmp, "w:zst") as t:
-        for _, d in sources:
-            if d.exists():
+        for root, d in sources:
+            for d in (d, ROOT / root / "fetched"):
                 t.add(d, arcname=d.relative_to(ROOT))
     tmp.rename(out)
     Path(f"{out}.sha256").write_text(f"{sha(out)}  {out.name}\n")

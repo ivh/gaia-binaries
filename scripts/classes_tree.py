@@ -1,6 +1,6 @@
 """Decision tree of the catalogue classes, flags and warnings (rules of scripts/ingest.py), with counts.
 
-    uv run scripts/classes_tree.py data/catalogue/fullrun.parquet paper/figs/classes_tree   (writes .pdf for the paper and .svg for the site)
+    uv run scripts/classes_tree.py data/catalogue_v2/fullrun.parquet paper/figs/classes_tree   (writes .pdf for the paper and .svg for the site)
 """
 import sys
 

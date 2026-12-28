@@ -17,10 +17,11 @@ from astropy.table import Table, vstack
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
 import qvalue  # noqa: E402
+from paths import CATALOGUE  # noqa: E402
 from ingest import Q_DET, Q_MAP  # noqa: E402
 
 D = "data/epoch_image/nss_orbit_test"
-cat = sys.argv[1] if len(sys.argv) > 1 else "data/catalogue/fullrun.parquet"
+cat = sys.argv[1] if len(sys.argv) > 1 else f"{CATALOGUE}/fullrun.parquet"
 r = vstack([Table.read(f) for f in glob.glob(f"{D}/[0-9]*.ecsv")]).to_pandas()
 d = pd.read_parquet(cat, columns=["source_id", "cls", "detected", "g", "rho", "abs_g", "hamp_rel"])
 o = pd.read_parquet("data/xmatch/nss_orbit.parquet")

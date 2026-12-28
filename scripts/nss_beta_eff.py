@@ -28,6 +28,7 @@ from astropy.table import Table, vstack
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf as L  # noqa: E402
 from centroid_response import centroid, orbit_response
+from paths import CATALOGUE, FITS  # noqa: E402
 from site_plots import LIBRARIES  # noqa: E402
 
 D = Path("data/epoch_image/nss_orbit_test")
@@ -120,15 +121,15 @@ def one(args):
 
 
 def main():
-    L.match_fits("data/fullrun/fits")
+    L.match_fits(f"{FITS}/fits")
     ap = argparse.ArgumentParser(); ap.add_argument("-j", type=int, default=32)
     ap.add_argument("--fetch-factors", action="store_true", help="prepare and verify AL parallax factors only")
     a = ap.parse_args()
     files = sorted(D.glob("[0-9]*.ecsv"))
     if not files:
         ap.error(f"no individual orbit fits in {D}")
-    cat = pd.read_parquet("data/catalogue/fullrun.parquet", columns=["source_id", "tile", "g"]).set_index("source_id")
-    images = {sid: Path("data/fullrun/images") / str(cat.at[sid, "tile"]) / f"{sid}.parquet"
+    cat = pd.read_parquet(f"{CATALOGUE}/fullrun.parquet", columns=["source_id", "tile", "g"]).set_index("source_id")
+    images = {sid: Path(f"{FITS}/images") / str(cat.at[sid, "tile"]) / f"{sid}.parquet"
               for sid in (int(p.stem) for p in files)}
     if a.fetch_factors:
         prepare_factors(images)

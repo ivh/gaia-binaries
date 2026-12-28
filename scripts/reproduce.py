@@ -16,10 +16,12 @@ import numpy as np
 import pandas as pd
 from astropy.table import Table
 
+import paths
+
 ROOT = Path(__file__).resolve().parents[1]
-TARGETS = ("fullrun", "targets", "refit_wide_q", "gaia_pairs")
-CONTROL = ("fullrun_control", "control_list", "control_wide_q", "gaia_pairs_control")
-CAT = Path("data/catalogue")
+TARGETS = (paths.FITS, paths.TARGETS, paths.WIDE, "gaia_pairs")
+CONTROL = (f"{paths.FITS}_control", paths.CONTROL, paths.WIDE_CONTROL, "gaia_pairs_control")
+CAT = Path(paths.CATALOGUE)
 RTOL, ATOL = 1e-6, 1e-7
 POS_TOL = 0.1   # mas: refits on another processor may differ in the last digits; the catalogue errors are at least 1.3 mas per axis
 
@@ -107,17 +109,14 @@ def run(script, *args):
 
 
 def refit(a, config):
-    run_name, name, rule, _ = config
-    root = Path("data") / run_name
-    lists = Path("data/targets")
-    lst = lists / f"{name}.ecsv"
+    root, lst, rule, _ = config
+    root, lst, rule = Path(root), Path(lst), Path(rule)
     table = Table.read(lst)
     if a.sample:
         table = select(table, a.sample, a.seed)
-        lst = lists / "sample.ecsv"
+        lst = lst.with_name("sample.ecsv")
         table.write(lst)
     ids = np.asarray(table["source_id"], np.int64)
-    images = a.images / run_name / "images"
     marks = root / "fetched"
     marks.mkdir(parents=True, exist_ok=True)
     tiles = set(map(str, table["tile"]))
@@ -126,9 +125,7 @@ def refit(a, config):
             os.environ.setdefault("DZA_PAUSE", "1")   # a handful of small reads
         run("full_run", "fetch", lst, root)
     else:
-        if not images.is_dir():
-            sys.exit(f"missing {images} (supply --images DATA or use --fetch)")
-        (root / "images").symlink_to(images, target_is_directory=True)
+        (root / "images").symlink_to(a.images, target_is_directory=True)
         for tile in tiles:
             (marks / f"{tile}.done").touch()
     for tile in tiles:
@@ -139,21 +136,19 @@ def refit(a, config):
         if not img.is_file():
             sys.exit(f"missing epoch image {img}")
     run("full_run", "fit", lst, root, "-j", a.j)
-    for model, suffix in (("lin", ""), ("quad", "_quad")):
-        wide = Table.read(lists / f"{rule}{suffix}.ecsv")
-        wide = wide[np.isin(wide["source_id"], ids)]
-        if len(wide):
-            path = lists / f"{name}_selected_{model}.ecsv"
-            wide.write(path)
-            run("full_run", "fit", path, root, "-j", a.j, "--models", model,
-                "--fits", "fits_wide", "--extra=--wide")
+    wide = Table.read(rule)
+    wide = wide[np.isin(wide["source_id"], ids)]
+    if len(wide):
+        path = rule.with_name(f"{rule.stem}_selected.ecsv")
+        wide.write(path)
+        run("full_run", "fit", path, root, "-j", a.j, "--fits", "fits_wide", "--extra=--wide")
     if a.sample:
-        run("ingest", lst, root, CAT / "fullrun.parquet", "--wide", "fits_wide", lists / f"{rule}.ecsv")
+        run("ingest", lst, root, CAT / "fullrun.parquet", "--wide", "fits_wide", rule)
     return ids
 
 
 def gallery(result, path):
-    run("site_plots", CAT / "fullrun.parquet", "data/fullrun", "plots", "-j", 1, "--webp")
+    run("site_plots", CAT / "fullrun.parquet", paths.FITS, "plots", "-j", 1, "--webp")
     pages = []
     for r in result.itertuples():
         image = Path("plots") / f"{r.source_id}.webp"
@@ -178,7 +173,7 @@ def main():
     parser.add_argument("--archive", type=Path, help="release directory containing SHA256SUMS")
     parser.add_argument("--out", type=Path, help="new directory for this run")
     source = parser.add_mutually_exclusive_group()
-    source.add_argument("--images", type=Path, help="data directory containing fullrun/images and fullrun_control/images")
+    source.add_argument("--images", type=Path, help="folder of <tile>/<source_id>.parquet, as on our mirror")
     source.add_argument("--fetch", action="store_true", help="download the epoch images into the new run (our mirror, else DZA)")
     parser.add_argument("--dry-run", action="store_true", help="verify input checksums and print plan only")
     a = parser.parse_args()
@@ -186,8 +181,10 @@ def main():
         parser.error("use positive sizes and a nonnegative seed")
     if a.paper and (a.fetch or a.images):
         parser.error("--paper uses stored fits only")
-    a.images = (a.images or ROOT / "data").resolve()
-    default = ROOT.parent if (ROOT.parent / "SHA256SUMS").exists() else ROOT / "data/release/archive"
+    if not a.paper and not a.fetch and not a.dry_run and not (a.images and a.images.is_dir()):
+        parser.error("supply the folder of the epoch images with --images, or use --fetch")
+    a.images = a.images and a.images.resolve()
+    default = ROOT.parent if (ROOT.parent / "SHA256SUMS").exists() else ROOT / paths.RELEASE
     archive = (a.archive or default).resolve()
     name = f"sample-{a.sample}-{a.seed}" if a.sample else "paper" if a.paper else "all"
     out = (a.out or ROOT / "data/reproduced" / name).resolve()
@@ -201,8 +198,6 @@ def main():
         files += [f"lsf/gaia_dr4_empirical_lsf_v2_{lib}.fits" for lib in ("bright", "faint")]
     if a.sample:
         files += ["catalogue/qmap.npz"]
-    if (archive / "lsf/gaia_dr4_empirical_lsf_bright.fits").exists():
-        sys.exit(f"{archive} is the first release (LSF v1). Reproduce it with its own code: code.tar.zst in the archive, or git tag v1.")
     print(f"{name} from {archive} -> {out}", flush=True)
     missing = [f for f in ["SHA256SUMS", *files] if not (archive / f).is_file()]
     if missing:
@@ -213,10 +208,6 @@ def main():
         print("Images:", "download from our mirror, else from DZA" if a.fetch else a.images, f"({a.j} workers)")
     if a.dry_run:
         return
-    if not a.paper and not a.fetch:
-        for root, *_ in configs:
-            if not (a.images / root / "images").is_dir():
-                sys.exit(f"missing {a.images / root / 'images'} (supply --images DATA or use --fetch)")
     if not a.sample and not shutil.which("latexmk"):
         sys.exit("Install latexmk and the LaTeX packages used by the paper first.")
     if out.exists() or any(out.is_relative_to(ROOT / p) for p in ("scripts", "paper", "selections")):
@@ -251,7 +242,7 @@ def main():
     for f in files:
         if f.endswith(".tar.zst"):
             unpack(archive, f, out, not a.paper)
-    CAT.mkdir(exist_ok=True)
+    CAT.mkdir(parents=True, exist_ok=True)
     reference = archive / "catalogue"
     subset = None
     if a.sample:
@@ -265,9 +256,9 @@ def main():
         run("finalize")
         run("q_validate")
     summary = {}
-    for root, _, _, published in configs:
-        result = pd.read_parquet(CAT / ("fullrun.parquet" if root == "fullrun" else "control.parquet"))
-        summary[root] = compare(pd.read_parquet(reference / f"{published}.parquet"), result, f"{root}.csv", subset)
+    for name, (*_, published) in zip(("fullrun", "control"), configs):
+        result = pd.read_parquet(CAT / f"{name}.parquet")
+        summary[name] = compare(pd.read_parquet(reference / f"{published}.parquet"), result, f"{name}.csv", subset)
     if not a.sample:
         for filename in ("results_numbers.json", "q_validate.json"):
             summary[filename] = json.loads((CAT / filename).read_text()) == json.loads((reference / filename).read_text())

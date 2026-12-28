@@ -79,6 +79,8 @@ class Neon(unittest.TestCase):
         with self.assertRaises(SystemExit):
             neon.pack(argparse.Namespace(stage="default", partial=False))
         self.work(0)
+        for lst, root, _ in neon.STAGES["default"]:
+            neon.images_of(lst, root)
         s = self.status()
         self.assertEqual((s["state"], s["stars"], s["lin"], s["quad"], s["failed"], s["commit"]), ("finished", 4, 4, 4, 0, "abc"))
         self.assertNotIn(str(self.root), json.dumps(s))
@@ -86,6 +88,7 @@ class Neon(unittest.TestCase):
             neon.pack(argparse.Namespace(stage="default", partial=False))
         with tarfile.open(self.root / "data/fits_v2_default.tar.zst") as t:
             self.assertEqual(sum(n.endswith("_joint.ecsv") for n in t.getnames()), 8)
+            self.assertIn(f"{neon.DATA}/fetched/a.done", t.getnames())
 
     def test_changed_code(self):
         threading.Timer(1, (self.root / "scripts/one").write_text, ("other",)).start()

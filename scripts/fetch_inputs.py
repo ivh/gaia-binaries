@@ -13,7 +13,7 @@ Steps (output):
   colours      ESA/ARI TAP, gaia_source bp_rp         data/colours.ecsv                  (fill_colours.py; the fits need it)
   astrometry   ESA/ARI TAP, gaia_source               data/astrometry.parquet            (fill_astrometry.py)
   soar         VizieR, SOAR speckle tables, HIP2      data/soar/*.tsv                    (soar.py fetch; soar.py then writes selections/soar*.ecsv)
-  images       DZA mirror, EpochImage                 data/fullrun/images, data/fullrun_control/images (full_run.py fetch; ~0.6 TB)
+  images       DZA mirror, EpochImage                 FITS/images, FITS_control/images (scripts/paths.py) (full_run.py fetch; ~0.6 TB)
 Not covered: the other validation sets in selections/ (template libraries, nulls, ORB6/WDS, DR4 resolved pairs), which
 come with their own scripts and are released as files.
 """
@@ -21,6 +21,8 @@ import argparse
 import subprocess
 import sys
 from pathlib import Path
+
+from paths import CONTROL, FITS, TARGETS
 
 DRY = False
 
@@ -40,7 +42,7 @@ def main():
     global DRY
     DRY = a.dry_run
     need = lambda step, *paths: step in a.force or not all(Path(p).exists() for p in paths)
-    T, C = "data/targets/targets.ecsv", "data/targets/control_list.ecsv"
+    T, C = TARGETS, CONTROL
 
     if need("targets", T):
         uv("scripts/target_list.py", "query"); uv("scripts/target_list.py", "build")
@@ -61,9 +63,9 @@ def main():
     uv("scripts/fill_colours.py", *lists)
     uv("scripts/fill_astrometry.py", *lists)
     if a.images:
-        uv("scripts/full_run.py", "fetch", T, "data/fullrun")
+        uv("scripts/full_run.py", "fetch", T, FITS)
         if a.control:
-            uv("scripts/full_run.py", "fetch", C, "data/fullrun_control")
+            uv("scripts/full_run.py", "fetch", C, f"{FITS}_control")
 
 
 if __name__ == "__main__":

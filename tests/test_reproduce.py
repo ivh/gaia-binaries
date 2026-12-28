@@ -11,6 +11,7 @@ import pandas as pd
 from astropy.table import Table
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import paths
 import reproduce as r
 import ingest
 
@@ -48,24 +49,22 @@ class Reproduction(unittest.TestCase):
             r.compare(ref, got.iloc[:2], "diff.csv")
 
     def test_refit_plan(self):
-        directory = Path("data/targets")
-        directory.mkdir(parents=True)
-        for t, name in [(self.table, "targets"), (self.table[:2], "refit_wide_q"), (self.table[:1], "refit_wide_q_quad")]:
-            t.write(directory / f"{name}.ecsv")
-        images = Path("mirror/fullrun/images/one")
+        Path(paths.LISTS).mkdir(parents=True)
+        self.table.write(paths.TARGETS)
+        self.table[:2].write(paths.WIDE)
+        images = Path("mirror/one")
         images.mkdir(parents=True)
         for sid in IDS:
             (images / f"{sid}.parquet").touch()
         args = SimpleNamespace(sample=3, seed=1, j=1, fetch=False, images=Path("mirror").resolve())
         with patch.object(r, "run") as run:
             r.refit(args, r.TARGETS)
-        default, lin, quad, ingest = [c.args for c in run.call_args_list]
+        default, wide, ingest = [c.args for c in run.call_args_list]
         self.assertEqual(default[:2], ("full_run", "fit"))
-        for stage, name, n in [(lin, "lin", 2), (quad, "quad", 1)]:
-            self.assertEqual(stage[-5:], ("--models", name, "--fits", "fits_wide", "--extra=--wide"))
-            self.assertEqual(list(Table.read(stage[2])["source_id"]), IDS[:n])
+        self.assertEqual(wide[-3:], ("--fits", "fits_wide", "--extra=--wide"))
+        self.assertEqual(list(Table.read(wide[2])["source_id"]), IDS[:2])
         self.assertEqual(ingest[0], "ingest")
-        self.assertTrue(Path("data/fullrun/fetched/one.done").exists())
+        self.assertTrue(Path(paths.FITS, "fetched/one.done").exists())
 
     def test_only_failed_source(self):
         table = self.table[:1]
@@ -76,9 +75,12 @@ class Reproduction(unittest.TestCase):
         Path("fetched/one.done").touch()
         Path("fits/lin").mkdir(parents=True)
         Path(f"fits/lin/{IDS[0]}.failed").touch()
-        with self.assertRaises(SystemExit):  # no LSF recorded: v1
-            ingest.build("target.ecsv", ".")
-        Path("fits/LSF").write_text("v2 test\n")
+        for earlier in (None, "v2 test\n"):  # no LSF recorded, or the window cuts of before
+            if earlier:
+                Path("fits/LSF").write_text(earlier)
+            with self.assertRaises(SystemExit):
+                ingest.build("target.ecsv", ".")
+        Path("fits/LSF").write_text("v2 test clean2d-1\n")
         row = ingest.build("target.ecsv", ".").iloc[0]
         self.assertEqual(row.flag, "")  # too_bright (G = 1) is for fitted stars
         self.assertEqual(row.status, "failed")

@@ -1,6 +1,6 @@
 """Out-of-fold test of the q-value detection rule (numbers of Table thr and of the false-alarm paragraph).
 
-    uv run scripts/q_validate.py [DIR] [--companions data/targets/null_companions.ecsv]
+    uv run scripts/q_validate.py [DIR] [--companions LIST.ecsv]
 
 DIR (default: the catalogue directory) holds fullrun.parquet and control.parquet; writes DIR/q_validate.json. Both kinds of nulls are split into five folds;
 each fold is scored with a q map built from the other four, so no null judges itself. The rates are those of the NSS nulls without a confirmed companion,
@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import det_threshold as DT  # noqa: E402
 import qvalue as Q  # noqa: E402
 from ingest import CATALOGUE, NEAR_FLOOR_RHO, PAIR_MAX, Q_DET  # noqa: E402
+from paths import COMPANIONS  # noqa: E402
 
 K, SEED = 5, 1
 CUTS = [0.01, 0.02, 0.03, 0.04, 0.05]
@@ -72,7 +73,7 @@ def main_contamination(ok, null, accepted, held, rho, hr, g, main=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("dir", nargs="?", type=Path, default=CATALOGUE); ap.add_argument("--companions", default="data/targets/null_companions.ecsv")
+    ap.add_argument("dir", nargs="?", type=Path, default=CATALOGUE); ap.add_argument("--companions", default=COMPANIONS)
     a = ap.parse_args()
     c, low = pd.read_parquet(a.dir / "fullrun.parquet"), pd.read_parquet(a.dir / "control.parquet")
     low = low[Q.low_ruwe_mask(low) & ~low["source_id"].isin(c["source_id"])]

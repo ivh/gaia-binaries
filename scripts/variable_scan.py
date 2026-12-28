@@ -21,6 +21,7 @@ import pyarrow.parquet as pq  # noqa: E402
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf as L  # noqa: E402
 import variable_component as V  # noqa: E402
+from paths import FITS  # noqa: E402
 
 LIB = {}
 
@@ -46,7 +47,7 @@ def scan(job):
 
 
 def main():
-    L.match_fits("data/fullrun/fits")
+    L.match_fits(f"{FITS}/fits")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("sample"); ap.add_argument("images", type=Path); ap.add_argument("out", type=Path)
     ap.add_argument("-j", type=int, default=2)

@@ -51,11 +51,12 @@ import numpy as np
 import pandas as pd
 from astropy.table import Table
 
+import paths
 import qvalue
 
 THR_QUAD, THR_DET, THR_DET_FAINT, F_FAINT = 0.5, 3.0, 5.0, 0.1  # fixed rule, used without THR_TABLE
 THR_TABLE = Path("selections/det_threshold.ecsv")  # per G and f regime, scripts/det_threshold.py
-CATALOGUE = Path(os.environ.get("GAIA_CATALOGUE", "data/catalogue"))  # finalize.py --out
+CATALOGUE = Path(os.environ.get("GAIA_CATALOGUE", paths.CATALOGUE))  # finalize.py --out
 Q_MAP = CATALOGUE / "qmap.npz"  # scripts/qvalue.py
 Q_DET = 0.03  # global FDR of the detections ~0.9 % (2-fold null cross-validation), as the old threshold rule's 1.0 %
 BOOT_FACTOR, FLOOR = 4.1, 1.3  # ORB6 calibration with the revised LSF (calib_v7, boot_summary.py)
@@ -137,9 +138,9 @@ def build(list_path, root, wide=None):
 
     root = Path(root)
     mark = root / "fits" / "LSF"  # written by full_run.py
-    cat["lsf"] = mark.read_text().split()[0] if mark.exists() else "v1"
-    if cat["lsf"].iloc[0] == "v1":
-        sys.exit(f"{root}: fits with LSF v1, for which these rules do not hold. Use the code of git tag v1.")
+    cat["lsf"] = mark.read_text().split()[0] if mark.exists() else ""
+    if not mark.exists() or "clean2d-" not in mark.read_text():
+        sys.exit(f"{root}: fits of an earlier version, for which these rules do not hold")
     done = {p.name[:-5] for p in (root / "fetched").glob("*.done")}
     fetched = cat["tile"].isin(done).to_numpy()
     sids = cat["source_id"].to_numpy()[fetched]
@@ -163,7 +164,7 @@ def build(list_path, root, wide=None):
         print(f"wide fits adopted: lin {len(wide_lin)}, quad {len(wide_quad)} of {len(members)} rule members")
     both = L.index.intersection(Q.index)
     L, Q = L.loc[both], Q.loc[both]
-    if "clean2d-" in mark.read_text() and len(both):
+    if len(both):
         mags = cat.set_index("source_id").loc[both, "g"]
         if any("window_g" not in m or not np.allclose(m.window_g, mags, rtol=0, atol=1e-5) for m in (L, Q)):
             raise ValueError(f"{root}: missing or mismatched G in clean-window fits")

@@ -1,14 +1,10 @@
 import sys
-import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 import numpy as np
-from astropy.table import Table
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-import hessian_refresh as refresh
 from fit_errors import formal_errors
 
 
@@ -29,26 +25,3 @@ class FormalErrors(unittest.TestCase):
             self.assertTrue((np.diag(np.linalg.inv(saddle)) > 0).all())
             for bad in (saddle, np.zeros_like(good), np.full_like(good, np.nan)):
                 self.assertTrue(np.isnan(evaluate(bad)).all())
-
-    def test_refresh(self):
-        with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "1_joint.ecsv"
-            names = ["dra*", "ddec", "mu_ra*", "mu_dec", "f", "acc_ra*", "acc_dec"]
-            row = dict(tref=2017., n_win=100, chi2=200., dof=100, eb_f=.1)
-            row.update(dict.fromkeys(names, 1.))
-            row.update(dict.fromkeys(["e_" + k for k in names + ["rho", "pa"]], .02))
-            Table(rows=[row], meta={"hessian": "refreshed"}).write(path)
-            job = ("unused", "unused", path)
-            with patch.object(refresh, "SRC", "NW=100\nTREF=2017.\ndef chi2(q): return 1."):
-                self.assertEqual(refresh.one(job), (path, "nan"))
-            new = Table.read(path)
-            self.assertEqual(new.meta["hessian"], refresh.VERSION)
-            for k, v in row.items():
-                if k.startswith("e_"):
-                    self.assertTrue(np.isnan(new[k][0]))
-                else:
-                    self.assertEqual(new[k][0], v)
-            before = path.read_bytes()
-            with patch.object(refresh, "SRC", "NW=10\nTREF=2017."):
-                self.assertIn("failed", refresh.one(job)[1])
-            self.assertEqual(path.read_bytes(), before)

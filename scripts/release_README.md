@@ -47,7 +47,7 @@ Run any of the following from `gaia/`. Add `--dry-run` to check the required rel
 
     uv run --locked scripts/reproduce.py --paper
     uv run --locked scripts/reproduce.py --sample 100 --seed 20261218 --fetch
-    uv run --locked scripts/reproduce.py --all --images /path/to/data -j 1
+    uv run --locked scripts/reproduce.py --all --images /path/to/images -j 1
 
 * **Paper.** Rebuild both catalogues from saved fits, derive the q map, repeat the five-fold null test,
   regenerate the catalogue and validation figures and compile the paper. The galleries, diagrams, other
@@ -60,9 +60,8 @@ Run any of the following from `gaia/`. Add `--dry-run` to check the required rel
   computing job. Both refit modes use the released FITS LSFs, cross-matches and frozen lists for the
   default and extended searches. They do not repeat the TAP selection or fit the validation samples.
 
-The image directory contains `fullrun/images/<tile>/<source_id>.parquet` and, for the complete run,
-`fullrun_control/images/<tile>/<source_id>.parquet`. It defaults to `gaia/data`. To download
-them instead (about 1 MB per star), replace `--images /path/to/data` with `--fetch`. It takes them from
+The image directory contains `<tile>/<source_id>.parquet` for targets and controls, as on our mirror. To download
+the images instead (about 1 MB per star), replace `--images /path/to/images` with `--fetch`. It takes them from
 https://www.astro.uu.se/gaia-dr4-binaries/images/ and, for files that are missing there, from the DZA mirror.
 The mirror holds 423,161 distinct images (453 GB). A missing image stops the run. The scripts use cached colours only.
 
