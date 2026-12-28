@@ -6,7 +6,7 @@ Done items are removed; see git history (last long version: 8eda1f5).
 Paper out as arXiv:2612.32202 (astro-ph.SR, cross-list IM, CC BY 4.0); linked from Zenodo, the website, `README.md` and the GitHub description.
 Zenodo record of v1: 10.5281/zenodo.25374000 (concept 10.5281/zenodo.25373999), one tar built from c85a558
 (`data/release/gaia_dr4_pairs_c85a558.tar`).
-Zenodo DOI of v2: 10.5281/zenodo.25717994 (from Tom, 2026-12-28; does not resolve before the record is published). Already in the paper's release section; at the release also in `README.md`, `scripts/release_README.md`, `html/index.html` and `html/download.html`.
+Zenodo DOI of v2: 10.5281/zenodo.25717994 (from Tom, 2026-12-28; does not resolve before the record is published). Already in the paper's release section; at the release this and the new title ("Close pairs and false planets in Gaia DR4 epoch images", 2026-12-28) also in `README.md`, `scripts/release_README.md`, `html/index.html` and `html/download.html`.
 
 ## Later
 - Submit to A&A (A&A wants line numbers back: drop the two `\nolinenumbers` added in a703dbe).
