@@ -34,7 +34,7 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   `nulls_a/b`, `inject_a/b`), so they can enter the q map.
 - **Red stars**: the v2 rule is suspect if BP-RP > 2.6 and rho < 40 mas, LPVs no longer (`ingest.RED_BPRP`, `RED_RHO`; 600 stars in `selections/red_v2.ecsv`). About 1 in 9 of the targets that v1 made
   suspect is detected above 40 mas with v2, mostly at f < 0.1.
-- **v2 full run**: on neon, no date set, no hurry; collect improvements first (see also "Method" below). Needs a benchmark there: the 1290 worker-hours are from boom, and neon is slower and serves the website.
+- **v2 full run**: default fits running on neon since 2026-12-28 (`scripts/neon.py`, commit 844028d). Then: `pack default`, wide lists on the laptop, `start wide`. Needs a benchmark there: the 1290 worker-hours are from boom, and neon is slower and serves the website.
   The epoch images are already on neon, as the mirror `html/images/`. In this order. The fitter uses v2 by default (since 2026-12-26). The v1 fits stay in `data/fullrun*/`: use new folders and link the images.
   1. `full_run.py fit` for targets and control into new ROOTs (`X`, `X_control`). 2. `finalize.py --out DIR --root X --no-wide` for a first catalogue and q map. 3. New wide lists, lin and quad, from
   that catalogue (`wide_list.py`; the present lists in `data/targets` belong to v1), and the `--wide` refits. 4. `finalize.py --out DIR --root X`: stops for `null_companions.py` (~150 stars, two

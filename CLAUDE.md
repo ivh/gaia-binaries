@@ -58,7 +58,7 @@ Validation sets live in `data/epoch_image/*_v7_*`, `resolved_calib`, `nss_orbit_
 Every script has a docstring with its usage. Tests: `uv run python -m unittest discover -s tests`.
 
 ## Machines
-- **neon** (server, EPYC 7551P with 32 cores in 4 NUMA nodes, 256 GB, also hosts the website and the image mirror; other services go first): the full run goes through `scripts/neon.py` (see its docstring), which Tom starts there; all further server work, including the v2 full run, for which there is no date and no hurry. Slower than boom, and the
+- **neon** (server, EPYC 7551P with 32 cores in 4 NUMA nodes, 256 GB, also hosts the website and the image mirror; other services go first): the full run goes through `scripts/neon.py` (see its docstring), which Tom starts there. **Default fits running since 2026-12-28 09:36** with commit 844028d into `data/fullrun_v2{,_control}` there; progress: https://neon.physics.uu.se/gaia-dr4-binaries/status/status.json. Nothing may be merged there until they are finished and packed. All further server work happens on neon too. Slower than boom, and the
   website must stay responsive: few workers, niced. No ssh from here, give Tom the commands. Our own HTTPS access: https://neon.physics.uu.se/gaia-dr4-binaries/ (www.astro.uu.se is only a proxy for it, but the address for readers).
 - **boom**: no longer used for computing (since 2026-12-26), stays as a backup. The v1 full run was made there (~/gaia); the timings in the paper and in `LATER.md` are from boom with up to 100 workers.
 - While fits or Hessians run, `joint_fit.py`, `lsf.py`, `fit_errors.py` and the LSF caches must not change there: every fit process re-reads them.

@@ -87,20 +87,27 @@ def windows(path, g, c):
     n = len(w); return o | dict(src=np.full(n, sid), th=np.array([x["theta"] for x in w]), X=np.array([x["x"] for x in w], float).reshape(n, 18), P=np.array([x["p"] for x in w], float).reshape(n, 18), n=np.full(n, 18), G=np.full(n, g), c=np.full(n, c), F=o["Q"] * 1e6, A=np.full(n, NOISE[0]), B=np.full(n, NOISE[1]))
 
 
-def one(job):
+def inject(o, r, size, f, lib):
+    """A second star of flux ratio f on the orbit r, `size` mas at its widest, drawn with the LSF of the fit."""
     import fit_1d as F
     import lsf_1d as M
-    from faint_orbit_test import gains, sky_max
+    from faint_orbit_test import sky_max
+    T = lib.profiles(o); e = min(r["eccentricity"], 0.95); ti = np.array([r[k] for k in ("tia", "tib", "tif", "tig")]); x0, flux = M.single(T, lib.x, o["X"], o["P"], F.weights(o))[:2]; k = size / sky_max(e, *ti)
+    x, y = F.kepler(r["period"] / 365.25, e, r["t_periastron"] / 365.25, o["year"] - F.TREF); th = np.deg2rad(o["th"]); w = k * ((ti[1] * x + ti[3] * y) * np.sin(th) + (ti[0] * x + ti[2] * y) * np.cos(th))
+    add = f * np.clip(flux, 0, None)[:, None] * M.look(T, lib.x[0], lib.x[1] - lib.x[0], o["X"] - (x0 + w)[:, None])  # the charge stays that of the star, at which its image was taken: with that of the pair the fit would expect a broader core, which hides narrow pairs
+    return o | dict(P=o["P"] + np.random.default_rng(int(o["src"][0]) % 2**32).poisson(np.clip(add, 0, None)), F=o["F"] * (1 + f), G=o["G"] - 2.5 * np.log10(1 + f))
+
+
+def one(job):
+    import fit_1d as F
+    from faint_orbit_test import gains
     r, sid, path, g, c, pair, out = job; os.nice(5); fn = Path(out) / f"{sid}.json"; sig = f"{F.VERSION}-{LSF2D(g).lib.meta['CODE']}"
     if fn.exists() and json.loads(fn.read_text()).get("sig") == sig:
         return 0
     o = windows(path, g, c); d = dict(sig=sig, source_id=sid, orbit_of=r["source_id"], g=g, bp_rp=c, expected=r["expected"], nwin=len(o["src"]))
     if len(o["src"]) >= 100:
         if pair:
-            size, f = pair; lib = LSF2D(g); T = lib.profiles(o); e = min(r["eccentricity"], 0.95); ti = np.array([r[k] for k in ("tia", "tib", "tif", "tig")])
-            x0, flux = M.single(T, lib.x, o["X"], o["P"], F.weights(o))[:2]; k = size / sky_max(e, *ti); x, y = F.kepler(r["period"] / 365.25, e, r["t_periastron"] / 365.25, o["year"] - F.TREF); th = np.deg2rad(o["th"]); w = k * ((ti[1] * x + ti[3] * y) * np.sin(th) + (ti[0] * x + ti[2] * y) * np.cos(th))
-            add = f * np.clip(flux, 0, None)[:, None] * M.look(T, lib.x[0], lib.x[1] - lib.x[0], o["X"] - (x0 + w)[:, None]); # the charge stays that of the star, at which its image was taken: with that of the pair the fit would expect a broader core, which hides narrow pairs
-            o |= dict(P=o["P"] + np.random.default_rng(sid % 2**32).poisson(np.clip(add, 0, None)), F=o["F"] * (1 + f), G=o["G"] - 2.5 * np.log10(1 + f)); d |= dict(size_true=size, f_true=f, expected=size)
+            o = inject(o, r, *pair, LSF2D(g)); d |= dict(size_true=pair[0], f_true=pair[1], expected=pair[0])
         s = F.Star(o, LSF2D(g)); q, amp = gains(s, r); l = F.row(s, "linear", F.fit(s, ("linear",))["linear"])
         d |= dict(gain=q[0, 0], size=q[0, 1], f=q[0, 2], best_other=q[1:, 0].max(), rank=float((q[1:, 0] >= q[0, 0]).mean()), chi_single=s.single / s.dof, dropped=s.dropped, free_gain=float(l["gain"]), free_rho=float(l["rho"]), free_f=float(l["f"]))
     fn.with_suffix(".tmp").write_text(json.dumps(d)); fn.with_suffix(".tmp").rename(fn); return 1
