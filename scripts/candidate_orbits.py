@@ -2,8 +2,8 @@
 
     uv run scripts/candidate_orbits.py dr4                 # archive: DR4 orbits with covariances -> data/planet_candidates/dr4_orbits.ecsv
     uv run scripts/candidate_orbits.py run SET [-j 3] [--limit N]    # SET: flagged | injected -> data/planet_candidates/orbits_SET/, resumable
-                                                           # SET: missed | singles | discrepant | sb2: orbit search without a start, for unflagged candidates with a strong free fit, single stars like that,
-                                                           # flagged pairs that contradict DR4 and double-lined ones
+                                                           # SET: missed | singles | discrepant | sb2 | recovery: orbit search without a start, for unflagged candidates with a strong free fit, single stars like that,
+                                                           # flagged pairs that contradict DR4, double-lined ones, and injected pairs
     uv run scripts/candidate_orbits.py collect SET         # -> data/planet_candidates/orbits_SET.ecsv
     uv run scripts/candidate_orbits.py table               # -> data/planet_candidates/orbits.ecsv, orbit_numbers.json
 
@@ -156,6 +156,20 @@ def masses(s, r, o):
     return dict(mass=M, e_mass=M * np.sqrt(J @ P @ J + (3 * o["e_plx"] / o["plx"]) ** 2), beta_eff=beta, a_phot=o["x"][0], e_a_phot=np.sqrt(o["cov"][0, 0]), B=B, e_B=eB, q=B / (1 - B), e_q=eB / (1 - B) ** 2)
 
 
+def image_mass(x, cov, plx, e_plx):
+    """Total mass and error from an orbit of by_thiele_innes; period and size are strongly correlated for long periods."""
+    m = lambda x: 3 * np.log(F.elements(np.r_[x[:7], 0])["a"]) - 2 * x[0]; J = np.zeros(8)
+    for k, h in enumerate((1e-4, 1e-4, 1e-4, 0.01, 0.01, 0.01, 0.01)):
+        d = np.zeros(8); d[k] = h; J[k] = (m(x + d) - m(x - d)) / (2 * h)
+    M = np.exp(m(x)) / plx**3; return M, M * np.sqrt(J @ cov @ J + (3 * e_plx / plx) ** 2)
+
+
+def rescaled(d, o):
+    """Elements of a finished search with errors times inflate(G): the search itself uses formal ones, which moves no minimum."""
+    x, cov = np.array(d["free_x"]), np.array(d["free_cov"]) * d["soft"] ** 2; plx, e_plx = (1.0, 0.0) if "true_P" in d else (o["plx"], o["e_plx"]); m, e = image_mass(x, cov, plx, e_plx)
+    return shape(dict(x=x, cov=cov, chi2=d["free_chi2"]), "free") | dict(mass=m, e_mass=e, plx=plx, e_plx=e_plx)
+
+
 def shape(r, name):
     """Largest separation on the sky and elements of a fit, for the table."""
     from faint_orbit_test import sky_max
@@ -182,10 +196,14 @@ def search(s, o, seed=0, periods=PERIODS):
 
 
 def blind(job):
-    sid, path, g, c, faint, like, orb, out = job; os.nice(10); fn = out / f"{sid}.json"
+    sid, path, g, c, faint, like, *draw, orb, out = job; os.nice(10); fn = out / f"{sid}.json"
     if current(fn, g):
         return 0
-    t0 = time.time(); s = star(path, g, c, faint); d = dict(version=VERSION, source_id=sid, orbit_of=like, g=g, bp_rp=c, nwin=s.nwin, ntransit=len(s.tid), dof=s.dof, chi2_single=s.single, soft=float(inflate(g)), span=float(np.ptp(s.wt)))
+    t0, pair, truth = time.time(), None, {}
+    if draw:
+        x, a, f = draw[0]; ti = thiele_innes(1, x[1] + np.pi, *x[2:4])
+        pair = (dict(period=x[5] * 365.25, eccentricity=x[4], t_periastron=x[6] * 365.25) | dict(zip(("tia", "tib", "tif", "tig"), ti)), a * widest(x), f); truth = dict(true_P=x[5], true_e=x[4], true_a=a, true_f=f)
+    s = star(path, g, c, faint, pair); d = truth | dict(version=VERSION, source_id=sid, orbit_of=like, g=g, bp_rp=c, nwin=s.nwin, ntransit=len(s.tid), dof=s.dof, chi2_single=s.single, soft=float(inflate(g)), span=float(np.ptp(s.wt)))
     if s.nwin >= 80:
         m = F.fit(s, ("static", "linear", "quad")); d |= {f"chi2_{k}": float(v[0]) for k, v in m.items()} | dict(linear_rho=float(np.hypot(*m["linear"][1][:2]))); b, other = search(s, orb); d |= shape(b, "free") | dict(free_x=b["x"].tolist(), free_cov=b["cov"].tolist())
         if other:
@@ -221,7 +239,25 @@ def singles(seed=12):
     return jobs
 
 
-LIMIT = 16.8  # of the prior's penalty: 1 % for 6 degrees of freedom; 3 % of the injected pairs exceed it
+def widest(x, t=None):
+    """Largest separation on the sky of an orbit with a = 1: ever, or at the times t."""
+    from faint_orbit_test import sky_max
+    ti = thiele_innes(1, *x[1:4])
+    if t is None:
+        return float(sky_max(x[4], *ti))
+    u, v = F.kepler(x[5], x[4], x[6], t); return float(np.hypot(ti[0] * u + ti[2] * v, ti[1] * u + ti[3] * v).max())
+
+
+def recovery(n=150, seed=21):
+    """Injected pairs for the search, P = 1-30 yr. The search starts from the unrelated DR4 orbit of a candidate."""
+    jobs = injected(orbits()); rng = np.random.default_rng(seed); jobs = [j for j in jobs if j[4]][:2 * n // 3] + [j for j in jobs if not j[4]][:n - 2 * n // 3]; out = []
+    for sid, p, g, c, faint, _, d in jobs:
+        x = np.r_[1, rng.uniform(0, 2 * np.pi), rng.uniform(0, np.pi), np.arccos(rng.uniform(-1, 1)), rng.uniform(0, 0.8), np.exp(rng.uniform(0, np.log(30))), 0]; x[6] = rng.uniform(-0.5, 0.5) * x[5]
+        a = np.exp(rng.uniform(np.log(20), np.log(70))) / widest(x, np.linspace(-2.9, 2.5, 200)); out.append((sid, p, g, c, faint, (x, float(a), float(rng.uniform(0.4, 1))), d["orbit_of"]))
+    return out
+
+
+LIMIT = 16.8  # of the prior's penalty; 3 % of the injected pairs exceed it (nominally 1 %: the penalty at the best fit does not follow chi2 with 6 degrees of freedom)
 
 
 def again(verdict=None):
@@ -282,11 +318,11 @@ def injected(o, seed=11):
 
 
 SETS = dict(flagged=flagged, injected=injected)
-BLIND = dict(missed=missed, singles=singles, discrepant=again, sb2=lambda: again("SB2"))
+BLIND = dict(recovery=recovery, missed=missed, singles=singles, discrepant=again, sb2=lambda: again("SB2"))
 
 
 def run(what, j, limit):
-    out = D / f"orbits_{what}"; out.mkdir(parents=True, exist_ok=True); o = orbits(); jobs = [(*x, out) for x in ([(*x, o[x[-1]]) for x in BLIND[what]()] if what in BLIND else SETS[what](o))][:limit]; t0 = time.time(); print(len(jobs), what, flush=True)
+    out = D / f"orbits_{what}"; out.mkdir(parents=True, exist_ok=True); o = orbits(); jobs = [(*x, out) for x in ([(*x[:5], x[-1], *x[5:-1], o[x[-1]]) for x in BLIND[what]()] if what in BLIND else SETS[what](o))][:limit]; t0 = time.time(); print(len(jobs), what, flush=True)
     with Pool(j) as p:
         for k, _ in enumerate(p.imap_unordered(blind if what in BLIND else one, jobs, chunksize=1)):
             if k % 50 == 49:
@@ -295,13 +331,16 @@ def run(what, j, limit):
 
 
 def collect(what):
-    o = [{k: v for k, v in json.loads(f.read_text()).items() if not isinstance(v, list)} for f in sorted((D / f"orbits_{what}").glob("*.json"))]; c = list(dict.fromkeys(k for x in o for k in x))
+    o, orb = [json.loads(f.read_text()) for f in sorted((D / f"orbits_{what}").glob("*.json"))], orbits() if what in BLIND else None
+    if orb:
+        o = [d | rescaled(d, orb[d["orbit_of"]]) if "free_x" in d else d for d in o]
+    o = [{k: v for k, v in d.items() if not isinstance(v, list)} for d in o]; c = list(dict.fromkeys(k for x in o for k in x))
     Table({k: [x.get(k, np.nan) for x in o] for k in c}).write(D / f"orbits_{what}.ecsv", overwrite=True); print(len(o), "stars")
 
 
 STRONG = 5.0  # gain per window of a pair without a usable DR4 orbit; no single star at G < 13 and 2 % of the red ones at G > 13 reach it
-TESTED = 8.0  # yr: longest period among the injected pairs
-FAINT = 0.4  # flux ratio: a photocentre that hardly moves needs two similar stars
+TESTED = 8.0  # yr: the search recovers injected pairs up to here (49 of 49 accepted ones); only four longer ones were accepted
+FAINT = 0.4  # flux ratio: with a photocentre that hardly moves, two main-sequence stars are more alike
 
 
 def flags(t, mass):
@@ -313,15 +352,16 @@ def flags(t, mass):
 def results():
     """All fits with the columns needed for the table and the numbers: injected, flagged, and the searches."""
     import pandas as pd
-    o = orbits(); c = Table.read(D / "candidates.ecsv").to_pandas().set_index("source_id"); r = {k: Table.read(D / f"orbits_{k}.ecsv").to_pandas() for k in ("injected", "flagged", *BLIND)}
+    c = Table.read(D / "candidates.ecsv").to_pandas().set_index("source_id"); r = {k: Table.read(D / f"orbits_{k}.ecsv").to_pandas() for k in ("injected", "flagged", *BLIND)}
     for k, t in r.items():
         t["gain"] = (t.chi2_single - (t.free_chi2 if k in BLIND else t.fixed_chi2)) / t.nwin; like = t.orbit_of if "orbit_of" in t else t.source_id
         for n in ("assumed_mass_msun", "expected", "wd_candidate"):
             t[n] = c[n].reindex(like).to_numpy()
         t["dr4_P_yr"] = c.period.reindex(like).to_numpy() / 365.25
         if k in BLIND:
-            t["plx"], t["e_plx"] = [o[i]["plx"] for i in like], [o[i]["e_plx"] for i in like]; t["mass"] = (t.free_a / t.plx) ** 3 / t.free_P_yr**2
-            t["good"] = flags(t, t.assumed_mass_msun) & (t.gain > STRONG)
+            if k == "recovery":  # the assumed mass is as uncertain as that of the candidates
+                t["assumed_mass_msun"] = t.true_a**3 / t.true_P**2 * np.exp(np.random.default_rng(1).normal(0, 0.3, len(t)))
+            t["ambiguous"] = (t.other_chi2 - t.free_chi2) / t.soft**2 < 9; t["good"] = flags(t, t.assumed_mass_msun) & (t.gain > STRONG)
     f = r["flagged"]; i = r["injected"] = r["injected"][r["injected"].gain > 0.25].copy(); i["mass_ratio"] = (i.prior_a / i.true_a) ** 3 / (i.prior_P_yr / i.true_P) ** 2; i["free_mass_ratio"] = (i.free_a / i.true_a) ** 3 / (i.free_P_yr / i.true_P) ** 2
     for t in (i, f):
         t["agrees"] = t.prior_penalty < LIMIT; t["good"] = t.agrees & (t.prior_e_a / t.prior_a < 0.15) & (t.prior_e < 0.8); t["faint"] = np.minimum(t.prior_beta, 1 - t.prior_beta) + 3 * t.prior_e_beta < FAINT / (1 + FAINT)
@@ -330,7 +370,7 @@ def results():
 
 
 def table():
-    """data/planet_candidates/orbits.ecsv: one row per pair. origin: dr4 (the elements of DR4 improved by the images), images (from the images alone, where they contradict DR4), none (a pair without a usable orbit), faint (the companion cannot be the orbiting body).
+    """data/planet_candidates/orbits.ecsv: one row per pair. origin: dr4 (the elements of DR4 improved by the images), images (from the images alone, for stars discrepant with DR4 or missed by the test), none (a pair without a usable orbit), faint (light and mass fractions do not fit two main-sequence stars).
     Elements are those of star 2 relative to star 1, light_fraction is that of star 2."""
     import pandas as pd
     r = results(); c = Table.read(D / "candidates.ecsv").to_pandas().set_index("source_id"); el = ("P_yr", "e", "T0", "a", "i", "omega", "Omega"); out = []
@@ -339,24 +379,26 @@ def table():
         for x in t.itertuples():
             y = c.loc[x.source_id]; d = dict(source_id=x.source_id, gaia_candidate_id=y.gaia_candidate_id, g=x.g, bp_rp=x.bp_rp, luminous=bool(y.luminous), wd_candidate=bool(y.wd_candidate), gain=x.gain, dr4_P_yr=x.dr4_P_yr, dr4_e=y.eccentricity)
             z = search_.loc[x.source_id] if x.source_id in search_.index else None; beta = e_beta = np.nan
-            if y.luminous and x.faint:
-                d["orbit"] = "faint"
-            elif y.luminous and x.agrees:
-                d |= dict(orbit="dr4", good=bool(x.good)) | {k: getattr(x, f"prior_{k}") for k in el} | {f"e_{k}": getattr(x, f"prior_e_{k}") for k in ("P_yr", "e", "T0", "a", "i", "omega", "Omega")}
+            if y.luminous and x.agrees:
+                d |= dict(orbit="faint" if x.faint else "dr4", good=bool(x.good)) | {k: getattr(x, f"prior_{k}") for k in el} | {f"e_{k}": getattr(x, f"prior_e_{k}") for k in ("P_yr", "e", "T0", "a", "i", "omega", "Omega")}
                 beta, e_beta = x.prior_beta, x.prior_e_beta; d |= dict(parallax=x.parallax, e_parallax=x.e_parallax, mass=x.mass, e_mass=x.e_mass, size=x.prior_size)
                 if x.prior_size > 40:  # the images do not measure the flux ratio of narrower pairs well enough
                     d |= dict(mass_ratio=x.q, e_mass_ratio=x.e_q)
                 if x.free_ok:
                     d |= {f"free_{k}": getattr(x, f"free_{k}") for k in ("P_yr", "e", "a", "e_P_yr", "e_e", "e_a")}
+            elif y.luminous and x.faint:
+                d["orbit"] = "faint"
             elif z is not None and z.good:
-                d |= dict(orbit="images", good=bool(z.free_P_yr < TESTED)) | {k: z[f"free_{k}"] for k in el} | {f"e_{k}": z[f"free_e_{k}"] for k in ("P_yr", "e", "T0", "a")}; beta, e_beta = z.free_beta, z.free_e_beta
-                d |= dict(parallax=z.plx, e_parallax=z.e_plx, mass=z["mass"], e_mass=z["mass"] * np.sqrt((3 * z.free_e_a / z.free_a) ** 2 + (2 * z.free_e_P_yr / z.free_P_yr) ** 2 + (3 * z.e_plx / z.plx) ** 2), size=z.free_size)
+                d |= dict(orbit="images", good=bool(z.free_P_yr < TESTED and not z.ambiguous), ambiguous=bool(z.ambiguous)) | {k: z[f"free_{k}"] for k in el} | {f"e_{k}": z[f"free_e_{k}"] for k in ("P_yr", "e", "T0", "a")}; beta, e_beta = z.free_beta, z.free_e_beta
+                d |= dict(parallax=z.plx, e_parallax=z.e_plx, mass=z["mass"], e_mass=z.e_mass, size=z.free_size)
             else:
                 d["orbit"] = "none"
+            if z is not None and np.isfinite(z.other_P_yr) and d["orbit"] == "images":
+                d |= dict(other_P_yr=z.other_P_yr, other_a=z.other_a, other_mass=(z.other_a / z.plx) ** 3 / z.other_P_yr**2, other_dchi2=(z.other_chi2 - z.free_chi2) / z.soft**2)
             if np.isfinite(beta):
                 d |= dict(light_fraction=beta, e_light_fraction=e_beta)
             out.append(d)
-    k = list(dict.fromkeys(k for x in out for k in x)); t = Table({n: [x.get(n, False if n == "good" else np.nan) for x in out] for n in k}); t.sort("source_id"); t.write(D / "orbits.ecsv", overwrite=True)
+    k = list(dict.fromkeys(k for x in out for k in x)); t = Table({n: [x.get(n, False if n in ("good", "ambiguous") else np.nan) for x in out] for n in k}); t.sort("source_id"); t.write(D / "orbits.ecsv", overwrite=True)
     print(len(t), "rows;", {n: int((t["orbit"] == n).sum()) for n in np.unique(t["orbit"])}, "good", int(t["good"].sum())); figure(r, t); numbers(r, t)
 
 
@@ -369,7 +411,7 @@ def figure(r, t):
     fig, ax = plt.subplots(1, 2, figsize=(TW, 2.7)); f, u = r["flagged"], t.to_pandas(); f = f[f.free_ok]; w = u[(u.orbit == "images")]; e = np.array([0.2, 12])
     ax[0].fill_between(e, e / 1.1, e * 1.1, color=GREY, alpha=0.25, lw=0); ax[0].plot(e, e, "k-", lw=0.6); ax[0].axhline(float(np.median(r["flagged"].span)), color="k", lw=0.5, ls=":")
     kw = dict(ls="none", ms=3, lw=0.6, mew=0.6)
-    ax[0].errorbar(f.dr4_P_yr, f.free_P_yr, f.free_e_P_yr, marker="o", color=BLUE, label="DR4 orbit confirmed", **kw); ax[0].errorbar(w.dr4_P_yr, w.P_yr, w.e_P_yr, marker="s", color=ORANGE, mfc="none", label="DR4 orbit contradicted or test failed", **kw)
+    ax[0].errorbar(f.dr4_P_yr, f.free_P_yr, f.free_e_P_yr, marker="o", color=BLUE, label="agrees with DR4", **kw); ax[0].errorbar(w.dr4_P_yr, w.P_yr, w.e_P_yr, marker="s", color=ORANGE, mfc="none", label="discrepant or test failed", **kw)
     ax[0].set(xscale="log", yscale="log", xlim=(0.4, 9), ylim=(0.4, 40), xlabel="Period in DR4 [yr]", ylabel="Period from the images [yr]"); ax[0].legend(frameon=False, loc="upper left")
     ax[0].set_xticks([0.5, 1, 2, 4, 8]); ax[0].set_yticks([0.5, 1, 2, 5, 10, 20])
     k = u[u.good.astype(bool) & ~u.wd_candidate.astype(bool)]; mg = k.g + 5 * np.log10(k.parallax) - 10; m = (k.orbit == "dr4").to_numpy()
@@ -386,6 +428,7 @@ def figure(r, t):
 
 def numbers(r, t):
     """The numbers of the paper -> data/planet_candidates/orbit_numbers.json"""
+    import pandas as pd
     from faint_split import nulls
     i, f, m, s = (r[k] for k in ("injected", "flagged", "missed", "singles")); q = lambda x: [round(float(v), 3) for v in np.quantile(x, [0.16, 0.5, 0.84])]; within = lambda x: int((np.abs(np.log(x.free_P_yr / x.dr4_P_yr)) < np.log(1.1)).sum()); N = {}
     for k, x in (("injected", i), ("flagged", f)):
@@ -401,6 +444,13 @@ def numbers(r, t):
     for th in (1, 2, 5):
         k, l = int((mm.source_id.isin(un.source_id) & (mm.gain > th)).sum()), int((ss.gain > th).sum()); fa = l / len(n); N["unflagged"][f"gain>{th}"] = dict(strong=k, singles=l, extra_percent=round(100 * (k - fa * len(un)) / len(A), 1), error=round(100 * np.sqrt(k + (len(un) / len(n)) ** 2 * l) / len(A), 1))
     N["search"] = dict(candidates=len(m), strong=int((m.gain > STRONG).sum()), good=int(m.good.sum()), singles=len(s), singles_strong=int((s.gain > STRONG).sum()), singles_good=int(s.good.sum()), mass_over_assumed=q((m[m.good]["mass"] / m[m.good].assumed_mass_msun)), discrepant=len(r["discrepant"]), discrepant_good=int(r["discrepant"].good.sum()))
+    un = mm[mm.source_id.isin(un.source_id) & (mm.gain > STRONG)]; y = c.set_index("source_id").loc[un.source_id]; on = ((y.gain > 0.25) & (y["rank"] <= 0.17)).to_numpy()
+    N["unflagged"]["nature"] = dict(static=int(((un.chi2_single - un.chi2_static) / un.nwin > STRONG).sum()), on_orbit_but_wide=int(on.sum()), width=q((y["size"] / y.expected)[on]), moves=int(((un.chi2_quad - un.free_chi2) / un.soft**2 > 20).sum()))
+    x = pd.concat([m, r["discrepant"]]); x = x[x.good]; N["search"] |= dict(accepted=len(x), ambiguous=int(x.ambiguous.sum()), below_8yr=int(((x.free_P_yr < TESTED) & ~x.ambiguous).sum()), longer=int((x.free_P_yr > 1.1 * x.dr4_P_yr).sum()), e_mass=round(float((x.e_mass / x["mass"]).median()), 3))
+    v = r["recovery"]; d = np.log(v.free_P_yr / v.true_P); N["recovery"] = dict(n=len(v), strong=int((v.gain > STRONG).sum()))
+    for lab, a, b in (("P<5", 0, 5), ("P=5-8", 5, 8), ("P>8", 8, 99)):  # by the fitted period, as for the candidates
+        z = v.good & ~v.ambiguous & v.free_P_yr.between(a, b); N["recovery"][lab] = dict(true=int(((v.gain > STRONG) & v.true_P.between(a, b)).sum()), accepted=int(z.sum()), P_off_20=int((np.abs(d[z]) > np.log(1.2)).sum()), pull_P=round(float(1.4826 * np.median(np.abs(d[z] / (v.free_e_P_yr / v.free_P_yr)[z]))), 2) if z.any() else None, mass=q(((v.free_a / v.true_a) ** 3 / (v.free_P_yr / v.true_P) ** 2)[z]) if z.any() else None)
+    z = v.good & v.ambiguous; N["recovery"]["ambiguous"] = [int(z.sum()), int((np.abs(d[z]) > np.log(1.2)).sum())]
     x = np.array([str(v) for v in t["orbit"]]); N["table"] = {k: int((x == k).sum()) for k in np.unique(x)} | dict(rows=len(t)); (D / "orbit_numbers.json").write_text(json.dumps(N, indent=1)); print(json.dumps(N, indent=1))
 
 

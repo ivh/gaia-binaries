@@ -63,7 +63,7 @@ orbits, and 0.5\mas{} for 71 pairs resolved by DR4.
 A random control sample shows that the selection keeps three quarters of the pairs we can detect at 40--200\mas,
 but misses many nearly equal pairs and most of those at 200--250\mas.
 We extend the LSF to $G=19.5$ and test DR4 planet candidates for luminous companions on the photocentre orbit. Excluding candidate white dwarfs and requiring expected maximum projected separations above 16\mas,
-we estimate that at least $53\,\%$ of candidates around red stars ($G_\mathrm{BP}-G_\mathrm{RP}>1.7$, $13<G<17$) are stellar pairs, compared with $2.4\,\%$ around bluer stars with $G<13$. The images give relative orbits and total masses for more than 350 of these pairs.
+we estimate that $53\,\%$ of candidates around red stars ($G_\mathrm{BP}-G_\mathrm{RP}>1.7$, $13<G<17$) are stellar pairs, compared with $2.4\,\%$ around bluer stars with $G<13$. The images give relative orbits and total masses for more than 350 of these pairs.
 We release the catalogue, the LSF, all fits, the epoch images used and the code, from which every result in this paper
 can be reproduced.}
 
@@ -1482,30 +1482,40 @@ The scaled DR4 orbit gives the semi-major axis of the relative orbit and hence t
 with the DR4 elements and their covariance as a prior. A second fit uses the images alone. We calibrate both with 450 pairs injected on orbits that differ from the DR4 ones by the DR4 errors. The fit with the prior recovers the semi-major axis with a
 scatter of 7\,\% at $G<13$ and 12\,\% at $13<G<17$, compared with 14\,\% and 17\,\% for fixed elements. We multiply the formal image errors by 2 at $G<13$ and by 4 at $13<G<16$, decreasing to 1 at $G=19$. No injected pair is fainter than $G=17$.
 
-Of the 707 stars, 43 have a companion of $f<0.4$ (by $3\,\sigma$), which cannot belong to a photocentre orbit this small. They are false alarms or unrelated stars. In 43 others the images contradict the DR4 orbit at the 1\,\% level.
+In 49 of the 707 stars the best orbit lies further from that of DR4 than its errors suggest (prior term above 16.8). This happens in 3\,\% of the injected pairs, so about 20 cases are expected even if all DR4 orbits are right. We call these discrepant.
+In 43 stars, six of them discrepant, the companion has $f<0.4$ (by $3\,\sigma$), fainter than expected for two main-sequence stars with so small a photocentre motion. False alarms and unrelated or third stars can explain them, but some may be real:
+six pass all our other cuts. An example is Gaia-ASOI-08011 with $f=0.09$, $q_\mathrm{M}=0.26\pm0.03$ and a total mass of $0.80\pm0.13\,\mathrm{M}_\odot$. We list their orbits separately.
 For the remaining 621 we list the improved orbit. We mark 355 as well determined: errors below 15\,\% in the semi-major axis, $e<0.8$ and a mass within a factor of 3 of the assumed one. Their median mass is 1.10 times that of our rough relation (16th to 84th percentiles 0.82--1.49,
 Fig.~\ref{fig:candidate_orbits}b), and 1.01 (0.86--1.28) times the true one for injected pairs that pass the same cuts. This is a weak test of the relation, because the flag already demands a similar size.
 Flux ratios come out too high by 0.05 on average even above 40\mas{}, since real images depart from the LSF, and are poorly determined below. We give mass ratios for sizes above 40\mas{} only.
 
 The images alone determine 134 orbits well (period shorter than the data, errors below 5\,\% in period and 10\,\% in semi-major axis). Of these, 124 return the DR4 period within 10\,\%. Among the injected pairs that pass these cuts, 130 of 135 return the true one.
-None of the 39 flagged stars with double lines contradicts its DR4 orbit.
+None of the 39 flagged stars with double lines is discrepant.
 
 \begin{figure*}
   \centering
   \includegraphics[width=\textwidth]{figs/candidate_orbits.pdf}
   \caption{Orbits of the pairs among the planet candidates. (a) Period from the images alone against that of DR4. The band marks 10\,\%, the dotted line the typical time span of the images. Filled circles: well-determined fits that agree with the DR4 orbit. Open squares: orbits found in the images
-  where they contradict DR4 or the star failed our test. (b) Total mass of the well-determined orbits, without candidate white dwarfs, against the absolute magnitude of the pair, with the relation assumed in the test.}
+  of discrepant stars and of stars that failed our test. (b) Total mass of the well-determined orbits, without candidate white dwarfs, against the absolute magnitude of the pair, with the relation assumed in the test.}
   \label{fig:candidate_orbits}
 \end{figure*}
 
-\paragraph{Pairs with a wrong DR4 orbit.}
-The test requires a correct DR4 orbit and misses pairs for which it is wrong. Of the 440 unflagged red candidates at $13<G<17$ with expected separations above 16\mas{}, 69 gain more than 5 per window with a freely moving companion
-at most twice as far out as expected, against 2.4\,\% of the single stars. This adds $7\pm1\,\%$ to the share of 53\,\%, and $10\pm1\,\%$ if we require a gain of 1. About 60\,\% of these candidates are thus stellar pairs. For bluer stars at $G<13$ only three candidates exceed this gain.
+\paragraph{Companions the test misses.}
+The test requires a correct DR4 orbit. Of the 440 unflagged red candidates at $13<G<17$ with expected separations above 16\mas{}, 69 gain more than 5 per window with a freely moving companion
+at most twice as far out as expected, against 2.4\,\% of the single stars. Most of them must have a companion, since 63 reach this gain even with one at rest. What it is remains open. In 26 cases the gain and orbit tests are passed, but the pair is 1.5--2.5 times wider than predicted.
+The DR4 period may be too short, the assumed mass too low, or the companion a third star. Only 17 fit significantly better with an orbit than with a constant acceleration.
+If all were stellar pairs on the DR4 candidate's orbit and none were covered by our completeness correction, the share would rise from 53\,\% to about 60\,\%. We keep 53\,\% as our estimate.
 
-For these stars and those whose images contradict DR4 we search for an orbit in the images alone, starting from random elements at 12 periods and from the DR4 orbit. We accept 36 orbits with small errors and a mass within a factor of 3 of the assumed one. Two of 87 single stars selected by a strong free fit pass the same cuts and may be pairs themselves.
-Among the double-lined stars the search accepts 11 orbits, all with the DR4 period.
-Of the 36 orbits, 30 have a longer period than in DR4, mostly 6--30\,yr where DR4 gives 4--5\,yr (Fig.~\ref{fig:candidate_orbits}a). An orbit longer than the 5.5\,yr of data can thus appear in DR4 with a period close to their length.
-Our injections reach only 8\,yr, and we regard longer periods as uncertain. Another 88 stars are listed as pairs without an orbit.
+\paragraph{Orbits from the images alone.}
+For the discrepant stars and the 81 unflagged ones with a gain above 5 we search for an orbit in the images alone, starting from random elements at 12 periods and from the DR4 orbit. We accept solutions that are significantly better than a constant acceleration, with $e<0.9$, $f>0.25$, errors below 15\,\% in period and semi-major axis,
+and a mass within a factor of 3 of the assumed one. A solution is ambiguous if another period, more than 20\,\% away, is worse by less than 9 in the scaled $\chi^2$.
+
+We test this search on 150 injected pairs with periods of 1--30\,yr, without using their orbits. It accepts 57, of which four are ambiguous. The other 53 all have the true period within 20\,\% and 81\,\% of the masses lie within 10\,\% of the true one. The scatter in period is 1.2--1.3 times the error for periods below 8\,yr.
+Of the pairs with true periods of 8--30\,yr it accepts few, and none with a fitted period above 9.5\,yr. Among the double-lined stars it accepts 11 orbits, all with the DR4 period. Two of 87 single stars selected by a strong free fit pass as well and may be pairs themselves.
+
+Among the candidates we accept 27 orbits (16 discrepant stars, 11 unflagged ones). One is ambiguous: Gaia-ASOI-01288 has a period of 5.4 or 29\,yr. We mark the 21 unambiguous ones below 8\,yr as well determined.
+In 21 of the 27 the period is longer than in DR4, up to 11\,yr where DR4 mostly gives 4--5\,yr (Fig.~\ref{fig:candidate_orbits}a). For these stars DR4 seems to have settled on a period close to the length of its data.
+Another 97 stars are listed without an orbit.
 
 \paragraph{Candidate double white dwarfs.}
 Five of the 13 candidate white dwarfs pass all three cuts. Three have $G_\mathrm{BP}-G_\mathrm{RP}<0$ and land at the lowest flux ratio tested ($f=0.2$). Few stars this blue contributed to the LSF, so we cannot exclude calibration errors. We infer no population fraction for white dwarfs.
@@ -1514,7 +1524,7 @@ The other two favour equal light on the grid. For Gaia-ASOI-02560 (\gdr{} 205598
 We predict a maximum projected separation of 34\mas. Refining the scale and flux ratio on the individual windows gives 38.4\mas{} and $f=0.90$, consistent with equal brightness ($\Delta\chi^2=2.7$ for $f=1$). Fitting all orbital elements to the image shapes alone gives a period of 3.12\,yr, close to the DR4 value of 3.15\,yr. The total mass is $1.93\pm0.14\,\mathrm{M}_\odot$.
 
 Gaia-ASOI-03036 (\gdr{} 2707796667595813248) passes the orbit test only marginally, with three rotations fitting better. The scaled DR4 orbit gives $\chi^2=36\,997$ for 5119 degrees of freedom. Freeing the orbital elements gives $\chi^2=4774$ for 5113 degrees of freedom, $f=0.90$ and a period of 7.15\,yr against 4.18\,yr in DR4.
-Fitting alternate transits separately gives 7.13 and 7.31\,yr, with $f=0.91$ and 0.89. The observations span only 5.1\,yr, less than one fitted revolution. With the DR4 parallax the total mass is $1.74\pm0.06\,\mathrm{M}_\odot$ (formal error). We regard this as a second double white dwarf candidate with an uncertain period.
+Fitting alternate transits separately gives 7.13 and 7.31\,yr, with $f=0.91$ and 0.89. The observations span only 5.1\,yr, less than one fitted revolution. With the DR4 parallax the total mass is $1.74\pm0.07\,\mathrm{M}_\odot$. We regard this as a second double white dwarf candidate with an uncertain period.
 
 \paragraph{Black holes.}
 Of 126 DR4 black-hole candidates, 119 have the orientation needed to predict a maximum projected separation. Only two exceed 13\mas.
@@ -1704,7 +1714,7 @@ Our main findings are the following.
 \item The target selection keeps \todo{73}\,\% of the pairs we can detect at 40--200\mas{} but only \todo{12}\,\% at 200--250\mas,
   and loses nearly equal pairs preferentially. Population studies, twin fractions in particular, should start from the
   random control sample, which we fitted in the same way.
-\item For DR4 planet candidates outside the white-dwarf sequence with expected maximum projected separations above 16\mas{}, we estimate a stellar-pair fraction of 53\,\% around red stars at $13<G<17$, or about 60\,\% with pairs whose DR4 orbit is wrong, and 2.4\,\% around bluer stars at $G<13$.
+\item For DR4 planet candidates outside the white-dwarf sequence with expected maximum projected separations above 16\mas{}, we estimate a stellar-pair fraction of 53\,\% around red stars at $13<G<17$ and 2.4\,\% around bluer stars at $G<13$.
 The fraction also depends on the candidate selection.
 \end{itemize}
 

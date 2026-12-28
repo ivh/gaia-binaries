@@ -34,6 +34,10 @@ class CandidateOrbits(unittest.TestCase):
         s.windows = windows; start = self.x + np.r_[0.1, 0.1, -0.1, 0.1, 0.05, 0.05, 0.05, 0.1]; r = C.fit(s, C.by_elements, start, C.STEP)
         np.testing.assert_allclose(r["x"], self.x, atol=1e-3); W = np.zeros((8, 8)); W[5, 5] = 1e12; q = C.fit(s, C.by_elements, start, C.STEP, prior=(start, W)); self.assertAlmostEqual(q["x"][5], start[5], places=5)
 
+    def test_image_mass_and_its_error(self):
+        x = self.free(self.x); V = np.diag([1e-4, 0, 0, 0, 0, 0, 0, 0.0]); m, e = C.image_mass(x, V, 10.0, 0.1); self.assertAlmostEqual(m, 3**3 / 2.3**2, places=6); self.assertAlmostEqual(e / m, np.hypot(0.02, 0.03), places=6)
+        a = np.zeros(8); a[0], a[3:7] = 2 / 3, x[3:7]; self.assertLess(C.image_mass(x, 1e-4 * np.outer(a, a), 10.0, 0.0)[1] / m, 0.021)  # a rising with P by Kepler's law leaves 3 * 1 % - 2 * 0.67 %
+
     def test_parallax_factor_is_bounded_and_yearly(self):
         t = np.linspace(-2, 2, 9); p = C.parallax_factor(80.0, -40.0, t, np.ones(9), np.zeros(9)); self.assertLess(np.abs(p).max(), 1.05); np.testing.assert_allclose(p[::2], p[0], atol=0.05)
 
