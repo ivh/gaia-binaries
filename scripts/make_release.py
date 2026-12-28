@@ -91,7 +91,7 @@ def catalogue(out):
         shutil.copy(Path(CATALOGUE) / f, d / f)
     shutil.copytree("lsf/v2", out / "lsf", dirs_exist_ok=True)
     (out / "planet_candidates").mkdir(exist_ok=True)
-    for f in ("candidates.ecsv", "orbits.ecsv", "numbers.json", "orbit_numbers.json"):
+    for f in ("candidates.ecsv", "orbits.ecsv", "companions.ecsv", "numbers.json", "orbit_numbers.json", "companion_numbers.json"):
         shutil.copy(Path("data/planet_candidates") / f, out / "planet_candidates" / f)
 
 

@@ -63,7 +63,7 @@ orbits, and 0.5\mas{} for 71 pairs resolved by DR4.
 A random control sample shows that the selection keeps three quarters of the pairs we can detect at 40--200\mas,
 but misses many nearly equal pairs and most of those at 200--250\mas.
 We extend the LSF to $G=19.5$ and test DR4 planet candidates for luminous companions on the photocentre orbit. Excluding candidate white dwarfs and requiring expected maximum projected separations above 16\mas,
-we estimate that $59\,\%$ of candidates around red stars ($G_\mathrm{BP}-G_\mathrm{RP}>1.7$, $13<G<17$) are stellar pairs, compared with $2.4\,\%$ around bluer stars with $G<13$. The images give relative orbits and total masses for more than 350 of these pairs.
+we estimate that about $59\,\%$ of candidates around red stars ($G_\mathrm{BP}-G_\mathrm{RP}>1.7$, $13<G<17$) are stellar pairs, compared with $2.4\,\%$ around bluer stars with $G<13$. The images give relative orbits and total masses for more than 350 of these pairs.
 We release the catalogue, the LSF, all fits, the epoch images used and the code, from which every result in this paper
 can be reproduced.}
 
@@ -1504,14 +1504,18 @@ None of the 39 flagged stars with double lines is discrepant.
 The test requires a correct DR4 orbit. Of the 440 unflagged red candidates at $13<G<17$ with expected separations above 16\mas{}, 69 gain more than 5 per window with a freely moving companion
 at most twice as far out as expected, against 2.4\,\% of the single stars. None of these companions moves like a background star. Either they cause the photocentre motion themselves, on an orbit that DR4 has wrong, or they are third stars around a closer pair or a planet host.
 
-The epoch astrometry distinguishes the two. We fit one relative orbit to the images and the astrometry together, with the mass fraction as the only additional orbital parameter of the photocentre (Eq.~\ref{eq:photo}). We take the centroid of each partly resolved blend from the LSF.
-We compare the result with an independent Keplerian orbit in the astrometry and a fit of the images alone. A pair passes if sharing the orbit raises the scaled $\chi^2$ by less than 30 in total.
-We set this limit on two controls. All 40 flagged pairs that we drew from those agreeing with DR4 pass. Of the 69 stars with their DR4 orbit turned by 90\degr{} on the sky, which mimics an unrelated inner orbit, one does.
+The epoch astrometry helps to distinguish the two. We fit one relative orbit to the images and the astrometry together. It moves the photocentre in proportion to the difference of light and mass fraction (Eq.~\ref{eq:photo}), with a mass fraction between 0 and 1 and a total mass within a factor of 3 of the assumed one.
+We then ask by how much an additional inner orbit improves the scaled $\chi^2$. The centroid of a partly resolved pair needs care. In the 40 pairs of the control sample below, it departs from the centre of light by $48\pm8\,\%$ of what we expect from fitting a single star with our mean LSF. We adopt this value and repeat the fits with 0 and 100\,\%.
 
-Of the 69 real cases 56 pass, so the companion is the orbiting star. Their total masses, which we do not constrain, have a median of 1.0 times the assumed ones (16th to 84th percentiles 0.8--1.5). In 55 of the 56 the period is longer than in DR4, and in 53 longer than the data, so we do not list these orbits.
-Six of the other 13 lie just above the limit. Two are probably triples: \gdr{} 6034241519750043136 requires an inner orbit of 0.40\,yr, and for \gdr{} 6442237608681598080 the DR4 orbit describes an inner one.
+We calibrate the statistic empirically, with a limit of 50. Of 40 flagged pairs drawn from those that agree with DR4, 37 stay below it. We also simulate three hierarchical triples for each of the 69 stars, in which the companion of the images is the outer star and the inner orbit has the amplitude found by DR4, but the period and shape of a random candidate
+and a random orientation and phase. Of these, 14 of 207 stay below the limit, all with inner periods above 3\,yr. Without the motion of the outer star, 10 of 207 do.
 
-The 56 pairs add 6\,\% of the 875 candidates to the share of 53\,\%, which gives $59\pm2\,\%$. Our completeness correction does not contain them: of 222 injected pairs with as strong a signal the test misses two.
+Of the 69 real cases 55 are consistent with a single shared orbit (45 and 52 for the two extreme centroid models). Corrected for the pass rates of the controls this corresponds to 59 pairs. Most of the additional companions thus account for the astrometric signal themselves.
+In 54 of the 55 the fitted period exceeds that of DR4 and in 52 the length of the data. The preference for longer orbits is clear, but the periods are poorly determined and we do not list them.
+Five stars clearly require a second orbit, with a gain above 200. In \gdr{} 6034241519750043136 it has a period of 0.40\,yr. In \gdr{} 5007011889437256192 and 6442237608681598080 it is close to the DR4 orbit, as expected for a triple.
+
+Adding the 55 pairs to those found by the orbit test raises the share from 53\,\% to about 59\,\% (68\,\% interval 57--62, counting errors only). Some of them may already be covered by our completeness correction, which assumes that the test has missed 28 pairs. Comparing the two by separation, at most 19 can be,
+which would lower the share to 57\,\%. With only the 44 stars that pass for all three centroid models it is 58\,\%.
 We have not examined unflagged candidates with a gain below 5. For bluer stars at $G<13$ only three candidates exceed this gain.
 
 \paragraph{Orbits from the images alone.}
@@ -1722,7 +1726,7 @@ Our main findings are the following.
 \item The target selection keeps \todo{73}\,\% of the pairs we can detect at 40--200\mas{} but only \todo{12}\,\% at 200--250\mas,
   and loses nearly equal pairs preferentially. Population studies, twin fractions in particular, should start from the
   random control sample, which we fitted in the same way.
-\item For DR4 planet candidates outside the white-dwarf sequence with expected maximum projected separations above 16\mas{}, we estimate a stellar-pair fraction of 59\,\% around red stars at $13<G<17$ and 2.4\,\% around bluer stars at $G<13$. For about a tenth of the red pairs the true orbit is longer than the one in DR4.
+\item For DR4 planet candidates outside the white-dwarf sequence with expected maximum projected separations above 16\mas{}, we estimate a stellar-pair fraction of about 59\,\% around red stars at $13<G<17$ and 2.4\,\% around bluer stars at $G<13$. For about a tenth of the red pairs the images and the epoch astrometry favour an orbit longer than the one in DR4.
 The fraction also depends on the candidate selection.
 \end{itemize}
 
