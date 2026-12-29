@@ -48,7 +48,7 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   `null_refit.py`, `gained_refit.py`, and other one-off scripts whose result is in the paper. Keep what `lsf_v2.py` needs to build v2 (the v1 base profiles).
   Update the rules in `html/about.html` (still v1, like the catalogue it shows), and in `make_release.py` the list of validation folders and `release_README.md`.
 - **Paper**: main text has v2 only. `\todo{x}` marks about 120 numbers that need the full run, x is the v1 value (printed with `\vonetrue`); `\todonote{}` and `\vonefig` flag sections and figures. Tables and numbers of the validation come
-  from `scripts/paper_v2.py gvr`; `paper_figs.py` still draws `resolved_calib` and `faint_validation` from v1 and would overwrite them.
+  from `scripts/paper_v2.py gvr`. `inject_grid`, `detection_classes` and `calib_errors` in `paper/figs/` are leftovers of v1 that nothing uses or draws any more.
 - **Faint part of the v2 LSF** (G 13-19.5, 1-D windows): `lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits`, same reader, belongs in every release of v2 (`make_release.py`
   copies all of `lsf/v2`). It is self-contained. Calibration and injections use the frozen `lsf/calibration/gvr_faint.fits`. To rebuild, run `lsf_1d.py build`, `refine` twice and `export`. Subsequent changes to the 2-D library leave this calibration alone. Fitter `fit_1d.py`, tests and plan in `docs/faint_extension.md`.
 - **Planet candidates** (paper Sect. sec:planets, `scripts/planet_candidates.py` -> `data/planet_candidates/`): done with v2 and independent of the full run. Inputs: `bright_candidates.py` (G < 13), `faint_orbit_test.py` (G > 13),
