@@ -54,7 +54,7 @@ For 363015519236803840 the companion is too faint for a decision (0.06 mag).
 ## Answers (29 December 2026, second session)
 
 **Known to DPAC.** Fabricius+2026 (arXiv:2612.02792, Sect. 6.2, Fig. 27) and Babusiaux+2026 (arXiv:2612.03650, Sect. 3.3): PhotPipe does not remove the blended transits. Neither gives the size of the effect over the catalogue. Not on the known-issues page.
-Evans+2026 (the photometry paper) not read.
+The photometry paper (Evans+2026) is not out yet. The magnitudes of `gaia_source_environment` are no way out: Harrison+2026 (arXiv:2612.03779, Sect. 2.4) call them not reliable for close components.
 
 **There is a clean magnitude in DR4**: `all_source_astrometry.raw_g_mean_mag` leaves out the transits flagged as blended (the column of the same name in `all_source_photometry` was empty for our 142 stars). Against our total light: 0.019 mag rms, offset +0.013, 66 pairs. Its magnitude differences
 agree with our fits to 0.008 mag rms (max 0.03) in all 71 pairs, the five undecided ones included. In four of those five it reverses which star is brighter. For G > 13: in 36 pairs the raw fluxes add up to the blended level of the epoch photometry (median +0.04, rms 0.06 mag);
@@ -88,9 +88,8 @@ All of `gaia_source`, published G brighter than raw G, minus the rate of stars w
 
 Beyond G = 20 the raw magnitude is too noisy (9 % of isolated stars differ by > 0.1 mag at G = 20-21). Stars without a neighbour within 1.5" are not affected.
 
-## Next steps
+## Left
 
-1. Read Evans+2026 (photometry), in case it gives numbers of its own.
-2. Report to the Gaia helpdesk (Tom decides): known to DPAC, but missing on the known-issues page.
+Nothing now. No report to the Gaia helpdesk (Tom, 29 December 2026). When Evans+2026 ("Photometric calibrations and catalogue") appears, compare its numbers with ours; ESA lists it as expected in 2027.
 
 Our catalogue is not affected: none of its targets has a companion this close in DR4 (the nearest is at 645 mas), and the G of a target is that of the blend, as we assume.
