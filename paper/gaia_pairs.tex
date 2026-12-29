@@ -762,7 +762,7 @@ and the comparison with photocentre orbits (Sect.~\ref{sec:res_masses}).
   Injected companions, $G<13$ & 1800 stars & 78\,\% recovered, 62\,\% around red stars & \ref{sec:inject} \\
   Injected companions, $G>13$ & 711 stars & 98\,\% recovered at 40--250\mas & \ref{sec:valid_faint} \\
   Visual orbits & 14 pairs at 70--190\mas & median difference 2.1\mas{} for 13, one disagrees by 26\mas & \ref{sec:calib} \\
-  Pairs resolved by DR4 & 71 pairs at 160--250\mas & median difference 0.5\mas, 0.02\,mag rms & \ref{sec:calib} \\
+  Pairs resolved by DR4 & 71 pairs at 160--250\mas & median difference 0.5\mas, 0.01\,mag rms & \ref{sec:calib} \\
   SOAR speckle interferometry & \todo{472} pairs at 40--250\mas & median difference \todo{3.8}\mas & \ref{sec:calib} \\
   SOAR pairs closer than 40\mas & 28 pairs & \todo{20} detected, positions good to \todo{10--20}\mas & \ref{sec:close} \\
   Stars that should look single & \todo{33\,042} stars & less than \todo{1}\,\% of the main sample false, \todo{4}\,\% below 40\mas & \ref{sec:nulls} \\
@@ -846,7 +846,7 @@ the discrepancies reach 15\,\%, mostly because our track allows for constant acc
 \paragraph{Pairs resolved by DR4.}
 \label{sec:calib_dr4}
 At 160--250\mas{} DR4 resolves some pairs itself \citep{Dsilva2026}. For 71 of them, chosen to cover a range of contrasts, the median position difference is 0.53\mas{} (Appendix~\ref{app:dr4pairs}).
-The DR4 magnitudes of such pairs are often wrong, because the photometry of the brighter star contains the light of both. With the total light from the images instead, the magnitude differences agree to 0.02\,mag rms. For the 11 companions with $\Delta G\geq2$ the median position difference is 1.3\mas.
+For the 12 companions with $\Delta G\geq2$ it is 1.0\mas. The published $G$ magnitudes of such pairs are often wrong, because transits with both stars in one window were not removed \citep{Fabricius2026,Babusiaux2026}. With the raw $G$ magnitudes of DR4, which leave them out, the magnitude differences agree with ours to 0.01\,mag rms.
 
 \paragraph{Speckle interferometry.}
 \label{sec:soar}
@@ -893,7 +893,7 @@ The images of a close pair fix mainly $\rho^2f$, so an error of the separation c
 \begin{equation}
   \sigma_f^2=(4.1\,\sigma_{f,\mathrm{formal}})^2+0.005^2+\left(2f\,\sigma_\mathrm{w}/\rho\right)^2.
 \end{equation}
-With this, 69--100\,\% of the injected companions agree with the true $f$ within one standard error, depending on $\rho$ and $f$, and so do 62\,\% of the DR4 pairs with usable magnitudes.
+With this, 69--100\,\% of the injected companions agree with the true $f$ within one standard error, depending on $\rho$ and $f$, and so do 92\,\% of the DR4 pairs.
 For motions and accelerations the factor of 4.1 is an extrapolation. Where the Hessian is not positive
 definite (\todo{0.19}\,\% of detections) we leave the errors blank.
 
@@ -1370,7 +1370,7 @@ stars, which change the flux ratio.
 
 \paragraph{Blends.}
 The catalogue also shows which DR4 sources are blends. Their parallaxes, pseudocolours, astrophysical
-parameters and radial velocities were derived for a single star and should be used with care. The same holds for the magnitudes of pairs that DR4 resolves below 0.25\arcsec{} (Appendix~\ref{app:dr4pairs}).
+parameters and radial velocities were derived for a single star and should be used with care. The same holds for the published $G$ of stars with a neighbour within 0.4\arcsec, for which \texttt{raw\_g\_mean\_mag} is the better choice (Appendix~\ref{app:dr4pairs}).
 
 %--------------------------------------------------------------------
 \section{Luminous companions of planet candidates}
@@ -1503,7 +1503,7 @@ Our main findings are the following.
   \todo{183\,277} have a companion at 40--250\mas{} and \todo{9693} a closer one. If the false-alarm rates of stars with small
   astrometric orbits apply to the other targets, fewer than \todo{1}\,\% of the former and about \todo{4}\,\% of the latter are false.
 \item The relative positions agree with \todo{472} speckle measurements to a median of \todo{3.8}\mas, with 13 visual orbits to
-  2.1\mas{} and with 67 pairs resolved by DR4 to 0.5\mas. Magnitude differences of the DR4 pairs agree to 0.02\,mag. Below 40\mas{}
+  2.1\mas{} and with 71 pairs resolved by DR4 to 0.5\mas. Magnitude differences of the DR4 pairs agree to 0.01\,mag. Below 40\mas{}
   the positions are good only to \todo{10--20}\mas.
 \item Independent \gaia{} data confirm the geometry. Significant DR4 photocentre accelerations point towards the
   fitted companion, and fitted relative accelerations point back towards the primary. For short-period systems the
@@ -2527,28 +2527,32 @@ at both bright and faint magnitudes. We fitted the windows of the brighter star 
 catalogued separation or position angle, then propagated the DR4 positions to the
 mean epoch of the fit.
 
-The median position difference is 0.53\mas{} for all 71 pairs, taking the nearer quadrant, with
-robust scatters of 0.14\,\% in separation and 0.10\degr{} in position angle (Table~\ref{tab:calib_dr4}, Fig.~\ref{fig:resolved_calib}). For the
-11 companions with $\Delta G\geq2$ it is 1.3\mas.
+The median position difference is 0.53\mas{}, with
+robust scatters of 0.16\,\% in separation and 0.10\degr{} in position angle (Table~\ref{tab:calib_dr4}, Fig.~\ref{fig:resolved_calib}). For the
+12 companions with $\Delta G\geq2$ it is 1.0\mas. The quadrant is right for all pairs, except for one with two equal stars, where it has no meaning.
 
-The magnitude differences of DR4 disagree with ours by more than 0.1\,mag in 19 pairs, in 17 of them with a fainter companion in DR4. We measured the total light of each pair from its windows, without a fit, with a zero point from 150 single stars (scatter 0.012\,mag).
-In ten pairs the DR4 magnitude of the brighter star is that of both stars together. In others it lies between the two, because only some of the transits are blended: in the epoch photometry of \gdr{} 4322139737341949568 one half of the transits gives the light of the pair and the other half that of the brighter star.
-If we replace the magnitude of the brighter star by the total light, all 66 pairs with a clean magnitude of the fainter star agree with our fits to within 0.07\,mag, with an rms of 0.02\,mag.
-In the other five the fainter star contains the light of both as well. Four of these are the only pairs that we find in the opposite quadrant. DR4 cannot tell which of their stars is brighter.
+\paragraph{Magnitudes.}
+The published $G$ of DR4 (\texttt{phot\_g\_mean\_mag}) is a poor reference for such pairs. When the two stars are close along scan, a transit gives the light of both, and the photometry assigns it to one of them \citep{Fabricius2026,Babusiaux2026}.
+In 22 of the 71 pairs at least one star is too bright by more than 0.1\,mag, and in four the wrong star is listed as the brighter one.
+We therefore use \texttt{raw\_g\_mean\_mag} from the table \texttt{all\_source\_astrometry}, which leaves out transits flagged as blended. The magnitude differences then agree with our fits to 0.008\,mag rms, and to 0.024\,mag in the worst case.
+The light in the images, measured without a fit, confirms these magnitudes: that of the pair agrees with the sum of the two stars with a scatter of 0.009\,mag.
+
+The problem affects all of DR4, but few stars. We compared the two magnitudes for 26 million stars in 24 random fields. For $G<19$ the published $G$ is too bright by more than 0.1\,mag in 0.6\,\% of the stars (3.7 million) and by more than 0.3\,mag in 0.35\,\%. Stars without a neighbour within 1.5\arcsec{} are not affected.
+Among pairs of similar stars below 0.3\arcsec{}, however, it is the rule for $G>13$ (Table~\ref{tab:blended_g}). There it is mostly the fainter star that is wrong. In the epoch photometry of 36 such pairs, about half of its clean measurements were left out of the mean, but hardly any of the blended ones.
+Flux ratios of pairs closer than 0.4\arcsec{} should be taken from the raw magnitudes.
 
 \begin{figure*}
   \centering
   \includegraphics[width=\textwidth]{figs/resolved_calib.pdf}
-  \caption{Comparison with 67 pairs resolved by DR4 at 160--250\mas. From left to
+  \caption{Comparison with 71 pairs resolved by DR4 at 160--250\mas. From left to
   right we show fractional separation error, position angle error and the magnitude
-  difference inferred from the fitted flux ratio, all against the magnitude difference from the total light and the DR4 magnitude of the fainter star. Open circles in the last panel use both DR4 magnitudes.
+  difference inferred from the fitted flux ratio, all against the difference of the raw $G$ magnitudes. Open circles in the last panel use the published $G$, negative where it reverses the order of the two stars.
   Blue and orange denote $G<11$ and $G\geq11$, respectively.}
   \label{fig:resolved_calib}
 \end{figure*}
 
 \begin{table}
-  \caption{Comparison with 67 DR4 pairs at 160--250\mas{} after omitting
-  four pairs in the opposite quadrant.}
+  \caption{Comparison with 71 DR4 pairs at 160--250\mas.}
   \label{tab:calib_dr4}
   \setlength{\tabcolsep}{3.5pt}
   \centering
@@ -2557,17 +2561,37 @@ In the other five the fainter star contains the light of both as well. Four of t
   & $N$ & $|\Delta\mathrm{pos}|$ & $\Delta\rho/\rho$ & $\Delta\mathrm{PA}$ & $\Delta(\Delta G)$ \\
   &     & mas & med (rob.) [\%] & rob. [\degr] & rms [mag] \\
   \hline
-  $\Delta G < 1$   & 31 & 0.38 & $+0.14$ (0.18) & 0.07 & 0.02 \\
-  $\Delta G = 1$--2 & 25 & 0.71 & $+0.20$ (0.11) & 0.16 & 0.02 \\
-  $\Delta G \ge 2$ & 11 & 1.27 & $+0.16$ (0.13) & 0.43 & 0.03 \\
+  $\Delta G < 1$   & 34 & 0.32 & $+0.11$ (0.18) & 0.06 & 0.007 \\
+  $\Delta G = 1$--2 & 25 & 0.73 & $+0.20$ (0.11) & 0.18 & 0.008 \\
+  $\Delta G \ge 2$ & 12 & 1.03 & $+0.16$ (0.09) & 0.38 & 0.010 \\
   \hline
-  $G < 11$          & 40 & 0.70 & $+0.20$ (0.19) & 0.11 & 0.02 \\
-  $G \ge 11$        & 27 & 0.49 & $+0.15$ (0.12) & 0.10 & 0.02 \\
+  $G < 11$          & 40 & 0.70 & $+0.20$ (0.19) & 0.11 & 0.008 \\
+  $G \ge 11$        & 31 & 0.47 & $+0.13$ (0.17) & 0.09 & 0.008 \\
   \hline
   \end{tabular}
   \tablefoot{The third column gives the median position difference.
   Robust scatters are 1.4826 times the median absolute deviation. The last column
-  compares the fitted magnitude differences with those from the total light, for the 66 pairs with a clean magnitude of the fainter star.}
+  compares the fitted magnitude differences with those of the raw $G$ magnitudes.}
+\end{table}
+
+\begin{table}
+  \caption{Pairs resolved by DR4 with a wrong published $G$ [\%].}
+  \label{tab:blended_g}
+  \centering
+  \begin{tabular}{lccc}
+  \hline\hline
+  Separation & $G<13$ & $G=13$--17 & $G=17$--19 \\
+  \hline
+  160--200\mas  & $57\pm11$ & $82\pm3$ & $66\pm3$ \\
+  200--250\mas  & $28\pm4$ & $75\pm2$ & $69\pm2$ \\
+  250--300\mas  & $16\pm5$ & $56\pm1$ & $55\pm2$ \\
+  300--400\mas  & $6\pm2$ & $33\pm1$ & $31\pm1$ \\
+  400--500\mas  & $3\pm1$ & $9\pm1$ & $9\pm1$ \\
+  500--1000\mas & $1\pm1$ & $2\pm1$ & $2\pm1$ \\
+  \hline
+  \end{tabular}
+  \tablefoot{Pairs with $\Delta G<2$ in 24 random fields, by the raw $G$ of the brighter star. Wrong means that the published $G$ is brighter than the raw one by more than 0.1\,mag for the brighter star or 0.3\,mag for the fainter one.
+  The errors come from the scatter between the fields.}
 \end{table}
 
 \subsection{Speckle interferometry at SOAR}

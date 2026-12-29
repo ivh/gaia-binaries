@@ -21,6 +21,7 @@ from scipy.optimize import minimize
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf_v2_eval as E  # noqa: E402
 import soar  # noqa: E402
+from blended_g import raw_dg  # noqa: E402
 from ingest import BOOT_FACTOR, FLOOR, SYS, SYS_POWER, flux_error  # noqa: E402
 from paths import FITS  # noqa: E402
 
@@ -149,9 +150,8 @@ def flux_ratios(v="gvr"):
         o.append(t[near].assign(true=k.f.to_numpy()[near], set="injected"))
     t = E.load("resolved")
     t = t[t.v == v]
-    m = Table.read(E.ROOT / "data/lsf_v2/resolved_light.ecsv").to_pandas()  # resolved_light.py
-    m = m.set_index(m.target.astype(str)).loc[t.name]
-    o.append(t.assign(true=10 ** (-0.4 * m.dg_total.to_numpy()), set="DR4")[~m.blended.to_numpy()])
+    m = Table.read(E.ROOT / "selections/resolved_calib.ecsv").filled(0).to_pandas()
+    o.append(t.assign(true=10 ** (-0.4 * np.abs(raw_dg(m.set_index(m.target.astype(str)).loc[t.name]))), set="DR4"))
     d = pd.concat(o)
     d = d[d.e_f.notna() & (d.f > 0.008) & d.rho.between(15, 260)]
     x, by = (d.f - d.true).abs(), [d.set, pd.cut(d.f, [0, 0.1, 0.3, 0.6, 1]), pd.cut(d.rho, [15, 40, 60, 100, 260])]

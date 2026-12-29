@@ -5,6 +5,7 @@
 At 160-250 mas the DR4 magnitude of the brighter star often contains the light of both stars, in all transits or in some (the epoch photometry of 4322139737341949568 has two groups,
 at the magnitude of the pair and at that of the brighter star). The windows give the light of the pair without a fit: median flux of the windows, with the zero point of 150 single stars.
 dg_total = magnitude difference from this light and the DR4 magnitude of the fainter star. blended: that star contains both as well (dg_total far below the fitted difference or undefined).
+The paper compares the fits with the raw G of DR4 instead (blended_g.py), which leaves out blended transits; the total light tests it.
 """
 import argparse
 import sys
@@ -17,6 +18,7 @@ from astropy.table import Table
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf  # noqa: E402
 import lsf_v2_eval as E  # noqa: E402
+from blended_g import OUT as RAW  # noqa: E402
 from lsf_v2_release import exposure  # noqa: E402
 from window_quality import ZP  # noqa: E402
 
@@ -57,6 +59,9 @@ def main():
     rms = lambda v: np.sqrt(np.mean(v**2))
     alone = np.abs(total - bright) < 0.04
     print(f"offset {offset:+.3f}; brighter star of DR4 = light of the pair (0.04 mag, dG < 2.5): {(alone & (fit < 2.5)).sum()}, DR4 off by > 0.1 mag from the fit: {(np.abs(fit - dg4) > 0.1).sum()} of {len(m)}, no clean magnitude: {blended.sum()}")
+    g = Table.read(RAW / "raw71.ecsv").to_pandas().set_index("source_id").raw_g_mean_mag.astype(float)
+    d = total + offset + 2.5 * np.log10(sum(10 ** (-0.4 * g.loc[m[c]].to_numpy()) for c in ("source_id", "source_id_secondary")))
+    print(f"total light minus the sum of the raw fluxes, {len(d)} pairs: median {np.median(d):+.3f}, scatter {1.4826 * np.median(np.abs(d - np.median(d))):.3f}, largest from the median {np.abs(d - np.median(d)).max():.3f} mag")
     print(f"fit against dg_total ({k.sum()} pairs): rms {rms((fit - dg)[k]):.3f}, largest {np.abs((fit - dg)[k]).max():.2f}; against DR4: rms {rms((fit - dg4)[k]):.3f}")
 
 
