@@ -1,6 +1,7 @@
 """Validation tables, numbers and figures of the paper for the v2 LSF, from the fits of scripts/lsf_v2.py.
 
-    uv run scripts/paper_v2.py VARIANT [--clean]  # -> paper/figs/{resolved_calib,faint_validation}.pdf, data/lsf_v2/paper.txt (LaTeX rows and numbers)
+    uv run scripts/paper_v2.py gvrc --clean  # -> paper/figs/{resolved_calib,faint_validation}.pdf, data/lsf_v2/paper_clean.txt (LaTeX rows and numbers of the main text)
+    uv run scripts/paper_v2.py gvr           # the comparison with v1 on the same windows (App. app:v1) -> data/lsf_v2/paper.txt, no figures
 """
 import sys
 from pathlib import Path
@@ -16,12 +17,14 @@ sys.path.insert(0, str(Path(__file__).parent))
 import lsf_v2_eval as E  # noqa: E402
 
 ROOT = E.ROOT
-if "--clean" in sys.argv:
-    E.FITS = E.FITS.with_name("fits_clean")
+CLEAN = "--clean" in sys.argv
+if CLEAN:
+    E.FITS = E.final()
 V = sys.argv[1]
+BOTH = (V,) if CLEAN else ("released", V)
 TW = 6.69
 plt.rcParams.update({"font.size": 7.5, "axes.titlesize": 7.5, "pdf.fonttype": 42, "legend.fontsize": 6.5})
-out = open(ROOT / "data/lsf_v2/paper.txt", "w")
+out = open(ROOT / f"data/lsf_v2/paper{'_clean' if CLEAN else ''}.txt", "w")
 rob = lambda x: 1.4826 * np.median(np.abs(x - np.median(x)))
 
 
@@ -41,7 +44,7 @@ def pick(name, v):
 # --- ORB6 -----------------------------------------------------------------------------------------------------------
 sgn = lambda x, d: f"${x:+.{d}f}$" if round(x, d) else f"${0:.{d}f}$"
 orb = {}
-for v in ("released", V):
+for v in BOTH:
     t = pick("orb6", v)
     orb[v] = E.offsets(t, t.orb_dra, t.orb_ddec)
 cal = Table.read(ROOT / "data/calib_targets.ecsv").to_pandas()
@@ -54,7 +57,7 @@ for i, r in b.iterrows():
     c = cal.loc[i]
     say(f"  {' '.join(str(c['name']).split()):9s} & {c.g:.1f} & {c.P:.1f} & ${c.v2 - c.v1:+.2f}$ & {r.n_tr} & {r.f:.2f} & {r.tref:.1f} & {r.model[0]} & {r.acc_gain:.2f} & {r.rho:.1f} & {r.rho_t:.1f} & "
         f"{sgn(r.drho / r.rho_t, 2)} & {sgn(r.dpa, 1)} & {r.dpos:.1f} \\\\")
-for v in ("released", V):
+for v in BOTH:
     q = orb[v].set_index("name").loc[b.index]
     k = q[[' '.join(str(cal.loc[i, 'name']).split()) != "HU 1320" for i in q.index]]
     d = 100 * k.drho / k.rho_t
@@ -69,7 +72,7 @@ for v in ("released", V):
 sel = Table.read(ROOT / "selections/resolved_calib.ecsv").filled(0).to_pandas()
 sel.index = sel.target.astype(str)
 res = {}
-for v in ("released", V):
+for v in BOTH:
     t = pick("resolved", v)
     m = sel.loc[t.name]
     sg, tau = np.where(m.index == m.source_id.astype(str), 1, -1), t.tref.values - 2017.5
@@ -100,7 +103,8 @@ ax[0].plot([], [], "o", color="C0", label="$G < 11$")
 ax[0].plot([], [], "o", color="C1", label="$G \\geq 11$")
 ax[0].legend(loc="upper right", frameon=False)
 fig.tight_layout()
-fig.savefig(ROOT / "paper/figs/resolved_calib.pdf")
+if CLEAN:
+    fig.savefig(ROOT / "paper/figs/resolved_calib.pdf")
 
 # --- injections and red binaries ------------------------------------------------------------------------------------
 FAR = 0.03
@@ -120,7 +124,7 @@ for q in (n, i):
     q["gb"], q["faint"] = np.digitize(q.g, [10, 11, 11.6, 12.4]), q.f < 0.1
 n, i = n[n.c < 1.7], i[i.c < 1.7]
 i["placed"] = (i.dpos < 0.3 * i.inj) & (np.abs(np.log(i.f / i.ft)) < 0.5)
-for v in ("released", V):
+for v in BOTH:
     p, q = n[n.v == v], i[i.v == v].copy()
     thr = {(k, z): np.quantile(np.where(c.faint == z, c.gain, 0), 1 - FAR / 2) for k, c in p.groupby("gb") for z in (False, True)}
     q["det"] = q.gain > [thr[k] for k in zip(q.gb, q.faint)]
@@ -161,7 +165,8 @@ ax[1].set_xticks([5, 10, 20, 50, 100], ["5", "10", "20", "50", "100"])
 ax[1].set(xlabel="ORB6 period [yr]", ylabel="$\\Delta\\rho/\\rho$ [%]")
 ax[1].legend(fontsize=5.5, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False)
 fig.tight_layout()
-fig.savefig(ROOT / "paper/figs/faint_validation.pdf")
+if CLEAN:
+    fig.savefig(ROOT / "paper/figs/faint_validation.pdf")
 
 # --- false pairs, v1 against v2 -------------------------------------------------------------------------------------
 full = pd.concat([E.load(f"nulls_{h}") for h in "ab" if (E.FITS / f"nulls_{h}" / V / "quad").exists()])
@@ -170,7 +175,7 @@ full = full.assign(g=k.g.values, c=k.bp_rp.values, kind=k.kind.values, high=k.ha
 say("% nulls: n; median reduced chi2 of a single star; 90th percentile of the gain; share with f>0.2 and rho>20; median f")
 for lab, s in (("low RUWE", (full.kind == "lowruwe") & (full.c < 1.7)), ("NSS", (full.kind == "nss") & (full.c < 1.7)), ("all G<11", (full.g < 11) & (full.c < 1.7)),
                ("all G 11-11.6", full.g.between(11, 11.6) & (full.c < 1.7)), ("all G>11.6", (full.g > 11.6) & (full.c < 1.7)), ("red 1.7-2.5", full.c.between(1.7, 2.5)), ("red >2.5", full.c > 2.5)):
-    for v in ("released", V):
+    for v in BOTH:
         q = full[s & (full.v == v)]
         if len(q):
             say(f"%   {lab:14s} {v:9s} {len(q):4d}  {q.chi1.median():.2f}  {q.gain.quantile(0.9):.2f}  {100 * ((q.f > 0.2) & (q.rho > 20)).mean():.1f} %  {q.f.median():.2f}  main-range pairs (40-250 mas, gain > 3): {((q.gain > 3) & q.rho.between(40, 250)).sum()}")

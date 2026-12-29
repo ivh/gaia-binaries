@@ -1,4 +1,4 @@
-"""Calibration of the position errors of the catalogue (ingest.position_error): the term that grows towards close and faint companions.
+"""Calibration of the errors of position and flux ratio in the catalogue (ingest.position_error, flux_error): the term that grows towards close and faint companions.
 
     uv run scripts/position_errors.py [ROOT]     # ROOT with fits/{lin,quad} of the SOAR stars, by default paths.FITS
 
@@ -7,6 +7,7 @@ Real pairs: SOAR speckle (selections/soar.ecsv, soar_close.ecsv), 13 ORB6 orbits
 with a power of 1 as long as the pair is much closer than the width. Fitted by maximum likelihood with 4 % outliers. The speckle noise comes from repeated SOAR measurements
 within three months (`speckle`): it grows from 1-2 mas for equal stars to 4-5 mas along the separation at 60-100 mas and 2 mag, and 8 mas below 60 mas. The injections (scripts/lsf_v2.py) serve as a lower limit:
 their companions have the colour of the host and no orbital curvature.
+The same term gives the error of f, tested on the injections and the DR4 pairs; the bands and errors of the SOAR magnitude differences (0.1-0.4 mag) are too different for a test.
 """
 import sys
 from pathlib import Path
@@ -20,7 +21,7 @@ from scipy.optimize import minimize
 sys.path.insert(0, str(Path(__file__).parent))
 import lsf_v2_eval as E  # noqa: E402
 import soar  # noqa: E402
-from ingest import BOOT_FACTOR, FLOOR, SYS, SYS_POWER  # noqa: E402
+from ingest import BOOT_FACTOR, FLOOR, SYS, SYS_POWER, flux_error  # noqa: E402
 from paths import FITS  # noqa: E402
 
 OUTLIERS, WIDE = 0.04, 40.0
@@ -137,6 +138,27 @@ def coverage(d, amplitude, power):
         lambda x: f"{100 * (x < SIG[1]).mean():.0f}/{100 * (x < SIG[3]).mean():.0f} ({len(x)})").unstack().fillna("")
 
 
+def flux_ratios(v="gvr"):
+    """Coverage of the errors of f [%]: bootstrap factor alone, and with the further terms. Injected companions placed within 30 % of the true separation."""
+    o = []
+    for h in "ab":
+        t = E.load(f"inject_{h}")
+        t = t[t.v == v].reset_index(drop=True)
+        k = Table.read(E.FITS / f"inject_{h}/truth.ecsv").to_pandas().set_index("name").loc[t.name]
+        near = (t.gain > 0.6).to_numpy() & (E.offsets(t, k.dra.to_numpy(), k.ddec.to_numpy()).dpos < 0.3 * k.rho.to_numpy()).to_numpy()
+        o.append(t[near].assign(true=k.f.to_numpy()[near], set="injected"))
+    t = E.load("resolved")
+    t = t[t.v == v]
+    m = Table.read("selections/resolved_calib.ecsv").filled(0).to_pandas()
+    o.append(t.assign(true=10 ** (-0.4 * m.set_index(m.target.astype(str)).loc[t.name].dg.abs().to_numpy()), set="DR4"))
+    d = pd.concat(o)
+    d = d[d.e_f.notna() & (d.f > 0.008) & d.rho.between(15, 260)]
+    x, by = (d.f - d.true).abs(), [d.set, pd.cut(d.f, [0, 0.1, 0.3, 0.6, 1]), pd.cut(d.rho, [15, 40, 60, 100, 260])]
+    for lab, e in (("4.1 x formal", BOOT_FACTOR * d.e_f), ("adopted", flux_error(d.e_f, d.rho, d.f))):
+        print(f"\nflux ratio within 1/3 sigma [%] (number of pairs), {lab}")
+        print((x / e).groupby(by, observed=True).apply(lambda q: f"{100 * (q < 1).mean():.0f}/{100 * (q < 3).mean():.0f} ({len(q)})").unstack().fillna("").to_string())
+
+
 if __name__ == "__main__":
     s = tables()
     noise = speckle(s)
@@ -150,3 +172,4 @@ if __name__ == "__main__":
     for lab, q in (("without the term", (0, 1)), ("adopted", (SYS, SYS_POWER))):
         print(f"\nwithin 1/3 sigma [%] (number of pairs), {lab}, against f and separation")
         print(coverage(pd.concat([real, inj]), *q).to_string())
+    flux_ratios()

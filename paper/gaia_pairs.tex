@@ -744,7 +744,6 @@ We retained the windows for both samples (Sect.~\ref{sec:release}).
 %--------------------------------------------------------------------
 \section{Validation}
 \label{sec:validation}
-\todonote{Repeat the bright-star validation with the catalogue gate and saturation cuts.}
 
 We test the method on injected companions, on pairs with known positions, and on stars that
 should show no companion. The random control sample then measures what the target selection misses.
@@ -784,7 +783,7 @@ fit, as it would for a real companion of another colour. The original stars, fit
 For normal colours we recover 78\,\% of the companions, counting only those within 30\,\% of $\rho$ from the injected position and with $f$ correct to a factor of 1.65.
 From 50\mas{} out we recover nearly every companion with $f\geq0.12$, and from 110\mas{} out nearly every one down to $f=0.03$, with a median error in separation below
 1\mas{} for most of them. At 25\mas{} only the bright companions are measured correctly, and faint ones at 35--50\mas{} are often misplaced, which the warning \emph{faint\_close} marks.
-Recovery is lowest at $G=11$--11.6 (67\,\%), where stars reach the largest charge without a gate. For stars redder than $G_\mathrm{BP}-G_\mathrm{RP}=1.7$ it is 62\,\%.
+Recovery is lowest at $G=11$--11.6 (68\,\%), where stars reach the largest charge without a gate. For stars redder than $G_\mathrm{BP}-G_\mathrm{RP}=1.7$ it is 62\,\%.
 
 \begin{table}
   \caption{Percentage of injected companions detected and placed correctly, with the median
@@ -797,12 +796,12 @@ Recovery is lowest at $G=11$--11.6 (67\,\%), where stars reach the largest charg
   \hline\hline
   $\rho$ [mas] & $f=0.03$ & 0.06 & 0.12 & 0.25 & 0.5 & 0.9 \\
   \hline
-  25 & 0 & 0 & 7 (1.3) & 41 (1.5) & 73 (1.3) & 76 (1.5) \\
-  35 & 2 & 22 (4.4) & 51 (2.9) & 93 (1.9) & 93 (1.2) & 100 (1.1) \\
-  50 & 15 (3.0) & 59 (4.0) & 89 (1.8) & 98 (1.8) & 100 (1.0) & 100 (0.6) \\
-  75 & 59 (4.3) & 96 (3.4) & 100 (1.5) & 100 (0.8) & 100 (0.6) & 100 (0.4) \\
-  110 & 95 (4.6) & 100 (1.8) & 100 (1.0) & 100 (0.4) & 100 (0.3) & 100 (0.1) \\
-  160 & 100 (1.9) & 100 (0.9) & 100 (0.5) & 100 (0.2) & 100 (0.1) & 100 (0.1) \\
+  25 & 0 & 0 & 10 (2.0) & 44 (1.3) & 76 (1.2) & 76 (1.5) \\
+  35 & 5 & 22 (4.4) & 54 (2.9) & 93 (1.6) & 93 (1.1) & 100 (1.0) \\
+  50 & 22 (3.7) & 59 (3.6) & 89 (1.8) & 98 (1.8) & 100 (1.0) & 100 (0.6) \\
+  75 & 61 (4.2) & 96 (3.3) & 100 (1.5) & 100 (0.8) & 100 (0.6) & 100 (0.4) \\
+  110 & 95 (4.0) & 100 (1.5) & 100 (1.0) & 100 (0.4) & 100 (0.3) & 100 (0.1) \\
+  160 & 100 (1.9) & 100 (0.9) & 100 (0.4) & 100 (0.2) & 100 (0.1) & 100 (0.1) \\
   \hline
   \end{tabular}
   \tablefoot{Stars with $G_\mathrm{BP}-G_\mathrm{RP}<1.7$, 39--49 per cell. We measure the position error in the closer of the two quadrants. The threshold allows 3\,\% false alarms
@@ -873,7 +872,7 @@ The flagged pair BAG~7 disagrees because even a parabola cannot follow its orbit
 
 The formal position errors, typically 0.1--0.4\mas, assume independent samples, whereas errors in
 the LSF affect many windows together. We resampled whole transits 30 times for each of the 14 calibration
-pairs. The median ratio of bootstrap to formal errors was 4.1.
+pairs. The median ratio of bootstrap to formal errors is close to 4, and we adopt 4.1.
 
 Even this misses errors common to all transits, which only pairs with independent positions can show. An error in the width of the LSF is mistaken for a change of the separation, all the more so the less the companion broadens the image.
 The error should therefore grow towards close and faint companions, and it does. We fitted this dependence to the SOAR, ORB6 and DR4 pairs together and adopt, for each coordinate,
@@ -887,8 +886,12 @@ The error should therefore grow towards close and faint companions, and it does.
 The new term is 1\mas{} for equal stars 100\mas{} apart, but 6.5\mas{} for $f=0.1$ at 60\mas. The constant 1.3\mas{} is what the 13 visual orbits require. It includes errors of the ephemerides and is poorly determined (0.5--2.5\mas).
 Injected companions need a smaller $\sigma_\mathrm{w}$, but they have the colour of their host and move on straight lines. Only 13 of the pairs with independent positions have $f<0.1$ and $\rho<100\mas$, and their errors may still be too small.
 
-Applying the factor of 4.1 to
-flux ratios, motions and accelerations is an extrapolation. Where the Hessian is not positive
+The images of a close pair fix mainly $\rho^2f$, so an error of the separation changes the flux ratio by twice as much in relative terms. We therefore use
+\begin{equation}
+  \sigma_f^2=(4.1\,\sigma_{f,\mathrm{formal}})^2+0.005^2+\left(2f\,\sigma_\mathrm{w}/\rho\right)^2.
+\end{equation}
+With this, 69--100\,\% of the injected companions agree with the true $f$ within one standard error, depending on $\rho$ and $f$, and 56\,\% of the 71 DR4 pairs do. The errors of the DR4 magnitudes at such separations may contribute to the difference.
+For motions and accelerations the factor of 4.1 is an extrapolation. Where the Hessian is not positive
 definite (\todo{0.19}\,\% of detections) we leave the errors blank.
 
 No error of this kind covers a fit that settles in another minimum or one pulled by a few bad
@@ -2087,7 +2090,7 @@ magnitude, at the price of higher thresholds. We excluded the red ones as \emph{
   71 DR4 pairs & 0.59 & 0.53 \\
   \hline
   \end{tabular}
-  \tablefoot{The fits for false pairs have not been cut at the detection threshold. The colour is $G_\mathrm{BP}-G_\mathrm{RP}$, and all other rows are for normal colours. The error of the
+  \tablefoot{Both versions were fitted to the windows used for v1. The fits for false pairs have not been cut at the detection threshold. The colour is $G_\mathrm{BP}-G_\mathrm{RP}$, and all other rows are for normal colours. The error of the
   difference in the recovered fraction is 1\,\% for normal colours and 4\,\% for red stars.}
 \end{table}
 
@@ -2478,7 +2481,7 @@ the images better than our track. A Keplerian fit follows most of them (Appendix
   \hline
   A 2244AB  & 7.8 & 44.8 & $+0.22$ & 67 & 0.83 & 2017.1 & q & 3.35 & 69.3 & 69.6 & $0.00$ & $+0.8$ & 1.0 \\
   A 730     & 6.4 & 90.4 & $+0.69$ & 78 & 0.52 & 2017.4 & q & 0.53 & 65.8 & 71.8 & $-0.08$ & $-3.2$ & 7.1 \\
-  B 1870    & 8.3 & 111.3 & $+0.20$ & 60 & 0.64 & 2017.4 & l & 0.14 & 88.9 & 88.3 & $+0.01$ & $+0.1$ & 0.6 \\
+  B 1870    & 8.3 & 111.3 & $+0.20$ & 59 & 0.63 & 2017.4 & l & 0.04 & 88.4 & 88.3 & $0.00$ & $-0.3$ & 0.5 \\
   HU 1320   & 7.6 & 64.2 & $-0.11$ & 105 & 0.90 & 2017.5 & q & 7.18 & 86.9 & 106.4 & $-0.18$ & $+10.2$ & 25.9 \\
   FIN 348   & 6.0 & 41.7 & $+0.37$ & 122 & 0.70 & 2017.5 & q & 0.87 & 119.8 & 119.7 & $0.00$ & $+0.1$ & 0.2 \\
   HU 445AB  & 8.6 & 83.2 & $-0.87$ & 27 & 0.57 & 2017.7 & q & 122.26 & 120.2 & 124.7 & $-0.04$ & $+1.9$ & 6.1 \\
@@ -2487,7 +2490,7 @@ the images better than our track. A Keplerian fit follows most of them (Appendix
   HU 1335   & 8.1 & 43.8 & $+1.21$ & 89 & 0.62 & 2017.1 & q & 26.60 & 157.1 & 154.4 & $+0.02$ & $0.0$ & 2.7 \\
   BU 367AB  & 8.2 & 104.0 & $+0.69$ & 117 & 0.57 & 2017.5 & l & 0.05 & 162.7 & 163.1 & $0.00$ & $+0.7$ & 2.1 \\
   A 431AB   & 8.0 & 53.3 & $+0.11$ & 44 & 0.88 & 2017.2 & l & 0.09 & 164.4 & 167.1 & $-0.02$ & $-0.7$ & 3.3 \\
-  A 570AB   & 6.3 & 29.9 & $+0.47$ & 125 & 0.72 & 2018.3 & q & 11.16 & 170.8 & 171.1 & $0.00$ & $0.0$ & 0.4 \\
+  A 570AB   & 6.3 & 29.9 & $+0.47$ & 124 & 0.72 & 2018.2 & q & 11.23 & 170.6 & 171.0 & $0.00$ & $0.0$ & 0.4 \\
   HDS2445   & 8.3 & 44.4 & $+1.39$ & 136 & 0.33 & 2018.1 & q & 1.00 & 180.5 & 179.4 & $+0.01$ & $-0.4$ & 1.6 \\
   A 1789    & 9.1 & 143.4 & $+0.25$ & 51 & 0.94 & 2017.3 & l & 0.02 & 191.8 & 193.1 & $-0.01$ & $-0.1$ & 1.3 \\
   \hline
@@ -2512,7 +2515,7 @@ mean epoch of the fit.
 
 The median position difference is 0.53\mas{} for all 71 pairs, taking the nearer quadrant. Four nearly equal pairs
 ($\Delta G\leq0.6$) come out in the opposite one. For the other 67 the median is 0.54\mas, with
-robust scatters of 0.15\,\% in separation and 0.10\degr{} in position angle and an rms difference
+robust scatters of 0.14\,\% in separation and 0.10\degr{} in position angle and an rms difference
 of 0.18\,mag in $\Delta G$ (Table~\ref{tab:calib_dr4}, Fig.~\ref{fig:resolved_calib}). For the
 11 companions with $\Delta G\geq2$ the median position difference is 1.3\mas.
 
@@ -2537,12 +2540,12 @@ of 0.18\,mag in $\Delta G$ (Table~\ref{tab:calib_dr4}, Fig.~\ref{fig:resolved_ca
   & $N$ & $|\Delta\mathrm{pos}|$ & $\Delta\rho/\rho$ & $\Delta\mathrm{PA}$ & $\Delta(\Delta G)$ \\
   &     & mas & med (rob.) [\%] & rob. [\degr] & rms [mag] \\
   \hline
-  $\Delta G < 1$   & 26 & 0.32 & $+0.12$ (0.19) & 0.05 & 0.24 \\
+  $\Delta G < 1$   & 26 & 0.32 & $+0.11$ (0.18) & 0.05 & 0.24 \\
   $\Delta G = 1$--2 & 30 & 0.67 & $+0.22$ (0.13) & 0.13 & 0.14 \\
-  $\Delta G \ge 2$ & 11 & 1.27 & $+0.16$ (0.13) & 0.42 & 0.06 \\
+  $\Delta G \ge 2$ & 11 & 1.27 & $+0.16$ (0.13) & 0.43 & 0.06 \\
   \hline
-  $G < 11$          & 40 & 0.70 & $+0.20$ (0.19) & 0.12 & 0.16 \\
-  $G \ge 11$        & 27 & 0.50 & $+0.15$ (0.13) & 0.10 & 0.20 \\
+  $G < 11$          & 40 & 0.70 & $+0.20$ (0.19) & 0.11 & 0.16 \\
+  $G \ge 11$        & 27 & 0.49 & $+0.15$ (0.12) & 0.10 & 0.20 \\
   \hline
   \end{tabular}
   \tablefoot{The third column gives the median position difference.
@@ -2626,7 +2629,7 @@ maps and target counts fixed.
 
 \paragraph{Do the nulls represent the targets?}
 We compared 900 stars with small orbits with 900 low-RUWE stars of the same magnitudes, half of them with $A_\mathrm{h}$ above the 90th percentile. For normal colours one star
-in ten has a gain above 0.29 per window among the stars with orbits, above 0.19 among those with a low RUWE, and above 0.27 among the latter with a high $A_\mathrm{h}$.
+in ten has a gain above 0.28 per window among the stars with orbits, above 0.18 among those with a low RUWE, and above 0.27 among the latter with a high $A_\mathrm{h}$.
 None of the low-RUWE stars resembles a pair at 40--250\mas{} with a gain above 3, and two of the others do.
 
 \paragraph{Third stars.}
