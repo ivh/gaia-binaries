@@ -762,7 +762,7 @@ and the comparison with photocentre orbits (Sect.~\ref{sec:res_masses}).
   Injected companions, $G<13$ & 1800 stars & 78\,\% recovered, 62\,\% around red stars & \ref{sec:inject} \\
   Injected companions, $G>13$ & 711 stars & 98\,\% recovered at 40--250\mas & \ref{sec:valid_faint} \\
   Visual orbits & 14 pairs at 70--190\mas & median difference 2.1\mas{} for 13, one disagrees by 26\mas & \ref{sec:calib} \\
-  Pairs resolved by DR4 & 71 pairs at 160--250\mas & median difference 0.5\mas, 0.18\,mag rms & \ref{sec:calib} \\
+  Pairs resolved by DR4 & 71 pairs at 160--250\mas & median difference 0.5\mas, 0.02\,mag rms & \ref{sec:calib} \\
   SOAR speckle interferometry & \todo{472} pairs at 40--250\mas & median difference \todo{3.8}\mas & \ref{sec:calib} \\
   SOAR pairs closer than 40\mas & 28 pairs & \todo{20} detected, positions good to \todo{10--20}\mas & \ref{sec:close} \\
   Stars that should look single & \todo{33\,042} stars & less than \todo{1}\,\% of the main sample false, \todo{4}\,\% below 40\mas & \ref{sec:nulls} \\
@@ -833,17 +833,20 @@ For 13 of them the median position difference is 2.1\mas. Our separations are sm
 1.0\,\% on average, with a scatter of 2.7\,\% (Fig.~\ref{fig:faint}). All 14 pairs have $f\geq0.33$, so this comparison tests the astrometry of
 relatively bright companions.
 
-One pair, HU~1320, disagrees by 26\mas, and its images do not fit the published orbit. The orbit
-\citep{Docobo2024} places periastron in 2020.5, in a gap between measurements in 2014
-and 2023.6. We cannot tell which track is right and exclude this pair from the statistics.
+For HU~1320 our position differs by 26\mas{} from the ephemeris of \citet{Docobo2024}.
+Separate fits to the two fields of view and a Fourier analysis of the AF1 images
+each reproduce our position to within 2\mas. A Keplerian fit with the published period
+matches the \gaia{} measurements without degrading the agreement with the six historical
+positions in INT4 (Appendix~\ref{app:orb6}). We therefore suspect that the published orbit
+needs revision near periastron and exclude HU~1320 from the calibration statistics.
 
 We also fitted 15 redder binaries, mostly K and M dwarfs. All show a companion. For the six with $P>30$\,yr the separations agree to within 5\,\%. For the nine with shorter periods
 the discrepancies reach 15\,\%, mostly because our track allows for constant acceleration only.
 
 \paragraph{Pairs resolved by DR4.}
 \label{sec:calib_dr4}
-At 160--250\mas{} DR4 resolves some pairs itself \citep{Dsilva2026}. For 71 of them, chosen to cover a range of contrasts, the median position difference is 0.53\mas{} and the
-magnitude differences agree to 0.18\,mag rms (Appendix~\ref{app:dr4pairs}). For the 11 companions with $\Delta G\geq2$ the median position difference is 1.3\mas.
+At 160--250\mas{} DR4 resolves some pairs itself \citep{Dsilva2026}. For 71 of them, chosen to cover a range of contrasts, the median position difference is 0.53\mas{} (Appendix~\ref{app:dr4pairs}).
+The DR4 magnitudes of such pairs are often wrong, because the photometry of the brighter star contains the light of both. With the total light from the images instead, the magnitude differences agree to 0.02\,mag rms. For the 11 companions with $\Delta G\geq2$ the median position difference is 1.3\mas.
 
 \paragraph{Speckle interferometry.}
 \label{sec:soar}
@@ -890,7 +893,7 @@ The images of a close pair fix mainly $\rho^2f$, so an error of the separation c
 \begin{equation}
   \sigma_f^2=(4.1\,\sigma_{f,\mathrm{formal}})^2+0.005^2+\left(2f\,\sigma_\mathrm{w}/\rho\right)^2.
 \end{equation}
-With this, 69--100\,\% of the injected companions agree with the true $f$ within one standard error, depending on $\rho$ and $f$, and 56\,\% of the 71 DR4 pairs do. The errors of the DR4 magnitudes at such separations may contribute to the difference.
+With this, 69--100\,\% of the injected companions agree with the true $f$ within one standard error, depending on $\rho$ and $f$, and so do 62\,\% of the DR4 pairs with usable magnitudes.
 For motions and accelerations the factor of 4.1 is an extrapolation. Where the Hessian is not positive
 definite (\todo{0.19}\,\% of detections) we leave the errors blank.
 
@@ -1367,7 +1370,7 @@ stars, which change the flux ratio.
 
 \paragraph{Blends.}
 The catalogue also shows which DR4 sources are blends. Their parallaxes, pseudocolours, astrophysical
-parameters and radial velocities were derived for a single star and should be used with care.
+parameters and radial velocities were derived for a single star and should be used with care. The same holds for the magnitudes of pairs that DR4 resolves below 0.25\arcsec{} (Appendix~\ref{app:dr4pairs}).
 
 %--------------------------------------------------------------------
 \section{Luminous companions of planet candidates}
@@ -1500,7 +1503,7 @@ Our main findings are the following.
   \todo{183\,277} have a companion at 40--250\mas{} and \todo{9693} a closer one. If the false-alarm rates of stars with small
   astrometric orbits apply to the other targets, fewer than \todo{1}\,\% of the former and about \todo{4}\,\% of the latter are false.
 \item The relative positions agree with \todo{472} speckle measurements to a median of \todo{3.8}\mas, with 13 visual orbits to
-  2.1\mas{} and with 67 pairs resolved by DR4 to 0.5\mas. Magnitude differences agree to about 0.2\,mag. Below 40\mas{}
+  2.1\mas{} and with 67 pairs resolved by DR4 to 0.5\mas. Magnitude differences of the DR4 pairs agree to 0.02\,mag. Below 40\mas{}
   the positions are good only to \todo{10--20}\mas.
 \item Independent \gaia{} data confirm the geometry. Significant DR4 photocentre accelerations point towards the
   fitted companion, and fitted relative accelerations point back towards the primary. For short-period systems the
@@ -2455,9 +2458,20 @@ RST~4499BC the match was probably to component A. For three nearly equal pairs w
 orientation (quadrant) that agreed better with the ephemeris, since the brighter star in $V$ need
 not be brighter in $G$.
 
-For HU~1320, forcing the companion
-to follow the published orbit increases $\chi^2$ by 68\,000. A Keplerian fit to the
-images still misses the published track by 18--32\mas. We found no published position for the observation of 2023.6, which could show which track is right.
+For HU~1320, forcing the companion to follow the published orbit increases $\chi^2$ by
+68\,000. A Keplerian fit to the images still misses the published track by 18--32\mas.
+As an independent check we fitted a quadratic track to the normalised Fourier amplitudes
+of the AF1 profiles, allowing a separate transfer amplitude for each spatial frequency,
+CCD row and field of view. At the mean epoch this gives $\rho=86.0\mas$ and
+$\mathrm{PA}=77.0\degr$ in the quadrant of the ephemeris.
+
+We also measured the absolute AL separation at $f=0.90$ in each of 103 distinct visits,
+counting transits less than a second apart only once. We fitted these separations together
+with the six positions from 1991--2007 in the
+\href{https://www.astro.gsu.edu/wds/int4/int4_22.html}{Fourth Catalog of Interferometric Measurements of Binary Stars}
+(INT4), giving equal weight to each AL separation and each sky coordinate.
+With the period fixed at 64.15\,yr, the median absolute AL residual falls from
+19.5 to 0.6\mas{} while the rms position difference for INT4 remains 10.4\mas.
 
 For the other 13 pairs the rms difference in
 position angle is 1.1\degr. HU~445AB passes periastron during the observations and still agrees to
@@ -2513,18 +2527,21 @@ at both bright and faint magnitudes. We fitted the windows of the brighter star 
 catalogued separation or position angle, then propagated the DR4 positions to the
 mean epoch of the fit.
 
-The median position difference is 0.53\mas{} for all 71 pairs, taking the nearer quadrant. Four nearly equal pairs
-($\Delta G\leq0.6$) come out in the opposite one. For the other 67 the median is 0.54\mas, with
-robust scatters of 0.14\,\% in separation and 0.10\degr{} in position angle and an rms difference
-of 0.18\,mag in $\Delta G$ (Table~\ref{tab:calib_dr4}, Fig.~\ref{fig:resolved_calib}). For the
-11 companions with $\Delta G\geq2$ the median position difference is 1.3\mas.
+The median position difference is 0.53\mas{} for all 71 pairs, taking the nearer quadrant, with
+robust scatters of 0.14\,\% in separation and 0.10\degr{} in position angle (Table~\ref{tab:calib_dr4}, Fig.~\ref{fig:resolved_calib}). For the
+11 companions with $\Delta G\geq2$ it is 1.3\mas.
+
+The magnitude differences of DR4 disagree with ours by more than 0.1\,mag in 19 pairs, in 17 of them with a fainter companion in DR4. We measured the total light of each pair from its windows, without a fit, with a zero point from 150 single stars (scatter 0.012\,mag).
+In ten pairs the DR4 magnitude of the brighter star is that of both stars together. In others it lies between the two, because only some of the transits are blended: in the epoch photometry of \gdr{} 4322139737341949568 one half of the transits gives the light of the pair and the other half that of the brighter star.
+If we replace the magnitude of the brighter star by the total light, all 66 pairs with a clean magnitude of the fainter star agree with our fits to within 0.07\,mag, with an rms of 0.02\,mag.
+In the other five the fainter star contains the light of both as well. Four of these are the only pairs that we find in the opposite quadrant. DR4 cannot tell which of their stars is brighter.
 
 \begin{figure*}
   \centering
   \includegraphics[width=\textwidth]{figs/resolved_calib.pdf}
   \caption{Comparison with 67 pairs resolved by DR4 at 160--250\mas. From left to
   right we show fractional separation error, position angle error and the magnitude
-  difference inferred from the fitted flux ratio, all against $\Delta G$ from DR4.
+  difference inferred from the fitted flux ratio, all against the magnitude difference from the total light and the DR4 magnitude of the fainter star. Open circles in the last panel use both DR4 magnitudes.
   Blue and orange denote $G<11$ and $G\geq11$, respectively.}
   \label{fig:resolved_calib}
 \end{figure*}
@@ -2540,17 +2557,17 @@ of 0.18\,mag in $\Delta G$ (Table~\ref{tab:calib_dr4}, Fig.~\ref{fig:resolved_ca
   & $N$ & $|\Delta\mathrm{pos}|$ & $\Delta\rho/\rho$ & $\Delta\mathrm{PA}$ & $\Delta(\Delta G)$ \\
   &     & mas & med (rob.) [\%] & rob. [\degr] & rms [mag] \\
   \hline
-  $\Delta G < 1$   & 26 & 0.32 & $+0.11$ (0.18) & 0.05 & 0.24 \\
-  $\Delta G = 1$--2 & 30 & 0.67 & $+0.22$ (0.13) & 0.13 & 0.14 \\
-  $\Delta G \ge 2$ & 11 & 1.27 & $+0.16$ (0.13) & 0.43 & 0.06 \\
+  $\Delta G < 1$   & 31 & 0.38 & $+0.14$ (0.18) & 0.07 & 0.02 \\
+  $\Delta G = 1$--2 & 25 & 0.71 & $+0.20$ (0.11) & 0.16 & 0.02 \\
+  $\Delta G \ge 2$ & 11 & 1.27 & $+0.16$ (0.13) & 0.43 & 0.03 \\
   \hline
-  $G < 11$          & 40 & 0.70 & $+0.20$ (0.19) & 0.11 & 0.16 \\
-  $G \ge 11$        & 27 & 0.49 & $+0.15$ (0.12) & 0.10 & 0.20 \\
+  $G < 11$          & 40 & 0.70 & $+0.20$ (0.19) & 0.11 & 0.02 \\
+  $G \ge 11$        & 27 & 0.49 & $+0.15$ (0.12) & 0.10 & 0.02 \\
   \hline
   \end{tabular}
   \tablefoot{The third column gives the median position difference.
   Robust scatters are 1.4826 times the median absolute deviation. The last column
-  compares the fitted magnitude difference with that in DR4.}
+  compares the fitted magnitude differences with those from the total light, for the 66 pairs with a clean magnitude of the fainter star.}
 \end{table}
 
 \subsection{Speckle interferometry at SOAR}

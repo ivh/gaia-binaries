@@ -71,6 +71,8 @@ for v in BOTH:
 # --- DR4 resolved pairs ---------------------------------------------------------------------------------------------
 sel = Table.read(ROOT / "selections/resolved_calib.ecsv").filled(0).to_pandas()
 sel.index = sel.target.astype(str)
+LIGHT = Table.read(ROOT / "data/lsf_v2/resolved_light.ecsv").to_pandas()  # resolved_light.py: DR4 counts the light of the companion twice in many of them
+LIGHT.index = LIGHT.target.astype(str)
 res = {}
 for v in BOTH:
     t = pick("resolved", v)
@@ -78,21 +80,25 @@ for v in BOTH:
     sg, tau = np.where(m.index == m.source_id.astype(str), 1, -1), t.tref.values - 2017.5
     x = sg * (m.ra_diff * np.cos(np.radians(m.dec_primary)) * 3.6e6 + m.pmra_diff * tau + 0.5 * m.acceleration_ra_diff * tau**2)
     y = sg * (m.dec_diff * 3.6e6 + m.pmdec_diff * tau + 0.5 * m.acceleration_dec_diff * tau**2)
-    res[v] = E.offsets(t, x.values, y.values).assign(g=m.g.values, dg=m.dg.values, dgf=lambda q: -2.5 * np.log10(q.f.astype(float)))
+    res[v] = E.offsets(t, x.values, y.values).assign(g=m.g.values, dg4=m.dg.values, blended=LIGHT.blended.loc[t.name].values, dg=np.where(LIGHT.blended, m.dg.abs().reindex(LIGHT.index), LIGHT.dg_total)[LIGHT.index.get_indexer(t.name)], dgf=lambda q: -2.5 * np.log10(q.f.astype(float)))
 r = res[V]
-say(f"% resolved: {len(r)} pairs, median |dpos| (nearer quadrant) {r.dpos.median():.2f}; wrong quadrant {r.mirror.sum()}, their dG {sorted(r.dg[r.mirror].round(2))}")
+say(f"% resolved: {len(r)} pairs, median |dpos| (nearer quadrant) {r.dpos.median():.2f}; wrong quadrant {r.mirror.sum()}, their dG in DR4 {sorted(r.dg4[r.mirror].round(2))}, without clean DR4 magnitudes {(r.mirror & r.blended).sum()}")
 a = r[~r.mirror]
 dr = 100 * a.drho / a.rho_t
-say(f"%   right side: {len(a)}, median |dpos| {a.dpos.median():.2f}, robust drho/rho {rob(dr):.2f} %, robust dPA {rob(a.dpa):.2f}, rms ddG {np.sqrt(((a.dgf - a.dg)**2).mean()):.2f}")
+say(f"%   right side: {len(a)}, median |dpos| {a.dpos.median():.2f}, robust drho/rho {rob(dr):.2f} %, robust dPA {rob(a.dpa):.2f}, rms ddG {np.sqrt(((a.dgf - a.dg)[~a.blended]**2).mean()):.3f} of {(~a.blended).sum()} with clean magnitudes, against DR4 as published {np.sqrt(((a.dgf - a.dg4)**2).mean()):.2f}")
 for lab, k in ((r"$\Delta G < 1$  ", a.dg < 1), (r"$\Delta G = 1$--2", a.dg.between(1, 2)), (r"$\Delta G \ge 2$", a.dg >= 2), (r"$G < 11$         ", a.g < 11), (r"$G \ge 11$       ", a.g >= 11)):
     q = a[k]
     d = 100 * q.drho / q.rho_t
-    say(f"  {lab} & {len(q)} & {q.dpos.median():.2f} & ${d.median():+.2f}$ ({rob(d):.2f}) & {rob(q.dpa):.2f} & {np.sqrt(((q.dgf - q.dg)**2).mean()):.2f} \\\\")
+    say(f"  {lab} & {len(q)} & {q.dpos.median():.2f} & ${d.median():+.2f}$ ({rob(d):.2f}) & {rob(q.dpa):.2f} & {np.sqrt(((q.dgf - q.dg)[~q.blended]**2).mean()):.3f} \\\\")
 fig, ax = plt.subplots(1, 3, figsize=(TW, 2.35))
 col = np.where(a.g < 11, "C0", "C1")
-for x, y in zip(ax, (dr, a.dpa, a.dgf)):
+for x, y in zip(ax[:2], (dr, a.dpa)):
     x.scatter(a.dg, y, s=12, c=col)
-    x.set_xlabel("$\\Delta G$ (Gaia DR4)")
+ax[2].scatter(a.dg4, a.dgf, s=12, facecolors="none", edgecolors="0.6", lw=0.7, label="DR4 as published")
+ax[2].scatter(a.dg[~a.blended], a.dgf[~a.blended], s=12, c=col[~a.blended.to_numpy()], label="from the total light")
+ax[2].legend(loc="upper left", frameon=False)
+for x in ax:
+    x.set_xlabel("$\\Delta G$ (Gaia)")
 ax[0].axhline(0, color="k", lw=0.6)
 ax[1].axhline(0, color="k", lw=0.6)
 ax[2].plot([0, 3.2], [0, 3.2], "k--", lw=1)
