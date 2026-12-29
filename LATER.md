@@ -108,7 +108,9 @@ No major error found. In order of value for effort; the first three need no refi
 - Short periods: a search seeded on the images (grid in P, e, phase). BAG 7 (P = 2.8 yr) shows that the signal is there: chi2 3844 on the ORB6 track against 63 209
   for our best fit.
 - The fits store the best distinct alternative (`alt_*`). Not worth a warning of its own (638 detected injections, 2026-12-28): it finds wrong solutions no better than the gain (AUC 0.83 against 0.89; 0.80 and 0.78 at fitted f < 0.1), and the alternative is right in 5 of 58 wrong cases. So competing minima do not obviously explain the position errors at f < 0.1 against SOAR either.
-- 26 stars with G < 13 have 1-D windows and fail an assert; 4 singular matrices, 2 non-finite starts (the `.failed` markers list them).
+- **Failures of the v2 full run** (`.failed` markers; first 16 seen on 2026-12-29). Expected: ~130 stars without any clean window, nearly all G < 4.9 (`no usable 2-D windows`). In the catalogue they are now `failed` instead of `suspect` (too_bright)
+  as in v1: give them that flag in `ingest.py`, and a text on the site. A bug since v1: 2944434075525436544 ("Residuals are not finite"), one window without signal (AF9 of a transit whose flux fades out from AF7), so `lsf.peak` is NaN. Drop windows
+  without a finite peak in `lsf.read_windows`, but only after the wide refits (fitter file); then refit the stars with this error on the laptop. v1 also had 4 singular matrices.
 - Why fits run away (rho > 600 mas, f -> 0), and a criterion from orbital physics instead of fixed cuts. Plausibility flag for accelerations.
 - A detection statistic that does not dilute a signal seen in only part of the scans. Is 40 mas enough as a floor for the bright library?
 - More template stars over many fields, matched in G and colour; more ORB6 pairs with recent speckle below 70 mas and at larger contrast.
