@@ -50,20 +50,46 @@ For 363015519236803840 the companion is too faint for a decision (0.06 mag).
 - Epoch photometry of the three pairs above: `data/epoch_photometry/ep_<source_id>.csv` (DataLink, columns `transit_id`, `g_obs_time`, `g_mag`, ...).
 - Zero point: G = 18.12 - 2.5 log10(electrons per TDI line of the whole window), offset -7.528 with the units of `resolved_light.py`, and +0.017 for light outside the windows of the DR4 photometry.
 
-## Not known
+## Answers (29 December 2026, second session)
 
-- **Why.** Our guess, not tested: when the satellite detects only one star, the transit goes to the brighter source with the light of both. Then the scan angle should decide which group a transit belongs to: both stars together when the separation along scan is small. `transit_id` joins the epoch photometry to the scan angles of the epoch images.
-- **How far out it goes.** The sample ends at 250 mas. A window is 1.06" along scan and 2.1" across, so the effect could reach well beyond 0.5". `nss_resolved_pair` has 22.8 million pairs.
-- **Whether DR4 flags it**: `gaia_source.unreliable_g_photometry` and `g_photometry_origin`, `all_source_photometry.unreliable_g` for our 71 pairs. If the flag marks them, the finding is much less interesting.
-- **BP and RP**: the colours of such pairs contain both stars anyway.
-- **Whether it is published.** Not on ESA's known-issues page (29 December 2026). Dsilva+2026 (arXiv:2612.05719) treat blended transits in the astrometry only. Not searched: the DR4 photometry papers, the photometry chapter of the documentation, Fabricius+2026, Hernandez+2026.
+**Known to DPAC.** Fabricius+2026 (arXiv:2612.02792, Sect. 6.2, Fig. 27) and Babusiaux+2026 (arXiv:2612.03650, Sect. 3.3): PhotPipe does not remove the blended transits. Neither gives the size of the effect over the catalogue. Not on the known-issues page.
+Evans+2026 (the photometry paper) not read.
+
+**There is a clean magnitude in DR4**: `all_source_astrometry.raw_g_mean_mag` leaves out the transits flagged as blended (the column of the same name in `all_source_photometry` was empty for our 142 stars). Against our total light: 0.019 mag rms, offset +0.013, 66 pairs. Its magnitude differences
+agree with our fits to 0.008 mag rms (max 0.03) in all 71 pairs, the five undecided ones included. In four of those five it reverses which star is brighter. For G > 13: in 36 pairs the raw fluxes add up to the blended level of the epoch photometry (median +0.03, rms 0.05 mag);
+the raw magnitude of the fainter star itself may be 0.1-0.2 mag too bright there.
+
+**Mechanism.** Transits below ~95 mas along scan are always blended, above ~170 mas never (three pairs). A blended transit is filed under one of the two stars.
+G < 13: mostly under the brighter one. If blended transits are the majority, the 5-sigma clipping rejects the clean ones (5336361904528503808: 272 of the 279 CCD observations of its clean transits rejected, the rest mostly prefiltered).
+G > 13: the *fainter* star is hit. DR4 filters out 61 % of its clean CCD observations before averaging but 3 % of the blended ones (36 pairs).
+
+**Flags do not help**: `unreliable_g` false and `blended` = 0 for all 142 stars; `unreliable_g_photometry` true for 10 (fewer than 10 observations).
+
+**Size**, from 19 random sky tiles of the DZA mirror (19.8 M rows of `gaia_source`). Pairs of `nss_resolved_pair` with a true dG < 2, share with the brighter star > 0.1 mag or the fainter one > 0.3 mag too bright:
+
+| sep. [mas] | G < 13 | 13-17 | 17-19 |
+|---|---|---|---|
+| 160-200 | 67 +- 8 % | 84 +- 3 % | 68 +- 3 % |
+| 200-250 | 28 +- 6 % | 76 +- 1 % | 71 +- 1 % |
+| 250-300 | 15 +- 6 % | 56 +- 1 % | 56 +- 1 % |
+| 300-400 | 6 +- 2 % | 34 +- 1 % | 32 +- 1 % |
+| 400-500 | 2 +- 1 % | 9 +- 1 % | 9 +- 1 % |
+| 500-1000 | 0.5 % | 1.3 % | 1.7 % |
+
+All of `gaia_source`, published G brighter than raw G, minus the rate of stars without a neighbour within 5":
+
+| | > 0.1 mag | > 0.3 mag |
+|---|---|---|
+| G < 13 | 0.48 +- 0.03 % | 0.25 +- 0.02 % |
+| G < 17 | 0.58 +- 0.04 %, 0.9 M | 0.42 +- 0.04 %, 0.7 M |
+| G < 19 | 0.61 +- 0.03 %, 3.6 M | 0.35 +- 0.03 %, 2.0 M |
+| G < 20 | 1.0 +- 0.2 %, 11 M | 0.42 +- 0.02 %, 4.5 M |
+
+Beyond G = 20 the raw magnitude is too noisy (9 % of isolated stars differ by > 0.1 mag at G = 20-21). Stars without a neighbour within 1.5" are not affected.
 
 ## Next steps
 
-1. The flags of the 71 pairs (one TAP query), and the literature above.
-2. The guess: scan angle against magnitude group for the three pairs with epoch photometry.
-3. How far out: a few hundred pairs from `nss_resolved_pair`, 0.15-2", G = 9-17, dG < 2.5, in bins of separation, magnitude and dG. No images are needed: look for two groups in the epoch photometry of the brighter star, separated by 2.5 log10(1 + f), with f from the clean transits. ESA DataLink takes about 20 s per star
-   and stalls with more than two or three ids per request; three requests in parallel worked.
-4. With a clear result: a report to the Gaia helpdesk (Tom decides), and one sentence in the paper on the range of separations.
+1. Paper: cite the two DPAC papers, replace "below 0.25 arcsec" by 0.4, say that at G > 13 the fainter star is the wrong one, and use raw G as the check of our flux ratios.
+2. Report to the Gaia helpdesk (Tom decides): known to DPAC, but missing on the known-issues page.
 
 Our catalogue is not affected: none of its targets has a companion this close in DR4 (the nearest is at 645 mas), and the G of a target is that of the blend, as we assume.
