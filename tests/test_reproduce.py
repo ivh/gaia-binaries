@@ -82,7 +82,11 @@ class Reproduction(unittest.TestCase):
                 ingest.build("target.ecsv", ".")
         Path("fits/LSF").write_text("v2 test clean2d-1\n")
         row = ingest.build("target.ecsv", ".").iloc[0]
-        self.assertEqual(row.flag, "")  # too_bright (G = 1) is for fitted stars
+        self.assertEqual((row.flag, row.cls), ("too_bright", "suspect"))  # G = 1: no window is left without saturation
         self.assertEqual(row.status, "failed")
         self.assertFalse(row.detected)
         self.assertTrue(np.isnan(row.rho))
+        table["g"] = [12.]
+        table.write("target.ecsv", overwrite=True)
+        row = ingest.build("target.ecsv", ".").iloc[0]
+        self.assertEqual((row.flag, row.cls, row.status), ("", "failed", "failed"))

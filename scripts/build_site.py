@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import qvalue  # noqa: E402
 from qvalue import BAD_MAX  # noqa: E402
 from paths import CATALOGUE  # noqa: E402
-from ingest import (BOOT_FACTOR, FLOOR, NEAR_NEIGHBOUR, PAIR_MAX, POOR_FIT, Q_DET, Q_MAP, RED_BPRP, RED_RHO, SYS, SYS_POWER)  # noqa: E402
+from ingest import (BOOT_FACTOR, FLOOR, NEAR_NEIGHBOUR, PAIR_MAX, POOR_FIT, Q_DET, Q_MAP, RED_BPRP, SYS, SYS_POWER)  # noqa: E402
 
 # name, label, unit, description, decimals; order = order in the explorer menus
 COLUMNS = [
@@ -70,7 +70,6 @@ PLOTLY = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@3.7.0/plotly.min.js"
 DET = dict(f_faint=0.1, quad=0.5, near_floor=40.0, boot=BOOT_FACTOR, floor=FLOOR, sys=SYS, sys_power=SYS_POWER, faint_close=60.0, faint_wide=150.0,
            faint_wide_f=0.06, q_det=Q_DET, pair_max=PAIR_MAX, poor_fit=POOR_FIT, bad_max=100 * BAD_MAX, neighbour=NEAR_NEIGHBOUR / 1000)
 QM = qvalue.load(Q_MAP)
-RED = dict(bprp=RED_BPRP, rho=RED_RHO, f=0.0, lpv=False)
 
 
 def completeness(path, hosts):
@@ -178,7 +177,7 @@ def main():
                       ndet=int(ok["detected"][(ok["sample"] & 1) == 1].sum())),
                  dict(id="control", label="control sample (1 %, no selection)", n=int(((ok["sample"] & 2) == 2).sum()),
                       ndet=int(ok["detected"][(ok["sample"] & 2) == 2].sum()))],
-        models=MODELS, rules=DET | {f"red_{k}": v for k, v in RED.items()}, det_summary=det_summary(tok),
+        models=MODELS, rules=DET | dict(red_bprp=RED_BPRP), det_summary=det_summary(tok),
         columns=[dict(name=n, label=l, unit=u, desc=d, nd=k) for n, l, u, d, k in COLUMNS],
         shards=first,
         completeness=dict(bright=completeness(D / "inject_grid_v7" / "eval.ecsv", "selections/inject_hosts.ecsv"),

@@ -9,13 +9,12 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 from matplotlib.patches import FancyBboxPatch, Polygon
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
 from qvalue import BAD_MAX, BAD_NEIGHBOUR, G_MIN, MIN_CLEAN  # noqa: E402
-from ingest import FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F, F_FAINT, MU_MAX, NEAR_FLOOR_RHO, NEAR_NEIGHBOUR, PAIR_MAX, POOR_FIT, Q_DET, RED_BPRP, RED_RHO, RHO_MAX, THR_QUAD  # noqa: E402
+from ingest import FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F, F_FAINT, MU_MAX, NEAR_FLOOR_RHO, NEAR_NEIGHBOUR, PAIR_MAX, POOR_FIT, Q_DET, RED_BPRP, RHO_MAX, THR_QUAD  # noqa: E402
 
 counts = sys.argv[1] != "-"
 if counts:
@@ -25,11 +24,10 @@ if counts:
     badwin = flag.str.contains("bad_windows|too_bright")
     nosingle = flag.str.contains("no_single") & ~badwin
     runaway = flag.str.contains("rho>|mu_rel") & ~nosingle & ~badwin
-    red = flag.str.contains("red") & ~nosingle & ~runaway & ~badwin
     clean = ok[flag == ""]
     det = clean[clean["detected"]]
     n = dict(bad=int(badwin.sum()), all=len(d), unfit=int((d["status"] != "ok").sum()), ok=len(ok), quad=int((ok["model"] == "quad").sum()),
-             nosingle=int(nosingle.sum()), runaway=int(runaway.sum()), red=int(red.sum()),
+             nosingle=int(nosingle.sum()), runaway=int(runaway.sum()),
              null=int((ok["cls"] == "null").sum()), above=int((ok["cls"] != "null").sum() - nosingle.sum() - badwin.sum()),
              det=len(det), outside=int((ok.cls == "outside_range").sum()), nf=int((det["rho"] < NEAR_FLOOR_RHO).sum()), pair=int((det.cls == "pair").sum()),
              fc=int(det["warn"].str.contains("faint_close").sum()), fw=int(det["warn"].str.contains("faint_wide").sum()),
@@ -39,8 +37,8 @@ if counts:
 fmt = lambda *k: f"{sum(n[x] for x in k):,}".replace(",", " ") if counts else "[todo]"
 
 INK, CLS, DEC, WARN = "#222", "#dbe9f7", "#f4f4f4", "#fbe3c6"
-fig, ax = plt.subplots(figsize=(7.2, 8.8))
-ax.set_xlim(0, 100); ax.set_ylim(2, 128); ax.axis("off")
+fig, ax = plt.subplots(figsize=(7.2, 8.2))
+ax.set_xlim(0, 100); ax.set_ylim(11, 128); ax.axis("off")
 
 
 def box(x, y, w, h, s, fc=CLS, size=7.5, bold=False):
@@ -85,32 +83,29 @@ box(9, 58.5, 14, 6, f"no pair\n{fmt('null')}", size=7.5, bold=True)
 arrow(X, 61.5, X, 57.1, f"yes ({fmt('above')})")
 diamond(X, 53, 38, 8, f"runaway: $\\rho > {RHO_MAX:.0f}$ mas or\n$|\\mu_{{rel}}| > {MU_MAX:.0f}$ mas/yr?", size=6.8)
 arrow(X + 19, 53, 80, 53, "yes", dy=1.3)
-arrow(X, 49, X, 44.6, "no")
-diamond(X, 40.5, 40, 8.5, f"$G_{{BP}}-G_{{RP}} > {RED_BPRP:g}$,\nwith $\\rho < {RED_RHO:.0f}$ mas?", size=6.6)
-arrow(X + 20, 40.5, 80, 40.5, "yes", dy=1.3)
-box(88, 65, 18, 53, f"bad windows,\n$G < {G_MIN:g}$\n{fmt('bad')}\n\n\n\nno single $\\chi^2$\n{fmt('nosingle')}\n\n\n\n\nrunaway\n{fmt('runaway')}\n\n\n\n\nvery red\n{fmt('red')}", size=7)
+box(88, 71, 18, 41, f"bad windows,\n$G < {G_MIN:g}$\n{fmt('bad')}\n\n\n\nno single $\\chi^2$\n{fmt('nosingle')}\n\n\n\nrunaway\n{fmt('runaway')}", size=7)
 ax.text(88, 93.3, "suspect", ha="center", fontsize=7.5, weight="bold")
-arrow(X, 36.25, X, 32.1, f"no ({fmt('det', 'outside')})")
-diamond(X, 28.5, 26, 7, "separation")
-arrow(X + 13, 28.5, 66, 28.5)
-ax.text(X + 14, 29.8, f">{PAIR_MAX:.0f} mas", fontsize=6.8, style="italic", va="center")
-box(79, 29, 25, 6, f"outside range\n{fmt('outside')}", bold=True)
-ax.plot([X - 13, 9], [28.5, 28.5], color=INK, lw=0.8)
-ax.text(X - 15, 29.8, "<40 mas", fontsize=6.8, ha="right", style="italic")
-arrow(9, 28.5, 9, 25.4)
-box(9, 22, 14, 6, f"near floor\n{fmt('nf')}", bold=True)
-arrow(X, 25, X, 20.6, f"40–{PAIR_MAX:.0f} mas")
-box(X, 17, 22, 6.5, f"pair\n{fmt('pair')}", bold=True, size=8.5)
-ax.plot([X + 11, 62], [17, 17], color=INK, lw=0.8, ls=":")
-ax.plot([9, 9, 77, 77], [18.6, 6.2, 6.2, 7.3], color=INK, lw=0.8, ls=":")
-box(77, 16.2, 32, 17, f"warnings (class unchanged)\nDR4 secondary  {fmt('sec')}\n"
+arrow(X, 49, X, 41.1, f"no ({fmt('det', 'outside')})")
+diamond(X, 37.5, 26, 7, "separation")
+arrow(X + 13, 37.5, 66, 37.5)
+ax.text(X + 14, 38.8, f">{PAIR_MAX:.0f} mas", fontsize=6.8, style="italic", va="center")
+box(79, 38, 25, 6, f"outside range\n{fmt('outside')}", bold=True)
+ax.plot([X - 13, 9], [37.5, 37.5], color=INK, lw=0.8)
+ax.text(X - 15, 38.8, "<40 mas", fontsize=6.8, ha="right", style="italic")
+arrow(9, 37.5, 9, 34.4)
+box(9, 31, 14, 6, f"near floor\n{fmt('nf')}", bold=True)
+arrow(X, 34, X, 29.6, f"40–{PAIR_MAX:.0f} mas")
+box(X, 26, 22, 6.5, f"pair\n{fmt('pair')}", bold=True, size=8.5)
+ax.plot([X + 11, 62], [26, 26], color=INK, lw=0.8, ls=":")
+ax.plot([9, 9, 77, 77], [27.6, 15.2, 15.2, 16.3], color=INK, lw=0.8, ls=":")
+box(77, 25.2, 32, 17, f"warnings (class unchanged)\nDR4 secondary  {fmt('sec')}\n"
     f"near_neighbour: $< {NEAR_NEIGHBOUR / 1000:.1f}''$  {fmt('nn')}\n"
     f"poor_fit: reduced $\\chi^2 > {POOR_FIT:.0f}$  {fmt('poor')}\n"
     f"weak: not with the small orbits alone  {fmt('weak')}\n"
-    f"red / lpv (other detections)  {fmt('rl')}\n"
+    f"red / lpv: $G_{{BP}}-G_{{RP}} > {RED_BPRP:g}$ / DR4  {fmt('rl')}\n"
     f"faint_close: $f < {F_FAINT}$, $\\rho < {FAINT_CLOSE:.0f}$ mas  {fmt('fc')}\n"
     f"faint_wide: $f < {FAINT_WIDE_F}$, $\\rho > {FAINT_WIDE:.0f}$ mas  {fmt('fw')}", fc=WARN, size=6.6)
-ax.text(2, 4.5, "Classes: blue boxes. " + (f"Counts from the catalogue of {pd.Timestamp.now().date()}. " if counts else "") +
+ax.text(2, 13.5, "Classes: blue boxes. " + (f"Counts from the catalogue of {pd.Timestamp.now().date()}. " if counts else "") +
         "Only pair and near floor count as detections.", fontsize=6.3, color="#555")
 fig.tight_layout()
 for ext in ("pdf", "svg") if counts else ("pdf",):

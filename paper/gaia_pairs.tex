@@ -520,10 +520,9 @@ Smaller values gave no better detections in the injection tests.
   Sparse counts & $S_\mathrm{t}\geq$ one central target weight; $S_\mathrm{n}$ plus half a central null weight
     times the fraction of nulls at that $G$ with $d\geq t$ \\
   Nulls & small orbits; for $\rho>60\mas$ without confirmed third stars and with the low-RUWE stars \\
-  Suspect & runaway: $\rho>600\mas$ or relative motion $>100$\masyr; red: $G_\mathrm{BP}-G_\mathrm{RP}>2.6$
-    with $\rho<40\mas$; $G<5.6$ \\
+  Suspect & runaway: $\rho>600\mas$ or relative motion $>100$\masyr; $G<5.6$ \\
   Warnings & \emph{near\_neighbour}: DR4 neighbour within 1.6\arcsec; \emph{weak}: $q\geq0.03$ from the small orbits alone; \emph{faint\_close}: $f<0.1$, $\rho<60\mas$;
-    \emph{faint\_wide}: $f<0.06$, $\rho>150\mas$ without the extended search \\
+    \emph{faint\_wide}: $f<0.06$, $\rho>150\mas$ without the extended search; \emph{red}: $G_\mathrm{BP}-G_\mathrm{RP}>2.6$ \\
   Main sample & $q<0.03$ and $40\leq\rho\leq250\mas$, excluding suspect fits \\
   \hline
   \end{tabular}
@@ -690,13 +689,12 @@ parameters for every fit, and Sect.~\ref{sec:nulls} and Table~\ref{tab:thr} give
 Figure~\ref{fig:classes_tree} shows how we classify the fits. We exclude suspect fits from the
 detection count: stars with too many saturated or mixed-gate windows (\emph{bad\_windows},
 Sect.~\ref{sec:epochimages}) and stars brighter than $G=5.6$ (\emph{too\_bright}, Sect.~\ref{sec:nulls}), neither of which we use to derive $q$, fits without a single-star
-$\chi^2$, runaway fits, and companions of very red stars below 40\mas,
-which pass the rule far more often than those of other targets (Sect.~\ref{sec:nulls}).
+$\chi^2$, and runaway fits.
 Warnings leave the class unchanged. They mark the secondaries of DR4 resolved pairs
 (\emph{dr4\_secondary}), stars with a DR4 neighbour within 1.6\arcsec{} whose light can enter
 the window at some scan angles (\emph{near\_neighbour}), fits with a reduced $\chi^2$ above 1
 (\emph{poor\_fit}), pairs that we would not detect with the first kind of null alone (\emph{weak}), unreliable positions of faint companions near the floor
-(\emph{faint\_close}, Sect.~\ref{sec:inject}), and the remaining detections of red stars and
+(\emph{faint\_close}, Sect.~\ref{sec:inject}), and detections of very red stars and
 long-period variables (\emph{red}, \emph{lpv}). The \emph{near\_neighbour} and \emph{poor\_fit}
 detections (\todo{0.5} and \todo{0.7}\,\%) should not be used without a look at the residuals.
 
@@ -950,8 +948,8 @@ There are no stars with small orbits to calibrate the detection. We therefore do
 Colour and photocentre can change over a pulsation cycle. The scanning law maps such changes onto scan
 angle, where they can imitate a pair. We fitted 400 control stars that are redder than $G_\mathrm{BP}-G_\mathrm{RP}=3$ or long-period variables, none of them used for the LSF. At a threshold that 3\,\% of
 normal single stars pass, 2.3\,\% of the red ones appear as a pair below 40\mas{} (1.7\,\% of the normal ones) and 1.6\,\% at wider separations (1.2\,\%). Variables
-of normal colour show no excess either. This depends on the red terms for each CCD (Sect.~\ref{sec:lsf}).
-\todonote{With these terms the rule for very red stars below 40\mas{} is not needed: remove it at the full run.}
+of normal colour show no excess either. This depends on the red terms for each CCD (Sect.~\ref{sec:lsf}). Only 78 of the very red single stars we tested have an $A_\mathrm{h}$ as large as that of our targets, however.
+Three of them (3.8\,\%, or 1--10\,\% at 95\,\% confidence) pass as pairs below 40\mas, against 2.2\,\% for normal colours. We therefore keep the warning \emph{red} on such detections.
 
 \paragraph{Chance alignments.}
 Unrelated stars are a minor contaminant. From the density of stars we roughly expect tens to hundreds

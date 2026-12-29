@@ -31,7 +31,7 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
   orbit, a(1+e) < 10 mas; from 60 mas outwards without those that have a confirmed third star (`null_companions.py`) and with the low-RUWE stars of the control sample. Do not use the latter closer in (false pairs at high A_h). Null fits pile up at rho < 30 mas and f < 0.06. The older threshold per G bin is only kept as column `thr_det`.
 - **Classes** (`ingest.py`): pair (40-250 mas), near_floor (< 40), outside_range (> 250, mostly neighbour light), null, suspect. Suspect = bad_windows
   (> 5 % of the windows saturated or mixed-gate *and* fewer than 100 good ones left or a DR4 neighbour < 2", `qvalue.bad_windows`, tested by `window_eval.py`; also out of the nulls and the q map; counts in `data/xmatch*/gates.parquet` from `saturation.py count`),
-  too_bright (G < 5.6, likewise out of the q map), no single-star chi2, runaway, stars with BP-RP > 2.6 and rho < 40. Warnings leave the class: poor_fit (reduced chi2 > 1), dr4_secondary, near_neighbour (DR4 companion < 1.6"),
+  too_bright (G < 5.6, likewise out of the q map), no single-star chi2, runaway. Warnings leave the class: poor_fit (reduced chi2 > 1), dr4_secondary, near_neighbour (DR4 companion < 1.6"),
   weak (not detected with the NSS nulls alone), faint_close, faint_wide, red, lpv. `reclass.py` re-applies the window and range rules to a finished catalogue.
 - **Errors**: 4.1 x formal; for positions also 1.3 mas per axis and 1.0 mas x (1+f)^2/4f x (100 mas/rho)^1.5 in quadrature (`position_errors.py`, 2026-12-29). NaN where the Hessian is not positive definite; for faint pairs a missing error
   is a warning sign in itself.
