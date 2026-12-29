@@ -73,6 +73,8 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
 No major error found. In order of value for effort; the first three need no refits.
 - **Position errors** (2026-12-29): new term in `ingest.position_error`, calibrated by `position_errors.py` on SOAR (v2 fits of the 562 stars in `data/early_v2`, made on the laptop with the code of the full run), ORB6 and DR4 pairs. After the full run repeat it with `paths.FITS`
   (the wide refits change some). Weak point: 13 pairs at f < 0.1 below 100 mas. The error of f follows from the same term (`flux_error`): median relative error of the v1 pairs 0.055 -> 0.125. Those of the motion are still 4.1 x formal.
+- **Flux ratios against the DR4 pairs** (2026-12-29): 52 of 71 agree within 0.1 mag (typically 0.01-0.06), but 17 of the other 19 have a companion that is brighter in the images than in DR4, by up to 0.7 mag, although the positions agree. DR4 photometry of blended sources or our fits? Look at the
+  epoch photometry of a few. SOAR is no help: noise of 0.1-0.4 mag and redder bands (offset 0.2-0.3 mag at f < 0.3).
 - **Flux ratios against SOAR dm** (in the tables, never compared): robust scatter ~0.15 mag for equal pairs, ~0.35 mag at dm = 2-3. Tests f at 40-150 mas.
 - **Two kinds of nulls compared on the v1 fits (2026-12-27)**, `scripts/null_compare.py`; `qvalue.py --low-ruwe CONTROL` pools them, the default stays NSS only.
   48 267 low-RUWE control stars (BP-RP < 2.6). Nulls accepted as pairs (40-250 mas) by the present map, out of fold: G > 11 NSS 113 of 29 839, low RUWE 4 of 40 577
