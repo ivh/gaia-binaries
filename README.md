@@ -32,6 +32,7 @@ You only need [uv](https://docs.astral.sh/uv/) and this repository. This downloa
 mirror (0.7 MB), fits them and draws the residual maps, in under a minute:
 
     uv sync --locked
+    mkdir -p data
     export GAIA_RELEASE_LSF=lsf
     curl --create-dirs -o try/5947703426287548288.parquet https://www.astro.uu.se/gaia-dr4-binaries/images/A11011/5947703426287548288.parquet
     uv run scripts/joint_fit.py try/5947703426287548288.parquet data/epoch_image/templates_all --noplot
@@ -41,7 +42,7 @@ Expect ρ = 89.0 mas and PA = 206.8° at 2017.44; the published orbit gives 88.3
 
 The mirror (https://www.astro.uu.se/gaia-dr4-binaries/images/) holds every star in the catalogue, under the `tile` given in the catalogue
 tables. For any other star with G < 13, fetch it from the DZA mirror instead (`uv run scripts/dza.py EpochImage try <source_id>`, under 5 MB,
-plus a minute to index its tile the first time). For G ≥ 11 replace `templates_all` by `templates_faint_all` (the name only selects the LSF
+plus a few minutes to index its tile the first time). For G ≥ 11 replace `templates_all` by `templates_faint_all` (the name only selects the LSF
 file). `--quad` adds an acceleration, `--wide` searches out to the edge of the window. The fitter always returns a best pair, also for a single star:
 whether it is a detection is decided by `scripts/qvalue.py`.
 
