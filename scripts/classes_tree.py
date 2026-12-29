@@ -26,7 +26,9 @@ if counts:
     runaway = flag.str.contains("rho>|mu_rel") & ~nosingle & ~badwin
     clean = ok[flag == ""]
     det = clean[clean["detected"]]
-    n = dict(bad=int(badwin.sum()), all=len(d), unfit=int((d["status"] != "ok").sum()), ok=len(ok), quad=int((ok["model"] == "quad").sum()),
+    unfit = d["status"] != "ok"
+    bright = unfit & d["flag"].fillna("").str.contains("too_bright")  # no usable window, so no fit
+    n = dict(bad=int(badwin.sum() + bright.sum()), all=len(d), unfit=int((unfit & ~bright).sum()), ok=len(ok), quad=int((ok["model"] == "quad").sum()),
              nosingle=int(nosingle.sum()), runaway=int(runaway.sum()),
              null=int((ok["cls"] == "null").sum()), above=int((ok["cls"] != "null").sum() - nosingle.sum() - badwin.sum()),
              det=len(det), outside=int((ok.cls == "outside_range").sum()), nf=int((det["rho"] < NEAR_FLOOR_RHO).sum()), pair=int((det.cls == "pair").sum()),

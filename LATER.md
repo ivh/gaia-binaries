@@ -44,6 +44,9 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
      `data/early_v2` with those of the full run; they should be the same. For the release: `data/nss_orbits_v2` instead of `nss_orbit_test` in `make_release.py`, and the epoch astrometry in `data/early_v2/astrometry`.
   8. Paper: `\todo`s. Until the wide fits are done, do not change the fitter files listed in `neon.CODE`.
      Then let `lsf._save_colours` create `data/` itself (a fresh clone crashed there) and drop `mkdir -p data` from `README.md`.
+  **Rehearsed on 2026-12-29** in a copy (~/gaia/rehearsal: v1 fits of both samples, 997 stars with v2 fits): steps 2 and 4, `q_validate.py data/catalogue_v2 --companions data/targets/v2/null_companions.ecsv`, the merge of `site-v2` (no conflict) and `build_site.py` all run. On the laptop: `--no-wide` 10 min,
+     `null_companions.py` 9 min, each `finalize.py` 6-12 min. To look at in the real run: (a) single control stars with BP-RP > 2.6 detected below 40 mas: 1343 of 3260 with the v1 fits, ~65 expected with v2; (b) `wide fits adopted: lin N, quad N of M rule members` in the log: N must be M minus the failures, `ingest.py` keeps the default fit of the
+     others silently; (c) the curves of completeness on the site still come from v1 injections (`inject_grid_v7` in `build_site.py`); (d) the abstract has 341 words, A&A allows 300.
   **The live site is the `html/` of neon's checkout** (branch `v2` since 2026-12-28): every change to `html/` goes public when it is merged there. Keep those of step 7 out of `v2` until then.
 - **After the v2 full run, delete what only v1 needs** (all in git tag v1 and on Zenodo): `lsf.match_fits` and the v1 files in `lsf/`,
   `null_refit.py`, `gained_refit.py`, and other one-off scripts whose result is in the paper. Keep what `lsf_v2.py` needs to build v2 (the v1 base profiles).
