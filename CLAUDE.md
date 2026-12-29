@@ -53,7 +53,7 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
    `cd html && python3 -m http.server 8765 --bind 127.0.0.1` (never bind publicly).
 5. Release (into a new folder): `export_lsf_v2.py`, `make_release.py --server` (on the server with the fits: fits only) then `--local` (laptop: validation and the rest, after copying both fits archives). Use `--prepare` for the laptop files alone. Check with `reproduce.py` (--paper, --sample N, --all). Epoch images (453 GB) are mirrored separately.
 
-Validation sets live in `data/epoch_image/*_v7_*`, `resolved_calib`, `nss_orbit_test`, `inject_*`; how the samples were made: `selections/README.md`.
+Validation sets live in `data/epoch_image/*_v7_*`, `resolved_calib`, `inject_*`, `data/nss_orbits_v2` (DR4 photocentre orbits: `nss_orbit_run.py`, `nss_beta_eff.py`); how the samples were made: `selections/README.md`.
 Every script has a docstring with its usage. Tests: `uv run python -m unittest discover -s tests`.
 
 ## Machines

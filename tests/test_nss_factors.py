@@ -14,7 +14,7 @@ import nss_beta_eff as nss
 
 class ParallaxFactors(unittest.TestCase):
     def test_fetch_and_reuse(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(nss, "D", Path(tmp)):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(nss, "FACTORS", Path(tmp) / "parallax"):
             img = Path(tmp) / "12.parquet"
             pq.write_table(pa.table({"source_id": [12, 12], "transit_id": [7, 8]}), img)
 

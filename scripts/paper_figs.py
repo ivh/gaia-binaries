@@ -12,7 +12,6 @@ import numpy as np
 import pandas as pd
 from astropy.table import Table
 
-D = Path("data/epoch_image")
 OUT = Path("paper/figs")
 # drawn at printed size (A&A text width 17 cm, column 8.8 cm) so that the fonts stay 7-8 pt in print
 TW, CW = 6.69, 3.46
@@ -21,12 +20,13 @@ import sys
 sys.path.insert(0, str(Path(__file__).parent))
 import qvalue  # noqa: E402
 from ingest import CATALOGUE, Q_DET, Q_MAP  # noqa: E402
+from paths import NSS_ORBITS  # noqa: E402
 
 QM = qvalue.load(Q_MAP)
 
 
 # ---------------------------------------------------------------- 1. DR4 NSS photocentre orbits (P 2-6 yr)
-ns = Table.read(D / "nss_orbit_test" / "summary.ecsv").to_pandas()
+ns = Table.read(f"{NSS_ORBITS}/summary.ecsv").to_pandas()
 gd = ns[ns["good"]]
 fig, ax = plt.subplots(1, 3, figsize=(TW, 2.35))
 ax[0].scatter(gd["f"], gd["q"], s=8, c="C0", alpha=0.7, lw=0)

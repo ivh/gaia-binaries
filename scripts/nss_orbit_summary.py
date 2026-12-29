@@ -1,9 +1,9 @@
-"""Summary of the NSS-orbit test (scripts/nss_orbit_fit.py over data/epoch_image/nss_orbit_test).
+"""Summary of the NSS-orbit test (scripts/nss_orbit_run.py -> paths.NSS_ORBITS).
 
     uv run scripts/nss_orbit_summary.py [CATALOGUE.parquet]
 
-Mass ratios use the centroid response beta_eff where data/epoch_image/nss_orbit_test/beta_eff.ecsv exists
-(scripts/nss_beta_eff.py; q_beta keeps the light-fraction value). Prints the agreement statistics and writes data/epoch_image/nss_orbit_test/summary.ecsv (one row per source, with
+Mass ratios use the centroid response beta_eff where beta_eff.ecsv exists
+(scripts/nss_beta_eff.py; q_beta keeps the light-fraction value). Prints the agreement statistics and writes summary.ecsv (one row per source, with
 the dynamical total mass M = (a_rel/plx)^3 / P^2 from the NSS period and parallax and the image a_rel).
 """
 import glob
@@ -17,10 +17,10 @@ from astropy.table import Table, vstack
 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
 import qvalue  # noqa: E402
-from paths import CATALOGUE  # noqa: E402
+from paths import CATALOGUE, NSS_ORBITS  # noqa: E402
 from ingest import Q_DET, Q_MAP  # noqa: E402
 
-D = "data/epoch_image/nss_orbit_test"
+D = NSS_ORBITS
 cat = sys.argv[1] if len(sys.argv) > 1 else f"{CATALOGUE}/fullrun.parquet"
 r = vstack([Table.read(f) for f in glob.glob(f"{D}/[0-9]*.ecsv")]).to_pandas()
 d = pd.read_parquet(cat, columns=["source_id", "cls", "detected", "g", "rho", "abs_g", "hamp_rel"])

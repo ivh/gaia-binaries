@@ -103,7 +103,7 @@ res = dict(source_id=a_.sid, G=float(g.get("G", np.nan)) if "G" in g else np.nan
            a_phot=a_ph, chi2_single=float(seed["chi2_single"]), chi2_quad=float(seed["chi2"]), n_win=int(seed["n_win"]),
            chi2_fixed=chi_fix, s=s1, f=f1, a_rel=abs(s1) * a_ph, k=k, B=B, q=q,
            chi2_free=chi_free, P_free=P2, e_free=e2, T0_free=T02, f_free=f2, ti_corr=corr, s_free=s2, t0ref=a_.t0ref,
-           secs=time.time() - t0)
+           **{f"{k_}_free": v for k_, v in zip("ABFG", ti2)}, secs=time.time() - t0)
 print(" ".join(f"{k_}={v:.4g}" if isinstance(v, float) else f"{k_}={v}" for k_, v in res.items()))
 if a_.out:
     Table(rows=[res]).write(a_.out, overwrite=True)
