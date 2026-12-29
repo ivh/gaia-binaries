@@ -185,7 +185,7 @@ def chosen(d, sid):
 
 def report(a):
     import qvalue
-    from ingest import BOOT_FACTOR, FLOOR, Q_DET, Q_MAP
+    from ingest import Q_DET, Q_MAP, position_error
     variants = [v for v in dict.fromkeys(VARIANTS + TEST_VARIANTS) if (Path(a.dir) / v).is_dir()]
     s = pd.read_parquet(Path(a.dir) / "sample.parquet"); rows = []
     for r in s.itertuples():
@@ -206,7 +206,7 @@ def report(a):
     for v in variants:
         o[f"q_{v}"] = qvalue.qvalues(qm, o["g"], o[f"rho_{v}"], o[f"f_{v}"], o[f"d_{v}"]); o[f"det_{v}"] = o[f"q_{v}"] < Q_DET
     o.to_csv(Path(a.dir) / "compare.csv", index=False)
-    err = np.hypot(np.hypot(BOOT_FACTOR * o["ex_all"], FLOOR), np.hypot(BOOT_FACTOR * o["ey_all"], FLOOR))   # catalogue recipe, both axes
+    err = np.hypot(*(position_error(o[k], o["rho_all"], o["f_all"]) for k in ("ex_all", "ey_all")))   # catalogue recipe, both axes
     o["bin"] = o["sample"] if o["sample"].astype(str).str.contains("%").any() else o["sample"].astype(str) + " G " + pd.cut(o["g"], GBINS, right=False).astype(str)
     for v in variants[1:]:
         o["dp"], o["sig"] = o[f"dpos_{v}"], o[f"dpos_{v}"] / err

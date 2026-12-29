@@ -60,6 +60,7 @@ CATALOGUE = Path(os.environ.get("GAIA_CATALOGUE", paths.CATALOGUE))  # finalize.
 Q_MAP = CATALOGUE / "qmap.npz"  # scripts/qvalue.py
 Q_DET = 0.03  # global FDR of the detections ~0.9 % (2-fold null cross-validation), as the old threshold rule's 1.0 %
 BOOT_FACTOR, FLOOR = 4.1, 1.3  # ORB6 calibration with the revised LSF (calib_v7, boot_summary.py)
+SYS, SYS_POWER = 1.0, 1.5  # mas for equal stars at 100 mas: error of the LSF width, calibrated on SOAR, ORB6 and DR4 pairs (position_errors.py)
 RHO_MAX, MU_MAX = 600.0, 100.0  # runaway fits: beyond the seed range / window half-width, or > 0.5" of motion in DR4
 PAIR_MAX = 250.0        # beyond, most fits are poor (reduced chi2 > 1 in 50 % at 250-300 mas, 5 % at 200-250) and follow neighbour light
 POOR_FIT = 1.0          # reduced chi2 of the chosen model
@@ -99,8 +100,14 @@ def fits_table(d, sids):
     return df, failed
 
 
+def position_error(formal, rho, f):
+    """Error per axis [mas]: bootstrap factor, floor, and a term that grows towards close and faint companions."""
+    s = SYS * (1 + f) ** 2 / (4 * f) * (100 / rho) ** SYS_POWER
+    return np.sqrt((BOOT_FACTOR * formal) ** 2 + FLOOR**2 + s**2)
+
+
 def params(C):
-    """Pair parameters of one set of fits with recipe errors (formal x BOOT_FACTOR, position floor)."""
+    """Pair parameters of one set of fits with recipe errors (position_error; BOOT_FACTOR x formal for the rest)."""
     out = pd.DataFrame(index=C.index)
     for c, o in [("rho", "rho"), ("pa", "pa"), ("dra*", "dra"), ("ddec", "ddec"), ("mu_ra*", "mu_ra"),
                  ("mu_dec", "mu_dec"), ("acc_ra*", "acc_ra"), ("acc_dec", "acc_dec"), ("f", "f")]:
@@ -111,8 +118,8 @@ def params(C):
     out["mu_rel"] = np.hypot(out["mu_ra"], out["mu_dec"])
     out["acc_rel"] = np.hypot(out["acc_ra"], out["acc_dec"])
     for o in ["dra", "ddec", "rho"]:
-        out["e_" + o] = np.hypot(BOOT_FACTOR * out["e_" + o + "_formal"], FLOOR)
-    out["e_pa"] = np.hypot(BOOT_FACTOR * out["e_pa_formal"], np.degrees(FLOOR / out["rho"]))
+        out["e_" + o] = position_error(out["e_" + o + "_formal"], out["rho"], out["f"])
+    out["e_pa"] = np.degrees(position_error(np.radians(out["e_pa_formal"]) * out["rho"], out["rho"], out["f"]) / out["rho"])
     for o in ["mu_ra", "mu_dec", "acc_ra", "acc_dec", "f"]:
         out["e_" + o] = BOOT_FACTOR * out["e_" + o + "_formal"]
     return out

@@ -39,7 +39,7 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   `data/targets/v2/` to neon; there `check`, `start wide`, `pack wide`. 4. `finalize.py`: stops for `null_companions.py` (~150 stars, two halves each), then once more. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas).
   6. Residual maps: `neon.py manifest` again (the final `finalize.py` writes `data/targets/v2/maps*.parquet`), commit, copy the lists, on neon `check`, `start maps` -> `html/plots_v2` (0.14 s per map on the laptop, 18 GB in all).
   7. Site, **together with the new arXiv version** (Tom, 2026-12-28): branch `site-v2`, not merged because the site would change at once. Built and tested with 357 stars: v2 everywhere, v1 (numbers, class, residuals) selectable on the
-     page of a star (`&v=1`, key `v`), summary of what is new with links to v1 in `html/about.html`. To do: `git merge site-v2`; the rest of `html/about.html` (Method, rules, numbers, columns: still v1), start page (0.7 % false
+     page of a star (`&v=1`, key `v`), summary of what is new with links to v1 in `html/about.html`. To do: `git merge site-v2`; the note on errors in `html/js/source.js` lacks the new term (`M.rules.sys`, `sys_power`); the rest of `html/about.html` (Method, rules, numbers, columns: still v1), start page (0.7 % false
      pairs, example), Zenodo link of v2; `build_site.py`, which first moves the v1 data to `html/data_v1/` (it must run where `html/data` is still the v1 build). On the server copy `html/data_v1` before `html/data`; keep `html/plots`.
   8. Paper: `\todo`s. Until the wide fits are done, do not change the fitter files listed in `neon.CODE`.
      Then let `lsf._save_colours` create `data/` itself (a fresh clone crashed there) and drop `mkdir -p data` from `README.md`.
@@ -66,10 +66,8 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
 
 ## Ideas for v2 (review of 2026-12-22)
 No major error found. In order of value for effort; the first three need no refits.
-- **Position errors at f < 0.1 are probably ~2x too small** (72 721 pairs). Against SOAR, with the speckle noise taken from its same-night repeats
-  (1.9 mas per axis, not the quoted 0.5-0.7) and matched in dm: 44 % within 1 sigma, needed error 7.5 mas instead of 3.2, but only 31 pairs, mostly
-  bright (`poor_fit` and > 20 mas left out). Brighter companions: 62-64 %, a floor of ~2.0 mas fits better than 1.3.
-  Calibrate the errors in f and rho on SOAR; until then add a warning.
+- **Position errors** (2026-12-29): new term in `ingest.position_error`, calibrated by `position_errors.py` on SOAR (v2 fits of the 562 stars in `data/early_v2`, made on the laptop with the code of the full run), ORB6 and DR4 pairs. After the full run repeat it with `paths.FITS`
+  (the wide refits change some). Weak point: 13 pairs at f < 0.1 below 100 mas. The errors of f and of the motion are still 4.1 x formal: f and rho are correlated through rho^2 f, so f of close pairs needs the same treatment.
 - **Flux ratios against SOAR dm** (in the tables, never compared): robust scatter ~0.15 mag for equal pairs, ~0.35 mag at dm = 2-3. Tests f at 40-150 mas.
 - **Two kinds of nulls compared on the v1 fits (2026-12-27)**, `scripts/null_compare.py`; `qvalue.py --low-ruwe CONTROL` pools them, the default stays NSS only.
   48 267 low-RUWE control stars (BP-RP < 2.6). Nulls accepted as pairs (40-250 mas) by the present map, out of fold: G > 11 NSS 113 of 29 839, low RUWE 4 of 40 577

@@ -875,11 +875,21 @@ The flagged pair BAG~7 disagrees because even a parabola cannot follow its orbit
 
 The formal position errors, typically 0.1--0.4\mas, assume independent samples, whereas errors in
 the LSF affect many windows together. We resampled whole transits 30 times for each of the 14 calibration
-pairs. The median ratio of bootstrap to formal errors was 4.1. Even this misses errors common
-to all transits. The 13 retained visual orbits require a further 1.3\mas{} per coordinate in
-quadrature, a term that includes errors of the ephemerides and is poorly determined (0.5--2.5\mas).
-The catalogue gives $\sigma_\mathrm{pos}^2=(4.1\,\sigma_\mathrm{formal})^2+(1.3\mas)^2$
-per coordinate. Applying the factor of 4.1 to
+pairs. The median ratio of bootstrap to formal errors was 4.1.
+
+Even this misses errors common to all transits, which only pairs with independent positions can show. An error in the width of the LSF is mistaken for a change of the separation, all the more so the less the companion broadens the image.
+The error should therefore grow towards close and faint companions, and it does. We fitted this dependence to the SOAR, ORB6 and DR4 pairs together and adopt, for each coordinate,
+\begin{equation}
+  \begin{aligned}
+  \sigma_\mathrm{pos}^2&=(4.1\,\sigma_\mathrm{formal})^2+(1.3\mas)^2+\sigma_\mathrm{w}^2,\\
+  \sigma_\mathrm{w}&=1.0\mas\,\frac{(1+f)^2}{4f}\left(\frac{100\mas}{\rho}\right)^{1.5}.
+  \end{aligned}
+  \label{eq:error}
+\end{equation}
+The new term is 1\mas{} for equal stars 100\mas{} apart, but 6.5\mas{} for $f=0.1$ at 60\mas. The constant 1.3\mas{} is what the 13 visual orbits require. It includes errors of the ephemerides and is poorly determined (0.5--2.5\mas).
+Injected companions need a smaller $\sigma_\mathrm{w}$, but they have the colour of their host and move on straight lines. Only 13 of the pairs with independent positions have $f<0.1$ and $\rho<100\mas$, and their errors may still be too small.
+
+Applying the factor of 4.1 to
 flux ratios, motions and accelerations is an extrapolation. Where the Hessian is not positive
 definite (\todo{0.19}\,\% of detections) we leave the errors blank.
 
@@ -2558,7 +2568,8 @@ depends on the selection of both surveys. A second selection, with SOAR companio
 We propagated each fitted relative position to the SOAR epoch with the
 adopted linear or quadratic model. Since speckle interferometry can leave
 the quadrant ambiguous, we took the smaller distance to the measured
-position or its reflection through the primary. In the triple WSI~54, with a SOAR companion below 40\mas, we fitted the wider companion.
+position or its reflection through the primary. For the errors of the speckle positions we use successive measurements of the same pair within three months. Along the separation they scatter by 2\mas{} for equal stars, by 4\mas{} at 60--100\mas{} for a contrast of 2\,mag,
+and by 8\mas{} for such pairs below 60\mas. In the triple WSI~54, with a SOAR companion below 40\mas, we fitted the wider companion.
 
 \subsection{False alarms}
 \label{app:bound}
