@@ -42,6 +42,7 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
      page of a star (`&v=1`, key `v`), summary of what is new with links to v1 in `html/about.html`. To do: `git merge site-v2`; the rest of `html/about.html` (Method, rules, numbers, columns: still v1), start page (0.7 % false
      pairs, example), Zenodo link of v2; `build_site.py`, which first moves the v1 data to `html/data_v1/` (it must run where `html/data` is still the v1 build). On the server copy `html/data_v1` before `html/data`; keep `html/plots`.
   8. Paper: `\todo`s. Until the wide fits are done, do not change the fitter files listed in `neon.CODE`.
+     Then let `lsf._save_colours` create `data/` itself (a fresh clone crashed there) and drop `mkdir -p data` from `README.md`.
   **The live site is the `html/` of neon's checkout** (branch `v2` since 2026-12-28): every change to `html/` goes public when it is merged there. Keep those of step 7 out of `v2` until then.
 - **After the v2 full run, delete what only v1 needs** (all in git tag v1 and on Zenodo): `lsf.match_fits` and the v1 files in `lsf/`,
   `null_refit.py`, `gained_refit.py`, and other one-off scripts whose result is in the paper. Keep what `lsf_v2.py` needs to build v2 (the v1 base profiles).
