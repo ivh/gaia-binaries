@@ -407,6 +407,20 @@ def status(a):
     print(f.read_text() if f.exists() else "nothing has run yet")
 
 
+def read_ahead(folder, skip=()):
+    """Get many small files into memory in the order in which they were written. One by one in the order of their names, each needs a seek on a spinning disk."""
+    files = sorted((e.inode(), e.path) for e in os.scandir(folder) if e.is_file() and not e.name.endswith(tuple(skip)))
+
+    def read(chunk):
+        for _, p in chunk:
+            with open(p, "rb", buffering=0) as f:
+                f.read()
+
+    with ThreadPoolExecutor(16) as ex:
+        list(ex.map(read, (files[i:i + 200] for i in range(0, len(files), 200))))
+    return len(files)
+
+
 def pack(a):
     """fits, failures and logs of one stage and the tile markers, without which ingest.py takes no fit; stops if fits are missing, unless --partial (then without logs and
     under another name, also while the stage is running)"""
@@ -417,6 +431,11 @@ def pack(a):
     out = ROOT / f"data/fits_v2_{a.stage}{'_partial' if a.partial else ''}.tar.zst"
     keep = lambda t: None if a.partial and t.name.endswith(".log") else t  # noqa: E731
     tmp = out.with_suffix(".part")
+    for _, d in sources:
+        for m in ("lin", "quad"):
+            if (d / m).exists():
+                t0 = time.time()
+                print(f"{d.name}/{m}: {read_ahead(d / m, ['.log'] if a.partial else [])} files read in {time.time() - t0:.0f} s", flush=True)
     with tarfile.open(tmp, "w:zst") as t:
         for root, d in sources:
             for d in (d, ROOT / root / "fetched"):
