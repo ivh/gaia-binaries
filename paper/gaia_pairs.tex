@@ -1035,7 +1035,7 @@ can detect. They tell us nothing directly about binaries missed by both searches
 \end{figure*}
 
 Leaving out 5970 targets with unusable windows, we detect a companion to \todo{55}\,\% of the targets, \todo{183\,277}
-in the main sample and \todo{9693} below 40\mas{} (Fig.~\ref{fig:classes_tree}).
+in the main sample and \todo{9693} below 40\mas{} (Fig.~\ref{fig:classes_tree}). These are more than in the first version, above all below 40\mas, because the better LSF lowers the detection threshold (Appendix~\ref{app:v1}).
 Near 40\mas{} we mostly find stars of comparable brightness (Fig.~\ref{fig:rho_f}).
 At wider separations we detect much fainter companions. Out to about 130\mas{} the limit follows a constant broadening
 (Eq.~\ref{eq:dvar}): in the injection tests half of the companions are detected at
@@ -2036,6 +2036,16 @@ own charge, which the test now keeps.
 The first version of the catalogue and of this paper (arXiv:2612.32202v1, Zenodo record 25374000) used a simpler LSF, which we call v1. This version uses v2.
 The images, targets, pair model, noise model and detection statistic are the same.
 
+\paragraph{What is new.}
+\begin{itemize}
+\item The LSF depends on the charge in the window, on time for each telescope, and on colour for each CCD (Sect.~\ref{sec:lsf}).
+\item We leave out single saturated or mixed-gate windows, where v1 excluded the whole star (Appendix~\ref{app:windows}).
+\item Low-RUWE stars join the nulls beyond 60\mas, and confirmed third stars leave them (Sect.~\ref{sec:nulls}).
+\item Very red stars and long-period variables are no longer excluded. We do not judge stars brighter than $G=5.6$.
+\item The errors of close and faint companions are larger (Sect.~\ref{sec:errors}).
+\item New are the fits of stars fainter than $G=13$, the test of the DR4 planet candidates and the orbits of the pairs among them (Sect.~\ref{sec:planets}).
+\end{itemize}
+
 \paragraph{What v1 was.}
 Version 1 had two separate libraries, one from 54 stars with $7.5<G<11$ for targets brighter than $G=11$ and one from 64 stars with
 $11<G<13$ for the others. All came from the two fields around A~1223 and A~2700. Each library had the base profiles of Sect.~\ref{sec:lsf} and three corrections common to
@@ -2107,8 +2117,15 @@ We had tested v1 with companions in six bright template stars, eight stars with 
 to within 1\mas. It placed two companions near 100\mas{} and one at 285\mas. Searching out to the edge of the window recovered
 all 120 test companions at 90--500\mas, and we adopted this search for faint preliminary companions.
 
-The v1 catalogue contained 183\,277 pairs at 40--250\mas{} and 9693 closer ones, with an estimated false-discovery rate of 0.73\,\% for the former.
-\todo{Compare with the v2 catalogue.}
+The v1 catalogue contained 183\,277 pairs at 40--250\mas{} and 9693 closer ones, with an estimated false-discovery rate of 0.73\,\% for the former and 4.3\,\% for the latter.
+Of all these, \todo{99.6}\,\% are also detected in v2, where the separation typically differs by \todo{1.1}\mas.
+
+Version 2 adds \todo{23\,737} detections. We had excluded \todo{1632} of these stars from v1, mostly because of their windows or colour. The others had missed the threshold, \todo{72}\,\% of them
+narrowly ($q<0.1$), and in \todo{72}\,\% the best fit of v1 already had the companion at the same separation. The better LSF did not move these companions but made them significant. Of the new companions, \todo{54}\,\% are
+fainter than $f=0.05$ and farther than 40\mas. For those we trust the detection more than the position (Sect.~\ref{sec:errors}).
+
+The number of detections below 40\mas{} grew most, from 9693 to \todo{13\,626}. They are mostly stars of similar brightness, which only broaden the image. The bound on false pairs there is \todo{4.2}\,\%, no higher than in v1. But it rests on few
+nulls with an $A_\mathrm{h}$ as large as that of these stars, and an error in the width of the LSF that both versions share would go unnoticed. We therefore still count them apart from the main sample.
 
 \section{The pilot sample}
 \label{sec:pilot}
