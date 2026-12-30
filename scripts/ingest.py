@@ -16,8 +16,7 @@ Rules (paper Sects. tref, disc_nulls, errors):
 - suspect (flag column, overrides the class): 'bad_windows' (more than 5 % of the windows saturated or with mixed gates, column
   bad_frac from XMATCH/gates.parquet = scripts/saturation.py count, and fewer than 100 windows left without them or a star resolved in DR4 within 2 arcsec,
   column neighbour_sep [mas]; qvalue.bad_windows), 'too_bright' (G < 5.6, qvalue.G_MIN) and single-star chi2 missing (detection cannot be judged); for detections,
-  rho > 600 mas or |mu_rel| > 100 mas/yr (runaway fits); 'red' (BP-RP > RED_BPRP and rho < RED_RHO), where
-  false close pairs are many times more common than for other targets;
+  rho > 600 mas or |mu_rel| > 100 mas/yr (runaway fits). Stars with G < 5.6 whose fit failed for want of a usable window are 'too_bright' as well;
 - errors: formal x 4.1 (median bootstrap/formal ratio of the calibration) and, for positions, a floor of
   1.3 mas per axis in quadrature; NaN where the formal error is (Hessian not positive definite). The full run has no bootstraps, so these are recipe errors, not measured ones.
 
@@ -34,7 +33,7 @@ parallax). lq_dpos: distance between the lin and quad positions at tref.
 outside_range: otherwise accepted fits above 250 mas, retained but not counted as detections.
 warn (does not change the class): 'dr4_secondary' (secondary in any DR4 resolved pair), 'near_neighbour' (DR4 resolved companion within 1.6"), 'poor_fit' (fit passing the cuts with reduced chi2 > 1,
 against a median of 0.3: light from a neighbour, saturation or a wrong model), 'weak' (detected, but not with the map of the NSS nulls alone: the companion
-is probably real, but in half of these pairs its position or flux ratio does not reproduce, scripts/gained_refit.py), 'red' / 'lpv' (all such targets), 'faint_close' (detected,
+is probably real, but in half of these pairs its position or flux ratio does not reproduce, scripts/gained_refit.py), 'red' / 'lpv' (all such targets; red: BP-RP > RED_BPRP, few single stars tested at high A_h, where up to 10 % of them may pass as pairs below 40 mas), 'faint_close' (detected,
 f < 0.1, rho < 60 mas: position unreliable) and 'faint_wide' (f < 0.06, rho > 150 mas: rho probably too small; only for fits without wide seeds,
 which place such companions correctly, data/epoch_image/inject_faint_wide). nss_type / nss_rmax: most
 significant nss_two_body_orbit solution and its predicted maximum relative separation a(1+e) [mas] for 1.5 M_sun.
@@ -60,14 +59,16 @@ CATALOGUE = Path(os.environ.get("GAIA_CATALOGUE", paths.CATALOGUE))  # finalize.
 Q_MAP = CATALOGUE / "qmap.npz"  # scripts/qvalue.py
 Q_DET = 0.03  # global FDR of the detections ~0.9 % (2-fold null cross-validation), as the old threshold rule's 1.0 %
 BOOT_FACTOR, FLOOR = 4.1, 1.3  # ORB6 calibration with the revised LSF (calib_v7, boot_summary.py)
+SYS, SYS_POWER = 1.0, 1.5  # mas for equal stars at 100 mas: error of the LSF width, calibrated on SOAR, ORB6 and DR4 pairs (position_errors.py)
+F_FLOOR = 0.005  # of f: LSF error at the place of the companion (injections, DR4 pairs)
 RHO_MAX, MU_MAX = 600.0, 100.0  # runaway fits: beyond the seed range / window half-width, or > 0.5" of motion in DR4
 PAIR_MAX = 250.0        # beyond, most fits are poor (reduced chi2 > 1 in 50 % at 250-300 mas, 5 % at 200-250) and follow neighbour light
 POOR_FIT = 1.0          # reduced chi2 of the chosen model
 NEAR_NEIGHBOUR = 1600.0  # mas: light of a DR4-resolved companion this close crosses the window edge at some scan angles
 NEAR_FLOOR_RHO = 40.0   # below ~40 mas field-coherent LSF width changes can fake pairs (Sect. disc_scanlaw)
-# Very red stars fake close pairs: 26 % of the control stars with BP-RP > 3 against 2 % of normal nulls, rising from BP-RP = 2.6, at any f (600 stars,
-# selections/red_v2.ecsv). At wider separations red stars, and LPVs of normal colour anywhere, behave like the others.
-RED_BPRP, RED_RHO = 2.6, 40.0
+# Warning for very red stars. With one colour term for all CCDs 26 % of the control stars with BP-RP > 3 looked like close pairs, now 2 % as for normal colours
+# (600 stars, selections/red_v2.ecsv), but few of them have an A_h above the cut of the targets.
+RED_BPRP = 2.6
 NSS_MTOT = 1.5
 FAINT_CLOSE, FAINT_WIDE, FAINT_WIDE_F = 60.0, 150.0, 0.06
 G_FAINT_LIB = 11.0      # full_run.LIBRARIES split
@@ -99,8 +100,23 @@ def fits_table(d, sids):
     return df, failed
 
 
+def width_error(rho, f):
+    """Error of the separation [mas] that comes from the width of the LSF; grows towards close and faint companions."""
+    return SYS * (1 + f) ** 2 / (4 * f) * (100 / rho) ** SYS_POWER
+
+
+def position_error(formal, rho, f):
+    """Error per axis [mas]: bootstrap factor, floor and width_error."""
+    return np.sqrt((BOOT_FACTOR * formal) ** 2 + FLOOR**2 + width_error(rho, f) ** 2)
+
+
+def flux_error(formal, rho, f):
+    """Error of the flux ratio. The images of close pairs fix rho^2 f, so width_error changes f by twice its relative effect on rho."""
+    return np.sqrt((BOOT_FACTOR * formal) ** 2 + F_FLOOR**2 + (2 * f * width_error(rho, f) / rho) ** 2)
+
+
 def params(C):
-    """Pair parameters of one set of fits with recipe errors (formal x BOOT_FACTOR, position floor)."""
+    """Pair parameters of one set of fits with recipe errors (position_error, flux_error; BOOT_FACTOR x formal for motion and acceleration)."""
     out = pd.DataFrame(index=C.index)
     for c, o in [("rho", "rho"), ("pa", "pa"), ("dra*", "dra"), ("ddec", "ddec"), ("mu_ra*", "mu_ra"),
                  ("mu_dec", "mu_dec"), ("acc_ra*", "acc_ra"), ("acc_dec", "acc_dec"), ("f", "f")]:
@@ -111,9 +127,10 @@ def params(C):
     out["mu_rel"] = np.hypot(out["mu_ra"], out["mu_dec"])
     out["acc_rel"] = np.hypot(out["acc_ra"], out["acc_dec"])
     for o in ["dra", "ddec", "rho"]:
-        out["e_" + o] = np.hypot(BOOT_FACTOR * out["e_" + o + "_formal"], FLOOR)
-    out["e_pa"] = np.hypot(BOOT_FACTOR * out["e_pa_formal"], np.degrees(FLOOR / out["rho"]))
-    for o in ["mu_ra", "mu_dec", "acc_ra", "acc_dec", "f"]:
+        out["e_" + o] = position_error(out["e_" + o + "_formal"], out["rho"], out["f"])
+    out["e_pa"] = np.degrees(position_error(np.radians(out["e_pa_formal"]) * out["rho"], out["rho"], out["f"]) / out["rho"])
+    out["e_f"] = flux_error(out["e_f_formal"], out["rho"], out["f"])
+    for o in ["mu_ra", "mu_dec", "acc_ra", "acc_dec"]:
         out["e_" + o] = BOOT_FACTOR * out["e_" + o + "_formal"]
     return out
 
@@ -235,7 +252,7 @@ def build(list_path, root, wide=None):
              f"mu_rel>{MU_MAX:.0f}": cat["mu_rel"] > MU_MAX}
     # pair parameters of a non-detection are unconstrained (f -> 0), so runaway values matter only for detections;
     # without a single-star chi2 the detection itself cannot be judged
-    gate = {"no_single_chi2": ok, "too_bright": ok}
+    gate = {"no_single_chi2": ok, "too_bright": ok | (cat["status"] == "failed")}
     cat["flag"] = [",".join(k for k, v in zip(flags, row) if v)
                    for row in zip(*[(gate.get(k, det) & m).to_numpy() for k, m in flags.items()])]
     suspect = cat["flag"] != ""
@@ -296,11 +313,6 @@ def apply_range(cat, xmatch):
         add_warning(cat, cat.source_id.isin(rp.loc[rp.separation < NEAR_NEIGHBOUR, "target"]), "near_neighbour")
 
 
-def red_fakes(cat):
-    """detections of very red stars that are suspect"""
-    return ((cat["bp_rp"] > RED_BPRP) & cat["detected"] & (cat["rho"] < RED_RHO)).fillna(False).to_numpy(bool)
-
-
 def add_caches(cat, xmatch="data/xmatch"):
     col = Path("data/colours.ecsv")
     if col.exists():
@@ -319,10 +331,6 @@ def add_caches(cat, xmatch="data/xmatch"):
     extra = {}
     if "bp_rp" in cat:
         extra["red"] = cat["bp_rp"] > RED_BPRP
-        sus = red_fakes(cat)
-        cat.loc[sus, "flag"] = (cat.loc[sus, "flag"] + ",red").str.lstrip(",")
-        cat.loc[sus, "cls"] = "suspect"
-        cat.loc[sus, "detected"] = False
     lpv = Path(xmatch) / "lpv.parquet"
     if not lpv.exists():  # all DR4 LPVs, not specific to a target list
         lpv = Path("data/xmatch/lpv.parquet")

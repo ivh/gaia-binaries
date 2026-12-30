@@ -19,6 +19,37 @@ ORDER = ["released", "const", "charge", "mu", "steps", "full", "q2s", "gqs", "gq
 rng = np.random.default_rng(3)
 
 
+def final():
+    """Fits of the adopted LSF (gvrc) with the window cuts of the catalogue, as links in one tree: the clean ones, and for stars without affected windows the older ones,
+    which are the same (chi2 to 1e-8, 14 stars). gvr differs from gvrc for red stars only."""
+    out = FITS.with_name("fits_final")
+    colour = {n: c for f in ("nulls_v2", "red_v2") for n, c in Table.read(ROOT / f"selections/{f}.ecsv").to_pandas().astype({"source_id": str}).set_index("source_id").bp_rp.items()}
+    counts = pd.concat([pd.read_parquet(ROOT / f"data/{x}/gates.parquet") for x in ("xmatch", "xmatch_control")])
+    affected = set(counts.source_id[counts.n_bad > 0].astype(str))
+    for name in ("orb6", "orb6_boot", "resolved", "nulls_a", "nulls_b", "inject_a", "inject_b", "red"):
+        clean, old = FITS.with_name("fits_clean") / name / "gvrc", [FITS / name / v for v in ("gvrc", "gvr")]
+        found = {f.name for d in (clean, *old) for f in (d / "lin").glob("*_joint.ecsv")}
+        missing = []
+        for f in sorted(found):
+            star = f.removesuffix("_joint.ecsv").split("_")[-1]
+            ok = [clean] + ([] if name in ("orb6", "orb6_boot", "resolved") or star in affected else old if colour[star] < 1.7 else old[:1])
+            d = next((d for d in ok if (d / "lin" / f).exists() and (d / "quad" / f).exists()), None)
+            if d is None:
+                missing.append(star)
+                continue
+            for m in ("lin", "quad"):
+                link = out / name / "gvrc" / m / f
+                link.parent.mkdir(parents=True, exist_ok=True)
+                link.unlink(missing_ok=True)
+                link.symlink_to(d / m / f)
+        if (FITS / name / "truth.ecsv").exists():
+            t = out / name / "truth.ecsv"
+            t.unlink(missing_ok=True)
+            t.symlink_to(FITS / name / "truth.ecsv")
+        print(f"{name}: {len(found) - len(missing)} of {len(found)} fits" + (f", missing {missing[:5]}" if missing else ""))
+    return out
+
+
 def number(x):
     try:
         return float(x)

@@ -78,6 +78,15 @@ class Neon(unittest.TestCase):
         self.assertEqual((self.status()["state"], self.status()["lin"]), ("stopped", 0))
         with self.assertRaises(SystemExit):
             neon.pack(argparse.Namespace(stage="default", partial=False))
+        fits = self.root / neon.DATA / "fits/lin"
+        for f in ("9_joint.ecsv", "9.log"):
+            (fits / f).touch()
+        with contextlib.redirect_stdout(io.StringIO()):  # no fits of the control sample yet
+            neon.pack(argparse.Namespace(stage="default", partial=True))
+        with tarfile.open(self.root / "data/fits_v2_default_partial.tar.zst") as t:
+            self.assertEqual([Path(x).name for x in t.getnames() if "/lin/" in x], ["9_joint.ecsv"])
+        for f in ("9_joint.ecsv", "9.log"):
+            (fits / f).unlink()
         self.work(0)
         for lst, root, _ in neon.STAGES["default"]:
             neon.images_of(lst, root)

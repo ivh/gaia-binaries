@@ -4,8 +4,9 @@ Done items are removed; see git history (last long version: 8eda1f5).
 
 ## State (2026-12-22)
 Paper out as arXiv:2612.32202 (astro-ph.SR, cross-list IM, CC BY 4.0); linked from Zenodo, the website, `README.md` and the GitHub description.
-Zenodo record: 10.5281/zenodo.25374000 (concept 10.5281/zenodo.25373999), one tar built from c85a558
+Zenodo record of v1: 10.5281/zenodo.25374000 (concept 10.5281/zenodo.25373999), one tar built from c85a558
 (`data/release/gaia_dr4_pairs_c85a558.tar`).
+Zenodo DOI of v2: 10.5281/zenodo.25717994 (from Tom, 2026-12-28; does not resolve before the record is published). Already in the paper's release section; at the release this and the new title ("Close pairs and false planets in Gaia DR4 epoch images", 2026-12-28) also in `README.md`, `scripts/release_README.md`, `html/index.html` and `html/download.html`.
 
 ## Later
 - Submit to A&A (A&A wants line numbers back: drop the two `\nolinenumbers` added in a703dbe).
@@ -22,7 +23,8 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
 - **LSF v2 is settled (2026-12-27)**: variant `gvrc` of `scripts/lsf_v2.py`, which is `gvr` (below) plus red terms for each CCD, fitted last. Stars with BP-RP < 1.7 have the same LSF in both, so the tests of `gvr` on normal
   stars stand. The two telescopes need nearly opposite corrections for red stars, which a common one cannot give. On 240 red nulls and injections: detected and right 57 -> 62 +- 2 % (BP-RP > 2.5: 39 -> 47 +- 5 %), false equal pairs
   4.6 -> 1.7 %; in the sample of 600 red stars false pairs below 40 mas at BP-RP > 3.5 7.5 -> 0.6 %. Of 309 control stars
-  with BP-RP > 3, 2.3 % pass as close pairs instead of 26 % (normal stars 1.7 %), so the suspect rule for red stars (BP-RP > 2.6, < 40 mas) should go at the full run: `ingest.red_fakes`, `build_site.RED`, `classes_tree.py`, the paper.
+  with BP-RP > 3, 2.3 % pass as close pairs instead of 26 % (normal stars 1.7 %). Since 2026-12-29 such stars (BP-RP > 2.6) are no longer suspect below 40 mas and keep the warning `red`: among single stars with A_h
+  above the cut only 78 are this red, 3 of them pass (1-10 %).
 - **`gvr` (2026-12-26)**: Base profiles of the two v1 libraries plus charge (Q, Q^2, separately for ungated and gated windows), ten break dates
   with profiles per FoV (the telescopes drift in opposite senses), constants per gate and CCD, seven red nodes to BP-RP 6.5. Self-contained files in `lsf/v2/`, reader `lsf_v2_release.py`, written by
   `export_lsf_v2.py`. Model, fits and tests in `data/lsf_v2/` (`build.log`, `paper.txt`), evaluation `lsf_v2_eval.py`. Story and v1-v2 table: paper, Appendix app:v1. Charge = median rate x exposure of the gate, never the flux
@@ -31,29 +33,36 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   - Tested without gain: one library for all magnitudes (`ugvr`: same detections, worse chi2 at G < 10.5), AC position on the CCD (variant `gvmr`: windows 8 % better, but +0.1 +- 0.7 % detections in 1560 injections; the first 750 had said +1.6 +- 0.8), linear time per CCD, smaller noise terms, weights from the measured errors.
 - **Larger null sample** `selections/nulls_v2.ecsv` (`scripts/null_sample.py`): 900 low-RUWE stars, half of them with high A_h, and 900 NSS nulls. Low-RUWE stars behave like the NSS nulls. All fitted with v1 and v2 (sets
   `nulls_a/b`, `inject_a/b`), so they can enter the q map.
-- **Red stars**: the v2 rule is suspect if BP-RP > 2.6 and rho < 40 mas, LPVs no longer (`ingest.RED_BPRP`, `RED_RHO`; 600 stars in `selections/red_v2.ecsv`). About 1 in 9 of the targets that v1 made
-  suspect is detected above 40 mas with v2, mostly at f < 0.1.
 - **v2 full run**: default fits running on neon since 2026-12-28 (`scripts/neon.py`, commit 844028d). Folders: `scripts/paths.py`. Then:
   1. On neon merge the newer `neon.py` (its `pack` adds the tile markers), `pack default`; copy the archive here and unpack. 2. `finalize.py --no-wide`: first catalogue, q map, wide lists. 3. `neon.py manifest`, commit, copy
   `data/targets/v2/` to neon; there `check`, `start wide`, `pack wide`. 4. `finalize.py`: stops for `null_companions.py` (~150 stars, two halves each), then once more. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas).
   6. Residual maps: `neon.py manifest` again (the final `finalize.py` writes `data/targets/v2/maps*.parquet`), commit, copy the lists, on neon `check`, `start maps` -> `html/plots_v2` (0.14 s per map on the laptop, 18 GB in all).
-  7. Site, in one step and **together with the new arXiv version** (Tom, 2026-12-28): `build_site.py`, `html/js/source.js` from `plots/` to `plots_v2/` (a new name also avoids stale browser caches), texts in `html/about.html`.
-     - Site info: a short summary of what is new in v2, with links to v1 (arXiv:2612.32202v1, Zenodo).
-     - v2 is what the site shows, but **a target page can switch to v1 and back**: numbers, class and residuals, for people who have used v1. Not in the explorer. The version belongs in the URL (e.g. `&v=1`), and the page says which one it
-       shows and if the class changed. So keep `html/plots` (v1 maps).
-     - `build_site.py` deletes `html/data/{col,src}`: first copy the v1 `html/data/src` and `meta.json` (index of the shards, rules for the explanations) to `html/data_v1/`.
+  7. Site, **together with the new arXiv version** (Tom, 2026-12-28): branch `site-v2`, not merged because the site would change at once. Built and tested with 357 stars: v2 everywhere, v1 (numbers, class, residuals) selectable on the
+     page of a star (`&v=1`, key `v`), summary of what is new with links to v1 in `html/about.html`. To do: `git merge site-v2`; in `html/js/source.js` the note on errors lacks the new term (`M.rules.sys`, `sys_power`) and `fakeRegion` must go (no `red_rho` any more), also the red rule in `html/about.html`; the rest of `html/about.html` (Method, rules, numbers, columns: still v1), start page (0.7 % false
+     pairs, example), Zenodo link of v2; `build_site.py`, which first moves the v1 data to `html/data_v1/` (it must run where `html/data` is still the v1 build). On the server copy `html/data_v1` before `html/data`; keep `html/plots`.
+     Photocentre orbits (Sect. sec:res_masses): done with v2 before the full run (2026-12-29: `nss_orbit_run.py data/early_v2`, `nss_beta_eff.py` -> `data/nss_orbits_v2/`), `finalize.py` only makes the summary. With the v1 classes 172 pairs pass instead of 138, median mass ratio 0.73. Compare a few fits in
+     `data/early_v2` with those of the full run; they should be the same. For the release: `data/nss_orbits_v2` instead of `nss_orbit_test` in `make_release.py`, and the epoch astrometry in `data/early_v2/astrometry`.
   8. Paper: `\todo`s. Until the wide fits are done, do not change the fitter files listed in `neon.CODE`.
+     Then let `lsf._save_colours` create `data/` itself (a fresh clone crashed there) and drop `mkdir -p data` from `README.md`.
+  **Rehearsed on 2026-12-29** in a copy (~/gaia/rehearsal: v1 fits of both samples, 997 stars with v2 fits): steps 2 and 4, `q_validate.py data/catalogue_v2 --companions data/targets/v2/null_companions.ecsv`, the merge of `site-v2` (no conflict) and `build_site.py` all run. On the laptop: `--no-wide` 10 min,
+     `null_companions.py` 9 min, each `finalize.py` 6-12 min. To look at in the real run: (a) single control stars with BP-RP > 2.6 detected below 40 mas: 1343 of 3260 with the v1 fits, ~65 expected with v2; (b) `wide fits adopted: lin N, quad N of M rule members` in the log: N must be M minus the failures, `ingest.py` keeps the default fit of the
+     others silently; (c) the curves of completeness on the site still come from v1 injections (`inject_grid_v7` in `build_site.py`); (d) the abstract has 341 words, A&A allows 300.
   **The live site is the `html/` of neon's checkout** (branch `v2` since 2026-12-28): every change to `html/` goes public when it is merged there. Keep those of step 7 out of `v2` until then.
 - **After the v2 full run, delete what only v1 needs** (all in git tag v1 and on Zenodo): `lsf.match_fits` and the v1 files in `lsf/`,
   `null_refit.py`, `gained_refit.py`, and other one-off scripts whose result is in the paper. Keep what `lsf_v2.py` needs to build v2 (the v1 base profiles).
   Update the rules in `html/about.html` (still v1, like the catalogue it shows), and in `make_release.py` the list of validation folders and `release_README.md`.
 - **Paper**: main text has v2 only. `\todo{x}` marks about 120 numbers that need the full run, x is the v1 value (printed with `\vonetrue`); `\todonote{}` and `\vonefig` flag sections and figures. Tables and numbers of the validation come
-  from `scripts/paper_v2.py gvr`; `paper_figs.py` still draws `resolved_calib` and `faint_validation` from v1 and would overwrite them.
+  from `scripts/paper_v2.py gvrc --clean`, the comparison with v1 (App. app:v1) from `paper_v2.py gvr`. `inject_grid`, `detection_classes` and `calib_errors` in `paper/figs/` are leftovers of v1 that nothing uses or draws any more.
 - **Faint part of the v2 LSF** (G 13-19.5, 1-D windows): `lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits`, same reader, belongs in every release of v2 (`make_release.py`
   copies all of `lsf/v2`). It is self-contained. Calibration and injections use the frozen `lsf/calibration/gvr_faint.fits`. To rebuild, run `lsf_1d.py build`, `refine` twice and `export`. Subsequent changes to the 2-D library leave this calibration alone. Fitter `fit_1d.py`, tests and plan in `docs/faint_extension.md`.
 - **Planet candidates** (paper Sect. sec:planets, `scripts/planet_candidates.py` -> `data/planet_candidates/`): done with v2 and independent of the full run. Inputs: `bright_candidates.py` (G < 13), `faint_orbit_test.py` (G > 13),
-  `faint_split.py`, `faint_red.py`, `selections/spectroscopy.ecsv`; black holes `faint_bh.py`. The result is unpublished: **do not push `v2` before Tom decides** (2026-12-27). For the release: the table, and the images of the tested stars
-  (DZA has them all). Open: masses from Gaia instead of the rough M_G relation, an independent review, thanks to the reader who asked about the faint white dwarf (ask first), ADS entry of Shahaf2026bh.
+  `faint_split.py`, `faint_red.py`, `selections/spectroscopy.ecsv`; black holes `faint_bh.py`. Orbits of the pairs (2026-12-28): `candidate_orbits.py` -> `orbits.ecsv`, `orbit_numbers.json`; `make_release.py` packs both tables. The result is unpublished: **do not push `v2` before Tom decides** (2026-12-27). For the release: the table, and the images of the tested stars
+  (DZA has them all). Open: orbits longer than 8 yr (hardly any accepted in the injection test; a joint fit with the epoch astrometry would help), the six well-fitted faint companions such as Gaia-ASOI-08011.
+  **The 69 strong companions that the test misses** (2026-12-28, `scripts/candidate_companions.py` -> `companions.ecsv`, `companion_numbers.json`; second version after two reviews by Astra): 55 are consistent with one orbit for images and epoch astrometry, ~59 after correction with the controls. In the paper (share ~59 %).
+  Criterion: gain of an additional inner orbit < 50 (37 of 40 known pairs, 14 of 207 simulated triples). Do not judge by the comparison with a separate orbit (`excess`): it misses up to half of the triples. Periods and masses of the single stars are not for publication. A triple each: 6034241519750043136 (0.40 yr), 5007011889437256192, 6442237608681598080;
+  also a second orbit: 2962794236080240128, 3174163458049501056 (1.0 yr).
+  **Centroid of partly resolved pairs**: the DR4 epoch positions show only 48 +- 8 % of the shift beyond the centre of light that a single-star fit predicts (40 red candidates), 27 +- 2 % for 130 pairs with G < 13 (`nss_beta_eff.py --measure`, used there as `PART`).
+  `candidate_orbits.masses` still assumes 100 %: the mass ratios would change by 0.06 of their error, the total masses not at all. Reviewed by Astra 2026-12-28. thanks to the reader who asked about the faint white dwarf (ask first), ADS entry of Shahaf2026bh.
 - **Other project**: `~/gaia/novae/newlsf.md` says how to rerun the nova shells with v2.
 - **Comparison with the DPAC residual images** (`scripts/dpac_residuals.py`, `data/dpac_check/`): use it to judge every new LSF. Our excess at 150-400 mas (0.6 against 0.14) is largely core
   error (|AL| < 150 mas) spread across scan into that ring, not only the LSF wings. With v2: 1.0 in the core (DPAC 1.1), 0.39 at 150-400 (DPAC 0.13), of which the samples beyond 150 mas along scan leave
@@ -62,10 +71,10 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
 
 ## Ideas for v2 (review of 2026-12-22)
 No major error found. In order of value for effort; the first three need no refits.
-- **Position errors at f < 0.1 are probably ~2x too small** (72 721 pairs). Against SOAR, with the speckle noise taken from its same-night repeats
-  (1.9 mas per axis, not the quoted 0.5-0.7) and matched in dm: 44 % within 1 sigma, needed error 7.5 mas instead of 3.2, but only 31 pairs, mostly
-  bright (`poor_fit` and > 20 mas left out). Brighter companions: 62-64 %, a floor of ~2.0 mas fits better than 1.3.
-  Calibrate the errors in f and rho on SOAR; until then add a warning.
+- **Position errors** (2026-12-29): new term in `ingest.position_error`, calibrated by `position_errors.py` on SOAR (v2 fits of the 562 stars in `data/early_v2`, made on the laptop with the code of the full run), ORB6 and DR4 pairs. After the full run repeat it with `paths.FITS`
+  (the wide refits change some). Weak point: 13 pairs at f < 0.1 below 100 mas. The error of f follows from the same term (`flux_error`): median relative error of the v1 pairs 0.055 -> 0.125. Those of the motion are still 4.1 x formal.
+- **DR4 magnitudes of pairs below 250 mas** (2026-12-29, `scripts/resolved_light.py`, App. app:dr4pairs; **handover with next steps: `docs/gaia_magn.md`**): the brighter star often contains the light of both, in all transits or some; 20 of 71 pairs affected. Our f is right (0.02 mag rms against the total light). Not on ESA's known-issues page (2026-12-29); Dsilva+2026 treat blended transits
+  in the astrometry only, the photometry papers were not searched. Answered the same day (in the handover): known to DPAC, reaches 0.4", clean magnitude in `all_source_astrometry.raw_g_mean_mag`. The paper now uses it (`scripts/blended_g.py`). No report to the helpdesk. Compare with Evans+2026 when it is out (expected 2027). SOAR is no help for f: noise of 0.1-0.4 mag and redder bands.
 - **Flux ratios against SOAR dm** (in the tables, never compared): robust scatter ~0.15 mag for equal pairs, ~0.35 mag at dm = 2-3. Tests f at 40-150 mas.
 - **Two kinds of nulls compared on the v1 fits (2026-12-27)**, `scripts/null_compare.py`; `qvalue.py --low-ruwe CONTROL` pools them, the default stays NSS only.
   48 267 low-RUWE control stars (BP-RP < 2.6). Nulls accepted as pairs (40-250 mas) by the present map, out of fold: G > 11 NSS 113 of 29 839, low RUWE 4 of 40 577
@@ -100,11 +109,12 @@ No major error found. In order of value for effort; the first three need no refi
 ## Method, to do before the v2 full run
 - Full run on neon: `scripts/neon.py` (setup, check, bench, start, pack; systemd part untested, there is no Linux here). On neon (2026-12-28, 24 workers, one Python per star) 14.9 worker-seconds per star, 3.1 days for the default fits; native and NumPy give the same chi2.
   Reused processes (`fit_worker.py`) take 28 % less time on the laptop, with identical results.
-- Catalogue fits now use `joint_fit.py --g G` (from the target or control list), reject flagged gates and predicted saturation before estimating charge and keep only 18×12 windows. Use fresh fit roots (`clean2d-1` in the LSF marker). The > 5 % rule now excludes only stars with < 100 good windows or a DR4 neighbour < 2" (88 % of them come back; `window_eval.py`, 2026-12-28: false alarms 3.8 +- 1.2 % against 3.3 % for other stars, injections alike). Not shown: that the cuts improve positions (SOAR: no change). Repeat bright validation with `lsf_v2.py run SET --clean` (separate `fits_clean` tree), `lsf_v2_eval.py --clean` and `paper_v2.py gvrc --clean`. Older fits used the earlier selection.
+- Catalogue fits now use `joint_fit.py --g G` (from the target or control list), reject flagged gates and predicted saturation before estimating charge and keep only 18×12 windows. Use fresh fit roots (`clean2d-1` in the LSF marker). The > 5 % rule now excludes only stars with < 100 good windows or a DR4 neighbour < 2" (88 % of them come back; `window_eval.py`, 2026-12-28: false alarms 3.8 +- 1.2 % against 3.3 % for other stars, injections alike). Not shown: that the cuts improve positions (SOAR: no change). The bright validation has these cuts since 2026-12-29 (`paper_v2.py gvrc --clean`; `lsf_v2_eval.final` takes the older fits for stars without affected windows, which are the same).
 - Short periods: a search seeded on the images (grid in P, e, phase). BAG 7 (P = 2.8 yr) shows that the signal is there: chi2 3844 on the ORB6 track against 63 209
   for our best fit.
 - The fits store the best distinct alternative (`alt_*`). Not worth a warning of its own (638 detected injections, 2026-12-28): it finds wrong solutions no better than the gain (AUC 0.83 against 0.89; 0.80 and 0.78 at fitted f < 0.1), and the alternative is right in 5 of 58 wrong cases. So competing minima do not obviously explain the position errors at f < 0.1 against SOAR either.
-- 26 stars with G < 13 have 1-D windows and fail an assert; 4 singular matrices, 2 non-finite starts (the `.failed` markers list them).
+- **Failures of the v2 full run** (`.failed` markers; first 16 seen on 2026-12-29). Expected: ~130 stars without any clean window, nearly all G < 4.9 (`no usable 2-D windows`). Those with G < 5.6 are `suspect` (too_bright), as in v1, but have no fit: the site needs a text for them. A bug since v1: 2944434075525436544 ("Residuals are not finite"), one window without signal (AF9 of a transit whose flux fades out from AF7), so `lsf.peak` is NaN. Drop windows
+  without a finite peak in `lsf.read_windows`, but only after the wide refits (fitter file); then refit the stars with this error on the laptop. v1 also had 4 singular matrices.
 - Why fits run away (rho > 600 mas, f -> 0), and a criterion from orbital physics instead of fixed cuts. Plausibility flag for accelerations.
 - A detection statistic that does not dilute a signal seen in only part of the scans. Is 40 mas enough as a floor for the bright library?
 - More template stars over many fields, matched in G and colour; more ORB6 pairs with recent speckle below 70 mas and at larger contrast.

@@ -31,9 +31,9 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
   orbit, a(1+e) < 10 mas; from 60 mas outwards without those that have a confirmed third star (`null_companions.py`) and with the low-RUWE stars of the control sample. Do not use the latter closer in (false pairs at high A_h). Null fits pile up at rho < 30 mas and f < 0.06. The older threshold per G bin is only kept as column `thr_det`.
 - **Classes** (`ingest.py`): pair (40-250 mas), near_floor (< 40), outside_range (> 250, mostly neighbour light), null, suspect. Suspect = bad_windows
   (> 5 % of the windows saturated or mixed-gate *and* fewer than 100 good ones left or a DR4 neighbour < 2", `qvalue.bad_windows`, tested by `window_eval.py`; also out of the nulls and the q map; counts in `data/xmatch*/gates.parquet` from `saturation.py count`),
-  too_bright (G < 5.6, likewise out of the q map), no single-star chi2, runaway, stars with BP-RP > 2.6 and rho < 40. Warnings leave the class: poor_fit (reduced chi2 > 1), dr4_secondary, near_neighbour (DR4 companion < 1.6"),
+  too_bright (G < 5.6, likewise out of the q map), no single-star chi2, runaway. Warnings leave the class: poor_fit (reduced chi2 > 1), dr4_secondary, near_neighbour (DR4 companion < 1.6"),
   weak (not detected with the NSS nulls alone), faint_close, faint_wide, red, lpv. `reclass.py` re-applies the window and range rules to a finished catalogue.
-- **Errors**: 4.1 x formal, plus 1.3 mas per axis in quadrature for positions. NaN where the Hessian is not positive definite; for faint pairs a missing error
+- **Errors**: 4.1 x formal; for positions also 1.3 mas per axis and 1.0 mas x (1+f)^2/4f x (100 mas/rho)^1.5 in quadrature, which also gives the error of f (df/f = 2 drho/rho) plus 0.005 (`position_errors.py`, 2026-12-29). NaN where the Hessian is not positive definite; for faint pairs a missing error
   is a warning sign in itself.
 - **Control sample**: random 1 % of G < 13, fitted alike. The selection keeps 73 % of its pairs at 40-200 mas but 12 % at 200-250 (multi-peak cut): quote
   the two ranges separately. Twin fractions only from the control.
@@ -53,7 +53,7 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
    `cd html && python3 -m http.server 8765 --bind 127.0.0.1` (never bind publicly).
 5. Release (into a new folder): `export_lsf_v2.py`, `make_release.py --server` (on the server with the fits: fits only) then `--local` (laptop: validation and the rest, after copying both fits archives). Use `--prepare` for the laptop files alone. Check with `reproduce.py` (--paper, --sample N, --all). Epoch images (453 GB) are mirrored separately.
 
-Validation sets live in `data/epoch_image/*_v7_*`, `resolved_calib`, `nss_orbit_test`, `inject_*`; how the samples were made: `selections/README.md`.
+Validation sets live in `data/epoch_image/*_v7_*`, `resolved_calib`, `inject_*`, `data/nss_orbits_v2` (DR4 photocentre orbits: `nss_orbit_run.py`, `nss_beta_eff.py`); how the samples were made: `selections/README.md`.
 Every script has a docstring with its usage. Tests: `uv run python -m unittest discover -s tests`.
 
 ## Machines
