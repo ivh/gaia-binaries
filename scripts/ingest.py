@@ -77,12 +77,19 @@ CLASSES = ["pair", "outside_range", "near_floor", "null", "suspect", "failed", "
 
 
 def read_fit(path):
+    try:
+        return parse_fit(path.read_text())
+    except OSError:
+        return None
+
+
+def parse_fit(text):
     """last two non-comment lines of a one-row ECSV; much faster than Table.read for 1e5 files.
     None if unreadable: joint_fit writes in place, so a running fit can leave a partial file."""
     try:
-        lines = [ln for ln in path.read_text().splitlines() if ln and not ln.startswith("#")]
+        lines = [ln for ln in text.splitlines() if ln and not ln.startswith("#")]
         head, row = lines[0].split(), next(csv.reader([lines[1]], delimiter=" ", quotechar='"'))
-    except (OSError, IndexError, StopIteration):
+    except (IndexError, StopIteration):
         return None
     if len(row) != len(head):
         return None
@@ -90,13 +97,23 @@ def read_fit(path):
 
 
 def fits_table(d, sids):
+    """fits of a folder; those of the server come as one table beside it (unpack_fits.py)"""
+    packed, done = d.with_name(d.name + ".parquet"), pd.DataFrame()
     names = {p.name for p in d.iterdir()} if d.exists() else set()
-    have = [s for s in sids if f"{s}_joint.ecsv" in names]
-    failed = {s for s in sids if f"{s}.failed" in names and f"{s}_joint.ecsv" not in names}
+    if packed.exists():
+        done = pd.read_parquet(packed)
+        done = done[done.index.isin(sids)]
+        names |= {f"{s}.failed" for s in pd.read_parquet(d.with_name(d.name + "_failed.parquet"))["source_id"]}
+    known = set(done.index)
+    have = [s for s in sids if f"{s}_joint.ecsv" in names and s not in known]
+    failed = {s for s in sids if f"{s}.failed" in names and f"{s}_joint.ecsv" not in names and s not in known}
     with ThreadPoolExecutor(16) as ex:  # small-file reads are latency-bound
         rows = {s: r for s, r in zip(have, ex.map(lambda s: read_fit(d / f"{s}_joint.ecsv"), have)) if r is not None}
     df = pd.DataFrame.from_dict(rows, orient="index").apply(pd.to_numeric, errors="coerce")
     df.index = df.index.astype(np.int64)
+    if len(done):
+        df = pd.concat([done, df]) if len(df) else done
+        df = df.loc[[s for s in sids if s in df.index]]  # order of the list, as without the table
     return df, failed
 
 

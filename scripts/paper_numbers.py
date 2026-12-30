@@ -45,6 +45,25 @@ def threshold(qmap, g, rho, fl):
     return float(d[Q.qvalues(qmap, np.full(4000, g), np.full(4000, rho), np.full(4000, fl), d) < 0.03].min())
 
 
+def against_v1(c, old=Path("data/catalogue/fullrun.parquet")):
+    """v2 against the published catalogue: common and new detections (Appendix app:v1)"""
+    if not old.exists():
+        return [None] * 7
+    o = pd.read_parquet(old, columns=["source_id", "rho", "q", "detected", "flag"]).set_index("source_id")
+    n = c.drop_duplicates("source_id").set_index("source_id")
+    o = o.loc[n.index]
+    was, now = o.detected.fillna(False).astype(bool), n.detected.fillna(False).astype(bool)
+    drho = (n.rho.astype(float) - o.rho.astype(float)).abs()
+    new = now & ~was
+    if not new.any():
+        return [None] * 7
+    excluded = new & (o.flag.fillna("") != "")
+    missed = new & ~excluded & (o.q >= 0.03)
+    faint = new & (n.f < 0.05) & (n.rho >= 40)
+    return [f(100 * (was & now).sum() / was.sum(), 1), f(drho[was & now].median(), 1), count(new.sum()), count(excluded.sum()), f(100 * (o.q[missed] < 0.1).mean()),
+            f(100 * (drho[missed] < np.maximum(5, 0.15 * n.rho[missed].astype(float))).mean()), f(100 * faint.sum() / new.sum())]
+
+
 def values(cat_dir, orbits, nowide):
     """(value in v1, new value or None) in the order of the paper"""
     num, qv = (json.loads((cat_dir / x).read_text()) for x in ("results_numbers.json", "q_validate.json"))
@@ -109,7 +128,7 @@ def values(cat_dir, orbits, nowide):
         ("1.23", f(og.M_dyn.median(), 2)), ("0.78--2.31", rng(og.M_dyn.quantile(0.1), og.M_dyn.quantile(0.9), 2)), ("7", f(100 * (1 - strict.M_dyn.median() / og.M_dyn.median()))),
         ("0.09", None), ("0.07", f(np.ceil(100 * dq) / 100, 2)), ("0.72", f(og.q.median(), 2)), ("1.20", f(np.nanmedian(og.M_dyn / og.M_ms), 2)),
         ("183\\,277", count(P)), ("9693", count(F)), ("1", up), ("4", f(below)), ("472", soar), ("3.8", median), ("10--20", None), ("73", pct(near.ok)), ("12", pct(far.ok)),  # conclusions
-        ("insert date", None), ("0.5", None), ("five", None), ("Compare with the v2 catalogue.", None), ("472", soar),
+        ("insert date", None), ("0.5", None), ("five", None), *zip(("99.6", "1.1", "23\\,737", "1632", "72", "72", "54"), old := against_v1(c)), ("13\\,626", count(F) if old[0] else None), ("4.2", f(below, 1) if old[0] else None), ("472", soar),
         *zip(("24\\,403", "0.8", "140\\,090", "0.3", "28\\,591", "1.4", "154\\,952", "0.6", "30\\,474", "1.7", "165\\,412", "0.9", "31\\,516", "2.1", "172\\,596", "1.1", "32\\,349", "2.2", "177\\,795", "1.3"), cuts),
         ("0.73", f(bound, 2)), ("0.69--0.87", rng(*(100 * main["envelope_p16_50_84"][i] / main["detections"] for i in (0, 2)), 2)),
     ]
