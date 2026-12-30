@@ -9,9 +9,9 @@
 <body>
 <header class="top">
   <a class="brand" href="index.html">Gaia DR4 close pairs</a>
-  <nav><a href="explore.html">Explore</a><a href="about.html">Method &amp; columns</a><a href="download.html">Download</a></nav>
+  <nav><a href="explore.html">Explore</a><a href="planets.html">Planet candidates</a><a href="about.html">Method &amp; columns</a><a href="download.html">Download</a></nav>
   <span class="spacer"></span>
-  <form id="go" style="display:flex; gap:4px"><input id="goid" class="mono" placeholder="Gaia DR4 source_id" size="22"
+  <form id="go" style="display:flex; gap:4px"><input id="goid" class="mono" placeholder="source_id or Gaia-ASOI-…" size="26" aria-label="Gaia DR4 source_id or candidate number"
     style="font-size:0.85rem; padding:2px 6px; background:var(--surface-0); color:var(--text-primary); border:1px solid var(--border); border-radius:5px"></form>
   <button class="theme" title="toggle light/dark">◐</button>
 </header>
@@ -20,6 +20,7 @@
   <div class="version" id="version" hidden>Version <span class="seg"><button data-v="2">v2</button><button data-v="1">v1</button></span>
     <span class="muted" id="other"></span> <span id="old"></span></div>
   <div id="content"><p class="muted">loading…</p></div>
+  <div id="planet"></div>
 </main>
 <script type="module" src="js/source.js"></script>
 </body>

@@ -22,6 +22,7 @@ html/data/
 html/data_v1/
 html/plots/
 html/plots_v2/
+html/plots_planets/
 html/images/*
 !html/images/index.html
 html/download/

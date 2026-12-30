@@ -50,7 +50,7 @@ const CMAP = Array.from({ length: 256 }, (_, i) => {
   const t = i / 255 * 10, j = Math.min(9, Math.floor(t)), u = t - j;
   return RDBU[j].map((v, q) => Math.round(v + (RDBU[j + 1][q] - v) * u));
 });
-const MODEL = { lin: "linear motion", quad: "with acceleration" }, BUTTON = { lin: "linear", quad: "accelerated" };
+const MODEL = { lin: "linear motion", quad: "with acceleration", dr4: "on the DR4 orbit", orbit: "relative orbit" }, BUTTON = { lin: "linear", quad: "accelerated", dr4: "DR4 orbit", orbit: "relative orbit" };
 const SORTS = {
   theta: { label: "scan angle", key: (d, k) => d.w.theta[k] },
   time: { label: "time", key: (d, k) => d.w.year[k] },

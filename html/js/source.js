@@ -1,5 +1,6 @@
-import { VERSIONS, CURRENT, meta, sourceRow, fmt, fmtCut, colInfo, esc, initTheme, classColour, randomSource } from "./common.js";
+import { VERSIONS, CURRENT, meta, sourceRow, fmt, fmtCut, colInfo, esc, initTheme, classColour, randomSource, initSearch } from "./common.js";
 import { loadRmap, residualViewer } from "./resid.js";
+import { planetRow, renderPlanet, verdictBadge } from "./planet.js";
 
 const query = new URLSearchParams(location.search);
 const sid = query.get("id") || "", random = query.get("random");
@@ -11,11 +12,8 @@ initTheme();
 
 const url = (id, more = "") => `source.html?id=${id}${more}${version === CURRENT ? "" : `&v=${version}`}`;
 
-document.getElementById("go").onsubmit = e => {
-  e.preventDefault();
-  const v = document.getElementById("goid").value.trim().replace(/^Gaia DR4\s*/i, "");
-  if (/^\d+$/.test(v)) location.href = url(v);
-};
+initSearch(id => location.href = url(id));
+const candidate = await planetRow(sid).catch(() => null);  // a DR4 planet candidate, in the catalogue or not
 
 // prev / next within the explorer's sorted selection
 function renderNav() {
@@ -31,7 +29,7 @@ function renderNav() {
     navDiv.innerHTML = `<a href="${esc(nav.back)}">← back to selection</a>
       <span>${link(k - 1, "‹ previous")} &nbsp; ${k + 1} / ${nav.ids.length} &nbsp; ${link(k + 1, "next ›")}</span>`;
   } else {
-    navDiv.innerHTML = `<a href="explore.html">← explore</a><span></span>`;
+    navDiv.innerHTML = candidate && !r ? `<a href="planets.html">← planet candidates</a><span></span>` : `<a href="explore.html">← explore</a><span></span>`;
   }
 }
 
@@ -63,7 +61,7 @@ async function show(k) {
   try { page = await load(k); } catch (e) {
     console.error(e);
     if (k !== CURRENT) return show(CURRENT);
-    content.innerHTML = "<p>Could not load the catalogue, please try again.</p>";
+    content.innerHTML = candidate ? "" : "<p>Could not load the catalogue, please try again.</p>";
     return;
   }
   version = k; M = page.m; r = page.row;
@@ -113,8 +111,8 @@ function pm(name, ename, nd, unit) {
 
 function render(box) {
   if (!r) {
-    box.innerHTML = `<h1 class="mono">${esc(sid || "no source_id given")}</h1><p>Not in the target list of this catalogue
-      (G &lt; 13, RUWE &gt; 1.4, high IPD harmonic amplitude; see <a href="about.html">Method</a>).</p>`;
+    if (!candidate) box.innerHTML = `<h1 class="mono">${esc(sid || "no source_id given")}</h1><p>Not in the target list of this catalogue
+      (G &lt; 13, RUWE &gt; 1.4, high IPD harmonic amplitude; see <a href="about.html">Method</a>), nor a <a href="planets.html">planet candidate</a> that we tested.</p>`;
     return;
   }
   const cls = M.classes.findIndex(c => c.id === r.cls);
@@ -125,7 +123,8 @@ function render(box) {
     ${r.cls === "outside_range" ? '<span class="badge">no detection (ρ &gt; 250 mas)</span>' : ""}
     ${statusText ? `<span class="badge">${statusText}</span>` : ""}
     ${r.sample === 2 ? `<span class="badge">control sample only (not a target)</span>` : r.sample === 3 ? `<span class="badge">target, also in the control sample</span>` : ""}
-    ${r.ra !== null && r.ra !== undefined ? `&nbsp; <span class="mono small">RA ${fmt(r.ra, 5)}°, Dec ${fmt(r.dec, 5)}° (J2017.5)</span>` : ""}</p>`;
+    ${r.ra !== null && r.ra !== undefined ? `&nbsp; <span class="mono small">RA ${fmt(r.ra, 5)}°, Dec ${fmt(r.dec, 5)}° (J2017.5)</span>` : ""}</p>
+    ${candidate ? `<p class="also">Also a DR4 planet candidate: ${verdictBadge(candidate.verdict)} <a href="#candidate">see below</a></p>` : ""}`;
 
   const star = `<table class="kv">
     <tr><td>G</td><td>${v("g")}</td></tr>
@@ -297,3 +296,8 @@ function warnNote(r) {
 }
 
 await show(version);
+if (candidate) {
+  const box = document.getElementById("planet");
+  await renderPlanet(box, candidate, !!r);
+  if (location.hash === "#candidate") document.getElementById("candidate")?.scrollIntoView();
+}

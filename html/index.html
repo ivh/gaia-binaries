@@ -10,7 +10,7 @@
 <body>
 <header class="top">
   <a class="brand" href="index.html">Gaia DR4 close pairs</a>
-  <nav><a href="explore.html">Explore</a><a href="about.html">Method &amp; columns</a><a href="download.html">Download</a></nav>
+  <nav><a href="explore.html">Explore</a><a href="planets.html">Planet candidates</a><a href="about.html">Method &amp; columns</a><a href="download.html">Download</a></nav>
   <span class="spacer"></span>
   <button class="theme" title="toggle light/dark">◐</button>
 </header>
@@ -23,7 +23,7 @@
   <div class="actions">
     <button class="big primary" id="randpair">Show me a random pair</button>
     <a class="big" href="explore.html">Explore the catalogue</a>
-    <form id="go"><input id="goid" class="mono" placeholder="Gaia DR4 source_id" size="22" inputmode="numeric" aria-label="Gaia DR4 source_id"><button class="big">Look up</button></form>
+    <form id="go"><input id="goid" class="mono" placeholder="source_id or Gaia-ASOI-…" size="24" aria-label="Gaia DR4 source_id"><button class="big">Look up</button></form>
   </div>
   <p class="small muted" id="note">Chance picks the star, not us. You can also draw from <a href="#" id="randany">all fitted stars</a>, detected or not.</p>
 
@@ -41,6 +41,10 @@
     adding the second star. Every star in the catalogue has this plot, detected or not.</figcaption>
   </figure>
 
+  <h2>Planet candidates that are pairs of stars</h2>
+  <p>Two similar stars that circle each other hardly move their common centre of light, so they can pass for a star with a planet. We tested <b id="ntested">…</b> of the planet and
+  brown-dwarf candidates in DR4 for the light of a second star and found one in <b id="nlum">…</b> of them. <a href="planets.html">See the candidates</a>.</p>
+
   <h2>Before you use it</h2>
   <ul>
     <li>Our <a href="about.html#null-test">null test</a> suggests an upper bound of about 0.7 % on false pairs at 40–250 mas. Check the residuals and warnings for individual stars.</li>
@@ -56,7 +60,8 @@
   <p class="small muted" id="built"></p>
 </main>
 <script type="module">
-import { meta, initTheme, randomSource } from "./js/common.js";
+import { meta, initTheme, initSearch, randomSource } from "./js/common.js";
+import { planetMeta } from "./js/planet.js";
 initTheme();
 const go = async kind => {
   try { location.href = `source.html?id=${await randomSource(kind)}&random=${kind}`; }
@@ -64,11 +69,12 @@ const go = async kind => {
 };
 document.getElementById("randpair").onclick = () => go("pair");
 document.getElementById("randany").onclick = e => { e.preventDefault(); go("any"); };
-document.getElementById("go").onsubmit = e => {
-  e.preventDefault();
-  const v = document.getElementById("goid").value.trim().replace(/^Gaia DR4\s*/i, "");
-  if (/^\d+$/.test(v)) location.href = `source.html?id=${v}`;
-};
+initSearch();
+planetMeta().then(m => {
+  const n = x => x.toLocaleString("en").replaceAll(",", " "), of = k => m.verdicts.find(v => v.id === k).n;
+  document.getElementById("ntested").textContent = n(m.n);
+  document.getElementById("nlum").textContent = n(of("pair") + of("pair_orbit"));
+}).catch(e => console.error(e));
 const M = await meta();
 const n = k => M.classes.find(c => c.id === k).n.toLocaleString("en").replaceAll(",", " ");
 document.getElementById("npair").textContent = n("pair");

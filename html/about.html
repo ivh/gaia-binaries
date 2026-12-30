@@ -9,7 +9,7 @@
 <body>
 <header class="top">
   <a class="brand" href="index.html">Gaia DR4 close pairs</a>
-  <nav><a href="explore.html">Explore</a><a href="about.html" class="active">Method &amp; columns</a><a href="download.html">Download</a></nav>
+  <nav><a href="explore.html">Explore</a><a href="planets.html">Planet candidates</a><a href="about.html" class="active">Method &amp; columns</a><a href="download.html">Download</a></nav>
   <span class="spacer"></span>
   <button class="theme" title="toggle light/dark">◐</button>
 </header>
@@ -99,13 +99,37 @@ Completeness was measured on template-like stars and on in-sample nulls at G 9�
 sample, fitted without any selection, shows what the target selection misses; it can be switched on in the explorer.</p>
 </div>
 
+<h1 id="planets">Planet candidates</h1>
+<div style="max-width:52em">
+<p><b>Question.</b> DR4 lists more than 8000 candidates for planets and brown dwarfs, found by the motion of a star's centre of light. Two similar stars that circle each other show the same small motion.
+We tested the <span class="p" data-k="n"></span> candidates with an orbit in DR4, a colour and usable images, down to G = 20.6. At G &lt; 13 we left out those whose orbit would be smaller than about 12 mas even for two similar stars. Most of them are not in the catalogue of pairs above. The <a href="planets.html">overview</a> has all of them.</p>
+<p><b>Test.</b> If the companion shines, the image broadens in step with the DR4 orbit. We keep that orbit and fit only its scale and the flux ratio. We flag a <i>luminous companion</i> under three conditions:</p>
+<ol>
+<li>The pair fits better than a single star by more than 0.25 in χ² per window (the <i>gain</i>).</li>
+<li>Of 18 wrong orbits, 11 turned on the sky and 7 shifted in time, at most three fit as well.</li>
+<li>The largest separation agrees within a factor of 1.5 with that expected for two similar stars of this brightness, period and parallax.</li>
+</ol>
+<p><b>Results.</b> Every candidate has one of five:</p>
+<div class="card" style="padding:0;margin:0.5rem 0"><table class="data wrap" id="verdicts"></table></div>
+<p><b>Reliability.</b> The test finds 73–83 % of injected pairs at 16–20 mas and over 95 % at 20–80 mas, but hardly any below 12 mas. Of single stars, 1.1 % pass it for BP−RP &lt; 1.7 and G &lt; 13, and 0.4–1.0 % otherwise.
+Spectra confirm it: beyond 16 mas we flag 34 of 36 double-lined stars and none of seven confirmed planets and brown dwarfs.</p>
+<p><b>Orbits.</b> For flagged stars we fit all elements to the images with the DR4 orbit as a prior, or search the images alone where they disagree with DR4. Masses use the DR4 parallax. The errors include the factor by which injected pairs scatter more than the formal ones.</p>
+<p><b>Why a star can be a pair here and not in the catalogue.</b> The catalogue fits a line or a parabola without knowing the orbit. That can miss close pairs that complete a revolution within the data.</p>
+</div>
+
 <h1>Columns</h1>
-<p class="small muted">Columns of the downloadable table. The explorer uses the subset marked ●.</p>
+<p class="small muted">Columns of the downloadable table of pairs. The explorer uses the subset marked ●.</p>
 <div class="card" style="padding:0"><table class="data wrap" id="cols"></table></div>
 </main>
 <script type="module">
 import { meta, initTheme, esc } from "./js/common.js";
+import { planetMeta, VERDICT } from "./js/planet.js";
 initTheme();
+planetMeta().then(m => {
+  document.querySelectorAll(".p").forEach(s => s.textContent = m[s.dataset.k]);
+  document.getElementById("verdicts").innerHTML = `<thead><tr><th class="l">result</th><th>stars</th><th class="l">meaning</th></tr></thead><tbody>` +
+    m.verdicts.map(v => `<tr><td class="l"><a href="planets.html#v=${v.id}"><span class="dot" style="background:var(${VERDICT[v.id].colour})"></span>${VERDICT[v.id].label}</a></td><td>${v.n}</td><td class="l">${VERDICT[v.id].text}</td></tr>`).join("") + "</tbody>";
+}).catch(e => console.error(e));
 const M = await meta();
 document.querySelectorAll(".r").forEach(s => s.textContent = M.rules[s.dataset.k]);
 document.getElementById("thr").innerHTML = `<thead><tr><th class="l">library</th><th>targets</th><th>detected</th><th>in-sample nulls</th><th>of which detected</th></tr></thead><tbody>` +

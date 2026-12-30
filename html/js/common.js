@@ -132,3 +132,26 @@ export function plotLayoutBase() {
 export function esc(s) {
   return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 }
+
+// source_id of what was typed into a search field: a DR4 source_id or the number of a planet candidate (Gaia-ASOI-01072). null if it is neither
+export async function lookup(text) {
+  const v = text.trim().replace(/^Gaia\s*DR4\s*/i, "");
+  if (/^\d+$/.test(v)) return v;
+  const m = v.match(/^(?:Gaia-)?ASOI-?(\d+)$/i);
+  if (!m) return null;
+  const { planetTable } = await import("./planet.js");
+  const t = await planetTable(), k = t.gaia_candidate_id.indexOf(`Gaia-ASOI-${m[1].padStart(5, "0")}`);
+  return k < 0 ? null : t.source_id[k];
+}
+
+// the search field of a page; go: what to do with a source_id
+export function initSearch(go = id => location.href = `source.html?id=${id}`) {
+  const form = document.getElementById("go"), field = document.getElementById("goid");
+  field.oninput = () => field.setCustomValidity("");
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const id = await lookup(field.value).catch(() => null);
+    if (id) return go(id);
+    field.setCustomValidity("Enter a Gaia DR4 source_id or a candidate such as Gaia-ASOI-01072"); field.reportValidity();
+  };
+}
