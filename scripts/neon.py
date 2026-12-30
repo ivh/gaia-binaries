@@ -408,17 +408,20 @@ def status(a):
 
 
 def pack(a):
-    """fits, failures and logs of one stage and the tile markers, without which ingest.py takes no fit; stops if fits are missing, unless --partial"""
+    """fits, failures and logs of one stage and the tile markers, without which ingest.py takes no fit; stops if fits are missing, unless --partial (then without logs and
+    under another name, also while the stage is running)"""
     sources = [(root, fits_dir(root, extra)) for _, root, extra in STAGES[a.stage]]
     f = ROOT / DATA / "status.json"
     if not a.partial and (not f.exists() or (s := json.loads(f.read_text()))["stage"] != a.stage or s["state"] != "finished"):
         sys.exit("this stage has not finished (--partial packs what is there)")
-    out = ROOT / f"data/fits_v2_{a.stage}.tar.zst"
+    out = ROOT / f"data/fits_v2_{a.stage}{'_partial' if a.partial else ''}.tar.zst"
+    keep = lambda t: None if a.partial and t.name.endswith(".log") else t  # noqa: E731
     tmp = out.with_suffix(".part")
     with tarfile.open(tmp, "w:zst") as t:
         for root, d in sources:
             for d in (d, ROOT / root / "fetched"):
-                t.add(d, arcname=d.relative_to(ROOT))
+                if d.exists():
+                    t.add(d, arcname=d.relative_to(ROOT), filter=keep)
     tmp.rename(out)
     Path(f"{out}.sha256").write_text(f"{sha(out)}  {out.name}\n")
     print(f"{out} ({out.stat().st_size / 1e9:.2f} GB) and {out.name}.sha256\nUnpack on the laptop in the project folder: tar -xf {out.name}")
