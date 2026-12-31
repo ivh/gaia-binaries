@@ -1342,6 +1342,8 @@ ratios (Appendix~\ref{app:dr4pairs}).
 In the catalogue search we do not know where to look for the companion. For a planet candidate
 the DR4 photocentre orbit tells us when and in which scan directions the image should broaden
 if the companion is a star. This lets us test for pairs well below 40\mas{} (Fig.~\ref{fig:candidate}).
+With the extension of the LSF to $G=19.5$ (Sect.~\ref{sec:lsf}), we can also test candidates
+well beyond the magnitude limit of our catalogue.
 
 \subsection{The test}
 \label{sec:candtest}
@@ -1412,28 +1414,29 @@ than the expected false alarms.
 Spectroscopy provides an independent check for 100 sources \citep{Stefansson2025,Kalinowski2026,Petigura2026}.
 Of the 82 above 16\mas{} we flag 34 of 36 double-lined stars, two of 39 single-lined stars and
 none of the seven with confirmed substellar companions. All seven have $G<13$.
+For Gaia-ASOI-07016, one of the two double-lined stars we miss, the images alone recover the DR4 period to within a day,
+but seven of the 18 alternative orbits fit at least as well as that of DR4.
 The two flagged single-lined stars remain open cases. Gaia-ASOI-00016 has variable line profiles suggestive of a
 binary, and the spectra of Gaia-ASOI-00049 cover too little of the orbit to rule one out \citep{Kalinowski2026}.
 
 \subsection{When the images disagree with the DR4 orbit}
 \label{sec:candwrong}
 
-The test can miss a binary even when DR4 gets the period right. For the double-lined binary
-Gaia-ASOI-07016 \citep{Petigura2026} the images alone recover the DR4 period to within a day.
-Yet seven of the 18 alternatives fit at least as well as the scaled DR4 orbit.
+Our test follows the companion along the DR4 orbit, so it misses pairs for which that orbit is wrong. To find them we drop the
+orbit and let the companion move freely. Of the 440 red candidates at $13<G<17$ that we did not flag (Table~\ref{tab:planets}), 69 then show a strong companion.
 
-Among the 440 unflagged candidates in the faint red group, 69 show a strong companion when we
-let it move freely. Can a different orbit explain both the images and the photocentre motion,
-or does the star we see orbit a closer binary or a planet host?
+Is it the companion that DR4 detected? If so, it moves the photocentre itself, the candidate is a pair of stars and the DR4 orbit is wrong.
+If not, it is a third star, and the DR4 orbit belongs to a closer binary or a planet.
 
-We fit the images and the epoch astrometry together (Appendix~\ref{app:candtwo}).
-A single orbit explains both for 55 of the 69 stars. The same test accepts 37 of 40 control pairs
-and only 14 of 207 simulated triples. We therefore count the 55 as pairs. Five other stars
-clearly need a second orbit.
+The two cases can be told apart by fitting the images and the epoch astrometry together (Appendix~\ref{app:candtwo}). For a pair, one orbit explains both.
+For a third star, the astrometry needs a second, inner orbit. One orbit is enough for 55 of the 69 stars. It is also enough for 37 of 40 control pairs, but
+for only 14 of 207 simulated triples, so we count the 55 as pairs. Five other stars clearly need a second orbit, and nine remain undecided.
 
-Adding these 55 pairs raises the estimated share in this group from 53 to 59\,\%
-(57--62\,\% from counting errors). Allowing for the largest overlap with the pairs already
-included in the completeness correction gives 57\,\%.
+In 54 of the 55 pairs the joint fit favours a longer period than DR4. DR4 thus seems to have taken part of a long orbit for a complete shorter one. In 52 pairs the
+fitted period exceeds the observing span, so its value is poorly determined.
+
+With these pairs the estimated share among the red candidates at $13<G<17$ rises from 53 to 59\,\% (57--62\,\% from counting errors). The 53\,\% already include a correction
+for missed pairs. If as many as possible of the 55 are among those, the share is 57\,\%.
 
 \begin{figure*}
   \centering
@@ -1442,9 +1445,6 @@ included in the completeness correction gives 57\,\%.
   of flagged stars that disagree with the DR4 orbit and of stars that failed our test. (b) Total mass of the well-determined orbits, without candidate white dwarfs, against the absolute magnitude of the pair, with the relation assumed in the test.}
   \label{fig:candidate_orbits}
 \end{figure*}
-
-The joint fit favours a longer period than DR4 in 54 of the 55 pairs. In 52 the fitted period
-exceeds the observing span, so its value is poorly determined.
 
 \subsection{Orbits and masses}
 \label{sec:candorbits}
