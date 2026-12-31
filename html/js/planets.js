@@ -11,7 +11,7 @@ const COLS = {
   expected: ["expected [mas]", 1, "largest separation on the sky expected for two similar stars"], size: ["fitted [mas]", 1, "largest separation of the best fit on the DR4 orbit; means nothing without a signal"],
   gain: ["gain", 2, "improvement of χ² over a single star, per window"], rank: ["rank", 2, "fraction of the 18 turned or shifted orbits that fit as well"], mass: ["M [M☉]", 2, "total mass from the relative orbit"],
 };
-const RANGES = { g: "G [mag]", bp_rp: "BP−RP [mag]", expected: "expected size [mas]", period_yr: "DR4 period [yr]" };
+const RANGES = { g: "G [mag]", bp_rp: "BP−RP [mag]", abs_g: "M_G [mag]", expected: "expected size [mas]", size: "fitted size [mas], with a signal", gain: "gain in χ² per window", period_yr: "DR4 period [yr]", eccentricity: "DR4 eccentricity" };
 const DEFAULT = () => ({ tab: "size", v: [...IDS], r: {}, origin: "", spec: "", orbit: false, wd: false, sort: "gain", dir: -1 });
 let state = DEFAULT(), SEL = [], sorted = [], resets = 0;
 const $ = id => document.getElementById(id);
@@ -42,6 +42,7 @@ function writeHash() {
 // ------------------------------------------------------------------ filters
 function passes(i) {
   for (const [c, [a, b]] of Object.entries(state.r)) { const x = T[c][i]; if (x === null || (a !== null && x < a) || (b !== null && x > b)) return false; }
+  if (state.r.size && !(T.gain[i] > R.gain)) return false;   // the fitted size means nothing without a signal
   if (state.origin && !T.origin[i].split(";").includes(state.origin)) return false;
   if (state.spec && (state.spec === "any" ? !T.spec[i] : T.spec[i] !== state.spec)) return false;
   if (state.orbit && !(T.orbit[i] && T.orbit[i] !== "none")) return false;
@@ -75,7 +76,18 @@ const VIEW = {
   cmd: { x: "bp_rp", y: "abs_g", rev: true, xt: "BP−RP [mag]", yt: "M_G [mag]", keep: () => true, text: () => "Absolute magnitude from the parallax, without extinction. Pairs of equal stars lie 0.75 mag above single ones." },
   orbit: { x: "period_yr", y: "eccentricity", lx: true, xt: "DR4 period [yr]", yt: "DR4 eccentricity", keep: () => true, text: () => "Period and eccentricity of the photocentre orbit in DR4." },
 };
-const LOGTICKS = [0.001, 0.01, 0.1, 0.3, 1, 3, 10, 30, 100, 300, 1000];
+const LOGTICKS = [0.001, 0.01, 0.1, 0.3, 1, 3, 10, 30, 100, 300, 1000], FINETICKS = [-3, -2, -1, 0, 1, 2].flatMap(k => [1, 1.5, 2, 3, 4, 5, 7].map(v => +(v * 10 ** k).toPrecision(2)));
+
+// show the filtered range of an axis; an open end reaches to the last star
+function fitAxis(ax, [a, b], x, log) {
+  const t = log ? Math.log10 : v => v, ok = v => v !== null && (!log || v > 0);
+  let lo = ok(a) ? a : x.reduce((m, v) => Math.min(m, v), Infinity), hi = ok(b) ? b : x.reduce((m, v) => Math.max(m, v), -Infinity);
+  lo = t(lo); hi = t(hi);
+  if (!(isFinite(lo) && isFinite(hi) && lo < hi)) return;
+  const pad = 0.03 * (hi - lo), reversed = ax.autorange === "reversed";
+  if (log && hi - lo < 1.3) ax.tickvals = FINETICKS;
+  ax.autorange = false; ax.range = reversed ? [hi + pad, lo - pad] : [lo - pad, hi + pad];
+}
 
 async function render() {
   const V = VIEW[state.tab], L = plotLayoutBase(), shown = SEL.filter(i => V.keep(i) && T[V.x][i] !== null && T[V.y][i] !== null), ink = css("--text-primary");
@@ -85,15 +97,18 @@ async function render() {
     hovertemplate: `%{text}<br>${esc(V.xt)}: %{x:.3~g}<br>${esc(V.yt)}: %{y:.3~g}<extra>${VERDICT[v].label}</extra>` }));
   const axis = (a, log, title) => ({ ...a, type: log ? "log" : "linear", ...(log ? { tickvals: LOGTICKS } : {}), title: { ...a.title, text: title } });
   L.xaxis = axis(L.xaxis, V.lx, V.xt); L.yaxis = axis(L.yaxis, V.ly, V.yt); if (V.rev) L.yaxis.autorange = "reversed";
-  L.xaxis.uirevision = L.yaxis.uirevision = `${state.tab} ${resets}`;   // keep the zoom when the filters change
-  L.dragmode = "zoom"; L.legend = { ...L.legend, traceorder: "reversed" };
+  L.dragmode = "select"; L.modebar = { uirevision: "keep" }; L.legend = { ...L.legend, traceorder: "reversed" };
   const line = (x0, y0, x1, y1, o = {}) => ({ type: "line", x0, y0, x1, y1, line: { color: ink, width: 1, dash: "dot" }, ...o });
   if (state.tab === "size") {
     L.shapes = [R.factor, 1 / R.factor].map(k => line(3, 3 * k, 1000, 1000 * k));
     L.xaxis.range = [Math.log10(4), Math.log10(400)]; L.yaxis.range = [Math.log10(3.5), Math.log10(300)];
   } else if (state.tab === "gain") L.shapes = [line(0, R.gain, 1, R.gain, { xref: "paper" }), line(R.least, 0, R.least, 1, { yref: "paper" })];
-  $("caption").textContent = V.text(SEL.length - shown.length);
-  await Plotly.react($("plot"), traces, L, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ["toImage", "select2d", "lasso2d"] });
+  for (const [ax, c, log] of [[L.xaxis, V.x, V.lx], [L.yaxis, V.y, V.ly]]) {
+    ax.uirevision = `${state.tab} ${resets} ${state.r[c] ?? ""}`;   // keep the zoom when other filters change
+    if (state.r[c]) fitAxis(ax, state.r[c], shown.map(i => T[c][i]), log);
+  }
+  $("caption").textContent = `${V.text(SEL.length - shown.length)} Drag in the plot to select a region, double-click to clear it.`;
+  await Plotly.react($("plot"), traces, L, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ["toImage", "lasso2d"] });
 }
 
 // ------------------------------------------------------------------ table, navigation, CSV
@@ -143,3 +158,10 @@ document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { state
 initTheme(() => render());
 await update();
 $("plot").on("plotly_click", ev => { const id = ev.points?.[0]?.customdata; if (id) { saveNav(); window.open(`source.html?id=${id}`, "_blank"); } });
+$("plot").on("plotly_selected", ev => {
+  if (!ev?.range) return;
+  const V = VIEW[state.tab];
+  for (const [c, r] of [[V.x, ev.range.x], [V.y, ev.range.y]]) state.r[c] = [Math.min(...r), Math.max(...r)].map(v => +v.toPrecision(4));
+  buildFilters(); update();
+});
+$("plot").on("plotly_deselect", () => { const V = VIEW[state.tab]; delete state.r[V.x]; delete state.r[V.y]; buildFilters(); update(); });
