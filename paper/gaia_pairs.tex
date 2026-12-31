@@ -1339,23 +1339,24 @@ ratios (Appendix~\ref{app:dr4pairs}).
   \label{fig:candidate}
 \end{figure*}
 
-In the catalogue search we do not know where to look for the companion. For a planet candidate
-the DR4 photocentre orbit tells us when and in which scan directions the image should broaden
-if the companion is a star. This lets us test for pairs well below 40\mas{} (Fig.~\ref{fig:candidate}).
-With the extension of the LSF to $G=19.5$ (Sect.~\ref{sec:lsf}), we can also test candidates
-well beyond the magnitude limit of our catalogue.
+A pair of nearly equal stars can pose as a star with a planet, because its photocentre hardly moves (Sect.~\ref{sec:intro}).
+The images can tell the two apart: a second star broadens them, a planet does not. For a planet candidate we even know where to look, since the
+DR4 photocentre orbit predicts when and in which scan directions the image should broaden. This lets us find pairs well below 40\mas{} (Fig.~\ref{fig:candidate}).
+With the extension of the LSF to $G=19.5$ (Sect.~\ref{sec:lsf}), we can also test candidates well beyond the magnitude limit of our catalogue.
 
 \subsection{The test}
 \label{sec:candtest}
 
-We tested 6108 sources in the DR4 exoplanet catalogue with a photocentre orbit and at least
-100 usable windows. The relative orbit is a scaled copy of the photocentre orbit, possibly
-reversed on the sky (Eq.~\ref{eq:photo}). We fit only the scale and the flux ratio to the images.
+If the companion is a star, its orbit around the primary is a scaled copy of the photocentre orbit, possibly reversed on the sky
+(Eq.~\ref{eq:photo}). We therefore keep the DR4 orbit and fit only its scale and the flux ratio to the images. We did this for the 6108 sources in the DR4 exoplanet
+catalogue that have a photocentre orbit and at least 100 usable windows.
 
-We flag a luminous companion if it passes three tests. The pair must improve the fit over a single
-star by more than 0.25 in $\chi^2$ per window. Of 18 alternative orbits, rotated on the sky or shifted
-in phase, at most three may fit as well. Finally, the maximum projected separation must agree within
-a factor of 1.5 with that expected for two similar stars of this combined brightness, period and parallax.
+We flag a candidate as a pair of stars if it passes three cuts:
+\begin{itemize}
+\item Gain: the pair fits better than a single star, by more than 0.25 in $\chi^2$ per window.
+\item Orbit: the broadening follows the DR4 orbit. Of 18 alternative orbits, rotated on the sky or shifted in phase, at most three fit as well.
+\item Size: the maximum projected separation agrees within a factor of 1.5 with that expected for two similar stars of this combined brightness, period and parallax.
+\end{itemize}
 
 Injected pairs show where the test works. It recovers 73--83\,\% of them at maximum projected separations of 16--20\mas{} and over 95\,\% at 20--80\mas, but hardly any below 12\mas. We therefore quote shares only for candidates with an expected separation above 16\mas.
 Appendix~\ref{app:candtest} gives the details.
@@ -1398,22 +1399,19 @@ Appendix~\ref{app:candtest} gives the details.
   \hline
   \end{tabular}
   \tablefoot{Expected maximum projected separation above 16\mas. We correct for completeness in bins of separation and for false alarms (1.1\,\% for the first group and 0.4--1.0\,\% for the others). Both groups at $13<G<17$ use the calibration from red stars.
-  Errors include counting uncertainty only. The selections correspond to distinct entries in \texttt{origin} \citep{Sozzetti2026,Segransan2026}. Totals include other entries.}
+  Errors include counting uncertainty only. The selections are distinct entries in \texttt{origin}. ExoProba and LowmassProba rest on the probability of a dark companion below 20 and 80 Jupiter masses \citep{Sozzetti2026}, PDark on a separate estimate of whether the companion is dark \citep{Segransan2026}. Totals include other entries.}
 \end{table}
 
-We flag 707 candidates in all. We treat candidate white dwarfs separately (Sect.~\ref{sec:candwd}).
-Above 16\mas{} we flag 435 of the 875 candidates with $G_\mathrm{BP}-G_\mathrm{RP}>1.7$ and $13<G<17$
-(Table~\ref{tab:planets}, Fig.~\ref{fig:candidates}). After correcting for completeness and false
-alarms we estimate that $53\pm2\,\%$ of these candidates are stellar binaries, compared with
-$2.4\pm0.6\,\%$ of the bluer candidates at $G<13$. Other choices of the cuts give 50--57\,\% and 1.9--2.6\,\%.
+More than half of the candidates around faint red stars are pairs, but few of those around brighter, bluer stars (Table~\ref{tab:planets}, Fig.~\ref{fig:candidates}).
+For $G_\mathrm{BP}-G_\mathrm{RP}>1.7$ and $13<G<17$ we flag 435 of the 875 candidates with an expected separation above 16\mas. Corrected for completeness and false alarms, the share is
+$53\pm2\,\%$. For bluer stars at $G<13$ it is $2.4\pm0.6\,\%$. Other choices of the cuts give 50--57\,\% and 1.9--2.6\,\%. These numbers leave out the candidate white dwarfs
+(Sect.~\ref{sec:candwd}). At all separations and colours together we flag 707 candidates.
 
-The share also depends on how a candidate was selected. Among the bluer stars at $G<13$ it is
-7\,\% for those from LowmassProba. Of those selected by both ExoProba and PDark we flag no more
-than the expected false alarms.
+The share also depends on how a candidate was selected. All three main selections in Table~\ref{tab:planets} estimate from the colour and brightness of the source whether the companion is dark.
+Among the bluer stars at $G<13$ we find a share of 7\,\% for LowmassProba, which allows companions of up to 80 Jupiter masses. Where ExoProba and PDark agree, we flag no more than the expected false alarms.
 
-Spectroscopy provides an independent check for 100 sources \citep{Stefansson2025,Kalinowski2026,Petigura2026}.
-Of the 82 above 16\mas{} we flag 34 of 36 double-lined stars, two of 39 single-lined stars and
-none of the seven with confirmed substellar companions. All seven have $G<13$.
+Spectroscopy supports the test. Of the 100 candidates with a published classification \citep{Stefansson2025,Kalinowski2026,Petigura2026}, 82 have an expected separation above 16\mas.
+We flag 34 of the 36 double-lined stars among them, but only two of the 39 single-lined ones and none of the seven with a confirmed substellar companion (all seven have $G<13$).
 For Gaia-ASOI-07016, one of the two double-lined stars we miss, the images alone recover the DR4 period to within a day,
 but seven of the 18 alternative orbits fit at least as well as that of DR4.
 The two flagged single-lined stars remain open cases. Gaia-ASOI-00016 has variable line profiles suggestive of a
@@ -1449,31 +1447,29 @@ for missed pairs. If as many as possible of the 55 are among those, the share is
 \subsection{Orbits and masses}
 \label{sec:candorbits}
 
-For the 707 flagged candidates we fit all orbital elements to the images, using the DR4 elements
-and their covariance as a prior. In injection tests this recovers the semi-major axis to 7\,\%
-at $G<13$ and 12\,\% at $13<G<17$ (Appendix~\ref{app:candorbits}).
+For a pair, the images give the size of the relative orbit and hence the total mass of the two stars. We fit all orbital elements of the 707 flagged candidates to the images, using the DR4
+elements and their covariance as a prior. In injection tests this recovers the semi-major axis to 7\,\% at $G<13$ and 12\,\% at $13<G<17$ (Appendix~\ref{app:candorbits}).
 
-We set aside 49 stars whose orbits disagree with DR4 and a further 37 whose companions are
-unexpectedly faint. Of the 621 remaining orbits, 355 are well determined. Their median mass is
-1.10 times that expected from the adopted mass--luminosity relation (Fig.~\ref{fig:candidate_orbits}b).
+We set aside 49 stars whose orbits disagree with DR4, and a further 37 whose companions are fainter than expected for two main-sequence stars with so little photocentre motion.
+Of the 621 remaining orbits, 355 are well determined. Their median mass is 1.10 times that expected from the adopted mass--luminosity relation (Fig.~\ref{fig:candidate_orbits}b).
 This is a weak test of the relation because the flag already demands a similar orbital size.
 
-How much do the images alone tell us? Without the DR4 prior they constrain 134 orbits well,
-124 of them with periods within 10\,\% of DR4. A separate search among the discrepant and
-unflagged stars yields 27 more orbits (Appendix~\ref{app:candblind}). In 21 of these the period
-is more than 10\,\% longer than in DR4, reaching 11\,yr where DR4 mostly gives 4--5\,yr
-(Fig.~\ref{fig:candidate_orbits}a).
+The images can also give the orbit without the help of DR4. For 134 of the flagged pairs they determine it well, and in 124 of these the period agrees with DR4 within 10\,\%.
+We then searched for orbits where the images and DR4 disagree: among the 49 stars set aside and among 81 unflagged ones with a strong companion (Appendix~\ref{app:candblind}). We found 27.
+In 21 of them the period is more than 10\,\% longer than in DR4, reaching 11\,yr where DR4 mostly gives 4--5\,yr (Fig.~\ref{fig:candidate_orbits}a). As in Sect.~\ref{sec:candwrong},
+the DR4 periods seem to be too short.
 
 \subsection{White dwarfs and black holes}
 \label{sec:candwd}
 
-Thirteen candidates lie on the white-dwarf sequence, and five of them pass the test. Three are bluer than nearly all stars that define our LSF, so we cannot exclude calibration errors. The other two are candidate double white dwarfs with nearly equal light.
+Thirteen candidates lie on the white-dwarf sequence, so a pair there should consist of two white dwarfs. Five of them pass the test. Three are bluer than nearly all stars that define our LSF, so we cannot exclude calibration errors. The other two are candidate double white dwarfs with nearly equal light.
 Gaia-ASOI-02560 (\gdr{} 2055988582479610240), for which \citet{Sozzetti2026} could not exclude a second white dwarf, has a total mass of $1.93\pm0.14\,\mathrm{M}_\odot$. Gaia-ASOI-03036 (\gdr{} 2707796667595813248) has $1.74\pm0.07\,\mathrm{M}_\odot$,
 but its period of 7.2\,yr is longer than the data and disagrees with the 4.2\,yr of DR4.
 \citet{Mitchell2026} first identified two luminous components in the epoch images of
 this source, LP~579-33, and obtained a period of 7.1\,yr.
 
-Near the 126 DR4 black-hole candidates we found no convincing third star at 40--250\mas. Nor do we see light from the companion in Gaia~BH26, which has the widest predicted orbit. On the DR4 orbit it must be fainter than $f=0.016$.
+For the black-hole candidates of DR4 the question is the reverse: their companions should be dark. Most of the predicted orbits are too small for our test. On the widest, that of Gaia~BH26, we see no light
+from the companion, which must be fainter than $f=0.016$ if the DR4 orbit is right. Nor did we find a convincing further star at 40--250\mas{} from any of the 126 candidates.
 \citet{Shahaf2026bh} combined the epoch images with a resolved \emph{Euclid} image to measure
 the relative motion of a companion 358\mas{} from Gaia~BH42.
 
