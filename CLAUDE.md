@@ -7,12 +7,12 @@ at 40-250 mas in the public epoch images. Paper: `paper/gaia_pairs.tex`. Overvie
 Python via `uv` (pyproject.toml). Data go to `data/` (not versioned). Paper: `cd paper && latexmk -pdf gaia_pairs.tex` (without TeX:
 `uvx tecto -X compile gaia_pairs.tex`).
 
-**Branches** (public repo, github.com/ivh/gaia-binaries): all work goes to `v2`. `main` is the published version that the paper links to and gets only fixes for its readers, which are then
-merged into `v2`. At the release of v2, `main` moves to `v2` (fast-forward) with a tag `v2`, and the line on top of `README.md` changes.
+**Branches** (public repo, github.com/ivh/gaia-binaries): work goes to `main`. The published versions are the tags `v1` (c85a558) and `v2` (ac8e094, 2026-12-31: arXiv v2, Zenodo 10.5281/zenodo.25717994, the site). For larger changes to `html/` use a branch:
+what is merged on neon is live at once.
 
 ## The method as it is now
 Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
-- **v1 = git tag `v1`** (c85a558; arXiv v1, Zenodo). The code on the branch `v2` has the current method only: no switches to reproduce v1, whose fits it reads but no longer makes or classifies. Folders of v2: `scripts/paths.py`
+- **v1 = git tag `v1`** (c85a558; arXiv v1, Zenodo). The code on `main` has the current method only: no switches to reproduce v1, whose fits it reads but no longer makes or classifies. Folders of v2: `scripts/paths.py`
   (fits `data/fullrun_v2{,_control}`, catalogue `data/catalogue_v2`, lists `data/targets/v2`). `data/catalogue/` holds the published v1 catalogue, write-protected; the frozen validation samples were drawn from it.
 - **v2 (2026-12-27)**: the LSF of all new fits (charge, time steps per FoV, red stars per CCD): built by `lsf_v2.py`, exported to `lsf/v2/`, see `LATER.md`. For G = 13-19.5 (1-D windows) `lsf_1d.py` with its own file and
   the fitter `fit_1d.py`, see `docs/faint_extension.md`. Folders of fits record
@@ -57,7 +57,7 @@ Validation sets live in `data/epoch_image/*_v7_*`, `resolved_calib`, `inject_*`,
 Every script has a docstring with its usage. Tests: `uv run python -m unittest discover -s tests`.
 
 ## Machines
-- **neon** (server, EPYC 7551P with 32 cores in 4 NUMA nodes, 256 GB, also hosts the website and the image mirror; other services go first): the full run goes through `scripts/neon.py` (see its docstring), which Tom starts there. **Default fits running since 2026-12-28 09:36** with commit 844028d into `data/fullrun_v2{,_control}` there; progress: https://neon.physics.uu.se/gaia-dr4-binaries/status/status.json. Nothing may be merged there until they are finished and packed. All further server work happens on neon too. Slower than boom, and the
+- **neon** (server, EPYC 7551P with 32 cores in 4 NUMA nodes, 256 GB, also hosts the website and the image mirror; other services go first): the full run goes through `scripts/neon.py` (see its docstring), which Tom starts there. The v2 default fits were made there (2026-12-28 to 31), the wide refits on the laptop (`wide_local.py`). Code gets there with `git push neon main:laptop` and a merge there; no merge of fitter files while a run is going. All further server work happens on neon too. Slower than boom, and the
   website must stay responsive: few workers, niced. No ssh from here, give Tom the commands. Its checkout is also the live site: changes in `html/` go public on merge. Our own HTTPS access: https://neon.physics.uu.se/gaia-dr4-binaries/ (www.astro.uu.se is only a proxy for it, but the address for readers).
 - **boom**: no longer used for computing (since 2026-12-26), stays as a backup. The v1 full run was made there (~/gaia); the timings in the paper and in `LATER.md` are from boom with up to 100 workers.
 - While fits or Hessians run, `joint_fit.py`, `lsf.py`, `fit_errors.py` and the LSF caches must not change there: every fit process re-reads them.
