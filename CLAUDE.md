@@ -8,15 +8,15 @@ Python via `uv` (pyproject.toml). Data go to `data/` (not versioned). Paper: `cd
 `uvx tecto -X compile gaia_pairs.tex`).
 
 **Branches** (public repo, github.com/ivh/gaia-binaries): work goes to `main`. The published versions are the tags `v1` (c85a558) and `v2` (ac8e094, 2026-12-31: arXiv v2, Zenodo 10.5281/zenodo.25717994, the site). For larger changes to `html/` use a branch:
-what is merged on neon is live at once.
+what neon pulls is live at once.
 
 ## The method as it is now
-Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
+Numbers belong in the paper and `data/catalogue_v2/results_numbers.json`, not here.
 - **v1 = git tag `v1`** (c85a558; arXiv v1, Zenodo). The code on `main` has the current method only: no switches to reproduce v1, whose fits it reads but no longer makes or classifies. Folders of v2: `scripts/paths.py`
   (fits `data/fullrun_v2{,_control}`, catalogue `data/catalogue_v2`, lists `data/targets/v2`). `data/catalogue/` holds the published v1 catalogue, write-protected; the frozen validation samples were drawn from it.
 - **v2 (2026-12-27)**: the LSF of all new fits (charge, time steps per FoV, red stars per CCD): built by `lsf_v2.py`, exported to `lsf/v2/`, see `LATER.md`. For G = 13-19.5 (1-D windows) `lsf_1d.py` with its own file and
   the fitter `fit_1d.py`, see `docs/faint_extension.md`. Folders of fits record
-  their LSF in a file `LSF` (none = v1); tools that evaluate existing fits follow it (`lsf.match_fits`). The present catalogue and q map, and the numbers and the LSF item below, are v1. Paper: v2 in the main text, v1 only in Appendix app:v1; `\todo{}` = needs the v2 full run.
+  their LSF in a file `LSF` (none = v1); tools that evaluate existing fits follow it (`lsf.match_fits`). The item LSF below describes the base profiles, which come from v1. Paper: v2 in the main text, v1 only in Appendix app:v1.
 - **LSF** (`lsf.py`): cubic B-spline per (FoV, CCD row, AF strip) from single template stars, plus additive corrections per gate, per time bin and
   linear in BP-RP. Two libraries, split at G = 11: `data/epoch_image/templates_all` and `templates_faint_all` (caches `*_lsf.pkl`; pooling them hurts
   the bright fits). The cache does not notice changes in `read_windows`. Windows dropped: OBMT rev < 1317 (before the first decontamination), gate
@@ -57,8 +57,8 @@ Validation sets live in `data/epoch_image/*_v7_*`, `resolved_calib`, `inject_*`,
 Every script has a docstring with its usage. Tests: `uv run python -m unittest discover -s tests`.
 
 ## Machines
-- **neon** (server, EPYC 7551P with 32 cores in 4 NUMA nodes, 256 GB, also hosts the website and the image mirror; other services go first): the full run goes through `scripts/neon.py` (see its docstring), which Tom starts there. The v2 default fits were made there (2026-12-28 to 31), the wide refits on the laptop (`wide_local.py`). Code gets there with `git push neon main:laptop` and a merge there; no merge of fitter files while a run is going. All further server work happens on neon too. Slower than boom, and the
-  website must stay responsive: few workers, niced. No ssh from here, give Tom the commands. Its checkout is also the live site: changes in `html/` go public on merge. Our own HTTPS access: https://neon.physics.uu.se/gaia-dr4-binaries/ (www.astro.uu.se is only a proxy for it, but the address for readers).
+- **neon** (server, EPYC 7551P with 32 cores in 4 NUMA nodes, 256 GB, also hosts the website and the image mirror; other services go first): the full run goes through `scripts/neon.py` (see its docstring), which Tom starts there. The v2 default fits were made there (2026-12-28 to 31), the wide refits on the laptop (`wide_local.py`). Code gets there through GitHub: it is on `main` and gets `git pull --ff-only`, not for fitter files while a run is going. Generated data (`html/data`, `html/download`, maps, `data/targets`) go by rsync, never with `--delete`. All further server work happens on neon too. Slower than boom, and the
+  website must stay responsive: few workers, niced. No ssh from here, give Tom the commands. Its checkout is also the live site: changes in `html/` are public as soon as it is pulled. Our own HTTPS access: https://neon.physics.uu.se/gaia-dr4-binaries/ (www.astro.uu.se is only a proxy for it, but the address for readers).
 - **boom**: no longer used for computing (since 2026-12-26), stays as a backup. The v1 full run was made there (~/gaia); the timings in the paper and in `LATER.md` are from boom with up to 100 workers.
 - While fits or Hessians run, `joint_fit.py`, `lsf.py`, `fit_errors.py` and the LSF caches must not change there: every fit process re-reads them.
 - Fits: one thread each, `NUMPY_MADVISE_HUGEPAGE=0` (with RAM full of page cache, huge-page faults make fits 4x slower), pin with

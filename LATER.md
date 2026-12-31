@@ -3,14 +3,13 @@
 Done items are removed; see git history (last long version: 8eda1f5).
 
 ## State (2026-12-31)
-v2 submitted to arXiv (replacement of 2612.32202, package made from 0ce11da). Catalogue `data/catalogue_v2` (built from 0ce11da), release archive `data/release/archive_v2` (`make_release.py`, checked with `reproduce.py --paper`), Zenodo DOI 10.5281/zenodo.25717994.
-Going public: publish the Zenodo record, push `main` and `v2`, tag `v2`; then the site: copy `html/{data_v1,data,download,plots_planets,vendor}` to neon (no `--delete`), merge there. The residual maps are in `html/plots_v2` on neon.
+v2 is published: arXiv:2612.32202v2 (package from 0ce11da, submitted 2026-12-31), Zenodo 10.5281/zenodo.25717994, git tag `v2` (ac8e094), the site with v1 selectable on the star pages. Catalogue `data/catalogue_v2`, archive `data/release/archive_v2`.
+neon is on `main` of GitHub since then (`git pull --ff-only`; live at once). Its `html/plots` (v1), `html/plots_v2` and `html/images` exist only there.
 
 ## State of v1 (2026-12-22)
 Paper out as arXiv:2612.32202 (astro-ph.SR, cross-list IM, CC BY 4.0); linked from Zenodo, the website, `README.md` and the GitHub description.
 Zenodo record of v1: 10.5281/zenodo.25374000 (concept 10.5281/zenodo.25373999), one tar built from c85a558
 (`data/release/gaia_dr4_pairs_c85a558.tar`).
-Zenodo DOI of v2: 10.5281/zenodo.25717994 (from Tom, 2026-12-28; does not resolve before the record is published). Already in the paper's release section; at the release this and the new title ("Close pairs and false planets in Gaia DR4 epoch images", 2026-12-28) also in `README.md`, `scripts/release_README.md`, `html/index.html` and `html/download.html`.
 
 ## Later
 - **Consider extending the catalogue to 350 mas.** With the v2 cuts this would add 4882 targets and 776 control pairs.
@@ -44,31 +43,14 @@ Never rsync the site with `--delete`: the residual plots and the image mirror (`
   - Tested without gain: one library for all magnitudes (`ugvr`: same detections, worse chi2 at G < 10.5), AC position on the CCD (variant `gvmr`: windows 8 % better, but +0.1 +- 0.7 % detections in 1560 injections; the first 750 had said +1.6 +- 0.8), linear time per CCD, smaller noise terms, weights from the measured errors.
 - **Larger null sample** `selections/nulls_v2.ecsv` (`scripts/null_sample.py`): 900 low-RUWE stars, half of them with high A_h, and 900 NSS nulls. Low-RUWE stars behave like the NSS nulls. All fitted with v1 and v2 (sets
   `nulls_a/b`, `inject_a/b`), so they can enter the q map.
-- **v2 full run**: default fits running on neon since 2026-12-28 (`scripts/neon.py`, commit 844028d). Folders: `scripts/paths.py`. Then:
-  1. On neon merge the newer `neon.py` (its `pack` adds the tile markers), `pack default`; copy the archive here and unpack. 2. `finalize.py --no-wide`: first catalogue, q map, wide lists. 3. `neon.py manifest`, commit, copy
-  `data/targets/v2/` to neon; there `check`, `start wide`, `pack wide`. 4. `finalize.py`: stops for `null_companions.py` (~150 stars, two halves each), then once more. 5. Bootstrap factor and floor are unchanged with v2 (4.1, 1.3 mas).
-  6. Residual maps: `neon.py manifest` again (the final `finalize.py` writes `data/targets/v2/maps*.parquet`), commit, copy the lists, on neon `check`, `start maps` -> `html/plots_v2` (0.14 s per map on the laptop, 18 GB in all).
-  7. Site, **together with the new arXiv version** (Tom, 2026-12-28): branch `site-v2`, not merged because the site would change at once. Built and tested with 357 stars: v2 everywhere, v1 (numbers, class, residuals) selectable on the
-     page of a star (`&v=1`, key `v`), summary of what is new with links to v1 in `html/about.html`. To do: `git merge site-v2`; in `html/js/source.js` the note on errors lacks the new term (`M.rules.sys`, `sys_power`) and `fakeRegion` must go (no `red_rho` any more), also the red rule in `html/about.html`; the rest of `html/about.html` (Method, rules, numbers, columns: still v1), start page (0.7 % false
-     pairs; the example is v2 since 2026-12-30), Zenodo link of v2; `build_site.py`, which first moves the v1 data to `html/data_v1/` (it must run where `html/data` is still the v1 build). On the server copy `html/data_v1` before `html/data`; keep `html/plots`.
-     **Planet candidates on the site** (2026-12-30, on `site-v2`): `html/planets.html` and a section on the star page, also for the ~6000 candidates outside the catalogue; the search takes ASOI numbers. Data from the laptop: `planet_site.py table` -> `html/data/planets/`, two CSVs in `html/download/`;
-     `planet_site.py maps` -> `html/plots_planets/` (~0.2 GB, resumable, ~2 s per star). Copy all three to the server with the rest. Five verdicts: the 55 stars of `companions.ecsv` with one orbit count as pairs, as in the paper.
-     Photocentre orbits (Sect. sec:res_masses): done with v2 before the full run (2026-12-29: `nss_orbit_run.py data/early_v2`, `nss_beta_eff.py` -> `data/nss_orbits_v2/`), `finalize.py` only makes the summary. With the v1 classes 172 pairs pass instead of 138, median mass ratio 0.73. Compare a few fits in
-     `data/early_v2` with those of the full run; they should be the same. For the release: `data/nss_orbits_v2` instead of `nss_orbit_test` in `make_release.py`, and the epoch astrometry in `data/early_v2/astrometry`.
-  8. Paper: `paper_numbers.py` (table of old and new values, then `--apply`), the rest by hand; keep a copy of the catalogue of `--no-wide` as `data/catalogue_v2_nowide`. What is new and the comparison with v1: App. app:v1; the list on the site (`site-v2`, `html/about.html`)
-     needs the new errors and the growth below 40 mas, and red stars are no longer suspect. Until the wide fits are done, do not change the fitter files listed in `neon.CODE`.
-     arXiv comments field: "v2: new line spread function, all stars refitted, more pairs; planet candidates tested; changes from v1 listed in the appendix". Deadline for the announcement before the long weekend: Thu 2026-12-31 14:00 ET
-     (20:00 CET), the next one is Mon 2027-01-04 14:00 ET.
-     Then let `lsf._save_colours` create `data/` itself (a fresh clone crashed there) and drop `mkdir -p data` from `README.md`.
-  **Rehearsed on 2026-12-29** in a copy (~/gaia/rehearsal: v1 fits of both samples, 997 stars with v2 fits): steps 2 and 4, `q_validate.py data/catalogue_v2 --companions data/targets/v2/null_companions.ecsv`, the merge of `site-v2` (no conflict) and `build_site.py` all run. On the laptop: `--no-wide` 10 min,
-     `null_companions.py` 9 min, each `finalize.py` 6-12 min. To look at in the real run: (a) single control stars with BP-RP > 2.6 detected below 40 mas: 1343 of 3260 with the v1 fits, ~65 expected with v2; (b) `wide fits adopted: lin N, quad N of M rule members` in the log: N must be M minus the failures, `ingest.py` keeps the default fit of the
-     others silently; (c) the curves of completeness on the site still come from v1 injections (`inject_grid_v7` in `build_site.py`); (d) the abstract has 341 words, A&A allows 300.
-  **The live site is the `html/` of neon's checkout** (branch `v2` since 2026-12-28): every change to `html/` goes public when it is merged there. Keep those of step 7 out of `v2` until then.
-- **After the v2 full run, delete what only v1 needs** (all in git tag v1 and on Zenodo): `lsf.match_fits` and the v1 files in `lsf/`,
+- **A full run in short** (as made 2026-12-28 to 31; folders in `scripts/paths.py`): `neon.py` setup, check, start default (66 h for both samples), pack; `unpack_fits.py` reads the archive as tables; `finalize.py --no-wide` (keep a copy as
+  `data/catalogue_v2_nowide`) writes the wide lists; `wide_local.py` on the laptop (22 h, 10 workers, 4x a core of neon); `null_companions.py -j 10`; `finalize.py`; `q_validate.py`; `paper_numbers.py`; `neon.py start maps` (3 h, needs the wide fits there);
+  `build_site.py`, `planet_site.py`; `make_release.py`, `reproduce.py --paper`. On the laptop avoid many small files: the virus scanner reads each one. Still open: the curves of completeness on the site come from v1 injections (`inject_grid_v7` in `build_site.py`);
+  let `lsf._save_colours` create `data/` itself (a fresh clone crashed there) and drop `mkdir -p data` from `README.md`.
+- **Delete what only v1 needs** (all in git tag v1 and on Zenodo): `lsf.match_fits` and the v1 files in `lsf/`,
   `null_refit.py`, `gained_refit.py`, and other one-off scripts whose result is in the paper. Keep what `lsf_v2.py` needs to build v2 (the v1 base profiles).
-  Update the rules in `html/about.html` (still v1, like the catalogue it shows), and in `make_release.py` the list of validation folders and `release_README.md`.
-- **Paper**: main text has v2 only. `\todo{x}` marks about 120 numbers that need the full run, x is the v1 value (printed with `\vonetrue`); `\todonote{}` and `\vonefig` flag sections and figures. Tables and numbers of the validation come
-  from `scripts/paper_v2.py gvrc --clean`, the comparison with v1 (App. app:v1) from `paper_v2.py gvr`. `inject_grid`, `detection_classes` and `calib_errors` in `paper/figs/` are leftovers of v1 that nothing uses or draws any more.
+- **Paper**: main text has v2 only. Tables and numbers of the validation come from `scripts/paper_v2.py gvrc --clean`, the comparison with v1 (App. app:v1) from `paper_v2.py gvr`. `inject_grid`, `detection_classes` and `calib_errors` in
+  `paper/figs/` are leftovers of v1 that nothing uses or draws any more.
 - **Faint part of the v2 LSF** (G 13-19.5, 1-D windows): `lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits`, same reader, belongs in every release of v2 (`make_release.py`
   copies all of `lsf/v2`). It is self-contained. Calibration and injections use the frozen `lsf/calibration/gvr_faint.fits`. To rebuild, run `lsf_1d.py build`, `refine` twice and `export`. Subsequent changes to the 2-D library leave this calibration alone. Fitter `fit_1d.py`, tests and plan in `docs/faint_extension.md`.
 - **Planet candidates** (paper Sect. sec:planets, `scripts/planet_candidates.py` -> `data/planet_candidates/`): done with v2 and independent of the full run. Inputs: `bright_candidates.py` (G < 13), `faint_orbit_test.py` (G > 13),
@@ -122,15 +104,13 @@ No major error found. In order of value for effort; the first three need no refi
 - Their scan-angle test (odd harmonics 3-9 in the centroids) on our detections: would check reality and direction of faint companions with data our fit ignores.
 - The tangential acceleration of the quadratic fits scatters by 3x its error, so nominal 5 sigma is weaker than it sounds (partly real orbits).
 
-## Method, to do before the v2 full run
-- Full run on neon: `scripts/neon.py` (setup, check, bench, start, pack; systemd part untested, there is no Linux here). On neon (2026-12-28, 24 workers, one Python per star) 14.9 worker-seconds per star, 3.1 days for the default fits; native and NumPy give the same chi2.
-  Reused processes (`fit_worker.py`) take 28 % less time on the laptop, with identical results.
+## Method
+- Speed: 11-13 worker-seconds per star on neon for both models (24 workers), 2-3 on the laptop (10 workers; more gain nothing). `neon.py` ran as a systemd user service without trouble; that service gets no CPU limit there (only memory and pids are delegated), the website stayed fast.
 - Catalogue fits now use `joint_fit.py --g G` (from the target or control list), reject flagged gates and predicted saturation before estimating charge and keep only 18×12 windows. Use fresh fit roots (`clean2d-1` in the LSF marker). The > 5 % rule now excludes only stars with < 100 good windows or a DR4 neighbour < 2" (88 % of them come back; `window_eval.py`, 2026-12-28: false alarms 3.8 +- 1.2 % against 3.3 % for other stars, injections alike). Not shown: that the cuts improve positions (SOAR: no change). The bright validation has these cuts since 2026-12-29 (`paper_v2.py gvrc --clean`; `lsf_v2_eval.final` takes the older fits for stars without affected windows, which are the same).
 - Short periods: a search seeded on the images (grid in P, e, phase). BAG 7 (P = 2.8 yr) shows that the signal is there: chi2 3844 on the ORB6 track against 63 209
   for our best fit.
 - The fits store the best distinct alternative (`alt_*`). Not worth a warning of its own (638 detected injections, 2026-12-28): it finds wrong solutions no better than the gain (AUC 0.83 against 0.89; 0.80 and 0.78 at fitted f < 0.1), and the alternative is right in 5 of 58 wrong cases. So competing minima do not obviously explain the position errors at f < 0.1 against SOAR either.
-- **Failures of the v2 full run** (`.failed` markers; first 16 seen on 2026-12-29). Expected: ~130 stars without any clean window, nearly all G < 4.9 (`no usable 2-D windows`). Those with G < 5.6 are `suspect` (too_bright), as in v1, but have no fit: the site needs a text for them. A bug since v1: 2944434075525436544 ("Residuals are not finite"), one window without signal (AF9 of a transit whose flux fades out from AF7), so `lsf.peak` is NaN. Drop windows
-  without a finite peak in `lsf.read_windows`, but only after the wide refits (fitter file); then refit the stars with this error on the laptop. v1 also had 4 singular matrices.
+- **Stars without a fit in v2**: 107 targets and 42 of the control sample, all without a usable 2-D window; those with G < 5.6 are `suspect` (too_bright). `lsf.read_windows` now drops windows without signal (peak of at most 1 electron), which had broken the fit of one star in v1 and v2 (2944434075525436544, refitted).
 - Why fits run away (rho > 600 mas, f -> 0), and a criterion from orbital physics instead of fixed cuts. Plausibility flag for accelerations.
 - A detection statistic that does not dilute a signal seen in only part of the scans. Is 40 mas enough as a floor for the bright library?
 - More template stars over many fields, matched in G and colour; more ORB6 pairs with recent speckle below 70 mas and at larger contrast.
