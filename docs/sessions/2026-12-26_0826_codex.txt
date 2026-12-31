@@ -1,0 +1,1849 @@
+Gaia DR4 epoch-image pairs: Codex session log, edited (LSF from drizzled images, planet candidates)
+===================================================================================================
+
+Session of 2026-12-26 to 2026-12-29 (Sat-Tue), Thomas Marquart with OpenAI
+Codex (GPT-6.3 Astra, desktop app), in ~/gaia (laptop). Inverting DPAC's
+drizzled images for LSF corrections, reviews of the calibration, the exoplanet
+candidates and the cuts for the v2 refit. "Claude" is a Claude Code session
+working at the same time. Edited from the raw Codex session log (not
+included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Codex (done <time>) ---" is Codex's reply, unedited. Where Codex
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> we calibrated the LSF and recently compared it to DPAC's via their drizzled
+> images. I know the imags\
+>   are the combination of all the scans, but we know the raw inputs that was
+>   used, so cant we reconstruct\
+>   their LSF from the images after all? just a hunch
+
+[In between, condensed]
+  - Read the project notes, `scripts/dpac_residuals.py`, the paper's DPAC
+    appendix and Harrison et al. (2026) on the residual images. Found that
+    DPAC used inverse-variance weights and outlier rejection, the project's
+    comparison exposure and overlap weights.
+  - Tested approximate inverse-variance weighting on 32 stars. It did not
+    close the gap in the wings.
+  - Fitted angular Fourier modes to the DPAC residual images according to each
+    star's scan angles and scored held-out stars, with shuffled scan histories
+    as control. An out-of-bounds pixel assertion and non-finite scan angles
+    had to be fixed first.
+
+--- Codex (done Saturday 8:30 AM) ---
+**Yes, I think we can recover a useful approximation to their LSF.** And
+there's evidence in our existing data that this is worth pursuing.
+
+The important distinction is that we don't need to undo the drizzle for every
+individual observation. We need to recover a *shared instrumental model* from
+many differently drizzled observations.
+
+### The inverse problem
+
+For star \(s\), DPAC delivers
+
+\[
+R_s = D_s\left[I_s-P_s(\boldsymbol\theta)\right]
+\]
+
+where \(I_s\) are the original CCD windows, \(D_s\) is the drizzle operator
+and \(P_s\) is their fitted PSF model.
+
+We have \(I_s\) and \(R_s\). If we can reproduce their drizzle operator, with
+the weights and rejection masks held fixed, then
+
+\[
+\boxed{D_s P_s(\boldsymbol\theta)=D_s I_s-R_s}
+\]
+
+We effectively have an observation of their **drizzled PSF**.
+
+A typical star in our comparison has 535 usable CCD windows, or 115,560 input
+samples, compressed into 10,404 output pixels. Recovering arbitrary individual
+PSFs is hopeless. But fitting a common basis with coefficients depending on
+CCD, FoV, colour, gate and time is a very different problem. Every additional
+star supplies another set of constraints with a different mixing matrix.
+
+### I tried a quick experiment
+
+Using our 199 normal-colour comparison stars, I fitted angular Fourier modes
+of the DPAC residual images, rotated and averaged according to each star's
+actual scan history. I trained on half the stars and predicted the other half,
+repeating this 20 times.
+
+Fraction of squared residual signal explained on held-out stars:
+
+| Model | 0–150 mas | 150–400 mas |
+|---|---:|---:|
+| Mean residual image | 56.5% | 13.6% |
+| Including scan angles, \(m\leq2\) | 59.5% | 17.9% |
+| Including scan angles, \(m\leq6\) | 59.5% | **19.7%** |
+| Shuffled scan histories, \(m\leq6\) | 56.2% | 12.7% |
+
+So the drizzle **does preserve recoverable information about the instrumental
+orientation**, particularly in the wings. Even this crude model picks it up.
+This establishes that scan-dependent structure survives, although it doesn't
+yet establish how accurately we can recover the LSF.
+
+### The catch
+
+I checked [Harrison et al. (2026), Sect.
+2.2](https://arxiv.org/html/2612.03891v1#S2.SS2). Three things complicate the
+inversion.
+
+- DPAC fits position and flux per transit. We don't have their fitted values
+  directly.
+- They use inverse-variance weighting and outlier rejection. Our [comparison
+  script](/Users/tom/gaia/binaries/scripts/dpac_residuals.py) approximates the
+  drizzle with exposure and overlap weighting.
+- They subtract a genuine 2D PSF. We need to distinguish AL structure from AC
+  structure before marginalising over AC.
+
+The second point worried me enough to test it. On 32 randomly selected
+normal-colour stars, approximate photon-noise inverse-variance weighting
+actually increased our median wing RMS from 0.61 to 0.68, against DPAC's 0.13,
+in our usual units of \(10^{-5}\) stellar flux per pixel. So the weighting
+difference alone doesn't seem to explain their advantage.
+
+### What I'd actually try
+
+I'd start with a **differential reconstruction**, using our existing LSF as
+the starting point.
+
+\[
+R_{\rm ours}-R_{\rm DPAC}
+\simeq D\left[P_{\rm DPAC}-P_{\rm ours}\right]
+\]
+
+1. Construct a modest 2D correction basis, initially common to all CCDs.
+2. Forward-drizzle each basis function through the actual observing history of
+   each star, accounting for the fitted flux and centring.
+3. Examine the singular values of the combined design matrix to see which
+   modes are identifiable.
+4. Recover the AL marginal and test it against independent, original CCD
+   windows.
+
+The particularly interesting trick is that **we already have a known-answer
+experiment**. We can pretend our red-extended LSF is the secret DPAC model,
+generate its drizzled residual images, and see whether we can recover the red
+correction starting from our released LSF. That would quantify the information
+loss before we tackle any uncertainties in DPAC's processing.
+
+I'd definitely pursue this. The factor of four in the wings is a substantial
+incentive, and we have everything locally to do the first experiment.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> lets try it. see how well we can recover our red correction from the drizzled
+> images first. work in a tmpdir or a new worktree
+
+[In between, condensed]
+  - Set up the experiment in a temporary directory,
+    `/private/tmp/gaia-drizzle.jTfCGl3s`, with a small C projection kernel and
+    `recover.py`.
+  - Took 249 red stars with existing drizzled maps, excluded the 11 also used
+    in the original red calibration, and split the rest by star and colour.
+    The fit used only the drizzled maps and the released LSF; the actual red
+    profiles were kept for scoring.
+  - The first fit matched the original red correction on 59 held-out stars.
+    Then repeated it with different spline knots and with deliberately wrong
+    drizzle weights to see how much the agreement depends on knowing both.
+  - Changed knots lost accuracy, mostly where the red correction is small, so
+    the score was separated into error of the tabulated LSF and error
+    remaining after refitting each window's flux and position. Made a figure,
+    `recovery.png`.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> are we missing a parameter in our lsf grid that would drive the residuals?
+
+[In between, condensed]
+  - Read Rowell et al. on what DPAC's LSF depends on and found that the
+    across-scan (AC) pixel position can be taken from the low bits of
+    `transit_id`.
+  - Cached the windows of the 199 normal-colour stars and fitted candidate
+    extra terms (AC column and offset, sampling phases, G, colour, counts,
+    exposure, gate, time) with cross-validation by star, in `predict.py`.
+  - AC position improved core and wings of the individual windows; a time
+    slope per FoV and CCD did more in the wings. Both gains largely vanished
+    after stacking.
+  - Split each star's visits into independent groups to see whether a
+    star-specific residual persists, then added G and counts on top of the
+    full set of terms.
+  - Deleted 4.7 GB of its own per-star cache; scripts and results were kept.
+
+--- Codex (done Saturday 8:46 AM) ---
+**Yes. Across-scan position on the CCD is missing from our calibration, and
+the time dependence is considerably stronger than we thought.** There's also a
+residual magnitude dependence within our two magnitude libraries.
+
+I tested these on 199 normal-colour stars, 106,126 CCD windows, with four-fold
+cross-validation by star.
+
+### 1. What drives our residuals?
+
+I fitted additional corrections to our released LSF, separately for each FoV,
+row and strip. The table shows the marginal reduction in RMS when including
+each parameter, with the other main corrections already present.
+
+| Additional parameter | Raw core | Raw wings | Drizzled core | Drizzled wings |
+|---|---:|---:|---:|---:|
+| AC coordinate, quadratic | **7.6%** | 6.2% | 1.8% | 1.5% |
+| Linear time dependence per CCD | 4.1% | **18.9%** | 1.5% | 2.0% |
+| Continuous G dependence | 2.9% | 0.3% | **11.1%** | 3.5% |
+
+The AC correction improved the raw core and wings of **every single one of the
+199 held-out stars**.
+
+And we already have the approximate AC coordinate in our downloaded data. It's
+encoded in `transit_id & 0x0FFF`, giving the AF1 acquisition pixel ([DR4 data
+model](https://gea.esac.esa.int/archive/documentation/GDR4/Gaia_archive/chap_datamodel/sec_dm_photometry/ssec_dm_epoch_photometry_ccd.html)).
+
+[Rowell et al.](https://arxiv.org/html/2602.20906v1#S5.SS1.SSS4) explicitly
+include this coordinate in their LSF, together with effective wavenumber and
+AL drift rate. The latter remains untested here.
+
+### 2. How much does that buy us?
+
+Median residuals, with all additional corrections combined, including
+CCD-dependent colour and exposure terms.
+
+| Model | Raw core (%) | Raw wings (%) | Drizzled core | Drizzled wings |
+|---|---:|---:|---:|---:|
+| Released | 0.396 | 0.112 | 1.70 | 0.605 |
+| Experimental | 0.299 | 0.081 | 1.22 | 0.473 |
+| DPAC | — | — | 1.08 | 0.137 |
+
+Drizzled units as in our paper, \(10^{-5}\) stellar flux per pixel.
+
+The median per-star improvement in reduced χ² is **50%**.
+
+This warrants revisiting our earlier conclusion about per-CCD time
+corrections. We previously tested a coarser FoV × strip × time-bin model. Here
+I fitted a continuous slope independently for each FoV × row × strip.
+
+There's also an interesting clue about the remaining core residuals. Splitting
+each star's observations into independent groups of visits, the residual
+profiles correlate at 0.64 for faint and 0.85 for bright stars. A single shape
+resembling a width change accounts for 94–95% of the variation in their mean
+core residuals. Its amplitude correlates with G at \(|r_s|=0.80\) in both
+libraries.
+
+I'd investigate flux-dependent broadening, although gate selection and
+magnitude are strongly confounded.
+
+### 3. The drizzle inversion worked
+
+Returning to your original hunch, I recovered the red correction using 179
+stars for training and 59 independent stars for testing, excluding overlap
+with the original red calibration sample. The fitting target was solely the
+existing drizzled residual images, with the original windows supplying the
+forward model.
+
+![Recovery of the red LSF
+correction](/private/tmp/gaia-drizzle.jTfCGl3s/recovery.png)
+
+| Recovery experiment | Median relative error in correction | After profiling flux and position |
+|---|---:|---:|
+| Known spline basis | 6.2% | **0.93%** |
+| Different spline knots and colour nodes | 32.2% | 5.0% |
+| Deliberately incorrect drizzle weights | 334% | 48.7% |
+
+For BP−RP > 2.7 the matched-basis recovery is particularly good, with **1.7%
+relative error in the actual LSF correction**.
+
+On the original held-out CCD windows, the median mean-profile RMS is 0.489%
+with the released LSF, 0.0763% with the recovered correction and 0.0762% with
+the original red correction.
+
+So the inversion is genuinely viable. Reproducing the drizzle weights is
+critical.
+
+### My recommendation
+
+I'd pursue the direct empirical calibration first. The AC coordinate is
+practically free, and the time dependence deserves another look. Both improve
+individual windows more than their drizzled averages suggest, which is exactly
+what matters for our binary fits.
+
+The remaining factor of 3.5 in the drizzled wings is still unexplained. That's
+where reconstructing DPAC's effective model becomes particularly interesting.
+
+Everything is in [the temporary
+directory](/private/tmp/gaia-drizzle.jTfCGl3s), including the
+[inversion](/private/tmp/gaia-drizzle.jTfCGl3s/recover.py), [parameter
+experiments](/private/tmp/gaia-drizzle.jTfCGl3s/predict.py) and [validation
+results](/private/tmp/gaia-drizzle.jTfCGl3s/drivers.csv). The project is
+untouched. I haven't yet tested the new corrections on binaries or null
+detections.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> Claude is also working on this and thiks he found another missing parameter.
+> after I gave him yours he thinks we need both, do you agree?
+>
+> Claude: the LSF is missing a parameter: the charge collected per window. The
+> more electrons, the broader the core. That looks like the brighter-fatter
+> effect, which Rowell et al. list as not yet handled in DPAC's PSF either.\
+> \
+> Evidence (200 single stars, normal colours)\
+> \
+> \- One pattern dominates: 94% of the star-to-star variation is the core being
+> too broad or too narrow.\
+> \- It is charge, not a property of the star: the same star gets a broader core
+> in the gates where it collects more charge. In arbitrary units, the slope is
+> −40 ± 3 per 10⁶ e⁻. Magnitude, spectrum or a hidden companion can't cause
+> that.\
+> \- Red stars show it too, with slopes of −39, −31 and −21 from moderately to
+> very red.\
+> \- Nothing else matters much per star: once charge is included, colour, FoV
+> and CCD strip add nothing, and magnitude very little.\
+> \- G = 11 is the worst spot: our two libraries meet there, and each has
+> absorbed the average charge of its own templates.\
+> \
+> Use the expected charge (the star's median rate × gate exposure), not the
+> measured window flux. A sharper core puts more light in the window, which even
+> flips the sign of the trend within a star.\
+> \
+> Gain on held-out stars\
+> \
+> Residual images as in the paper's table, median rms in 10⁻⁵ of the flux per
+> pixel:\
+> \
+> ┌────────────────────────────────────┬───────────┬─────────────┐\
+> │                                    │ 0–150 mas │ 150–400 mas │\
+> ├────────────────────────────────────┼───────────┼─────────────┤\
+> │ now                                │ 1.70      │ 0.60        │\
+> ├────────────────────────────────────┼───────────┼─────────────┤\
+> │ new constants per library and gate │ 1.55      │ 0.54        │\
+> ├────────────────────────────────────┼───────────┼─────────────┤\
+> │ + charge (linear and quadratic)    │ 1.25      │ 0.50        │\
+> ├────────────────────────────────────┼───────────┼─────────────┤\
+> │ + finer time steps                 │ 1.17      │ 0.45        │\
+> ├────────────────────────────────────┼───────────┼─────────────┤\
+> │ DPAC                               │ 1.08      │ 0.14        │\
+> └────────────────────────────────────┴───────────┴─────────────┘\
+> \
+> \- Core: now close to DPAC. At 11 < G < 11.6 it improves most, from 5.0 to
+> 2.7, but DPAC has 1.6. Our numbers are still flattered by being along-scan
+> only.\
+> \- Second missing piece, time: the core width drifts and jumps, for example
+> around 2016.7, 2017.6 and 2018.9, and our year bins miss that. It matters per
+> window more than per star. I chose the steps from these same stars, so that
+> gain is slightly optimistic.\
+> \- 150–400 mas: still three times worse than DPAC, and charge doesn't explain
+> it.\
+> \
+> It affects our pair fits\
+> \
+> In the control sample, the error shows up as false close pairs of similar
+> brightness among single-star nulls:\
+> \
+> ┌───────────┬─────────────────┬────────────────────┐\
+> │     G     │ Median fitted f │ Nulls with f > 0.2 │\
+> ├───────────┼─────────────────┼────────────────────┤\
+> │ 10.5–11   │ 0.00            │ 14%                │\
+> ├───────────┼─────────────────┼────────────────────┤\
+> │ 11–11.3   │ 0.56–0.60       │ 90%                │\
+> ├───────────┼─────────────────┼────────────────────┤\
+> │ 12.2–12.6 │ 0.00            │ 7%                 │\
+> └───────────┴─────────────────┴────────────────────┘\
+> \
+> Their separations are typically 16–18 mas at G = 11–11.6, well below our 40
+> mas limit. The q-values are calibrated locally in G, so they should absorb
+> much of this. I haven't tested how much it shifts real pairs, but separations
+> and flux ratios near the floor are the ones to worry about, especially just
+> fainter than G = 11.
+
+[In between, condensed]
+  - Read Claude's `scripts/lsf_v2.py`, which already held the charge, AC
+    position and time terms, and switched from the measured window counts to
+    Claude's expected charge (median rate x gate exposure), with separate gate
+    offsets.
+  - Gate changes also change the exposure, so Codex did not accept the
+    same-star comparison alone as evidence for brighter-fatter. A separate
+    regression (`within.py`) with fixed effects per star and gate x CCD was
+    added to `joint.py` and a paired comparison.
+  - Rebuilt the window cache for this and deleted it again (2.1 GB). The
+    repository was not changed.
+
+--- Codex (done Saturday 9:00 AM) ---
+**Yes. We need both.** I tested Claude's expected charge and my AC coordinate
+together, and they survive independently. I'd also retain the per-CCD time
+dependence.
+
+### Independent test
+
+I used our 199 normal-colour stars, 106,126 windows, four-fold
+cross-validation by star, and refitted the position and flux of every window.
+The common model includes gate-specific offsets, colour, half-year time bins
+and a linear time trend per FoV and CCD.
+
+| Additional parameters | Raw core (%) | Raw wings (%) | Drizzled core | Drizzled wings |
+|---|---:|---:|---:|---:|
+| None | 0.339 | 0.0874 | 1.209 | 0.476 |
+| AC position | 0.314 | 0.0817 | 1.152 | 0.452 |
+| Expected charge | 0.330 | 0.0873 | 1.111 | 0.459 |
+| **Both** | **0.307** | **0.0816** | **1.107** | **0.453** |
+| Both + G | 0.307 | 0.0816 | 1.074 | 0.454 |
+| DPAC | | | 1.075 | 0.137 |
+
+Drizzled units as before.
+
+The more informative comparison is the **marginal improvement per star**,
+because the median of ratios differs quite substantially from the ratio of
+medians.
+
+| Adding to the otherwise complete model | Raw core | Raw wings | Drizzled core |
+|---|---:|---:|---:|
+| AC position | 7.4% | 6.2% | 2.5% |
+| Expected charge | 2.5% | 0.2% | **13.0%** |
+| Per-CCD time slope | 3.9% | **19.0%** | 0.6% |
+| G after charge | −0.02% | 0.01% | −0.3% |
+
+AC position improves the raw residuals of **199 out of 199 stars**, even with
+charge included.
+
+Claude is right about replacing my continuous magnitude dependence with
+expected charge.
+
+### Is it really brighter-fatter?
+
+I had one objection to Claude's argument. Changing gates changes the exposure
+and potentially the intrinsic profile, so the same-star experiment alone
+doesn't isolate charge.
+
+I therefore fitted the central-sample deficit with fixed effects for each
+star, gate × CCD, AC position, time and AL sampling phase. The remaining slope
+is
+
+\[
++0.524\pm0.051\ \text{percentage points of flux per }10^6\,e^-.
+\]
+
+Errors clustered by star. The core gets shallower with increasing charge, as
+expected.
+
+That's compelling evidence for a signal-dependent broadening. The physical
+interpretation is consistent with [Rowell et al., Sect.
+7.3.2](https://arxiv.org/html/2602.20906v1#S7.SS3.SSS2), although I wouldn't
+yet claim we've uniquely identified the mechanism.
+
+### One important caveat for binaries
+
+**If this really is brighter-fatter, our linear superposition of two LSFs
+becomes an approximation.**
+
+For a well-separated equal pair with total charge \(Q\), each component should
+approximately experience the broadening appropriate to \(Q/2\). For a
+coincident pair it should experience that appropriate to \(Q\). At
+intermediate separations the charge distributions overlap.
+
+Applying the single-star correction at the total window charge to both
+components could therefore introduce a separation-dependent bias of its own.
+
+I'd explicitly test that with injections before adopting the new calibration,
+particularly for nearly equal pairs around G = 11.
+
+### Recommendation
+
+I agree with Claude's proposed combined calibration. I'd prioritise:
+
+1. Expected charge, linear and quadratic, replacing continuous G.
+2. AC position, quadratic per FoV × row × strip.
+3. Finer common time steps and a continuous per-CCD drift.
+4. Validation on real pairs and nulls, especially around G = 11.
+
+The wings remain the outstanding problem. None of these corrections explains
+the factor of three relative to DPAC.
+
+My independent [joint
+experiment](/private/tmp/gaia-drizzle.jTfCGl3s/joint.py), [within-star
+regression](/private/tmp/gaia-drizzle.jTfCGl3s/within.py) and
+[results](/private/tmp/gaia-drizzle.jTfCGl3s/joint.csv) are in the temporary
+directory. I left Claude's implementation untouched.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> ok, go ahead with yoiur recomm pls
+
+[In between, condensed]
+  - Found that Claude's code already had the combined calibration and that
+    Claude's validation runs were active. Copied the model and fitter into a
+    `paircheck` subdirectory and ran independent tests there.
+  - Noticed that the existing injection test gave both components the host's
+    charge, so it could not answer the overlap question. Wrote `blend.py`:
+    local injections with charge shared according to profile overlap, fully
+    separate, or total; all 1,440 fits converged.
+  - Ran 40 NSS nulls at G = 10.5-11.6 with released and new LSF, and refitted
+    the resolved DR4 pairs and ORB6 pairs with and without the overlap charge
+    model. The brightness-boundary false twins largely disappeared; ORB6
+    showed no clear astrometric gain.
+  - Packaged the FITS libraries, correction file and a Python reader as
+    `gaia-lsf-candidate.zip`, after checking the exported profiles against the
+    fitter on 2,560 windows.
+
+--- Codex (done Saturday 9:14 AM) ---
+The combined calibration is ready for testing. **I'd adopt the new LSF for the
+next validation round, with one reservation about charge sharing in
+binaries.**
+
+[Download the experimental LSF, FITS libraries and Python
+reader](/private/tmp/gaia-drizzle.jTfCGl3s/paircheck/gaia-lsf-candidate.zip)
+
+I used Claude's combined calibration with expected charge, quadratic AC
+position, finer time steps and per-CCD drift. I verified the exported profiles
+against the fitter on 2,560 windows, with differences below \(10^{-18}\).
+
+### Validation results
+
+| Test | Released | New |
+|---|---:|---:|
+| NSS nulls, median single-star reduced χ² | 0.354 | 0.212 |
+| NSS nulls, 90th percentile binary gain | 1.33 | 0.36 |
+| Injection recovery | 83.3% | **91.4%** |
+| Injection median position error | 3.61 mas | **2.13 mas** |
+| Injection median absolute flux-ratio error | 0.024 | **0.015** |
+| ORB6, median position error | 3.12 mas | 3.10 mas |
+| DR4 resolved pairs, median position error | 0.588 mas | 0.548 mas |
+
+The most encouraging result is at the problematic magnitude boundary. Among 24
+NSS nulls with \(11\leq G<11.6\), the number fitted with \(f>0.2\) and
+\(\rho>20\) mas fell from **13 to 1**. The residual tendency towards spurious
+twins below 20 mas remains.
+
+### Charge sharing matters
+
+I ran 1,440 local injection fits, varying the assumed charge experienced by
+each component. The injections preserve the observed host residuals and total
+brightness.
+
+For nearly equal pairs, the separation bias introduced by fitting both
+components at the total charge is:
+
+| Separation | Overlap-dependent charge | Fully independent charges |
+|---|---:|---:|
+| 40 mas | −0.55 mas | −3.31 mas |
+| 60 mas | −0.53 mas | −1.34 mas |
+| 100 mas | −0.11 mas | −0.21 mas |
+
+The overlap model uses the AL profile autocorrelation as a proxy. Its physical
+validity remains unestablished.
+
+**The real resolved pairs support this concern.** Across all 71 pairs at
+165–250 mas, allowing for overlap improves the median position error from
+0.548 to 0.482 mas and lowers χ² in 66 of 71 cases. The 29 closer ORB6 pairs
+show no significant positional improvement.
+
+### My judgement
+
+The calibration itself is worth keeping. I'd investigate component-dependent
+charge before committing to the full catalogue refit. The injection results
+are encouraging, although they use local fits started at the injected
+parameters and the new LSF in the simulated truth. They establish parameter
+recovery under those assumptions, not blind completeness.
+
+Everything is isolated in the temporary directory. The released libraries,
+catalogue and main working tree remain untouched by me.
+
+[Validation code and results](/private/tmp/gaia-drizzle.jTfCGl3s/paircheck) ·
+[Injection results](/private/tmp/gaia-drizzle.jTfCGl3s/paircheck/blend.csv) ·
+[Resolved
+pairs](/private/tmp/gaia-drizzle.jTfCGl3s/paircheck/resolved_local.csv) ·
+[Null fits](/private/tmp/gaia-drizzle.jTfCGl3s/paircheck/nulls.csv)
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> thx. claude went ahead - pls take a look and review. no nitpicks, but if you
+> agree overall with what he did, and concluded.
+
+[In between, condensed]
+  - Read Claude's latest commits, notes, paper changes and validation scripts.
+    Claude had by then dropped AC position and added a red-star rule.
+  - Recomputed the recovery statistics from the saved fits for the 1,800-star
+    sample without rerunning them (no overlap with the training stars). One
+    variant existed for only half of the sample and had to be left out of the
+    audit script.
+  - Three test files (6 tests) passed. Took thresholds from the opposite half
+    of the nulls, bootstrapped the effect of AC position on position and
+    flux-ratio errors, compared red controls with normal nulls by separation,
+    and repeated the charge-overlap test with Claude's final calibration.
+
+--- Codex (done Saturday 8:34 PM) ---
+**Yes, overall I agree with Claude's choices. I'd go ahead with `gvr` for the
+catalogue refit.** His larger validation experiment has changed my mind about
+including AC position.
+
+I've reviewed the implementation, paper changes and saved fits, and
+independently recomputed the recovery statistics.
+
+### What convinced me
+
+| Decision | My assessment |
+|---|---|
+| Separate charge dependence for gated and ungated windows | Agree |
+| Ten time breaks with independent profiles per FoV | Agree. More convincing than my linear per-CCD drift. |
+| Fit red corrections last | Agree |
+| Retain two magnitude libraries | Agree |
+| Drop AC position | Agree, reversing my earlier recommendation |
+| Retain the existing noise model | Agree provisionally |
+
+The decisive result for AC position is that, among 1,560 normal-colour
+injections, including it recovered **13 additional companions and lost 12**. I
+also checked whether it improves astrometry despite leaving detection
+unchanged. Median position error falls from 2.33 to 2.28 mas, with a paired
+bootstrap 95% interval for the change of −0.17 to +0.06 mas. Unconvincing.
+
+The overall improvement is robust. I repeated the threshold calibration using
+the opposite half of the null sample to evaluate each half.
+
+| Recovery | v1 | v2 |
+|---|---:|---:|
+| Claude's calculation | 66.6% | 77.6% |
+| My cross-check | 66.9% | 78.0% |
+
+I also confirmed that none of the 1,800 validation stars entered the LSF
+training sample.
+
+### Two reservations
+
+**1. The conclusion about red stars above 40 mas is slightly too confident.**
+
+Claude's aggregate result hides something interesting immediately above the
+adopted floor. Reapplying his detection thresholds, I find:
+
+| Separation | Normal nulls | Red controls, BP−RP > 3 |
+|---|---:|---:|
+| 40–50 mas | 3/1,560 | 5/309 |
+| 40–60 mas | 6/1,560 | 6/309 |
+| 40–60 mas, f < 0.1 | 4/1,560 | 5/309 |
+
+That's a fivefold excess at 40–60 mas, predominantly faint companions. Four of
+those five faint red cases are at G > 12.4.
+
+The samples have different magnitude distributions, and some red controls may
+genuinely be binaries. This is exploratory evidence, but I'd specifically
+check this region after the full refit before concluding that the main sample
+needs no red exception. The existing `faint_close` warning is useful here.
+
+**2. The charge treatment of binaries remains an approximation.**
+
+The injections calculate Q before adding the companion, whereas actual
+binaries supply the combined charge. That's a limitation of the validation.
+
+I repeated my overlap experiment with Claude's final `gvr` calibration. For f
+= 0.9, the additional separation bias under the overlap hypothesis is −0.63
+mas at both 40 and 60 mas, falling to −0.13 mas at 100 mas. Small enough that
+I wouldn't complicate the fitter now, but worth acknowledging as a possible
+systematic.
+
+### Bottom line
+
+Claude has made the right methodological choice in optimising for actual
+companion recovery. The improvement in the single-window fit from AC position
+is real, and the larger experiment shows how little it buys us scientifically.
+
+I'd freeze the LSF, proceed with the full refit, and pay particular attention
+to **faint companions of very red stars at 40–60 mas** when validating the new
+catalogue.
+
+No files changed.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> thx. two claude's went ahead with a better null sample and extending the lsf
+> to fainter targets. not sure how well they played together, so pls do another
+> review to see if they made a mess. and if the overall methods and results make
+> sense.
+
+[In between, condensed]
+  - Traced both Claude extensions (null sample and faint LSF) through
+    calibration, null selection, fits and q-values. All 37 tests passed; the
+    two pipelines use separate fits and null samples.
+  - Found a difference between the split-mission test described in the notes
+    and the one used for the catalogue; it had little effect on the total of
+    about 11,700 added pairs.
+  - Saw that about a quarter of the faint candidate fits lay exactly on
+    boundaries of the flux-ratio grid, and refitted a subset with a finer grid
+    and continuous interpolation. Several companions moved below 40 mas with
+    the same windows and motion model.
+  - Reproduced the quoted drop in contamination, but found it compared
+    different validation samples: with the confirmed triples removed from
+    both, the direction reversed.
+  - Also checked the faint injection hosts against the training sample, the
+    colour and latitude coverage against the candidates, and a round trip of
+    the orbital elements.
+
+--- Codex (done Sunday 2:42 PM) ---
+**They haven't made a mess of each other's work.** The two extensions are
+reasonably well separated, and I agree with the general direction of both. I
+did find two substantial problems, one numerical and one statistical.
+
+I reviewed through `10edcd0`, including the ongoing red-star work. All 37
+tests pass. I also reanalysed the saved fits and independently refitted some
+candidates.
+
+## 1. The faint fitter has a real numerical problem
+
+This is the most urgent finding.
+
+[fit_1d.py, lines 65–69](/Users/tom/gaia/binaries/scripts/fit_1d.py#L65)
+interpolates χ² quadratically in flux ratio, switching between sets of three
+grid points. The resulting function is discontinuous where the interpolation
+stencil changes. The optimiser gets trapped there.
+
+Of the 3,641 exoplanet candidates, **899 land within 0.00001 of an
+interpolation boundary**. Among the 151 candidates with gain > 1 and
+separations of 40–250 mas, 41 do.
+
+I independently refitted all 22 of those at \(f=0.075\), using a finer grid
+and continuous cubic interpolation, keeping the same windows and motion model.
+
+| Quantity | Result |
+|---|---:|
+| Median change in separation | 5.2 mas |
+| Median change in flux ratio | 0.021 |
+| Median change in units of formal flux-ratio error | 52 σ |
+| Moved below 40 mas | **13/22** |
+
+The gains generally remain substantial. The inferred companion parameters are
+the problem.
+
+The injection tests largely miss this because the injected flux ratios are
+0.1, 0.25, 0.5 and 0.9, with three of those exactly on grid nodes.
+
+**Fix this before interpreting the exoplanet candidates.** I'd retain the
+lookup tables for finding minima and do the final optimisation against the
+directly evaluated window likelihood. Then repeat injections with continuously
+distributed flux ratios.
+
+## 2. The improved null sample is convincing, but the contamination claim is too strong
+
+I reproduced the main findings from the saved fits.
+
+- 98 of 139 passing NSS nulls satisfy the new split-mission confirmation
+  criterion.
+- The combined rule adds 11,670 pairs on the v1 fits.
+- Beyond 60 mas, 79/148 gained pairs reproduce, compared with 25/63 injections
+  and 3/87 low-RUWE comparison stars.
+
+That is persuasive evidence that many of the additional detections are
+genuine. I agree with the 60 mas boundary, the `weak` warning and excluding G
+< 5.6.
+
+However, I reproduced the following using five-fold validation and Claude's
+\(A_h\)-weighted all-null estimator.
+
+| Detection rule | Validation population | Estimated contamination |
+|---|---|---:|
+| NSS alone | All NSS nulls | 2.17% |
+| NSS alone | Confirmed triples removed | **1.06%** |
+| Combined | Confirmed triples removed | **1.75%** |
+
+The quoted improvement from 2.2% to 1.8% changes the validation population at
+the same time as the detection rule. With a common validation population, the
+estimated contamination increases.
+
+There is also an asymmetry here. The search for confirmed triples starts from
+stars passing the NSS-only rule. Genuine triples newly admitted by pooling can
+therefore still count as false alarms. So the increase itself is uncertain.
+
+[null_companions.py](/Users/tom/gaia/binaries/scripts/null_companions.py#L75)
+· [q_validate.py](/Users/tom/gaia/binaries/scripts/q_validate.py#L86)
+
+**I'd keep the combined rule**, but run the confirmation test on the union of
+detections from both rules and compare them against the same cleaned null
+population. The defensible conclusion today is improved completeness at an
+apparently acceptable contamination rate.
+
+## 3. The faint LSF itself looks sound
+
+I agree with extending v2 through additive corrections, fitting a free
+background, projecting out the nuisance parameters and fitting the red nodes
+last.
+
+The held-out residual improvements are substantial. I also verified that none
+of the 865 injection hosts entered the original LSF training sample, and
+reproduced the published injection recovery table.
+
+The main limitation is applicability to the actual science sample.
+
+| | Exoplanet candidates | Original faint nulls |
+|---|---:|---:|
+| Total | 3,641 | 2,371 |
+| BP−RP > 1.7 | 1,927 | 700 |
+| BP−RP > 3, G < 17 | 273 | **1** |
+
+Moreover, 1,959 candidates lie at \(|b|<25^\circ\), outside the latitude
+coverage of the original template fields.
+
+Claude's ongoing work on nearby red dwarfs is exactly what I would have
+recommended. The normal-colour injection results are credible as a best-case
+demonstration. They cannot yet establish completeness or reliability for the
+exoplanet sample.
+
+## 4. Two other things worth fixing
+
+- **Stale faint fits.**
+  [faint_candidates.py](/Users/tom/gaia/binaries/scripts/faint_candidates.py#L65)
+  skips existing JSON files without checking their LSF or fitter version. With
+  the red calibration currently changing, this is a genuine risk of mixing
+  generations. The same applies to the injection cache.
+- **Orbital elements.**
+  [fit_1d.py](/Users/tom/gaia/binaries/scripts/fit_1d.py#L161) wraps Ω
+  independently of ω. In a round-trip test, 324 of 648 orientations
+  reconstructed the reflected sky orbit. This affects the reported Keplerian
+  elements, although the fitted positions themselves remain correct.
+
+## My recommendation
+
+Proceed with the improved bright-star null scheme and the red extension of the
+faint LSF. Before spending more compute on faint pair fits, fix the
+interpolation and version the cached results. Then repeat the validation with
+the new red nulls and off-grid injections.
+
+The numerical issue in the faint fitter is serious enough that I would hold
+back any candidate-level scientific conclusions until that is done.
+
+I haven't changed any project files.
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> thx, claude agreed and fixed. pls take a look and assess, also what is written
+> in paper now
+
+[In between, condensed]
+  - Read Claude's diff of the paper and the new planet-candidate, orbit-test
+    and faint-fitter code. All 40 tests passed, after a syntax error in
+    Codex's own test call was fixed.
+  - Reproduced the candidate counts and the spectroscopy cross-check, redid
+    the comparison with maximum projected separation, and refitted the white
+    dwarf and BH26.
+  - Found that the faint LSF had been built before the bright library under it
+    changed, and confirmed it by comparing reconstructions with the old and
+    current base on 2,500 windows.
+  - Recomputed the contamination on a common cleaned null sample and counted
+    passing nulls that had never been split-tested. Rechecked the red-star
+    injections with v1, `gvr` and `gvrc`.
+
+--- Codex (done Monday 6:28 AM) ---
+**The previous fixes are sound, and the new planet-candidate result looks
+genuinely interesting.** I would trust the main scientific conclusion. I would
+make a few changes before submitting the paper, particularly to the
+completeness calculation and the interpretation of the planet sample.
+
+I reviewed through `2d91405`, ran all 40 tests successfully, reanalysed the
+saved experiments and independently refitted the white dwarf and BH26.
+
+## 1. The previous problems
+
+| Issue | Assessment |
+|---|---|
+| Flux-ratio interpolation | Fixed. The 899 fits stuck at interpolation boundaries have become zero. |
+| Orbital elements | Fixed. All 648 orientations in my previous round-trip test now pass. |
+| Injection grid | Fixed. Continuous separations and flux ratios, including red hosts. |
+| Cached faint fits | Versioned and consistent with the current 1-D library. |
+| Comparison of null samples | Substantially fixed, with one remaining issue below. |
+| Red LSF | Convincing improvement. I'd adopt it. |
+
+I independently reproduced the red-star injection results.
+
+| LSF | Recovered | False equal-ish pairs among 240 nulls |
+|---|---:|---:|
+| v1 | 35.4% | 134 |
+| v2, common red correction | 56.7% | 11 |
+| v2, red correction per CCD | 62.1% | 4 |
+
+The opposite colour dependence of the two telescopes is a particularly
+satisfying explanation. I agree with removing the blanket red-star exclusion
+once the full run confirms this.
+
+## 2. Planet candidates — the main result holds up
+
+I reproduced the 6,108 tested candidates, 709 flagged companions and the
+spectroscopy comparison. The latter is very persuasive.
+
+| Spectroscopic classification, expected separation >16 mas | Flagged |
+|---|---:|
+| Double-lined | 33/38 |
+| Single-lined | 2/42 |
+| Confirmed planets or brown dwarfs | 0/7 |
+
+The combination of orbital phase, orientation, predicted separation and
+independent spectroscopy makes a strong case that the red-dwarf excess is
+real.
+
+### One important geometrical correction
+
+[The orbit test](/Users/tom/gaia/binaries/scripts/faint_orbit_test.py#L41)
+measures the maximum **projected** separation. [The expected
+separation](/Users/tom/gaia/binaries/scripts/faint_orbit_test.py#L83) is
+calculated as \(a(1+e)\), the physical apastron separation. Those can differ
+considerably.
+
+We already know the orientation of every orbit, so there is no reason to
+approximate this.
+
+I repeated the calculation using the maximum projected separation from the
+Thiele–Innes elements.
+
+| Sample | Paper | With projection |
+|---|---:|---:|
+| Blue, G < 13 | 2.1 ± 0.6% | 2.4 ± 0.6% |
+| Red, G < 13 | 28 ± 4% | 30 ± 4% |
+| Red, G = 13–17 | 50 ± 2% | 53 ± 2% |
+
+The conclusion survives. The correction also improves the scatter between
+predicted and observed separations for red stars from 22% to 20%.
+
+I'd implement it.
+
+### The completeness calibration deserves more scrutiny
+
+The orbit search itself uses just four flux ratios, 0.2, 0.4, 0.7 and 1.0, and
+60 separations. It does not perform the final continuous refinement that fixed
+the free fitter. This is reasonable for detection if calibrated identically,
+but I wouldn't interpret those flux ratios quantitatively.
+
+More importantly, the injections assign the expected separation to be exactly
+the injected maximum projected separation. Real candidates have uncertainty in
+the mass–luminosity relation, orbital elements and projection. Consequently
+the quoted completeness above 95% is optimistic for the actual selection.
+
+The 50% versus 2% contrast is robust. The ±2% on the former is explicitly a
+counting error, as the paper correctly says.
+
+## 3. The null sample
+
+I reproduced the 98 confirmed companions from the original 139 and the
+additional 59 from the 107 tested after pooling.
+
+Using the same cleaned validation population, on the existing v1 fits:
+
+| Rule | Main-range detections | Weighted all-null contamination estimate |
+|---|---:|---:|
+| NSS alone | 183,217 | 0.43% |
+| Combined | 196,849 | 0.93% |
+
+I agree with adopting the combined rule and retaining `weak`.
+
+There is a remaining circularity in
+[null_companions.py](/Users/tom/gaia/binaries/scripts/null_companions.py#L76).
+Removing confirmed companions changes the map, which admits further nulls.
+**19 of the 264 NSS nulls passing either final rule were never split-tested.**
+I'd iterate until no new passing nulls remain, using identical folds
+throughout.
+
+This probably makes the present contamination estimate somewhat conservative.
+
+## 4. One genuine integration problem
+
+The faint LSF was built against `gvr`. The bright-star work subsequently
+replaced its underlying library with `gvrc`.
+
+I checked this directly against 2,500 real windows.
+
+- Reconstructing the released 1-D profiles with the original base agrees to
+  \(2.3\times10^{-8}\).
+- Reconstructing with the current base gives a median maximum profile
+  discrepancy of **0.99% of window flux** for BP−RP = 2.5–4.5.
+
+The existing self-contained FITS file is fine. The current [build and export
+procedure](/Users/tom/gaia/binaries/scripts/lsf_1d.py#L181) no longer
+reproduces it. It also risks double-counting or overwriting CCD colour terms.
+
+I'd preserve the original base explicitly for the 1-D calibration. There is no
+scientific reason to discard the existing successful fits.
+
+## 5. What I'd change in the paper
+
+The [new planet section](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L1385)
+is probably the most interesting addition to the paper. I would keep it,
+including the example figure and spectroscopy comparison.
+
+Four claims need tempering.
+
+- **“Statistics based on Sun-like hosts are therefore safe from this
+  contaminant.”** Too strong. The LowmassProba subset alone has 34/498
+  flagged, with an estimated 7% contamination. Restrict the conclusion to the
+  relevant selection and sensitivity range.
+- **“An error of the LSF ... does not know the orbit.”** The orbit is itself
+  derived from Gaia astrometry using the same observations. Scan-dependent
+  modelling errors could affect both. The spectroscopy is the strongest
+  independent defence against this objection.
+- **“At 3% false alarms” in the faint validation.** I measure 34/2,810, or
+  1.2%, with leave-one-out thresholds in the stated separation range. The
+  nominal 3% is a ceiling. About 90% of injections receive a zero threshold.
+  The excellent recovery is real, but explain the threshold construction.
+- **“The two stars are equally bright” for the double white dwarf.** My
+  continuous fit gives \(f=0.90\), maximum separation 38.4 mas, with equal
+  brightness only 2.7 in χ² worse. Say *consistent with equal brightness*. The
+  identification itself looks excellent.
+
+I also independently recover a formal flux-ratio upper limit of 1.67% for BH26
+at the assumed separation, consistent with the stated 2%. I'd specify that
+this is a model-dependent limit.
+
+## Verdict
+
+I'd proceed with this version. The LSF improvements are well supported, the
+expanded null selection is worthwhile, and the planet result survives
+independent checks.
+
+My priorities before submission would be the projected-orbit correction,
+reproducibility of the faint LSF, and a more explicit discussion of the
+planet-test selection function. The remaining full-catalogue numbers are
+already marked as provisional.
+
+No project files changed.
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> thx, pls go ahead and fix the proj separation, your #4 , and the claims in the
+> paper. claude session is done for now so work in main
+
+[In between, condensed]
+  - Although the prompt said to work in main, the checkout was on `v2`, where
+    Claude's work is; `main` holds the published v1 paper and lacks these
+    scripts. Codex stayed on `v2` and left v1 untouched, and told the user so.
+  - Read the orbit-test and planet-candidate scripts and the faint LSF build,
+    and located the earlier version of the faint base library in git (commit
+    `10edcd0`) as the base the 1-D file was built on.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> yes, I meant v2
+
+[In between, condensed]
+  - Codex changed the planet-candidate scripts from an apastron-based
+    separation to the largest projected separation from the full orbit, and
+    recomputed flags, fractions, figures and the paper text.
+  - It pinned the faint-star LSF calibration, taken from an earlier commit, as
+    `lsf/calibration/gvr_faint.fits`; a re-export matched all data arrays of
+    the existing 1-D library.
+  - The faint injections and leave-one-out test were rerun with the fitted
+    separation limited to 40-250 mas: 2,094 of 2,133 recovered, 34 false
+    alarms in 2,810.
+  - Cached orbit-test results were re-collected with the new expected
+    separations; catalogue and control results came out unchanged. A unit test
+    for the projected size was added.
+  - The white-dwarf candidate, now outside the automated main-sequence size
+    cut, got a separate fit with white-dwarf masses and stayed out of the
+    survey count. 44 tests passed, the paper compiled.
+
+--- Codex (done Monday 6:51 AM) ---
+Done on `v2`, uncommitted. The main scientific conclusion survives the
+projection correction.
+
+**Projected separation.** The expected separation now uses the full orbital
+geometry. Of 6,108 candidates, 430 move below the 16 mas threshold, 40 lose
+their luminous-companion flag and 34 gain one.
+
+| Sample | Flagged | Corrected fraction |
+|---|---:|---:|
+| Red, G = 13–17 | 435/875 | 53 ± 2% |
+| Bluer, G < 13 | 67/2,238 | 2.4 ± 0.6% |
+
+**LSF reproducibility (#4).** Pinned the original calibration library for the
+1-D extension and injections. Re-exporting reproduces all 497 profiles and
+every FITS data array exactly.
+
+**Paper.** Updated the figures, tables, abstract and conclusions. Qualified
+the claims about Sun-like hosts, completeness and false alarms. The faint
+validation gives 98.2% recovery and 1.2% leave-one-out false alarms.
+
+The double white dwarf now fails the automated main-sequence size cut, but a
+separate fit gives 38.4 mas and \(f=0.90\), consistent with equal brightness.
+I've reported it separately.
+
+All 44 tests pass. The [updated
+paper](/Users/tom/gaia/binaries/paper/gaia_pairs.pdf) compiles. Existing
+placeholders awaiting the full v2 catalogue run remain.
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> white dwarfs should get their own mass in scripts/planet_candidates.py ? bc
+> the mass relation for normal stars does not hold?
+
+[In between, condensed]
+  - Codex searched scripts, paper and candidate tables for white dwarfs, then
+    selected the 13 candidates on the white-dwarf sequence by colour and
+    absolute magnitude and recomputed their expected separations and flags
+    with 1.3 solar masses per pair.
+  - The existing image fit of ASOI-03036 was inspected. No files were changed.
+
+--- Codex (done Monday 6:58 AM) ---
+Yes. We should give white dwarfs their own mass prescription and report them
+separately from the main-sequence statistics. My previous treatment of just
+the published example was too narrow.
+
+I tested **0.65 M☉ per component** for all 13 candidates on the white-dwarf
+sequence. Five pass the detection criteria, up from one.
+
+| Gaia-ASOI | Expected (mas) | Fitted (mas) | f | Gain/window |
+|---|---:|---:|---:|---:|
+| 02560 | 34.0 | 37.7 | 1.0 | 10.0 |
+| **03036** | **119.0** | **100.5** | **1.0** | **65.9** |
+| 00033 | 22.1 | 21.5 | 0.2 | 2.18 |
+| 01464 | 15.0 | 18.7 | 0.2 | 0.64 |
+| 02852 | 13.6 | 15.1 | 0.2 | 0.28 |
+
+**03036 is particularly interesting.** The unconstrained quadratic fit
+independently finds \(f=0.895\). We may have a second double white dwarf. Its
+orbital agreement is weaker than 02560's, though.
+
+I'd remain sceptical of the three hot WDs at the flux-ratio grid floor given
+our sparse blue LSF calibration.
+
+The headline main-sequence fractions remain unchanged at 53% and 2.4%.
+
+I'd implement this uniformly in `planet_candidates.py`, using the
+colour–magnitude classification independently of the image fits, and
+investigate 03036 separately before claiming it in the paper. No files changed
+yet.
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> ok, make it so
+
+[In between, condensed]
+  - A colour-magnitude white-dwarf flag (M_G > 9 and M_G > 10 + 2.6 (BP-RP))
+    and its mass went into `faint_orbit_test.py`; `planet_candidates.py` and
+    the paper now treat these candidates separately.
+  - Free Keplerian fits to the windows moved ASOI-03036 from DR4's 4.18 yr to
+    7.15 yr. Interleaved halves of the transits gave 7.13 and 7.31 yr (f =
+    0.905 and 0.889); ASOI-02560 gave 3.13 and 3.11 yr against DR4's 3.15.
+  - The regenerated table had 707 flags among 6,108 candidates; all
+    non-white-dwarf candidates kept their predicted separation and flag. 45
+    tests passed.
+
+--- Codex (done Monday 7:06 AM) ---
+Done on `v2`, uncommitted. All 13 photometrically selected white-dwarf
+candidates now use 0.65 M☉ per component and are reported separately.
+
+**ASOI-03036 looks like a compelling second double white dwarf.** The
+unconstrained image fits give:
+
+| | ASOI-02560 | ASOI-03036 |
+|---|---:|---:|
+| DR4 period | 3.15 yr | 4.18 yr |
+| Image period | 3.12 yr | 7.15 yr |
+| Flux ratio | 0.925 | 0.897 |
+| Maximum projected separation | 38.0 mas | 123.4 mas |
+
+For 03036, alternating transits independently recover 7.13 and 7.31 years. The
+5.1-year baseline warrants caution about the period.
+
+The other three WD flags remain suspect because of the blue LSF calibration.
+Main-sequence fractions remain 53% and 2.4%.
+
+Updated the [paper, §5.6](/Users/tom/gaia/binaries/paper/gaia_pairs.pdf),
+figures and [candidate
+table](/Users/tom/gaia/binaries/data/planet_candidates/candidates.ecsv). All
+45 tests pass.
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> full id of **03036** ?
+
+--- Codex (done Monday 7:08 AM) ---
+Gaia-ASOI-03036 — **Gaia DR4 2707796667595813248**
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> commit pls, dont push
+
+[In between, condensed]
+  - Committed 13 files, including the pinned calibration library, after a diff
+    check.
+
+--- Codex (done Monday 7:49 AM) ---
+Committed as `b8f317e` on `v2`. Nothing pushed. Unrelated `logs/` left
+untracked.
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> thx. what else before the big refit ?
+
+[In between, condensed]
+  - Codex read `LATER.md` and the refit, ingestion and window-selection code.
+    A first local check failed on the sandbox's access to the `uv` cache and
+    was rerun with permission.
+  - Target lists, colour cache and gate counts agreed on 423,161 unique
+    sources. Of 5,885 targets (G >= 5.6) excluded by the 5 % bad-window rule,
+    5,859 still had at least 100 nominally clean windows. No files were
+    changed.
+
+--- Codex (done Monday 7:51 AM) ---
+I'd do **one more scientific improvement and a production rehearsal** before
+committing to the full refit. I think the LSF itself is ready.
+
+## 1. Fix the gate and saturation handling
+
+This is the most worthwhile remaining change. The LSF was calibrated on clean
+windows, but the fitter still admits several kinds of flagged windows.
+
+I checked the actual gate counts for \(G\geq5.6\).
+
+| | Targets | Controls |
+|---|---:|---:|
+| At least one affected window | 112,641 | 22,109 |
+| Currently excluded by the 5% rule | 5,885 | 964 |
+| Of those, ≥100 nominally clean windows remain | 5,859 | 950 |
+
+I'd drop the individual affected windows, recompute expected charge from the
+retained windows, and validate whether we can retire the whole-star exclusion.
+
+The existing experiment already shows that removing affected windows can shift
+faint companions appreciably. This is worth fixing before spending another
+thousand worker-hours.
+
+## 2. Save competing minima
+
+For faint companions, particularly \(f<0.1\), I'd retain the best distinct
+alternative solution alongside the adopted one. We already explore multiple
+minima. Recording them should be relatively cheap.
+
+That could give us a useful ambiguity warning and help explain the
+underestimated position errors against SOAR. We cannot recover this
+information cheaply afterwards.
+
+## 3. Rehearse the production run
+
+- Benchmark native versus NumPy on neon, including sources with more than 200
+  transits. There are 4,934 such targets above the brightness cut.
+- Verify image coverage and tile completion markers. `full_run.py` silently
+  skips missing images and tiles without markers.
+- Protect against mixing generations of fits, wide lists and confirmed-null
+  lists. Some paths in `finalize.py` are still shared with v1.
+- Handle the known mixed-window and singular-matrix failures.
+
+The local input lists, colour cache and gate-count tables are complete. All
+423,161 unique sources are accounted for. I haven't checked neon.
+
+## 4. Can wait until after the default fits
+
+- Recalibrate position errors by contrast against SOAR.
+- Validate the pooled q map and revisit the red-star suspect rule with `gvrc`.
+- Extend injections down to \(f=0.01\).
+- Search for short-period Keplerian solutions among selected problematic fits.
+
+I wouldn't delay the full run for another LSF iteration, AC corrections, or a
+general orbital search.
+
+**My recommendation:** tackle the window cuts first, then competing minima,
+then a representative end-to-end rehearsal. After that I'd freeze the fitter
+and start the big run.
+
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> ok, do 1 and 2. on 3 lets discuss a convenient way to run on neon from here,
+> without you or claude directly running there.
+
+[In between, condensed]
+  - Catalogue fits got per-window gate and saturation cuts (`joint_fit.py
+    --g`, new `window_quality.py`, only 18×12 windows), and now store the best
+    distinct alternative solution (`fit_solutions.py`). Fit folders record the
+    selection, and mixing generations is refused.
+  - A paired pilot on 38 local stars left the clean ones unchanged. For the
+    ten with more than 10 % affected windows the median reduced chi2 fell from
+    6.31 to 2.60, but seven stayed above 1, so Codex kept the 5 % exclusion
+    for the time being.
+  - In 48 injected faint companions none of the 12 misses had a correct
+    runner-up. The median chi2 gap to the alternative was 0.052 per window for
+    wrong fits and 1.31 for correct ones; it became a diagnostic only, with
+    the detection rule unchanged.
+  - For neon, Codex proposed a launcher that Thomas runs himself, with
+    progress and diagnostic files copied back for review.
+  - A first test run failed and the new test was corrected. The paper,
+    `LATER.md`, `CLAUDE.md`, the release README and validation scripts were
+    also edited.
+  - The session ran out of tokens while the last test run was pending; nothing
+    had been committed by Codex.
+
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+> you ran out of tokens, claude finished up for you. we also merged work on
+> orbits for the exopl.candidates. pls take a look at both
+
+[In between, condensed]
+  - Codex read the merged `v2` history, the fitter changes and the new orbit
+    code, and ran the tests (58, all passing).
+  - It regenerated the 788-row orbit table and saved numbers exactly and reran
+    the window evaluation: 12.8 % false alarms for affected stars with the old
+    cuts, 5.5 % cleaned, 3.8 % after the neighbour cut, against 3.2 % for the
+    reference.
+  - The image-only orbit search turned out to run without the error inflation
+    the paper states. With the scaling applied to the saved solutions, 27 of
+    36 accepted orbits remained, including all 22 with P < 8 yr.
+  - Rerunning a few searches from other random starts gave two competing
+    periods for ASOI-01288 (5.41 and 28.99 yr); ASOI-03036 kept its solution.
+  - The code version running the refit on neon was found to omit the tile
+    markers that local ingestion needs; the newer packer includes them.
+
+--- Codex (done Monday 12:36 PM) ---
+**I'd let the big refit continue.** Claude's completion of the window work
+looks sound. The orbit work is scientifically interesting and largely
+convincing, but I found one actual error in the uncertainty calculation and
+several conclusions I'd weaken before publication.
+
+I ran all 58 tests, reproduced the window evaluation and regenerated the
+788-row orbit table and its numerical summary exactly.
+
+## 1. Window selection and refit
+
+I agree with Claude's revised decision to rehabilitate most stars with more
+than 5% affected windows.
+
+| Sample | False alarms |
+|---|---:|
+| Reference, 1,560 stars | 3.2 ± 0.4% |
+| Affected, original fits | 12.8 ± 2.0% |
+| Affected, cleaned fits | 5.5 ± 1.4% |
+| Cleaned, excluding neighbours within 2″ | 3.8 ± 1.2% |
+
+Injection recovery is essentially identical, 77.3% versus 77.6%. The SOAR
+comparison also reproduces the unchanged median residual of 3.53 mas.
+
+The neighbour cut was chosen retrospectively, which the paper acknowledges.
+I'd retain it and check the resulting population again with the full control
+sample. I also agree with storing alternative minima without introducing
+another warning flag.
+
+**One operational issue.** The version running on neon omits the `fetched`
+markers when packing. Without them, ingestion silently ignores the fits. The
+newer packer fixes this. [LATER.md]( /Users/tom/gaia/binaries/LATER.md#L36)
+and [CLAUDE.md](/Users/tom/gaia/binaries/CLAUDE.md#L60) give conflicting
+instructions about when to update neon. Make sure those markers come back with
+the archive. The actual fitter files are unchanged since `844028d`.
+
+## 2. Candidate orbits
+
+### A. The image-only search underestimates uncertainties
+
+This is the most important bug.
+[candidate_orbits.py](/Users/tom/gaia/binaries/scripts/candidate_orbits.py#L176)
+runs the search with `soft=1`, although the paper specifies inflation factors
+of 2–4. The subsequent selection applies the correction to Δχ² but omits it
+from the parameter errors.
+
+I reapplied the stated scaling to the saved solutions.
+
+| Accepted image orbits | Current | Corrected |
+|---|---:|---:|
+| Previously unflagged | 16 | 11 |
+| Discrepant with DR4 | 20 | 16 |
+| Total | 36 | **27** |
+| Of which P < 8 yr | 22 | **22** |
+
+The mass errors also omit the covariance between period and semi-major axis.
+Including both effects approximately doubles the median reported mass
+uncertainty across the 36 solutions.
+
+Fortunately, the 355 good DR4-prior solutions use the correct scaling.
+
+### B. The 1% contradiction criterion isn't calibrated
+
+[Paper, line 1485](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L1485).
+
+The statistic is the displacement from the DR4 prior at the fitted solution.
+It doesn't generally follow χ² with six degrees of freedom.
+
+The injections demonstrate this directly. **12 of 396 exceed the nominal 1%
+threshold**, or 3%. The empirical 99th percentile is 36.8, compared with the
+adopted 16.8. Using that empirical threshold would leave 19 of the 43 claimed
+contradictions.
+
+I'd report the observed injection rejection rate and call these discrepant
+solutions.
+
+### C. The additional 7% and the resulting 60% need more caution
+
+[Paper, lines 1501–1508](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L1501).
+
+The excess of strong companions among unflagged candidates is convincing. Its
+interpretation is less secure.
+
+Of those 69 red candidates,
+
+- 63 already exceed the gain threshold with a **static** companion.
+- 26 pass the original gain and orbital-rank tests, failing only the predicted
+  separation requirement.
+- Only 17 significantly improve on quadratic motion using the adopted Δχ²
+  criterion.
+
+Some may be triples, some may have incorrect assumed masses, and some may
+genuinely have erroneous DR4 orbits. Moreover, the original 53% already
+includes a completeness correction for missed pairs.
+
+I'd keep 53% as the principal estimate and present approximately 60% as a
+plausible estimate under additional assumptions.
+
+### D. The 43 faint companions aren't necessarily unrelated
+
+The statement that \(f<0.4\) makes the companion physically incompatible with
+the photocentre orbit is too strong.
+
+Six of those stars pass every other quality criterion. For example,
+Gaia-ASOI-08011 gives \(f=0.092\), inferred \(q=0.264\pm0.030\), and total
+mass \(0.80\pm0.13\,M_\odot\). That deserves further investigation before
+rejecting an association.
+
+### E. Long-period solutions need an ambiguity flag
+
+I independently reran three searches with different random starts.
+Gaia-ASOI-01288 repeatedly gives two competing solutions.
+
+| Period | Total mass | Scaled Δχ² |
+|---|---:|---:|
+| 5.41 yr | 1.22 M☉ | 0 |
+| 28.99 yr | 0.97 M☉ | 4.25 |
+
+It currently receives `good=True`. The local covariance misses this ambiguity.
+
+Also, the paper says injections reach only eight years. Nine accepted
+injections actually have true periods above eight years, reaching 21.8 years.
+More importantly, those injections test the DR4-seeded fitting procedure,
+whereas the wider search has no equivalent injection validation.
+
+## 3. The white dwarfs
+
+Both interesting candidates survive my review.
+
+| Candidate | Image period | Total mass |
+|---|---:|---:|
+| ASOI-02560 | 3.117 yr | 1.93 ± 0.14 M☉ |
+| ASOI-03036 | 7.153 yr | 1.74 ± 0.07 M☉ |
+
+For 03036 I recovered the same solution with both random seeds. Its competing
+4.32-year minimum is worse by approximately 575 in scaled Δχ². The corrected
+formal period uncertainty is 0.13 yr. The existing caution about observing
+less than one revolution remains appropriate.
+
+## Overall
+
+I'd keep the orbit section. The DR4-prior results, the improvement
+demonstrated by injections and the white dwarf discoveries are worthwhile. I'd
+fix the uncertainties, revisit the classifications and temper the population
+claims before release. None of that requires interrupting the catalogue refit.
+
+I haven't modified the repository or accessed neon.
+
+
+##############################################################################
+### PROMPT 18
+##############################################################################
+
+> ok, claude fixed it, he thinks. and investigated what the remainder is, mostly
+> pairs. pls review.
+>
+> claude writes: The result is in the paper and committed on \`v2\` (04a20e7),
+> not pushed. The paper compiles and all tests pass.\
+> \
+> \*\*What changed in the paper\*\*\
+> \- \*\*Abstract:\*\* 59 % of the candidates around red stars at G = 13–17 are
+> stellar pairs (was 53 %).\
+> \- \*\*Conclusions:\*\* also 59 %, plus a sentence that about a tenth of these
+> pairs have a longer true orbit than in DR4.\
+> \- \*\*"Companions the test misses"\*\* (Sect. \`sec:planets\`): rewritten
+> with the joint fit, both controls, the 56 of 69 result, the two likely triples
+> and the step from 53 % to 59 ± 2 %.\
+> \- \*\*Table 12\*\* still shows 53 ± 2 %, since it covers only the original
+> test. The text now calls these the pairs "this test can recognise".\
+> \
+> The release script now also packs the epoch astrometry used here (3.7 MB).\
+> \
+> \*\*What Astra should look at\*\*\
+> 1\. \*\*The limit of 30:\*\* I chose it after seeing the controls, not before.
+> At 20, 54 of the 69 pass; at 50, 62 do, but then about 5 of the 69 turned
+> orbits pass too.\
+> 2\. \*\*The turned-orbit control:\*\* does turning the DR4 orbit by 90°
+> imitate a triple well enough? It keeps the DR4 period, so it says nothing
+> about inner orbits with other periods.\
+> 3\. \*\*The centroid model:\*\* it uses one average LSF per star. The
+> predicted shift doesn't show up clearly in the measured astrometry, so the
+> model itself is barely tested.\
+> 4\. \*\*The sum 53 % + 6 %:\*\* it assumes no overlap with the completeness
+> correction, based on 2 of 222 injected pairs. Those were injected on correct
+> DR4 orbits.\
+> 5\. \*\*The error of ± 2 %:\*\* it only covers counting statistics.\
+> \
+> \*\*Files for the review:\*\* the code is \`scripts/candidate_companions.py\`,
+> the star list is \`selections/candidate_companions.ecsv\`, and the results are
+> in \`data/planet_candidates/companions.ecsv\`. The paragraph "Orbits from the
+> images alone" is also new since Astra's last review.
+
+[In between, condensed]
+  - Codex read `candidate_companions.py` and the new paper text; all 59 tests
+    passed and the 56 of 69 accepted systems were reproduced, as were three
+    saved result tables, byte for byte.
+  - The joint fit left the mass fraction unbounded. The 56 systems were
+    refitted with it bounded and with a linear photocentre model (53 and 46
+    passing, with fewer starting solutions); a first version of the refit
+    script crashed and was rewritten.
+  - The image orbits were rotated through 180 orientations against the epoch
+    astrometry: 46 of 56 fitted orientations ranked in the best fifth, and 90
+    degrees was an unusually poor match, making that control too favourable.
+  - The average LSF was compared with per-CCD profiles to estimate the error
+    of the predicted centroid shift.
+  - The paper's "2 of 222" injection failures could not be reproduced from the
+    saved data (5 of 222 for gain > 5).
+
+--- Codex (done Monday 2:20 PM) ---
+**I now agree that most of the additional companions are probably the stars
+causing the astrometric signal.** The joint analysis substantially strengthens
+that interpretation. I'd be comfortable with *about 59%* as an estimate, but
+there are still problems with the classification of individual systems and the
+certainty of the paper's wording.
+
+I reviewed `04a20e7`, reproduced all three saved results tables exactly, ran
+all 59 tests successfully, and independently refitted the 56 accepted systems
+with modified assumptions.
+
+## 1. The joint fit has a physical problem
+
+The mass fraction \(B=M_2/(M_1+M_2)\) is an unconstrained linear parameter in
+[candidate_companions.py:45](/Users/tom/gaia/binaries/scripts/candidate_companions.py#L45).
+
+Some accepted solutions are extraordinary.
+
+| Gaia-ASOI | Period (yr) | Mass fraction | Total mass (M☉) |
+|---|---:|---:|---:|
+| 01598 | 389 | **34.35** | 3.96 |
+| 04010 | 76 | **1.37** | 1.25 |
+| 03944 | 13 | 0.38 | **98.50** |
+| 04509 | 9.8 | 0.54 | **41.43** |
+| 02587 | 12 | 0.45 | **8.02** |
+
+Eight of the 56 fail either the physical mass-fraction constraint or the
+factor-of-three mass consistency cut already used elsewhere in the paper.
+
+The median mass ratio of 1.00 is correct, but it conceals this tail.
+
+I'd constrain \(0<B<1\) and repeat the classification with physically
+plausible masses. Some of these stars have alternative solutions that satisfy
+the constraints.
+
+## 2. Claude's five questions
+
+### The threshold of 30
+
+I'm reasonably comfortable with it.
+
+| Threshold | Agreeing controls | Missed candidates | Turned controls |
+|---|---:|---:|---:|
+| 20 | 38/40 | 54/69 | 0/69 |
+| 30 | 40/40 | 56/69 | 1/69 |
+| 50 | 40/40 | 62/69 | 5/69 |
+
+The population result is fairly insensitive to this choice.
+
+One qualification is that the statistic isn't a conventional likelihood-ratio
+statistic. Twelve accepted systems have *negative* excess, reaching −95. The
+shared model includes nonlinear centroid motion that the independent
+astrometric Keplerian lacks. I'd explicitly describe this as an empirically
+calibrated statistic.
+
+### The turned-orbit control
+
+**90° is too favourable a control.** I tested the alignment of the image-only
+orbital tracks with the measured epoch astrometry after projecting out the
+five astrometric parameters, rotating the tracks through 180 orientations.
+
+For the 56 accepted systems, the median absolute correlations were
+
+| Orientation | Correlation |
+|---|---:|
+| Fitted | 0.56 |
+| Median rotation | 0.40 |
+| Rotated 90° | 0.06 |
+
+Nevertheless, 46 of 56 fitted orientations rank in the best fifth, including
+27 of the 35 that failed the original orbital-rank test.
+
+That is genuinely encouraging evidence of association. I'd replace the single
+90° control with random orientations, phases and periods, including plausible
+hierarchical triples.
+
+### The centroid model
+
+I ran a sensitivity experiment on all 56 accepted systems, enforcing physical
+mass fractions and also trying a simple linear photocentre response.
+
+| Model | Passing |
+|---|---:|
+| Claude's original | 56 |
+| Bounded mass fraction | 53 |
+| Bounded, linear photocentre | 46 |
+
+My refits used fewer starting solutions, so these are sensitivity checks, not
+replacement catalogue counts.
+
+I also compared the average LSF with individual CCD profiles at random
+subpixel phases using the image-only tracks. The median difference after
+averaging within transits was **0.052 mas rms**, compared with 0.073 mas for
+the predicted nonlinear centroid signal itself.
+
+That's large enough to matter. Even so, the linear model still supports a
+substantial majority of the proposed associations.
+
+### Adding 53% and 6%
+
+This is where I found a reproducibility issue. The paper's **two failures
+among 222 strong injections** doesn't match the saved data.
+
+| Injection selection | Failures |
+|---|---:|
+| Gain > 5 | 5/222 |
+| Also expected separation > 16 mas | 1/218 |
+
+More importantly, those injection gains use the correct supplied orbit. The 69
+candidates are selected on a free orbit. Of the 56 accepted additional pairs,
+**23 have gain below 5 on their DR4 orbit**.
+
+The injections therefore don't establish zero overlap with the completeness
+correction. I suspect the overlap is small, but the current argument doesn't
+demonstrate that.
+
+### The ±2%
+
+Reasonable as counting uncertainty. I propagated the original completeness and
+false-alarm uncertainties together with the additional detections, accounting
+for their being drawn from the unflagged sample. I get **59.3% with a 68%
+interval of 57.3–61.5%**.
+
+The uncertainty in the physical interpretation is additional. Using 46 instead
+of 56 gives 58.0%, so the headline estimate is reasonably robust.
+
+## 3. Orbits from the images alone
+
+Claude fixed the previous issues here. The covariance propagation, error
+inflation, ambiguity flag and new blind injection experiment all check out.
+
+The result of 53 unambiguous recoveries, all within 20% in period and 43
+within 10% in mass, is encouraging. The two white dwarf results survive as
+well.
+
+I'd retain this section.
+
+## 4. What I'd change in the paper
+
+The strongest overstatement is in [the new
+paragraph](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L1511).
+
+> Of the 69 real cases 56 pass, so the companion is the orbiting star.
+
+I'd say that **56 are consistent with a shared orbit, suggesting that most of
+the additional companions account for the astrometric signal.**
+
+I'd also soften the conclusion that a tenth have a longer *true* orbit. Among
+the 56, the median fitted period is 17.9 years, nine exceed a century, and one
+reaches 1,555 years. The preference for longer periods is convincing. Their
+determination is another matter.
+
+**My recommendation:** keep the 59% estimate, qualify it as approximate, fix
+the physical constraints and injection argument, and improve the triple
+control. I wouldn't revert to 53%. The new analysis has earned a higher
+estimate.
+
+No repository changes or remote access.
+
+
+##############################################################################
+### PROMPT 19
+##############################################################################
+
+> I dont remember if gave this to claude or not, so pls take a look at the
+> progress since above, and see if your points are still relevant, and if you
+> have new ones on the recent commits.
+
+[In between, condensed]
+  - Codex compared `v2` with `04a20e7`, found that the earlier points had
+    largely been addressed, and ran the 62 tests, all passing.
+  - It checked the saved companion fits against the revised code: upgraded
+    caches had kept the chi2 of the earlier solution while the image orbit was
+    reconstructed, inconsistent in 20 of 109.
+  - The position-error calibration was repeated with updated validation fits
+    and raw magnitudes, and the DR4 blended-magnitude result was checked
+    against local tables and epoch photometry. No files were changed.
+
+--- Codex (done Tuesday 6:05 PM) ---
+Yes, Claude clearly received the substance of the previous review. Commit
+`5474a7f` addresses almost all of it. I've reviewed the 26 commits since
+`04a20e7`, through `c73d08e`.
+
+**I agree with the revised estimate of about 59%.** I found one
+reproducibility problem and a couple of scientific claims I'd soften. Nothing
+that warrants interrupting the big refit.
+
+## 1. The missed companions
+
+The revised experiment is considerably more convincing.
+
+| Previous concern | Assessment now |
+|---|---|
+| Arbitrary threshold | Largely resolved |
+| Unrealistic turned-orbit control | Substantially improved |
+| Unvalidated centroid model | Resolved reasonably well |
+| Double counting completeness | Sensitivity quantified |
+| Underestimated uncertainty | Paper now distinguishes counting errors |
+
+I independently calculated the inferred number of genuine pairs using the pass
+rates of both controls.
+
+| Threshold | Accepted of 69 | Corrected for controls |
+|---|---:|---:|
+| 25 | 34 | 59.0 |
+| 50 | 55 | 58.7 |
+| 100 | 63 | 61.7 |
+
+That's reassuringly insensitive to the threshold. I'd actually include this
+result in the paper.
+
+The centroid calibration of \(48\pm8\)% also checks out. Even requiring
+agreement between all three centroid models gives 57.8% overall.
+
+My remaining reservation is that the maximum overlap of 19 is calculated from
+estimated completeness per separation bin. It isn't a strict upper bound. I'd
+describe 57% as a pessimistic overlap scenario.
+
+## 2. Two of the five proposed triples are questionable
+
+The [paper](file:///Users/tom/gaia/binaries/paper/gaia_pairs.tex#L2416) says
+five stars clearly require a second orbit. Looking at the actual solutions,
+
+| Gaia source | Shared period | Additional period |
+|---|---:|---:|
+| 3174163458049501056 | 1.015 yr | 1.024 yr |
+| 2962794236080240128 | 2.137 yr | 17.669 yr |
+
+The first is perilously close to an annual degeneracy. The second has an
+alleged inner orbit eight times longer than the outer one.
+
+The [fitter](/Users/tom/gaia/binaries/scripts/candidate_companions.py#L113)
+permits both outcomes. It also permits an unphysical mass fraction in the
+additional-orbit fit.
+
+All five have genuinely large improvements in χ². I'd say **five are
+inconsistent with the single-orbit model, three of them promising triples**.
+
+Similarly, 50 of the 207 simulated triples have outer-to-inner period ratios
+below three, including eight with reversed periods. They're useful controls
+for independent orbital signals, but calling them all hierarchical triples is
+rather generous.
+
+## 3. A real bug in the saved fits
+
+This is the one I'd fix before publication.
+
+When upgrading earlier cached solutions,
+[candidate_companions.py](/Users/tom/gaia/binaries/scripts/candidate_companions.py#L189)
+reconstructs the image orbit but retains the χ² of the previous solution.
+
+I independently evaluated all 109 saved image orbits against the original
+windows. **20 have inconsistent scaled χ² by more than 0.1**, with differences
+reaching 36.
+
+Rechecking the 21 highest-gain real cases changed several individual results
+appreciably. None changed classification at the adopted threshold.
+
+I'd invalidate these caches and rerun the companion experiment, including the
+simulations. The main catalogue fits are unaffected.
+
+## 4. The newer work
+
+**Position errors.** I agree with the new calibration. Repeating it with the
+updated validation fits and raw magnitudes changes the fitted amplitude from
+0.899 to 0.902 mas and the exponent from 1.669 to 1.664. Negligible.
+
+**Very red stars.** Removing the blanket veto below 40 mas while retaining the
+warning is defensible. I'd still repeat the validation on the completed
+catalogue, as already planned.
+
+**DR4 photometry.** The discovery looks convincing. I independently reproduce
+the 22 affected pairs out of 71, four brightness reversals, 0.0079 mag rms
+agreement with raw magnitude differences and 0.0089 mag scatter in total
+light.
+
+I'd soften the [recommendation in the
+paper](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L2540) for faint pairs.
+Among the 31 fainter components with at least five apparently clean epoch
+measurements, ten differ from raw G by over 0.1 mag. Those measurements are
+themselves uncertain, but the excellent bright-pair validation doesn't
+establish comparable accuracy at faint magnitudes. Agreement in summed flux
+cannot validate the individual components.
+
+## Bottom line
+
+I'd retain the 59% headline, the new error prescription and the photometry
+result. My priorities before submission would be:
+
+1. Regenerate the companion fits from scratch.
+2. Temper the triple interpretation and the faint-photometry recommendation.
+3. Update the release packaging for the newer validation inputs.
+
+All 62 tests pass. I also reproduced the published companion tables
+byte-for-byte from the cached results. I haven't rerun the entire orbital
+search or simulation campaign.
+
+No files changed.

@@ -1,0 +1,380 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (planet candidates on the website)
+==============================================================================================
+
+Session of 2026-12-30 (Wed), Thomas Marquart with Claude Code (Opus 5.6), in
+~/gaia/binaries (laptop). A page for the exoplanet candidates on the website
+with their own star pages, and the licence on the download page. Edited from
+the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> the exopl.candidates are not part of the webapp yet, so far. how would we best
+> integrate them?
+
+[In between, condensed]
+  - Read the site builder and page scripts, the planet-candidate scripts,
+    tables and paper section, and the unmerged branch `site-v2`.
+  - Counted the overlap of the candidates with the v1 pair catalogue and how
+    the flagged ones are classed there; nothing was changed.
+
+--- Claude (done Wednesday 8:57 AM) ---
+I'd give them their own page and dataset on the site, but share the page of
+each star. I wouldn't merge them into the pair catalogue. I've only read the
+code and tables so far, nothing is changed.
+
+**Why not merge them**
+
+- **Hardly any overlap:** only 118 of the 6108 tested candidates are in the v1
+  catalogue (84 targets, 34 control). About half are fainter than G = 13.
+- **The two results would seem to contradict each other:** 36 of those 118 are
+  flagged as luminous pairs, but the catalogue lists most of them differently:
+
+| Catalogue class (v1) | Flagged candidates |
+|---|---|
+| null | 24 |
+| near_floor | 6 |
+| pair | 5 |
+| suspect | 1 |
+
+This is probably because the test uses the DR4 orbit as a prior, while the
+catalogue fits linear or quadratic motion blindly and needs q < 0.03. The v2
+numbers may differ. The star page has to explain this.
+
+- **The explorer doesn't fit:** it is hard-wired to four classes, lin/quad and
+  q. The candidates have gain, rank, and fitted against expected size.
+
+**What I'd build**
+
+1. **`planets.html`**, linked in the top menu: a short explanation, a plot of
+   fitted against expected separation (as in the paper's Fig. `candidates`a),
+   a colour-magnitude diagram, filters and a sortable table. With 6108 rows,
+   one JSON file is enough, with no shards.
+2. **Four verdicts instead of yes/no**, so that "not flagged" isn't read as
+   "confirmed planet":
+
+| Verdict | Stars |
+|---|---|
+| Luminous companion | 707 |
+| Light signal, but fails the orbit or size criterion (gain > 0.25) | 256 |
+| No sign of a companion's light | 2773 |
+| Too close to tell (expected < 16 mas, not flagged) | 2372 |
+
+The 13 white-dwarf candidates get a marker, because the expected size assumes
+two similar main-sequence stars.
+
+3. **A planet-candidate card on `source.html?id=…`:** ASOI number, origin, DR4
+   period and eccentricity, the three test criteria, and the spectroscopic
+   verdict where there is one. For the 691 stars with a relative orbit, it
+   also draws that orbit. Stars outside the catalogue show only this card,
+   instead of today's "Not in the target list".
+4. **Evidence for each star:** separation along scan against the DR4
+   prediction (Fig. `candidate`a), and the residual maps in the existing
+   viewer. The maps need a small new writer for the 1-D fits, since
+   `site_plots.py` only handles `joint_fit`. At about 30 kB each, that is
+   roughly 0.2 GB. The images are on the laptop, so neon isn't needed.
+5. **Download:** the candidate and orbit tables as separate files, the same
+   ones as in the release.
+
+I'd leave the inner-orbit periods and masses from `companions.ecsv` off the
+site, in line with your note that they are not for publication.
+
+**Timing:** this doesn't depend on the full run, so it can be built now. It
+should branch from `site-v2`, which rewrites `source.js` and `common.js`. It
+must stay out of `v2` until the new arXiv version, because merging `html/` on
+neon makes it public, and these results are unpublished.
+
+I'd do 1, 2, 3 and 5 first, then the plots in 4. Those matter most for
+convincing someone whose planet we call a binary, but they are also most of
+the work.
+
+Shall I start a local branch `site-planets` from `site-v2` and build the page,
+the star card and the downloads there?
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> sounds good, I like separate page and making it possible to loop up the
+> targets in the search-ID field, leading to a special version of source.html.
+> pls build it in site-v2 directly (make a worktree) - there is no avtive dev
+> there atm
+
+[In between, condensed]
+  - Added a worktree `../binaries-site-v2` for `site-v2`, which was 43 commits
+    behind `v2`, and merged `v2` into it (local only).
+  - Read the site code, the 1-D fitter, the orbit test and the relative-orbit
+    code.
+
+
+##############################################################################
+### PROMPT 03  (sent while the agent was still working)
+##############################################################################
+
+> yes, rebase on v2 first
+
+[In between, condensed]
+  - Asked for a rebase, the agent set out to undo its local merge and rebase
+    instead; the tool calls were rejected and the turn interrupted.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> merge was fine, never mind, sry. cont
+
+[In between, condensed]
+  - Kept the merge and wrote `scripts/planet_site.py`, `planets.html`,
+    `js/planet.js` and `js/planets.js`; extended search, menu, method and
+    download pages. Maps for 6108 stars were computed by one niced process, as
+    other fits were running.
+  - Browser screenshots showed an overflowing plot column, a cut-off search
+    placeholder and 404s; these were followed up.
+  - Two stars did not reproduce the published gain: they had been tested with
+    DR4's other orbit solution. The script now falls back to it and logs the
+    case.
+  - Committed on `site-v2` (1257cfc).
+
+--- Claude (done Wednesday 9:13 AM) ---
+The planet candidates now have their own page, and the search field leads to a
+special star page for each of them. It's all committed on `site-v2` (1257cfc)
+in the worktree `~/gaia/binaries-site-v2`; nothing is pushed or merged into
+`v2`. The browser checks and all 62 unit tests pass.
+
+You can look at it here while my local server runs:
+- http://127.0.0.1:8766/planets.html
+- http://127.0.0.1:8766/source.html?id=610387184306604160 (your example from
+  the paper)
+- http://127.0.0.1:8766/source.html?id=1332396716050312448 (a null in the
+  catalogue, but flagged as a candidate)
+
+The catalogue in this copy is v1 data standing in for v2.
+
+**What's there**
+- **Overview page:** four plots, filters, a sortable table, CSV export and
+  links to a chosen view.
+- **Search:** takes a source_id or an ASOI number, e.g. `Gaia-ASOI-01072`.
+- **Star page:** the verdict with its three criteria, spectroscopy, the
+  relative orbit, separation along scan against the DR4 orbit, the 18 wrong
+  orbits, and residual maps. Stars also in the catalogue show both parts, with
+  a note on why they can differ.
+- **Other pages:** a method section, two CSV downloads and a paragraph on the
+  start page.
+
+**Five verdicts instead of four**
+
+| Verdict | Stars |
+|---|---|
+| Luminous companion | 707 |
+| Luminous companion, DR4 orbit doubtful | 55 |
+| Unclear signal | 379 |
+| No light from a companion | 2773 |
+| Too close to tell | 2194 |
+
+The 55 are the stars the paper also counts as pairs. "Unclear signal" now
+includes stars with an expected size below 16 mas, so two numbers differ from
+my first proposal.
+
+**Things to know**
+- **Maps are still being computed:** about 180 of 6108 were done at the last
+  count, pairs first. Your 10 wide-refit workers are busy, so I use one
+  process, which will take roughly 8 hours. Until then, some star pages say
+  the map is not available. If it stops, `uv run scripts/planet_site.py maps
+  -j 3` in the worktree resumes it.
+- **Small inconsistency in the published test:** at least two stars at G > 13
+  were tested with DR4's second orbit solution, not the most significant one.
+  Their gains change by 0.2–0.3 % and their verdicts don't change. More may
+  turn up; they are logged in `data/planet_candidates/site_maps.log`.
+- **False alarms among bluer stars:** at G < 13 and BP−RP < 1.7, about 25 of
+  the 67 flagged stars above 16 mas could be false alarms (1.1 % of 2237).
+  Their pages say so; you may want that sentence in the paper too.
+- **Worth a look:** 422701202291554688 (Gaia-ASOI-06557) is flagged as a pair,
+  but its residuals also show strong light 200–400 mas away, so probably a
+  third star or a neighbour.
+
+`LATER.md` lists what to copy to the server at release.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> very nice! pls pause your process for now.
+
+[In between, condensed]
+  - Stopped the map process: 805 maps done, none failed, no partial files. The
+    log showed more stars tested with the other DR4 orbit solution.
+
+--- Claude (done Wednesday 9:35 AM) ---
+The map run is paused and no process of mine is left computing. 805 of 6108
+maps are done, none failed, and no half-written files remain. That covers all
+762 pairs, so every star we count as a pair has its full page.
+
+To resume, in `~/gaia/binaries-site-v2` (it skips what is done):
+`uv run scripts/planet_site.py maps -j 1`
+
+The remaining 5303 would take about 3 hours with one process. My earlier
+estimate of 8 hours was too high.
+
+**The DR4 orbit inconsistency is bigger than I said.** I called it tiny on the
+basis of two stars. It is now 31 of the 805, all tested with DR4's second
+solution, while the candidate table lists the period of the most significant
+one. For most of them the periods differ by less than 1 %, but the largest
+differences are:
+
+| Star | Period tested [d] | Period in the table [d] |
+|---|---|---|
+| 5246250707531272704 | 2159.6 | 1789.7 |
+| 5253033285548628864 | 2720.3 | 2448.1 |
+| 6077506855610363648 | 1097.9 | 1056.4 |
+
+The expected size is calculated from the table's period, so for the first star
+it is off by roughly 13 %. That could change the verdict of a borderline star.
+
+I suggest rerunning the test for the affected stars with the most significant
+solution before the paper and the release are final. The unmapped stars will
+contain more cases, so the full list needs either the finished map run or a
+direct check of the 1893 candidates with several DR4 solutions.
+
+The local web server on port 8766 is still running so you can browse; it uses
+practically no CPU.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> should we add an item License to the download page, mirroring what we have in
+> the zenodo descr? or do we already credit DR4 properly on the app somewhere
+
+[In between, condensed]
+  - Searched site, READMEs and the v1 Zenodo record for licence and Gaia
+    credit; only the epoch-image page credited Gaia on the site.
+  - Added a "Licence and credit" section to the download page and a credit
+    line to the start page, using the README wording; committed (f97c1eb).
+
+--- Claude (done Wednesday 10:11 AM) ---
+Yes, it was needed. Only the epoch-image page (`html/images/`) credited
+ESA/Gaia/DPAC; the start, explorer, method and download pages had nothing. The
+live site has the same gap.
+
+I've added this on `site-v2` (f97c1eb, not pushed):
+- **Download page:** a section "Licence and credit" that follows the Zenodo
+  text. Gaia data and what is derived directly from them are under CC BY-NC
+  3.0 IGO, credit ESA/Gaia/DPAC, and the code is under MIT. It also thanks the
+  DZA mirror, asks people to cite the paper, and links ESA's Gaia
+  acknowledgement text.
+- **Start page:** one credit line that links to that section.
+
+I left out Zenodo's sentence on the WDS and ORB6 copies, because the site
+doesn't offer those files.
+
+**Two things for you to decide**
+1. **The Zenodo licence field contradicts its description.** The v1 record is
+   tagged MIT as a whole, while the description says the Gaia-derived parts
+   are CC BY-NC. Search engines and other tools read the field, not the text.
+   I'd list both licences for v2 if the upload form allows it, and correct v1
+   too.
+2. **What counts as "derived directly"?** The release README gives only the
+   epoch images and cross-matches as examples, while the GitHub README says
+   "everything here". Neither says which licence applies to the catalogue, the
+   LSF libraries or the candidate tables. The catalogue copies Gaia columns
+   such as G, parallax and RUWE, so I'd say CC BY-NC for the tables, and name
+   them explicitly in all three places.
+
+The live site will only get the credit with the v2 release. If you want it
+there sooner, it could go in as a small separate fix on `main`, merged into
+`v2`. That goes public as soon as you update neon's checkout, which has to
+wait until the fits there are finished and packed.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> ok, name CC BY-NC for the tables. zenodo has both licenses already, no? and
+> yes also fix or cherri-pick to v2, which is what webserver runs on. main could
+> wait until we merge v2 ?
+
+[In between, condensed]
+  - The current Zenodo API showed both MIT and CC BY-NC on the record; the
+    older API used before had returned only the first, so that point had been
+    wrong.
+  - Committed the text on `v2` (bfc7e84) and merged `v2` into `site-v2`,
+    resolving a conflict from the same section added on both sides (7781a0a).
+  - Checked the status of the default fits on neon and that the licence text
+    was the only `html/` change since the commit running there.
+
+--- Claude (done Wednesday 10:18 AM) ---
+The licence text is on `v2` now (bfc7e84), and I merged `v2` into `site-v2`
+(7781a0a). Nothing is pushed.
+
+**What changed on `v2`**
+- **Download page:** a "Licence and credit" section, which says that the
+  tables are CC BY-NC 3.0 IGO too.
+- **Start page:** a credit line that links to it.
+- **`README.md` and `scripts/release_README.md`:** both now name the tables
+  explicitly, so all three places agree.
+
+`main` can wait until you merge `v2`, as you say. `v2` itself still has
+nothing about the planet candidates in `html/`.
+
+**Zenodo:** you were right, it lists both MIT and CC BY-NC. One detail for the
+v2 record: it has CC BY-NC 3.0 *Unported*, while ESA's licence is the *IGO*
+version. If Zenodo's list doesn't offer IGO, the description already says it
+correctly.
+
+**Getting it onto the live site:** this has to wait until the default fits on
+neon are finished and packed. As of 10:13 today they had about 16 hours left.
+After that you can update neon's checkout to `v2` as planned. The licence text
+is the only change in `html/` since the commit neon runs now, and none of the
+fit code has changed either.
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> nitpick: the index page still shows an old residual plot. can you replace it
+> with the new?
+
+[In between, condensed]
+  - The start-page picture was from the v1 fit. Took the star's v2 fit from
+    the partial fit archive, made its residual map and drew it with the site's
+    viewer; the map matched the fit's chi2.
+  - The first drawing came out blank because the viewer needs its controls,
+    which were then hidden rather than removed.
+  - Replaced `html/img/example.webp`, updated caption and `LATER.md`,
+    committed (c9c7c11).
+
+--- Claude (done Wednesday 10:29 AM) ---
+The start page on `site-v2` now shows the new plot (c9c7c11, not pushed).
+
+It is the same star, 5482810698654924160, but from its v2 fit and drawn with
+the viewer the star pages use. The caption now gives 115.1 mas instead of
+115.5; the flux ratio is still about a fifth. I also added a sentence on what
+red and blue mean, because the new picture has no colour bar. The v2 fit is
+clearly better: χ² for the pair drops from 2508 to 2221.
+
+**Live site:** it keeps the old picture until the v2 release. I left it alone
+on `v2` because the star page it links to still shows the v1 fit there, so the
+numbers wouldn't match.
+
+**Local copy:** in the worktree, clicking the picture opens a page with the
+new map but still the v1 numbers (115.5 mas), since the catalogue there is a
+copy of v1. That goes away with the real v2 build.

@@ -1,0 +1,730 @@
+Gaia DR4 epoch-image pairs: Codex session log, edited (review before resubmission)
+==================================================================================
+
+Session of 2026-12-31 (Thu), Thomas Marquart with OpenAI Codex (GPT-6.3 Astra,
+desktop app), in ~/gaia (laptop). A review of the v2 paper for clarity before
+the arXiv submission; Codex implemented its own and Claude's suggestions.
+Edited from the raw Codex session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Codex (done <time>) ---" is Codex's reply, unedited. Where Codex
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> we're close to resubmitting v2 of binaries/paper to arXiv. all the checks and
+> preproduction passes, so no need to recheck that. instread pls take a high
+> level look at the diff btw paper v1 (tagged) and latest. check that the new
+> references exist and that they say what we claim they do. let me know which
+> parts I should re-read extra carefully. and make some suggestions on writing
+> and structure to make it as clear as v1 was.
+
+[In between, condensed]
+  - Codex diffed the manuscript and bibliography against tag `v1`, read the
+    changed sections, and found ten added references; nine have matching arXiv
+    records.
+  - Read the new papers on arXiv and in the local Zotero PDFs. Several web
+    tool calls failed with errors.
+  - The tenth, [a reader] 2026, matched a local draft, but its reserved Zenodo
+    DOI returned 404 (queried directly with permission, after the sandbox
+    could not resolve the host). Four new journal DOIs redirected correctly.
+  - Followed claims into the saved tables and scripts, and matched the
+    spectroscopic classifications to the three source papers: the 34/36 result
+    held.
+  - Found that all seven confirmed substellar controls are bright, and an
+    example (Gaia-ASOI-07016) of a binary that fails the orbit test although
+    its period is right.
+
+--- Codex (done Thursday 8:37 AM) ---
+I would spend most of the remaining editorial time on **Sect. 6 and the
+abstract**. The catalogue paper has become substantially stronger since v1.
+The planet paper embedded in it is scientifically interesting enough to
+justify the new title, but it needs a little more room to explain its
+reasoning.
+
+I compared the `v1` tag (`c85a558`) with the current `v2` branch (`7927b9d`),
+checked the new literature against the actual papers, and followed a few
+claims into the saved results. I haven't rerun the analysis or production
+checks. No files changed.
+
+## 1. What I would reread most carefully
+
+### The 59% claim — [Sect. 6.2–6.3](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L1433)
+
+This is probably the result that will attract the most attention. The
+arithmetic is fine. The distinction between the different estimates needs to
+be clearer.
+
+| Evidence for binaries among the 875 faint red candidates | Fraction |
+|---|---:|
+| Directly flagged, 435/875 | 49.7% |
+| Corrected for completeness and false alarms | 52.7% |
+| Including the 55 additional single-orbit solutions | 59.0% |
+| Allowing maximum overlap with the completeness correction | 56.9% |
+| Requiring agreement under all three centroid models, with maximum overlap | 55.8% |
+
+The last number is already in your [saved
+results](/Users/tom/gaia/binaries/data/planet_candidates/companion_numbers.json).
+
+**The robust result is that more than half are binaries.** The precise
+estimate of 59% depends on the interpretation of the additional companions.
+The comparison with 2.4% also uses different levels of follow-up for the two
+populations.
+
+I'd put the directly comparable 53% and 2.4% in the abstract, followed by the
+additional result. For example,
+
+> Among DR4 planet candidates with expected maximum projected separations
+above 16 mas, we estimate that 53 ± 2% are stellar binaries for red hosts at
+13 < G < 17, compared with 2.4 ± 0.6% for bluer hosts at G < 13. Allowing for
+binaries whose published orbits disagree with the images raises the first
+estimate to about 59%.
+
+I'd also change the subsection heading *Candidates with a wrong DR4 orbit* to
+**When the images disagree with the DR4 orbit**. In 52 of the 55 cases the
+preferred period exceeds the observing baseline. The evidence against the
+published solution is stronger than the evidence for the replacement.
+
+### The orbit and mass claims — [Sect. 6.4](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L1461) and [Appendix D.3](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L2375)
+
+The abstract says that the images give relative orbits and total masses for
+more than 350 pairs. That invites a stronger interpretation than the analysis
+warrants.
+
+- **355** well-determined orbits use the DR4 elements and covariance as a
+  prior.
+- **134** pass the separate image-only precision criteria, of which 124
+  recover the DR4 period.
+- **27** additional orbits come from the search among discrepant and missed
+  candidates.
+
+I'd explicitly say *“Combining the images with the published astrometric
+orbits, we obtain well-determined relative orbits and total masses for 355
+systems.”*
+
+Three smaller points worth addressing here:
+
+- The calibration starts with 450 injections, but the quoted 7% and 12%
+  precision uses the **396 passing the gain cut**. Say so.
+- Of the 43 faint companions whose orbits you say you list separately, [the
+  released table](/Users/tom/gaia/binaries/data/planet_candidates/orbits.ecsv)
+  gives orbital elements for 37. The six discrepant ones have no period.
+- Appendix D.5 says the search proceeds without using the DR4 orbit, then says
+  that it includes the DR4 orbit as a starting point. Say *without a DR4
+  prior*.
+
+### The flux-ratio uncertainty — [Sect. 4.3](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L884)
+
+This is the one mathematical argument I would change. You motivate the new
+error prescription by saying that close pairs constrain \(\rho^2 f\). Your own
+Eq. (2) gives the more general dependence
+
+\[
+A=\rho^2\frac{f}{(1+f)^2}.
+\]
+
+At fixed broadening,
+
+\[
+\frac{\mathrm df}{f}
+=-2\frac{1+f}{1-f}\frac{\mathrm d\rho}{\rho}.
+\]
+
+The factor of two is the faint-companion limit. At \(f=0.5\) it is six, and
+the first-order argument breaks down at equality.
+
+The empirical coverage results are reassuring. I'd keep the adopted
+prescription and describe it as an empirical extrapolation motivated by the
+faint-companion limit. I would not present it as general error propagation.
+
+### The additional weak detections — [Sect. 4.5](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L933)
+
+Changing the null population admits another 18,500 pairs, mostly around
+\(f=0.015\). That deserves particular scrutiny because it accounts for a
+substantial part of the catalogue's growth.
+
+The comparison in Appendix E is quite persuasive. The phrase *“they are as
+real as we can tell”* is weaker than the evidence you have. I'd bring the
+actual result forward.
+
+> In repeat fits the companion remained in place for 53% of these detections,
+compared with 40% of injected companions and 4% of single stars. The ensemble
+is therefore convincing, although individual positions and flux ratios are
+often unreliable.
+
+That last distinction is important for catalogue users.
+
+## 2. New references
+
+**All ten new works exist.** Nine have matching public arXiv records. The
+tenth exists as [a reader]'s manuscript, but its reserved DOI remains
+unpublished. I also verified the four new journal DOI redirects.
+
+| Reference | Verdict |
+|---|---|
+| [Petigura et al. 2026](https://arxiv.org/abs/2612.37897) | The 16/24 M dwarfs, 0/32 F8–G9 stars and the SB2 identification in Fig. 16 are correct. Important sample qualification below. |
+| [Gaia Collaboration, Sozzetti et al. 2026](https://arxiv.org/abs/2612.15775) | Supports the catalogue size, selection methods, `origin` field and the possible double WD interpretation of ASOI-02560. Qualify the mass limit and selection wording. |
+| [Marcussen & Albrecht 2023](https://arxiv.org/abs/2305.08623) | Supports the twin impostor mechanism. Four of six investigated systems were stellar binaries. |
+| [Stefánsson et al. 2025](https://arxiv.org/abs/2410.05654) | Supports the high contamination of their DR3 follow-up sample and the variable lines of ASOI-16. |
+| [Kalinowski et al. 2026](https://arxiv.org/abs/2611.41859) | Particularly useful. Sect. 6.2 explicitly supports both ASOI-16 and ASOI-49 and gives a better quantitative DR3 comparison. |
+| [Sivkova et al. 2026](https://arxiv.org/abs/2611.14690) | Correct physical effect, **simulated** Gaia epoch astrometry. |
+| [Decin et al. 2026](https://arxiv.org/abs/2608.30641) | Same qualification. Simulated pulsating and convective giants. |
+| [El-Badry et al. 2026](https://arxiv.org/abs/2612.30798) | All three spacecraft intervention dates correct. The passage is in Appendix C immediately before C.1, so cite Appendix C or Fig. C1. |
+| [Shahaf et al. 2026, BH42](https://arxiv.org/abs/2612.41350) | Correct separation of 358 mas and use of epoch images. Their analysis also incorporates Euclid. |
+| [[a reader] 2026](/Users/tom/gaia/lp579-33/LP579-33-rev6.pdf) | Title, author, source identity and 7.1 yr confirmed in the December 29 draft. [Reserved DOI](https://doi.org/10.5281/zenodo.25801805) and Zenodo API both returned 404 today. |
+
+There are four citation-related changes I'd make.
+
+**[Introduction, lines
+116–119](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L116).** Petigura's
+observing sample was selected more broadly than the official exoplanet
+catalogue. Of their 24 M dwarfs, **15 appear in the official list and 11 of
+those are SB2s**. They explicitly make this distinction on p. 7. That is a
+particularly good comparison for your paper. Also, Sozzetti's 30 Jupiter
+masses is principally a lower-bound mass selection, and the HRD filtering
+varies between selection channels.
+
+I suggest replacing the paragraph with something along these lines.
+
+> Nearly equal binaries can masquerade as planets because their photocentre
+moves very little. DR4 lists more than 8000 astrometric candidates for planets
+and brown dwarfs. Their selection uses the position in the colour–magnitude
+diagram to suppress binaries of similar brightness, which can lie up to 0.75
+mag above the single-star sequence. Spectroscopy shows that many remain.
+Petigura et al. found double lines in 16 of 24 M1.5–M4 dwarfs and none of 32
+F8–G9 stars. Of the 15 M dwarfs in the DR4 exoplanet catalogue, 11 were
+double-lined.
+
+For DR3, replace *“most candidates around low-mass stars were twins as well”*
+with the much stronger, properly delimited result from [Kalinowski et al.,
+Sect. 6.2](https://arxiv.org/pdf/2611.41859#page=12): **13 of 17 blind-search
+candidates with companion-mass lower bounds below 13 Jupiter masses were
+stellar binaries.** One planet was confirmed and three remained inconclusive.
+
+**[Spectroscopic validation, line
+1438](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L1438).** I matched the
+classifications in your spectroscopy file against the three original papers.
+The 34/36, 0/7 and 2/39 results hold. Cite all three papers at the start of
+this paragraph and explain that 82 of the 100 classified stars meet the
+separation cut. All seven confirmed substellar controls have \(G<13\), which
+limits what they establish about the faint red sample.
+
+An interesting example is Petigura's C24, Gaia-ASOI-07016. It fails your
+orientation/phase criterion despite a gain of 17 per window. Your image-only
+orbit subsequently gives 0.7040 yr against 0.7038 yr in DR4. This would make
+an excellent one-sentence demonstration that failing the test need not mean
+the period is wrong.
+
+**[Variable stars, line
+1308](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L1308).** Add *simulated*
+before *epoch astrometry*.
+
+**[White dwarfs and black holes, lines
+1475–1478](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L1475).** Give
+[a reader] priority specifically for identifying the two luminous components in
+the epoch images. The system was already discussed as a possible binary. If
+his record remains unpublished, cite the communication accordingly. The
+[bibliography](/Users/tom/gaia/binaries/paper/gaia_pairs.bib#L1208) also still
+contains editorial instructions in both his and Shahaf's entries.
+
+I checked the new uses of existing references as well. [Rowell et
+al.](https://arxiv.org/abs/2602.20906) explicitly discuss the unmodelled
+brighter-fatter effect. [Fabricius et al.](https://arxiv.org/abs/2612.02792)
+and [Babusiaux et al., Sect. 3.3](https://arxiv.org/abs/2612.03650) support
+the blended-photometry explanation. [Harrison et
+al.](https://arxiv.org/abs/2612.03891) support the residual-image description
+and the large residuals for very red stars.
+
+## 3. Structure and writing
+
+The most striking thing about the diff is that the conclusions have barely
+moved in the source file despite the substantial new science. You've achieved
+that by compressing validation, distributing the discussion and moving details
+into appendices. Mostly this works.
+
+There are three places where I'd undo a little of that compression.
+
+### Give Sect. 6 its own short introduction
+
+The reader has just spent 19 pages learning why 40 mas is the practical lower
+limit. Suddenly the paper measures binaries at 16 mas. Explain immediately how
+that is possible.
+
+> The catalogue search has to find a companion without knowing where to look.
+For a planet candidate the published photocentre orbit predicts the direction
+and time dependence of the separation. This additional information lets us
+test for luminous companions well below the 40 mas limit of the catalogue.
+
+Then introduce the **6108 tested sources**, the requirement for a usable orbit
+and sufficient windows, and the 16 mas cut. At present the reader has to reach
+Appendix D.2 to discover the size of the experiment.
+
+### Make the validation table less misleading
+
+[Table 6](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L746) is an
+improvement over v1's long succession of calibration sections. But 78%
+recovery for bright stars and 98% for faint stars look directly comparable.
+The injection distributions and success criteria differ substantially.
+
+I'd label these rows *“Detected and correctly measured”* and *“Detected in the
+separation range”*, respectively, with a footnote explaining the different
+populations.
+
+### Restore the best part of v1's discussion
+
+The old *Counting pairs* subsection started with the two probabilities needed
+for a population study. That was unusually clear. In [Sect.
+5.7](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L1333) that explanation now
+follows a list of possible applications. Reverse those two paragraphs. The
+distinction between selection and recovery is more valuable to readers than
+the list of applications.
+
+I'd also give the new result on blended \(G\) magnitudes one sentence here. An
+estimated **3.7 million affected sources at \(G<19\)** is a useful result
+presently buried in [Appendix
+E.2](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L2540). Qualify the
+recommendation about raw magnitudes for faint pairs in light of your own
+[photometry investigation](/Users/tom/gaia/binaries/docs/gaia_magn.md#L59).
+
+## 4. What I would leave alone
+
+- **The new title.** *Close pairs and false planets* is justified and
+  memorable.
+- **The opening of the abstract.** Starting with the observable makes it
+  easier to enter than v1.
+- **The charge-dependent LSF explanation.** The same-star, different-gate
+  argument is particularly convincing.
+- **The eclipsing-binary example.** It is a beautiful demonstration of
+  information recovered from the shape of the images. Keep it even if space
+  becomes tight.
+- **Appendix A.21.** The comparison with v1 is unusually informative. The
+  99.2% recovery of previous detections and the explanation of where the
+  additional 31,796 come from are exactly what returning readers need.
+
+Overall, the catalogue itself reads more convincingly than v1. The main
+editorial problem is the uneven distribution of space. The original catalogue
+gets a careful account of what constitutes a detection, what can go wrong and
+how one should interpret it. The new planet analysis makes several comparably
+consequential inferences in three pages. **I'd give it another half page,
+mainly for the sample definition, the hierarchy of evidence and the
+limitations of the orbit fits.** That would do more for clarity than another
+general shortening pass.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> good suggestions! except the extra nuance on the 5x % in the abstract, let's
+> keep it simple there. also otherwise, value clarity over details.
+
+[In between, condensed]
+  - Codex announced the edits, then checked the repository state and reread
+    the passages concerned: `v2` had two new commits that cut parts of the
+    paper.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> good suggestions! pls implement, except the extra nuance on the 5x % in the
+> abstract, let's keep it simple there. also otherwise, value clarity over
+> details. note some cuts were made meanwhile.
+
+[In between, condensed]
+  - Edited `gaia_pairs.tex` and `.bib` around the new cuts: abstract,
+    planet-candidate section and appendix, error argument, weak detections,
+    population discussion and validation table.
+  - Replaced the BH42 entry with the ADS BibTeX export, now that ADS indexes
+    it. [a reader]'s DOI still returned 404, so the finding was credited as a
+    private communication.
+  - Built the paper to check it, shortened the abstract from about 344 words
+    and rebuilt in `paper/`.
+
+--- Codex (done Thursday 9:07 AM) ---
+Implemented in the [manuscript](/Users/tom/gaia/binaries/paper/gaia_pairs.tex)
+and [bibliography](/Users/tom/gaia/binaries/paper/gaia_pairs.bib), preserving
+your recent cuts.
+
+- Shortened the abstract to about 290 words, keeping **59% versus 2.4%**.
+- Clarified the planet search, spectroscopic validation and orbit results.
+- Revised the flux-ratio uncertainty argument and weak-detection discussion.
+- Reordered the population discussion and distinguished the two injection
+  tests.
+- Updated the references, including the newly available ADS entry for Shahaf.
+
+[a reader]'s DOI still returns 404, so I've credited him via private
+communication and retained the reserved bibliography entry for later.
+
+The [rebuilt PDF](/Users/tom/gaia/binaries/paper/gaia_pairs.pdf) is 34 pages,
+with no unresolved references or overfull boxes. No analysis reruns or
+commits.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> thanks, diff reads nicely, pls commit.
+>
+> I asked claude whether we should the relax the 250mas upper limit to 350, bc
+> the rho-f plane looks good in v2 there. do you agree with his anwser that we
+> should not do this for v2?
+> You're mostly right. The original reason for the 250 mas limit no longer holds
+> between 250 and 350 mas. I'd still keep the limit for this version, because
+> the faint companions there are untested.\
+> \
+> \*\*Where it came from\*\*\
+> \- \*\*First limit, 200 mas:\*\* beyond it, the share of poor fits rose
+> steeply. Many of the fits beyond 400 mas followed light from a DR4 neighbour.\
+> \- \*\*Moved to 250 mas on Dec 16:\*\* the residual maps at 200–250 mas looked
+> fine, and 250 mas is as far as our tests go. In the fits of that time, half of
+> those at 250–300 mas had a reduced χ² above 1.\
+> \- \*\*What changed:\*\* most of those poor fits turned out to come from
+> mixed-gate windows, which v2 drops.\
+> \
+> \*\*What v2 shows for the targets\*\*\
+> \
+> \| ρ [mas] | accepted | reduced χ² > 1 | f < 0.03 | false, from nulls | nulls
+> passing |\
+> \| ------- | -------- | -------------- | -------- | ----------------- |
+> ------------- |\
+> \| 200–250 | 8592     | 0.3%           | 88%      | 0.7%              | 11
+> |\
+> \| 250–300 | 3640     | 0.3%           | 98%      | 7.6%              | 9
+> |\
+> \| 300–350 | 1242     | 0.6%           | 99%      | 1.7%              | 3
+> |\
+> \| 350–400 | 191      | 5.8%           | –        | –                 | 0
+> |\
+> \| 400–450 | 134      | 50%            | –        | –                 | –
+> |\
+> \
+> \- \*\*Neighbour light:\*\* it now sets in at 350–400 mas, not at 250.\
+> \- \*\*False pairs:\*\* the rate for 250–350 mas together is about 6%, from
+> only 12 nulls. That is probably too high, because our search for third stars
+> among the nulls stopped at 250 mas. Of the 48,629 low-RUWE stars, only one
+> passes in this range.\
+> \- \*\*Brighter companions are excellent:\*\* for 168 control pairs that DR4
+> resolves at 250–350 mas, the median position difference is 0.36 mas. None is
+> off by more than 20 mas, apart from 28 fits flipped by 180°.\
+> \- \*\*Faint ones are untested:\*\* nearly all targets there have f ≈ 0.012,
+> but none of those 168 pairs is fainter than f = 0.03, and the v2 injections
+> stop at 160 mas. The photocentre accelerations don't confirm them either: 24%
+> of 25 point towards the companion, against 17% by chance.\
+> \
+> \*\*What we would gain:\*\* 4882 targets, or 2% more. The control sample would
+> gain 776 pairs (24%), which matters more for population studies. The target
+> selection keeps only 10% of the control pairs at 250–300 mas and 4% at 300–350
+> mas.\
+> \
+> Extending the range properly would need the third-star test for those 12
+> nulls, injections at 200–350 mas with f = 0.01–0.03, and a rebuild of all the
+> numbers. I would leave that for a later version and correct the reasoning now.
+> Sect. 3.8 says the share of poor fits rises steeply beyond 250 mas, which is
+> only true beyond about 350.\
+> \
+> Shall I correct that in Sect. 3.8, add the 168 DR4 pairs to A.13, update the
+> outdated comment in \`scripts/ingest.py\`, put the extension to 350 mas in
+> \`LATER.md\`, and commit on \`v2\`?
+
+[In between, condensed]
+  - Committed the manuscript edits (8ff9f6e), then tested Claude's case on the
+    saved v2 fits and null samples.
+  - Reproduced the 4882 extra targets and the 6 % false-pair estimate, and
+    found that three bright stars account for nearly three quarters of it.
+  - Found that `q_validate.py` keeps runaway flags from the full-map
+    classification in the held-out sample, and compared v1 with v2 positions
+    for faint companions, control selection and the 168 DR4 pairs.
+
+--- Codex (done Thursday 9:32 AM) ---
+Committed as `8ff9f6e` on `v2`. Working tree clean.
+
+**Yes, I'd keep 250 mas for v2. But I think the case for eventually extending
+to 350 mas is stronger than Claude suggests.**
+
+I independently went through the saved fits and the null calibration.
+
+## The encouraging evidence
+
+I compared the v1 and v2 positions for companions with \(0.010<f<0.015\),
+restricting the comparison to stars that received the extended search in v1. I
+counted a repeat if the position agreed within 20 mas and the flux ratio
+within a factor of two.
+
+| Separation | N | Repeat | Median position difference |
+|---|---:|---:|---:|
+| 150–200 mas | 3308 | 82% | 10.1 mas |
+| 200–250 mas | 2256 | 88% | 7.0 mas |
+| 250–300 mas | 1382 | 88% | 6.2 mas |
+| 300–350 mas | 540 | 85% | 5.5 mas |
+
+There is remarkably little evidence for deterioration at 250 mas. Of course,
+both versions use the same observations, and this comparison selects for
+successful v1 searches. Shared systematic errors would survive.
+
+## The 6% contamination estimate is fragile
+
+I reproduced Claude's 6.14%. But **three null stars contribute 74% of that
+estimate**. They are all bright stars in the same \(A_\mathrm{h}\) bin, which
+contains only 118 nulls against 8719 targets.
+
+Two of those three already have essentially the same companion in v1, within
+7.4 and 6.4 mas respectively. I'd put decent odds on both being real triples.
+
+Also, applying the paper's tighter population bound gives about **2%** for the
+extension, and changes the bound for the entire catalogue from 0.35% to 0.39%.
+
+I found a small technical wrinkle in
+[q_validate.py](/Users/tom/gaia/binaries/scripts/q_validate.py#L81). The
+runaway flags are inherited from the full-map classification. One of the
+twelve held-out nulls has a relative motion of 299 mas/yr and should actually
+be rejected. All four passing low-RUWE nulls in this interval also exceed 100
+mas/yr. Correcting this leaves **11 NSS nulls and zero low-RUWE nulls**. The
+published main-sample bound is unaffected.
+
+## Why I'd still wait
+
+The decisive issue for me is the selection function.
+
+| Separation | Control pairs with \(f<0.03\) passing selection | With \(f\geq0.03\) |
+|---|---:|---:|
+| 200–250 mas | 68/116 | 8/353 |
+| 250–300 mas | 43/103 | 0/322 |
+| 300–350 mas | 14/71 | 0/280 |
+
+The selection has become an extraordinarily effective filter **against bright
+companions**. The 168 resolved DR4 comparison pairs therefore validate
+precisely the population missing from the target list.
+
+Of the 4882 additional targets, 4791 have \(f<0.03\). Their median flux ratio
+is 0.0126, or \(\Delta G=4.75\) mag. We have little independent evidence for
+the accuracy of those measurements.
+
+## My recommendation
+
+I'd accept Claude's proposed housekeeping changes, with two qualifications.
+
+- Describe 250 mas as the adopted validation boundary. The poor-fit argument
+  has indeed become obsolete there.
+- When reporting the 168 resolved pairs, give the contrast range and
+  explicitly state how quadrant reversals were handled.
+
+For a subsequent extension, I would prioritise the matched faint-companion
+injections and the split-mission tests. The additional 24% in the control
+sample is scientifically more interesting than the extra 2% in the target
+catalogue.
+
+And since the `outside_range` fits are already released, we lose very little
+by waiting. Readers can use them now if they understand the limitations.
+
+I haven't made any further changes beyond the requested commit.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> ok fine, lets keep 250. pls do claude's suggestions with your sugg changes.
+> and commit
+
+[In between, condensed]
+  - Verified the 168-pair comparison: median difference 0.33 mas after
+    propagating DR4 positions to the fit epoch and taking the closer quadrant.
+  - Edited the paper, the comment in `scripts/ingest.py` and `LATER.md`,
+    compiled (34 pages) and committed 5fd87a8.
+
+--- Codex (done Thursday 9:37 AM) ---
+Committed as `5fd87a8` on `v2`.
+
+- Sect. 3.8 explains the 250 mas validation limit.
+- Appendix A.13 gives the revised poor-fit fractions and the 168 DR4 control
+  pairs. I get **0.33 mas** median position difference after epoch propagation
+  and allowing 28 quadrant reversals.
+- Updated the `ingest.py` comment and recorded the proposed extension to 350
+  mas in `LATER.md`.
+
+The catalogue is unchanged. The paper compiles cleanly at 34 pages. Working
+tree clean, nothing pushed.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> thx. pls remind me of reading priorities from above
+
+[In between, condensed]
+  - Codex read its own earlier chat through the app's thread tool and checked
+    the section numbers against the current draft.
+
+--- Codex (done Thursday 9:47 AM) ---
+In priority order, with the current section numbering:
+
+1. **[Sect. 6.2–6.3 — the 59%
+   claim](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L1361).** The most
+   consequential result. Check the progression from 49.7% directly flagged to
+   53% corrected to 59% including discrepant orbits. Particularly the overlap
+   argument and the interpretation of the 55 additional binaries, 52 of whose
+   preferred periods exceed the observing baseline.
+
+2. **[Sect. 6.4](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L1449) and
+   [Appendix C.3–C.5](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L2160) —
+   orbits and masses.** The distinction between the 355 well-determined orbits
+   with the DR4 prior, the 134 constrained by images alone and the 27
+   additional solutions. Check how strongly we can claim mass measurements.
+
+3. **[Sect. 4.3 —
+   uncertainties](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L869).** The
+   flux-ratio error prescription. The factor of two follows from the
+   faint-companion limit and is an empirical extrapolation towards equal
+   pairs.
+
+4. **[Sect. 4.5](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L918) and
+   [Appendix D.5](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L2476) — weak
+   detections.** The revised null population admits another 18,500 pairs.
+   Check that the evidence for their collective reality and the limitations of
+   individual measurements come across clearly.
+
+5. **[Abstract](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L48) and
+   [conclusions](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L1481).** Read
+   these together after Sect. 6, particularly for consistency of the headline
+   claims.
+
+All five have been edited since the original review. These are reading
+priorities, not outstanding objections.
+
+**If you're short on time, concentrate on Sect. 6 and the abstract.** The
+planet analysis is where I'd expect the most referee scrutiny.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> thx. we welcome the scrutiny, of course.
+>
+> citing the model cards for opus 5.6 and you 6.3 in addition to 5.5 and 6.2
+> would be overkill, I spose?
+
+[In between, condensed]
+  - Checked the AI section and bibliography for the model versions cited, in
+    the current paper and in v1.
+
+--- Codex (done Thursday 9:54 AM) ---
+Yes, I'd leave it as it is. The cards identify the model families, and the
+explicit version numbers in the final paragraph document what was actually
+used. Nobody needs four system cards to assess the scientific results.
+
+Incidentally, **v1 already cited Astra 6.3**, not 6.2. So the only additional
+reference would be Opus 5.6. I wouldn't bother.
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> at the start of Ch 6, should we stress that this relies on the new lsf
+> extension to fainter stars? or is that clear enough from the above?
+
+[In between, condensed]
+  - Read the opening of Sect. 6 and searched the paper for where the extension
+    of the LSF to fainter stars is mentioned.
+
+--- Codex (done Thursday 10:47 AM) ---
+I'd add one sentence. It's clear from the introduction and Sect. 3.3, but
+readers jumping straight to Sect. 6 could easily miss it.
+
+The opening already explains why you can go **closer**. It should also explain
+why you can go **fainter**.
+
+I'd append to the existing opening paragraph:
+
+> The extension of the LSF to \(G=19.5\) (Sect. 3.3) lets us include the faint
+red stars around which stellar companions are most common among the planet
+candidates.
+
+Or, more neutrally, which I slightly prefer:
+
+> With the extension of the LSF to \(G=19.5\) (Sect. 3.3), we can also test
+candidates well beyond the magnitude limit of our catalogue.
+
+That makes both advances explicit without repeating the method.
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> yes, pls add the second one and commit.
+
+[In between, condensed]
+  - Inserted the sentence at the end of the opening paragraph of Sect. 6 and
+    committed it.
+
+--- Codex (done Thursday 10:48 AM) ---
+Added the second sentence to Sect. 6 and committed as `b4a1f3e` on `v2`.
+Working tree clean.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> thx. you removed [a reader] as citation. bad idea to keep it in reference list
+> with doi link, while noting that it is not public yet at time of writing?
+
+[In between, condensed]
+  - Looked at the reference entry and the earlier commit for it, looked up
+    Zenodo's rules on reserved DOIs, and checked again: the DOI and record
+    still returned 404.
+
+--- Codex (done Thursday 10:59 AM) ---
+I think that's defensible for arXiv v2, especially if [a reader] has given you
+the DOI expressly for citation.
+
+My reason for removing it was that the DOI still returns 404, and a [reserved
+Zenodo
+DOI](https://help.zenodo.org/docs/deposit/describe-records/reserve-doi/) can
+disappear if the draft is deleted.
+
+But there's a good argument for giving him a formal citation. He has written a
+manuscript, established priority and independently obtained essentially the
+same period. *Private communication* somewhat understates that contribution.
+
+I'd be comfortable with
+
+> [a reader] 2026, manuscript in preparation,
+[doi:10.5281/zenodo.25801805](https://doi.org/10.5281/zenodo.25801805)
+(reserved, unpublished at the time of writing)
+
+Then replace it with the definitive reference before A&A submission.
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> yes, pls restore the citation with that note and commit & build
+
+[In between, condensed]
+  - Restored the `\citet` and the bibliography entry with its note, rebuilt
+    the paper, confirmed the DOI link in the PDF and committed 299388c.
+
+--- Codex (done Thursday 11:00 AM) ---
+Restored [a reader] (2026) with the linked DOI and agreed note. Committed as
+`299388c` on `v2`.
+
+[PDF rebuilt](/Users/tom/gaia/binaries/paper/gaia_pairs.pdf), 34 pages.
+Citation and DOI link verified. Working tree clean.

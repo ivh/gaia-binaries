@@ -1,12 +1,15 @@
 # Edited AI session logs
 
 One file per session, named by its start time (Europe/Stockholm). All are Claude Code sessions except those marked
-`_codex`, in which a second AI (OpenAI Codex, GPT-6.3 Astra) reviewed or changed the work. Prompts verbatim, the AI's replies
-unedited, tool calls condensed; grep for `PROMPT` to jump between prompts. Prompts numbered like `06b` were sent while
-Claude was still working. Names of other users of the shared server are removed, and so is one exchange unrelated to
-the project (marked in 2026-12-15_1958). "Active" sums the time between log entries, leaving out gaps longer than one
-hour; "span" is first to last entry. The laptop sessions ran in ~/gaia on the laptop, the boom sessions on the compute
-server.
+`_codex`, in which a second AI (OpenAI Codex, GPT-6.3 Astra) reviewed or changed the work. Prompts verbatim, the AI's
+replies unedited, tool calls condensed; grep for `PROMPT` to jump between prompts. Prompts numbered like `06b` were sent
+while Claude was still working. Names of other users of the shared server are removed, and so is one exchange unrelated
+to the project (marked in 2026-12-15_1958). E-mails from readers are replaced by a note, and the names of readers and
+colleagues by `[a reader]` and `[a colleague]`. Left out entirely: the analysis of the website's server logs (2026-12-21
+to 12-30), which is about individual visitors, and passages about
+other projects and about a colleague's unpublished work (marked in the logs). "Active" sums the time between log entries, leaving out gaps longer than one hour; "span" is first to
+last entry. The laptop sessions ran in ~/gaia (from 2026-12-23 ~/gaia/binaries) on the laptop, the boom sessions on the
+compute server.
 
 | File | Span (start – end) | Active [h] | Prompts | Machine | About |
 |---|---|---:|---:|---|---|
@@ -32,7 +35,7 @@ server.
 | [2026-12-14_0842.txt](2026-12-14_0842.txt) | Mon 12-14 08:42 – 13:10 | 0.8 | 4 | laptop | Paper structure, simple statistics, handoff |
 | [2026-12-15_1032_codex.txt](2026-12-15_1032_codex.txt) | Tue 12-15 10:32 – Wed 12-16 07:36 | 5.6 | 39 | laptop | Codex (Astra): paper audit, rewrite, 200-mas limit |
 | [2026-12-15_1958.txt](2026-12-15_1958.txt) | Tue 12-15 19:58 – Wed 12-16 17:36 | 0.4 | 8 | boom | Hessian error refresh, clean-up |
-| [2026-12-16_0914.txt](2026-12-16_0914.txt) | Wed 12-16 09:14 – Mon 12-21 20:44 | 0.7 | 5 | laptop | Updating the session logs |
+| [2026-12-16_0914.txt](2026-12-16_0914.txt) | Wed 12-16 09:14 – Thu 12-31 13:24 | 0.8 | 10 | laptop | Updating the session logs |
 | [2026-12-16_0938.txt](2026-12-16_0938.txt) | Wed 12-16 09:38 – 17:58 | 7.2 | 54 | laptop | Paper restored, figures, 250 mas, gates, data mirror |
 | [2026-12-16_1516.txt](2026-12-16_1516.txt) | Wed 12-16 15:16 – 15:24 | 0.1 | 2 | laptop | Citation spot check (q-value) |
 | [2026-12-16_1733.txt](2026-12-16_1733.txt) | Wed 12-16 17:33 – 19:41 | 0.7 | 7 | laptop | Website lines, flux-ratio limit fix |
@@ -49,3 +52,19 @@ server.
 | [2026-12-19_1212_codex.txt](2026-12-19_1212_codex.txt) | Sat 12-19 12:12 – 15:59 | 2.2 | 8 | laptop | Codex (Astra): language edits of the paper |
 | [2026-12-20_0800.txt](2026-12-20_0800.txt) | Sun 12-20 08:00 – 08:19 | 0.3 | 5 | laptop | Website derived values checked and fixed |
 | [2026-12-20_1058.txt](2026-12-20_1058.txt) | Sun 12-20 10:58 – 11:09 | 0.2 | 3 | laptop | README and website text updated |
+| [2026-12-22_0608.txt](2026-12-22_0608.txt) | Tue 12-22 06:08 – 06:23 | 0.2 | 6 | laptop | arXiv link, repository, Zenodo |
+| [2026-12-22_0623.txt](2026-12-22_0623.txt) | Tue 12-22 06:23 – 07:29 | 1.1 | 5 | laptop | Fresh review, ideas for v2 |
+| [2026-12-22_1348.txt](2026-12-22_1348.txt) | Tue 12-22 13:48 – 15:36 | 0.0 | 2 | laptop | The 14th visual orbit |
+| [2026-12-23_2022.txt](2026-12-23_2022.txt) | Wed 12-23 20:22 – Thu 12-24 08:42 | 1.8 | 12 | laptop | A reader's question about one pair |
+| [2026-12-24_0842.txt](2026-12-24_0842.txt) | Thu 12-24 08:42 – 16:16 | 4.1 | 17 | laptop | LSF check against DPAC images |
+| [2026-12-26_0822.txt](2026-12-26_0822.txt) | Sat 12-26 08:22 – Sun 12-27 06:40 | 6.5 | 20 | laptop | The v2 LSF |
+| [2026-12-26_0826_codex.txt](2026-12-26_0826_codex.txt) | Sat 12-26 08:26 – Tue 12-29 18:05 | 3.2 | 19 | laptop | Codex (Astra): LSF from drizzled images, planet candidates |
+| [2026-12-27_0641.txt](2026-12-27_0641.txt) | Sun 12-27 06:41 – 14:46 | 3.2 | 12 | laptop | Null samples, tag v1, branch v2 |
+| [2026-12-27_0642.txt](2026-12-27_0642.txt) | Sun 12-27 06:42 – Mon 12-28 09:44 | 10.6 | 30 | laptop | Faint stars, planet candidates |
+| [2026-12-28_0813.txt](2026-12-28_0813.txt) | Mon 12-28 08:13 – Thu 12-31 13:28 | 8.1 | 54 | laptop | v2 full run on neon, release, arXiv |
+| [2026-12-28_0944.txt](2026-12-28_0944.txt) | Mon 12-28 09:44 – 18:31 | 6.0 | 10 | laptop | Orbits of planet-candidate pairs |
+| [2026-12-28_1130.txt](2026-12-28_1130.txt) | Mon 12-28 11:30 – Wed 12-30 20:14 | 4.9 | 27 | laptop | The v2 paper before the new fits |
+| [2026-12-29_1707.txt](2026-12-29_1707.txt) | Tue 12-29 17:07 – 17:55 | 0.8 | 4 | laptop | Blended G magnitudes in DR4 |
+| [2026-12-30_0855.txt](2026-12-30_0855.txt) | Wed 12-30 08:55 – 10:29 | 1.6 | 8 | laptop | Planet candidates on the website |
+| [2026-12-31_0831_codex.txt](2026-12-31_0831_codex.txt) | Thu 12-31 08:31 – 11:00 | 2.5 | 11 | laptop | Codex (Astra): review before resubmission |
+| [2026-12-31_0834.txt](2026-12-31_0834.txt) | Thu 12-31 08:34 – 11:22 | 1.4 | 8 | laptop | Cuts before resubmission |

@@ -1,0 +1,500 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (a reader's question about one pair)
+================================================================================================
+
+Session of 2026-12-23 to 2026-12-24 (Wed-Thu), Thomas Marquart with Claude
+Code (Opus 5.6), in ~/gaia/binaries (laptop). An e-mail from a reader asked
+which component of one pair varies; a quick analysis written up for the reply.
+The e-mail and the exchange about who sent it are left out, and the name is
+replaced. Edited from the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> I got this email below. [question about it left out]
+>
+>
+>
+> [pasted e-mail from a reader, left out]
+
+[In between, condensed]
+  - Looked the source up in the local catalogue, the DR4 variability and NSS
+    tables, VSX and SIMBAD, and searched the web for earlier work.
+  - The laptop sqlite was stale (the star showed as unfetched), so the parquet
+    catalogues were read instead; SIMBAD returned errors and mirrors were
+    tried.
+
+
+##############################################################################
+### PROMPT 02  (sent while the agent was still working)
+##############################################################################
+
+> feel free to fetch data from boom for single target
+
+[In between, condensed]
+  - With the user's permission, copied this source's epoch images (1.3 MB)
+    from boom and read the joint-fit code.
+  - A scratch script held the pair geometry fixed, fitted the flux ratio f per
+    transit and folded it on the Gaia period.
+  - Robustness checks split by scan direction, field of view and early/late
+    data, and compared with 20,000 random frequencies.
+
+--- Claude (done Wednesday 8:26 PM) ---
+[First sentence left out.] The two periods are for the same
+signal. An eclipsing binary has two similar minima per orbit, so 7.41 h folds
+at half that, 3.70 h, and looks like a pulsator. Our pair is a much wider (~53
+au) third body, and they're asking which of its two stars varies.
+
+I found no published answer, but my search was shallow (web and VSX; SIMBAD
+was down). VSX has only the ASAS-SN entry: ASASSN-V J193241.20+633225.3, DSCT,
+0.15436 d, exactly half of Gaia's 0.30872 d.
+
+**Our images do answer it: the fainter, southeast component (PA 137°)
+varies.** I held our pair geometry fixed, fitted the flux ratio f per transit,
+and folded on Gaia's period. That used 50 of 71 transits, mostly those with a
+projected separation above 60 mas.
+
+| | flux ratio f |
+|---|---|
+| Gaia maximum light | 0.264 |
+| Gaia minimum light | 0.155 |
+| Scatter about the smooth curve | 0.011 |
+
+- **Significance:** χ² falls from 481 (constant f) to 31. None of 20,000
+  random trial frequencies did better.
+- **Direction:** f drops at minimum light. If the primary varied, it would
+  rise.
+- **Depth:** if only the secondary varies, by 0.57 mag, the blend dims by
+  0.097 mag. Gaia lists eclipse depths of 0.101 and 0.096.
+- **Artefacts:** both scan directions, both fields of view, and the early and
+  late halves agree to within 0.01 in f.
+
+**Eclipses or pulsation?** Our data can't separate them by timing, since
+alternate minima look the same. Luminosity favours eclipses: at 2.5 mas the
+secondary has M_G ≈ 5.4, about 4 mag too faint for a δ Scuti star with this
+period, but reasonable for a W UMa-type contact binary. The parallax is shaky
+(RUWE 13), but it would have to be about 6 times too large to rescue the δ
+Scuti reading.
+
+One trap is that DR4 also lists an SB1 orbit with P = 377 d and K = 12.6 km/s.
+That is neither the 7.4 h binary nor our pair. I suspect a scan-angle artefact
+from the blend, but haven't tested it.
+
+Draft reply:
+
+> Thanks for the interesting question. I don't know of a published result that
+assigns the variability to one component, though I haven't searched
+exhaustively. A quick look at the Gaia epoch images gives a fairly clear
+answer: it is the fainter, southeast component. The flux ratio (SE/NW) drops
+from about 0.26 at maximum to 0.16 at minimum light, in phase with the Gaia
+period. The southeast star therefore varies by about 0.6 mag, diluted to the
+observed 0.1 mag in the blend. The photocentre should thus shift northwest as
+the source dims.
+>
+> The 3.70 h period is half of Gaia's 7.41 h. Our data don't distinguish the
+two directly, but at the Gaia parallax the southeast star has M_G ≈ 5.4, far
+too faint for a δ Scuti star of that period and consistent with a contact
+binary. I know of no dedicated study. This is a preliminary, unpublished
+check.
+
+The analysis scripts are only in the scratchpad so far:
+`/private/tmp/claude-501/s/932400519372/scratchpad/phase_f.py` and
+`/private/tmp/claude-501/s/932400519372/scratchpad/chk.py`. The method should
+work for other blended variables in the catalogue, so it may be worth a line
+in `LATER.md`.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> huh, interesting. yes add it to LATER.md and keep the scripts. also write your
+> quick analysis as a plain txt file to attach to reply pls
+
+[In between, condensed]
+  - Merged the two scratch scripts into `scripts/variable_component.py`, which
+    reproduced the numbers, and wrote the text note with the per-transit
+    table.
+  - Added two follow-up items to `LATER.md` and committed; one claim there was
+    then softened (variable star, "probably a contact binary") and the commit
+    amended.
+
+--- Claude (done Wednesday 8:30 PM) ---
+All three are done, and the script and `LATER.md` entry are committed (not
+pushed).
+
+- **Attachment:**
+  `/Users/tom/gaia/binaries/data/variable_component/gaia_2241904934885637760_variable_component.txt`.
+  It's plain ASCII and covers the result, method, eclipse-or-pulsation
+  argument, caveats and the table of all 71 transits. I put your name and
+  today's date at the top, so read it through before sending. `data/` isn't
+  versioned, so the text file and the images from boom aren't in git.
+- **Script:** I merged the two scratch scripts into
+  `scripts/variable_component.py`. It takes the pair geometry from the
+  catalogue and the period as arguments, so it runs on other pairs too. On
+  this star it gives the same numbers as before.
+- **`LATER.md`:** there are two entries under follow-up science:
+  - Run this on all our pairs that Gaia lists as eclipsing or short-period
+    variables. That would give triples where we know which star hosts the
+    inner binary, plus undiluted eclipse depths.
+  - Check whether the 377 d SB1 orbit is a scan-angle artefact, which could
+    affect other pairs too.
+
+The attachment leaves out the SB1 suspicion because it's untested.
+
+For the email, you could add this line to the draft: "I attach a short note
+with the method and the per-transit values."
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> thx. is there an obvious way to show this in a plot?
+
+[In between, condensed]
+  - Wrote `scripts/fig_variable_component.py`: f against orbital phase, with
+    the predictions from Gaia's light-curve model for either star varying.
+    Checked the figure and committed.
+
+--- Claude (done Wednesday 8:33 PM) ---
+Yes, and it makes a stronger case than the harmonic fit did. The top panel is
+Gaia's own light-curve model for the blend. The bottom panel shows our flux
+ratio per transit, with the curve that model predicts if either star varies:
+
+| Only this star varies | χ² (50 transits) |
+|---|---|
+| SE (fainter) | 31 |
+| NW (brighter) | 711 |
+
+The blue SE curve isn't fitted to the shape of our points. Its timing, depth
+and width all come from Gaia's photometry, and the only free number is the
+flux ratio at maximum light. Our images only supply the flux ratios, so the
+two measurements agree independently. The points follow the curve through both
+minima.
+
+- **Reading the plot:** grey points are the same data repeated beyond one
+  orbit.
+- **Small offset:** the two lowest points, just before primary minimum, sit
+  about 2σ below the curve. I wouldn't read anything into that.
+- **What it doesn't show:** it settles which star varies, but not eclipses
+  versus pulsation. A pulsator with the 3.70 h period would look much the same
+  here.
+
+The figure is one A&A column wide, and the script
+(`scripts/fig_variable_component.py`) is committed. To attach it, use either:
+- `/Users/tom/gaia/binaries/data/variable_component/2241904934885637760_phase.png`
+- `/Users/tom/gaia/binaries/data/variable_component/2241904934885637760_phase.pdf`
+
+A caption for the email: "Flux ratio of the two stars in each Gaia transit,
+against orbital phase. Lines: prediction from Gaia's combined light curve if
+only the southeast (blue) or only the northwest star (orange) varies."
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> add the chi2 comparison and figure caption to the txt pls, and skip the
+> formalities on top
+
+[In between, condensed]
+  - Edited the text note: χ² comparison and figure caption added, header lines
+    removed.
+
+--- Claude (done Wednesday 8:34 PM) ---
+The note now has the χ² comparison (31 if the southeast star varies, 711 if
+the northwest one does) and a figure section with the caption. I took your
+name, the date and the "not refereed" line off the top. "This is a quick,
+preliminary check" is now the first point under the limits, so the reader
+still sees that caveat.
+
+I also added two things to the caption: which line is solid and which is
+dashed, and what the grey points are.
+
+Attach these two:
+- `/Users/tom/gaia/binaries/data/variable_component/gaia_2241904934885637760_variable_component.txt`
+- `/Users/tom/gaia/binaries/data/variable_component/2241904934885637760_phase.pdf`
+  (or the `.png` next to it)
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+[Left out: a question about who the correspondent is, and the reply.]
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+[Left out: a question about who the correspondent is, and the reply.]
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> do we see this in larger resudials as for non-varying binaries ?
+
+[In between, condensed]
+  - Compared the star's reduced χ² with 678 catalogue pairs of similar G,
+    separation and f, and refitted it with f free per transit: the χ² sum fell
+    from 1507 to 666.
+
+--- Claude (done Wednesday 8:49 PM) ---
+**Slightly larger, but not enough to notice.** The variability is clearly in
+the residuals, but χ² alone wouldn't have picked this star out.
+
+| | Reduced χ² |
+|---|---|
+| This star, constant f (catalogue fit) | 0.169 |
+| 678 similar pairs, median | 0.124 |
+| 678 similar pairs, 16–84 % range | 0.086–0.185 |
+| This star, f free per transit | 0.076 |
+
+"Similar" means G within 0.3 mag, separation within 20 mas and f = 0.18–0.29.
+About 21 % of those pairs have a higher χ² than this one (19 % if I also match
+colour). Values are far below 1 because our noise model includes a generous
+term for LSF errors.
+
+**The variability causes more than half of this star's χ²:** freeing f per
+transit drops it from 1507 to 666. Most of that comes from the transits near
+minimum light, for example:
+
+| f in that transit | χ², f fixed at 0.23 | χ², f free |
+|---|---|---|
+| 0.131 | 113 | 4 |
+| 0.160 | 88 | 5 |
+| 0.156 | 77 | 4 |
+
+It stays hidden in the total because ordinary scatter between stars, probably
+LSF and colour mismatch, is just as large. Without the variability, this star
+would be among the best-fitting of its peers.
+
+Not all bad transits are due to variability: the single worst one (χ² = 212)
+stays at 205 with f free, so something else is wrong there. The fold already
+excluded it.
+
+**A better search statistic would be the χ² gain from freeing f per transit.**
+It targets this effect, needs no known period, and is cheap because the
+geometry stays fixed (a few seconds per star with this unoptimised script). It
+could find variables that Gaia missed or misclassified. I haven't run it on
+non-varying pairs, though, so I don't know how large the gain gets from LSF
+errors alone. That is the first thing to check, for example on 100–200 of
+these 678 similar pairs, using their images from boom.
+
+Want me to run that check, fetching about 200 image files from boom (roughly
+250 MB) and fitting them on the laptop?
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> sure. this might be an interesting addition to the paper
+
+[In between, condensed]
+  - Began selecting a comparison sample from the 678 pairs with Gaia's
+    variability flags, and fetching their images from boom.
+
+
+##############################################################################
+### PROMPT 10  (sent while the agent was still working)
+##############################################################################
+
+> run fits at only 2 parallel pls. going to sleep now so no hurry
+
+[In between, condensed]
+  - Refactored the script and added `scripts/variable_scan.py` for batch runs;
+    the output table for the first star stayed byte-identical.
+  - The sample turned out to be 679 stars: 595 flagged variable by Gaia, 84
+    quiet, 5 in the eclipsing-binary table. The scan was started with two
+    niced workers.
+
+--- Claude (done Wednesday 8:54 PM) ---
+The fits are running in the background, two at a time and at low priority. All
+images are fetched.
+
+**I fetched more than I said:** 679 files (710 MB) instead of about 200 (250
+MB). Gaia flags 595 of the 679 stars as variable, so my selection of "all
+quiet stars up to 200, plus everything flagged" took in nearly the whole
+group. I'm fitting them all, since you're in no hurry and a larger sample is
+better. That should take about an hour or two.
+
+**That flag count is worth noting in itself.** So many real variables is
+implausible, and only 11 are classed as eclipsing. Most are probably false:
+the two stars blend differently depending on scan direction, which changes the
+measured brightness. So:
+- Gaia's flag can't tell us which of our pairs really vary. A test based on f
+  might.
+- Only 84 stars are left as a clean "quiet" sample. I'll also treat the
+  flagged stars without a convincing variable class as mostly constant, and
+  check that against the 84.
+
+**Positive controls:** five stars are in Gaia's eclipsing-binary table,
+including [the correspondent]'s. The one with a 6.6 d period and a 1.06 mag eclipse should
+be a good test, if any transit happened to catch the eclipse.
+
+When the fits finish, I'll check three things:
+1. How large the χ² gain gets from LSF errors alone.
+2. Whether the known eclipsing binaries stand out.
+3. Whether any other stars do.
+
+I'll leave the paper alone until you've seen the results. I'd also want to
+search arXiv for prior work before we call this new.
+
+[In between, condensed]
+  - The first scan failed on every star (images not in tile folders). They
+    were sorted into folders and the scan rerun: all 679 succeeded.
+  - Compared the scatter of f between quiet, flagged and eclipsing pairs,
+    folded the known eclipsing binaries and searched for periods.
+  - Searched the web and ADS for prior work, noted the trial in `LATER.md` and
+    committed (13797c5).
+
+--- Claude (done Wednesday 9:39 PM) ---
+Good morning. **It works: the flux ratio alone can pick out varying stars, and
+it can show which of the two varies. I'd add it to the paper as a short
+section.** I haven't touched the paper itself.
+
+### Does it separate variables from noise?
+I fitted 679 pairs similar to [the correspondent]'s. The useful measure is the robust
+transit-to-transit scatter in f (MAD), because χ² and rms are easily fooled by
+single bad transits.
+
+| | Scatter in f |
+|---|---|
+| All pairs, typical | 0.011 |
+| 84 pairs Gaia doesn't clearly flag as variable, highest | 0.019 |
+| [the correspondent]'s star | 0.032 |
+| Pairs above 0.020 | 24 of 679 |
+
+Those 24 aren't all real variables. Several are very blue or red, which points
+to LSF colour errors, and 84 quiet stars are too few to rule out a false-alarm
+rate of a few percent.
+
+### Known eclipsing binaries
+
+| Star | Period | f outside eclipse → primary minimum | Which star varies |
+|---|---|---|---|
+| 2241904934885637760 ([the correspondent]'s) | 0.309 d | 0.260 → 0.154 | fainter |
+| 3053058265214483712 | 0.377 d | 0.167 → 0.238 | brighter |
+| 504836541950338048 | 2.56 d | 0.207 → 0.238 | brighter |
+| 5351224136339787392 | 2.85 d | 0.197 → 0.223 | probably brighter (only 2 transits in eclipse) |
+| 5329501914059866368 | 6.60 d | 0.217 → 0.227 | unclear, doesn't match Gaia's 1.06 mag eclipse |
+
+So f moves in both directions, as it should.
+
+### Periods from f alone
+A blind search found half of Gaia's period for two of these five, including
+[the correspondent]'s. It also found periods for four stars that aren't in Gaia's
+eclipsing-binary table:
+- **Clear:** 1883499569122163968, 523873005237523584 and 3328542307996938496.
+- **Marginal:** 6758310604248736384, with only 29 transits.
+
+I haven't checked these against photometry. That is also needed to tell which
+star varies.
+
+### Is it new?
+I found no paper using flux ratios per transit this way, though the search was
+quick. The closest are Sivkova+2026 and Decin+2026 (A&A 716, A143 and A144),
+who model how the photocentre shifts in unresolved variable binaries. We
+should cite both.
+
+### For the paper
+I'd add about half a page before you submit to A&A: [the correspondent]'s star as the
+example with the phase plot, the table above, and a sentence on the 679-pair
+trial. A search of the full catalogue is better left for a follow-up, because
+it needs a proper false-alarm rate and a colour correction. [the correspondent]'s question
+prompted this, so I'd thank them in the acknowledgements, and ask first.
+
+The new scan script and a `LATER.md` update are committed, not pushed. The 710
+MB of images are in `data/variable_component/check/images` and can be deleted,
+since boom has the originals.
+
+Shall I draft that section in `paper/gaia_pairs.tex`?
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> nice. sure pls do.
+
+[In between, condensed]
+  - Read the relevant parts of the paper and the two related abstracts, then
+    compared all five eclipsing binaries with Gaia's light-curve models.
+    `scripts/variable_eclipses.py` replaced the single-star figure script.
+  - Added the section, figure, table, references and TODOs, put both papers
+    into Zotero, compiled and ran the tests (22 passed).
+  - After looking at the rendered pages, softened a sentence that had called
+    the fainter star a close binary, since pulsation is not ruled out.
+    Committed.
+
+--- Claude (done Thursday 7:05 AM) ---
+The section is in the paper: Sect. 5.6, "Which of the two stars varies?", on
+pages 18–19. It has the phase plot of [the correspondent]'s star, a table of five eclipsing
+binaries and four short paragraphs. The paper compiles cleanly at 26 pages,
+and it's committed but not pushed.
+
+**The result got stronger while I was writing.** I compared all five known
+eclipsing binaries with Gaia's light-curve model, as I had for [the correspondent]'s star:
+
+| Gaia DR4 source | χ², no star varies | χ², fainter varies | χ², brighter varies |
+|---|---|---|---|
+| 2241904934885637760 ([the correspondent]'s) | 481 | **31** | 708 |
+| 3053058265214483712 | 324 | 6232 | **145** |
+| 504836541950338048 | 142 | 1603 | **79** |
+| 5351224136339787392 | 83 | 792 | **66** |
+| 5329501914059866368 | 61 | 718 | **36** |
+
+**Correction:** I told you this morning that the last star was unclear. That
+was because my phase bins were too wide for its very short eclipse. It's the
+brighter star there too, though that rests mainly on two transits. In
+3053058265214483712 the brighter star clearly wins, but the fit isn't perfect
+(145 for 69 transits).
+
+**Other changes:**
+- I added one sentence in the discussion on what the catalogue can be used
+  for.
+- Sivkova+2026 and Decin+2026 are now cited, and both are in Zotero.
+- The abstract and conclusions are unchanged. I'd leave them, since this is a
+  side result.
+
+**Before you submit:**
+1. **Your note to [the correspondent]:** it's still accurate, and the paper is equally
+   careful about eclipses versus pulsation.
+2. **Acknowledgement:** there's a `TODO` in the source to thank "the reader"
+   whose question led to this. I left the name out because the repository is
+   public and they haven't been asked.
+3. **Reproducibility:** the abstract says every result can be reproduced from
+   the release, but Zenodo v1 doesn't include this section's scripts and data.
+   They need to go into a new release, and I left a `TODO` for that too.
+4. **arXiv:** this makes the paper differ from v1, so you'd want to post a v2.
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> open pdf ls
+
+[In between, condensed]
+  - Opened the PDF in the default viewer.
+
+--- Claude (done Thursday 7:18 AM) ---
+It's open in your PDF viewer. The new section starts at the bottom right of
+page 18, with the table on page 19.

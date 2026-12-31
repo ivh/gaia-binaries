@@ -1,0 +1,432 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (cuts before resubmission)
+======================================================================================
+
+Session of 2026-12-31 (Thu), Thomas Marquart with Claude Code (Opus 5.6), in
+~/gaia/binaries (laptop). Shortening the v2 paper before the arXiv submission:
+cuts, the 250 mas limit, and a clearer Sect. 6.3. Edited from the raw Claude
+Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> chapter 5.6. Which of the two stars varies? could be cut without losing much?
+
+[In between, condensed]
+  - Located the subsection on variable components and everything depending on
+    it: references, figure, scripts, citations and the `LATER.md` entry.
+
+--- Claude (done Thursday 8:37 AM) ---
+Yes, I'd cut it as a subsection but keep one short paragraph.
+
+**Why it can go**
+- Nothing depends on it. The abstract, introduction and conclusions don't
+  mention it, and the only reference to it is one sentence in Sect. 5.7
+  (Populations).
+- It is off the main line. The rest of Sect. 5 covers what the catalogue
+  contains and whether it is right, while this is a demonstration on five
+  stars.
+- It is unfinished by its own account ("We have not searched the whole
+  catalogue"). A systematic run on the DR4 eclipsing binaries, with triples
+  and undiluted depths, would make a better short paper of its own. `LATER.md`
+  already lists that run.
+- The 4:1 split between brighter and fainter star says little. Eclipses of the
+  fainter star are diluted, so DR4 is less likely to find them.
+- It takes a figure, a table and about 25 lines, which I estimate at a bit
+  more than one column.
+
+**What would be lost**
+- The idea itself: a flux ratio per transit, good to about 3%, that identifies
+  the variable star. I noted no prior work on this in `LATER.md`, so it is
+  worth staking the claim in the paper.
+- The Sivkova and Decin citations, which appear only here. They aren't needed.
+
+I would put this in Sect. 5.7, replacing the sentence on eclipses there:
+
+```latex
+\paragraph{Variable stars.}
+The images also show which star of a pair varies, which the photometry of the blend cannot. With position and motion
+held at their catalogue values, the flux ratio can be fitted to each transit separately, with a typical scatter of 3\,\%
+for pairs with $\rho\approx135\mas$ and $f\approx0.23$. In \gdr{} 2241904934885637760, $f$ falls from 0.27 to 0.15 during the
+eclipses of 0.10\,mag that DR4 lists with a period of 7.41\,h, as expected if only the fainter star varies. We have not
+searched the catalogue for such cases.
+```
+
+The scripts and per-transit scans should stay in the release, because the
+paragraph still quotes their numbers and the abstract promises that every
+result can be reproduced. The figure and table can go, and the five-star
+result stays in `LATER.md` for a follow-up.
+
+Shall I replace Sect. 5.6 in `paper/gaia_pairs.tex` with this paragraph,
+remove its figure and table, and commit on `v2`?
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> yes pls cut it and do the edit, leaving out the second senctence with the
+> concrete example - it does not add interest
+
+[In between, condensed]
+  - Replaced the subsection with a short paragraph, removed
+    `paper/figs/variable_component.pdf`, updated `LATER.md` and committed
+    (32537e7).
+
+--- Claude (done Thursday 8:40 AM) ---
+I cut Sect. 5.6 with its figure and table and committed it on `v2` (32537e7,
+not pushed). The paper builds without undefined references and is still 35
+pages.
+
+The replacement is a three-sentence paragraph, "Variable stars", in what is
+now Sect. 5.6, "Using the catalogue", just before "Blends". It has the idea,
+the 3% scatter per transit and the note that we have not searched the
+catalogue. The example star is out.
+
+- **Populations:** I removed the sentence there that pointed to the old
+  section.
+- **Release:** the scripts and per-transit scans stay in, since the 3% comes
+  from them. I deleted the TeX comment asking to add them, because
+  `make_release.py` already does.
+- **Bibliography:** Sivkova2026 and Decin2026 are no longer cited. I left them
+  in the `.bib` file, where they do no harm.
+- **`LATER.md`:** the entry now says that the figure and table were in the
+  paper until today, so a follow-up can recover them from git.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> what else can we cut that does not earn its keep? pls make three suggestions,
+> eg. plots, paragraphs
+
+[In between, condensed]
+  - Read the whole paper, checked where the candidate figures and tables are
+    referenced, and looked at rendered figures.
+
+--- Claude (done Thursday 8:43 AM) ---
+I read the whole paper. These are my three suggestions, in order of
+preference:
+
+**1. Appendix B, the pilot sample (about 1.5 pages, three tables)**
+- All its fits use the v1 LSF, and the full catalogue has overtaken it. The
+  test on five acceleration directions is now done on thousands of pairs in
+  Sect. 5.4.
+- By its own words the rest settles little. The period profiles give "no
+  masses or mass ratios", and the radial velocities end in "a double-lined fit
+  would settle this".
+- I would move two sentences to Appendix A: how the 26 stars were chosen, and
+  that all eight WDS controls but none of the six low-RUWE stars were
+  detected. A.5, A.7 and A.12 mention pilot stars and need that.
+- Three references to the appendix need changing, in the introduction and in
+  Sect. 5.5 (twice). The An & Brandt citation should move to Sect. 5.4 as
+  prior work.
+- **What we lose:** the formula for β_eff in an acceleration fit, and the two
+  rough total masses that use radial velocities.
+
+**2. Fig. 7, injection recovery and visual binaries (full width)**
+- The left panel plots the same numbers as Table 7, which also gives the
+  position errors.
+- The blue points in the right panel are in Table E.1. The text already states
+  the result for the red ones: within 5% for P > 30 yr, and up to 15% for
+  shorter periods.
+- **What we lose:** the individual values for the 15 red binaries, which
+  appear only in this figure.
+
+**3. Early tests in Appendix A: A.3 with Table A.1, A.10, and Table A.2**
+- The appendix promises "the tests that changed the method". The feasibility
+  test on four binaries (A.3) and the first injections into one star (A.10)
+  only confirmed that it worked. The 14 visual orbits and 1800 injections
+  replace them.
+- Table A.2 lists ten thresholds we no longer use. The text of A.13 explains
+  why we dropped them, and the values remain in the catalogue column
+  `thr_det`.
+- **What we lose:** the record of the first evidence that the idea works. If
+  you want to keep that, one sentence in A.3 is enough.
+
+**One I would keep:** the K-dwarf brightness test in Sect. 5.2, with the left
+panel of Fig. 11. It looks like an obvious cut because the points follow the
+expected curve poorly. But it is the least favourable of the consistency
+tests, and dropping it would look like selective reporting.
+
+Shall I make all three cuts in `paper/gaia_pairs.tex` and commit them on `v2`,
+or only some of them?
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> agree on the pilot sample and early tests - pls replace by one or two
+> sentences to preserve some devel history context. keep fig 7
+
+[In between, condensed]
+  - Cut the pilot appendix and the earliest tests, added the short history
+    subsection, and fixed cross-references, `LATER.md` and a docstring in
+    `nss_beta_eff.py`.
+  - Committed (f45af9d): 241 lines removed, 14 added.
+
+--- Claude (done Thursday 8:57 AM) ---
+I made both cuts and committed them on `v2` (f45af9d, not pushed). Fig. 7 is
+unchanged. The paper is now 34 pages instead of 35 and builds without
+undefined references.
+
+**What replaced them:** a short new Sect. A.3, "First tests and pilot sample",
+with two sentences on each:
+
+> The idea was first tested on four ORB6 binaries at 80–150 mas, each a single
+source in DR4: the width of their profiles varied with scan angle as the
+visual orbits predict. The first companions, injected at 60–150 mas into the
+images of one star, came back within 2 mas in separation when the fit started
+at the right position.
+>
+> We then fitted a pilot sample of 26 nearby stars with 8 < G < 10.5 and
+detected all eight close WDS pairs and none of the six stars with a RUWE near
+unity. In the five strongest of the twelve candidates without a WDS match
+(RUWE > 3), the photocentre accelerates towards the fitted companion, which
+led to the test of Sect. 5.4.
+
+**What went:**
+- the old Appendix B with its three tables
+- the feasibility test with Table A.1
+- the first injections
+- the table of old thresholds (A.2); the text now points to the catalogue
+  column `thr_det` instead
+
+**Small changes elsewhere:**
+- **Introduction:** it no longer announces a pilot appendix.
+- **Sect. 5.4:** An & Brandt is now cited here, for their similar test with
+  DR3 accelerations.
+- **Sect. 5.5:** I removed the sentence saying that the centroid correction
+  can be larger for an acceleration fit, because its only support was in the
+  old appendix.
+- **Citations:** Pourbaix2004 and Kervella2022 are no longer cited, but stay
+  in the `.bib` file.
+- **`LATER.md`:** it now names the commit (32537e7) where the full pilot
+  analysis can be found.
+
+The remaining appendices have moved up one letter: the DPAC comparison is now
+B, the planet candidates C and the validation D. No other file in the
+repository, apart from the session logs, which I didn't check, refers to them
+by letter.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> the 250 mas limit on separation, pls remind me what motivated that? looking at
+> the new rho-f plane, it seems there are very few false positives up to 350 now
+> in v2.
+
+[In between, condensed]
+  - Traced the history of the 250 mas limit in the code and notes, and looked
+    at the v2 catalogue and its rho-f figure.
+  - Tested accepted fits beyond 250 mas against the nulls, photocentre
+    accelerations, SOAR and pairs resolved by DR4, allowing for 180-degree
+    flips.
+
+--- Claude (done Thursday 9:16 AM) ---
+You're mostly right. The original reason for the 250 mas limit no longer holds
+between 250 and 350 mas. I'd still keep the limit for this version, because
+the faint companions there are untested.
+
+**Where it came from**
+- **First limit, 200 mas:** beyond it, the share of poor fits rose steeply.
+  Many of the fits beyond 400 mas followed light from a DR4 neighbour.
+- **Moved to 250 mas on Dec 16:** the residual maps at 200–250 mas looked
+  fine, and 250 mas is as far as our tests go. In the fits of that time, half
+  of those at 250–300 mas had a reduced χ² above 1.
+- **What changed:** most of those poor fits turned out to come from mixed-gate
+  windows, which v2 drops.
+
+**What v2 shows for the targets**
+
+| ρ [mas] | accepted | reduced χ² > 1 | f < 0.03 | false, from nulls | nulls passing |
+|---|---|---|---|---|---|
+| 200–250 | 8592 | 0.3% | 88% | 0.7% | 11 |
+| 250–300 | 3640 | 0.3% | 98% | 7.6% | 9 |
+| 300–350 | 1242 | 0.6% | 99% | 1.7% | 3 |
+| 350–400 | 191 | 5.8% | – | – | 0 |
+| 400–450 | 134 | 50% | – | – | – |
+
+- **Neighbour light:** it now sets in at 350–400 mas, not at 250.
+- **False pairs:** the rate for 250–350 mas together is about 6%, from only 12
+  nulls. That is probably too high, because our search for third stars among
+  the nulls stopped at 250 mas. Of the 48,629 low-RUWE stars, only one passes
+  in this range.
+- **Brighter companions are excellent:** for 168 control pairs that DR4
+  resolves at 250–350 mas, the median position difference is 0.36 mas. None is
+  off by more than 20 mas, apart from 28 fits flipped by 180°.
+- **Faint ones are untested:** nearly all targets there have f ≈ 0.012, but
+  none of those 168 pairs is fainter than f = 0.03, and the v2 injections stop
+  at 160 mas. The photocentre accelerations don't confirm them either: 24% of
+  25 point towards the companion, against 17% by chance.
+
+**What we would gain:** 4882 targets, or 2% more. The control sample would
+gain 776 pairs (24%), which matters more for population studies. The target
+selection keeps only 10% of the control pairs at 250–300 mas and 4% at 300–350
+mas.
+
+Extending the range properly would need the third-star test for those 12
+nulls, injections at 200–350 mas with f = 0.01–0.03, and a rebuild of all the
+numbers. I would leave that for a later version and correct the reasoning now.
+Sect. 3.8 says the share of poor fits rises steeply beyond 250 mas, which is
+only true beyond about 350.
+
+Shall I correct that in Sect. 3.8, add the 168 DR4 pairs to A.13, update the
+outdated comment in `scripts/ingest.py`, put the extension to 350 mas in
+`LATER.md`, and commit on `v2`?
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> ok thx. astra implemented your suggestions. moving on. ch 6.3 on dr4 orbits,
+> that argument reads convoluted, can you make it clearer? (amend last commit)
+
+[In between, condensed]
+  - The last commits were no longer the agent's own: three newer, unpushed
+    ones had appeared after the Astra implementation; the last of them was the
+    one to amend.
+  - Before rewriting, checked the opening example, Gaia-ASOI-07016, against
+    the candidate tables.
+  - Rewrote Sect. 6.3, rebuilt the paper and amended the commit (now 67339cc).
+
+--- Claude (done Thursday 10:56 AM) ---
+I rewrote Sect. 6.3 as one line of argument and amended the last commit, which
+is now 67339cc and not pushed. The paper builds without undefined references.
+
+The section now runs in this order:
+1. **Why pairs get missed:** our test follows the companion along the DR4
+   orbit, so it misses pairs for which that orbit is wrong. When the companion
+   may move freely, 69 of the 440 unflagged red candidates show a strong one.
+2. **Two explanations:** either this companion moves the photocentre itself,
+   so the candidate is a pair and the DR4 orbit is wrong. Or it is a third
+   star, and the DR4 orbit belongs to a closer binary or a planet.
+3. **How to tell them apart:** for a pair, one orbit explains both the images
+   and the astrometry, while a third star needs a second, inner orbit. One
+   orbit is enough for 55 of the 69, five clearly need two, and I added that
+   nine remain undecided.
+4. **What went wrong in DR4:** the period comes out longer than in DR4 for 54
+   of the 55. DR4 "seems to have taken part of a long orbit for a complete
+   shorter one". That sentence is my interpretation, so check that you agree
+   with it.
+5. **The share:** it rises from 53 to 59%, or to 57% if as many of the 55 as
+   possible were already included in the correction for missed pairs.
+
+**The opening example didn't belong there.** Gaia-ASOI-07016 has G = 10.8, so
+it isn't in the group at 13 < G < 17 that the section is about. DR4 also gets
+its period right, which is the opposite of the section's point. I moved it to
+the spectroscopy paragraph in Sect. 6.2, because it is one of the two
+double-lined stars that our test misses.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> thx! pls do the same carity check for the rest of ch 6
+
+[In between, condensed]
+  - Checked the counts quoted in chapter 6 against the result tables.
+  - Looked up the definitions of the ExoProba, LowmassProba and PDark
+    selections in the Sozzetti and Ségransan papers.
+  - Rewrote the rest of the chapter, tightened five statements after a first
+    build, checked the rendered pages and committed (f58f135).
+
+--- Claude (done Thursday 11:04 AM) ---
+I went through the rest of chapter 6, and every section except 6.3 needed some
+rewriting. It is committed on `v2` as a new commit (f58f135, not pushed),
+because the [a reader]/Zenodo commit now sits on top of the last one I amended.
+The paper builds without undefined references and is still 34 pages. The
+results haven't changed.
+
+- **Opening:** it now starts with the reason for the chapter. A pair of nearly
+  equal stars can pose as a star with a planet, but two stars broaden the
+  image and a planet does not.
+- **6.1, the test:** the three cuts are now a short list named *gain*, *orbit*
+  and *size*. The Fig. 16 caption and the appendix already used the first two
+  names.
+- **6.2, how many are pairs:** it leads with the result: more than half around
+  faint red stars, few around brighter, bluer ones. The total of 707 flagged
+  candidates used to come first and was easy to confuse with the 435 of 875.
+  It now comes last.
+- **6.2, the selections:** ExoProba, LowmassProba and PDark were never
+  explained. I looked up their definitions in the Sozzetti and Ségransan
+  papers and added them to the text and the notes of Table 10.
+- **6.4, orbits and masses:** it now says first why the images give a total
+  mass. The orbits found without DR4 follow as a separate step and lead back
+  to 6.3.
+- **6.5, white dwarfs and black holes:** the black-hole paragraph now says
+  what is being tested, namely that these companions should be dark. It also
+  explains why only Gaia BH26 gets a limit: most of the other predicted orbits
+  are too small for the test.
+
+**Two sentences to check, because they go a little beyond the old text:**
+- **6.4:** "As in Sect. 6.3, the DR4 periods seem to be too short." This rests
+  on 21 of the 27 orbits found from the images alone.
+- **6.5:** "a pair there should consist of two white dwarfs", about candidates
+  on the white-dwarf sequence.
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> all good, thx. pls remove the two todo's in the release section, we're about
+> to make the archive for zenodo and we need to resolve the catch 22
+
+[In between, condensed]
+  - Found that a rebuild from the v2 draft archive that morning had ended as
+    "REPRODUCED", and removed both todo notes on that basis.
+  - Checked that only comments in the scripts had changed since that draft,
+    and looked for a saved v2 run of the 100-star refit, finding none.
+    Committed (54eb865).
+
+--- Claude (done Thursday 11:22 AM) ---
+Both red notes are gone from the release section, and there are no "todo"
+notes left anywhere in the PDF. It's committed on `v2` (54eb865, not pushed),
+and the paper still builds cleanly at 34 pages.
+
+**Why this resolves the catch-22**
+- **DOI:** it's reserved, so the paper can cite it now. The link starts
+  working once you publish the record.
+- **Rebuild test:** this was already done this morning from the draft archive.
+  Both catalogues came out identical in every column for all 353,837 targets
+  and 72,872 control stars, and so did the results tables and the null test.
+  Since then only two comments in the scripts have changed, so the result
+  still holds.
+
+**Before you upload**
+1. **Rebuild the archive.** `code.tar.zst` in `data/release/draft_v2` dates
+   from 08:22 and still contains the old paper, from before today's text
+   changes. It's made from the last commit, so commit everything first.
+2. **Check the test with 100 refitted stars.** The paper says all of them kept
+   their class, motion model and warnings, and that no position of the 58
+   pairs changed by more than 10⁻⁴ mas. That sentence was updated for v2 this
+   morning, and 58 is the right number of v2 detections for that seed. But I
+   found no saved output of a v2 run, only the v1 run from Dec 18, which had
+   47 pairs and a largest shift of 0.017 mas. If you or Astra ran it, all is
+   well. Otherwise, repeat it with:
+
+   `uv run --locked scripts/reproduce.py --sample 100 --seed 20261218 --fetch
+   --archive data/release/draft_v2 -j 3`
+
+I left the hidden comment about adding the CDS reference, because it can only
+be resolved at acceptance. It doesn't show in the PDF, but it will be in the
+archived paper source.

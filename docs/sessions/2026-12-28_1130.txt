@@ -1,0 +1,1502 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (the v2 paper before the fits)
+==========================================================================================
+
+Session of 2026-12-28 to 2026-12-30 (Mon-Wed), Thomas Marquart with Claude
+Code (Opus 5.6), in ~/gaia/binaries (laptop). Rewriting the paper for v2 while
+the full run was going, with placeholders for the new numbers, and the
+preparations for the run. Edited from the raw Claude Code session log (not
+included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> iirc there was a way to build the paper with the old numbers now marked as
+> todo in wait of the new fits?
+
+[In between, condensed]
+  - Found the `\ifvone` switch and the `\todo` macro at the top of
+    `paper/gaia_pairs.tex`.
+  - Built a test PDF with `\vonetrue` into the scratchpad with latexmk,
+    leaving the source unchanged.
+
+--- Claude (done Monday 11:31 AM) ---
+Yes, the switch is `\vonetrue`. Line 18 of `paper/gaia_pairs.tex` has
+`\newif\ifvone\vonefalse`; change it to `\vonetrue` and every `\todo{x}`
+prints its v1 value in red instead of `[todo]`.
+
+You can also do it without touching the source, as a separate PDF:
+
+```
+cd paper
+latexmk -pdf -jobname=gaia_pairs_v1num -usepretex='\AtBeginDocument{\vonetrue}' gaia_pairs.tex
+```
+
+I just ran that with the output in the scratchpad. It builds cleanly (31
+pages, no undefined references), and no bare `[todo]` is left:
+
+/private/tmp/claude-501/s/080932681199/scratchpad/v1num/gaia_pairs_v1num.pdf
+
+- **What stays marked:** the 21 `[todo: ...]` notes remain. They are the
+  "shows v1, redraw from the v2 run" captions and a few open tasks, which the
+  switch doesn't affect.
+- **Don't pass this PDF on as a result:** it puts v1 catalogue numbers next to
+  the v2 method text. For example, the abstract describes the LSF with charge
+  and time terms, then quotes the v1 count of 183 277 pairs.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> thx. pls add a note to LATER.md to find the right place to suggest someone run
+> our method on all of the faint stars with 1D img in DR4. would need more space
+> and compute and bandwidth than we have
+
+[In between, condensed]
+  - Read `LATER.md`, `docs/faint_extension.md` and the paper's discussion and
+    conclusions to find a place for the suggestion.
+  - Added the note to `LATER.md` and committed it (bca7db0).
+
+--- Claude (done Monday 11:40 AM) ---
+I added the note at the top of "Science for a follow-up (or for others)" in
+`LATER.md` and committed it (bca7db0, not pushed). I took "the right place" to
+mean a place in the paper. If you meant whom to approach, such as DZA or a
+DPAC centre, tell me and I'll reword it.
+
+**Candidate places in the paper**
+- Sect. `sec:disc_outlook`, "What the catalogue can be used for".
+- The last paragraph of the conclusions, which I'd pick. It already offers the
+  LSF down to G = 19.5, so the suggestion would be one more sentence there.
+
+**Rough scale, also in the note**
+
+| | Estimate | Basis |
+|---|---|---|
+| Stars, G = 13–19 | 0.56 billion | 0.1 % sample in `docs/faint_extension.md` |
+| Stars, G = 13–19.5 | ~0.8 billion | same, with the 19–20 bin split by interpolation |
+| Computing | ~50 core-years | 2 s per star, static to quadratic motion, no orbit fit |
+| Data | up to 104 TB | the whole EpochImage table; about 8 months at our 5 MB/s |
+
+Computing is modest: about 3 weeks on 1000 cores. Bandwidth is the real
+obstacle for us, so whoever does it should run next to the data.
+
+**What is still missing for such a run**
+- **Nulls:** the detection thresholds rest on only 145–240 nulls per magnitude
+  bin.
+- **Crowded fields:** all template fields lie at |b| > 25°, so nothing is
+  tested nearer the plane, where many of these stars are.
+- **Blue stars:** the 1-D LSF has almost no blue templates.
+- **Neighbours:** 1-D windows can't show a neighbour offset across scan.
+
+I'd mention at least the crowding limit in the paper, so the suggestion
+doesn't sound like the method is ready to run as it is.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> ok add the sentence to the conclusions right away.
+
+[In between, condensed]
+  - Added the sentence to the conclusions, removed the finished item from
+    `LATER.md`, rebuilt the paper and committed (dd0705c).
+
+--- Claude (done Monday 11:41 AM) ---
+I added it to the last paragraph of the conclusions, right after the sentence
+offering the LSF libraries. It came to two sentences:
+
+> The method could be run on all of the roughly 0.8 billion stars with
+one-dimensional windows at 13 < G < 19.5. This exceeds our storage, computing
+power and bandwidth, but we encourage a data centre that hosts the epoch
+images to try it, after calibrating the false alarms in crowded fields.
+
+The paper builds without undefined references. I removed the note from
+`LATER.md` since it's done, and committed both (dd0705c, not pushed).
+
+The 0.8 billion is my estimate from the 0.1 % sample. The count to G = 19 is
+direct (0.56 billion), and I interpolated the half magnitude to 19.5. It's
+good enough for "roughly", but the paper doesn't say where it comes from.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> pls make \vonetrue the default , dont commit
+
+[In between, condensed]
+  - Changed the default to `\vonetrue` and its comment, then rebuilt the
+    paper.
+  - Noticed that newer commits had landed on `v2` (the `candidate-orbits`
+    work, from a separate worktree) and checked them against the edit.
+
+--- Claude (done Monday 12:09 PM) ---
+`\vonetrue` is now the default in `paper/gaia_pairs.tex`, uncommitted on `v2`.
+I also changed the comment above it to say that `\vonefalse` brings the
+`[todo]` marks back. `paper/gaia_pairs.pdf` is rebuilt with the v1 numbers in
+red, with no undefined references.
+
+- **Before submission:** with this default, a number you forget to update
+  still prints a plausible v1 value, marked only by its red colour. Switch to
+  `\vonefalse` for the final check, or search the source for `\todo{`.
+- **Other changes on `v2`:** the `candidate-orbits` work landed on the branch
+  after my last commit (2ebe23d, be8e8dd), so the rebuilt PDF includes its new
+  section on relative orbits. My edit doesn't overlap with it.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> thx. pls note in LATER that the DOI for v2 on zenodo will be
+> 10.5281/zenodo.25717994 . maybe also put it in the paper already.
+
+[In between, condensed]
+  - Searched the repo for all Zenodo references, then entered the v2 DOI in
+    the paper and `LATER.md` and committed (eafe4fe).
+
+--- Claude (done Monday 5:57 PM) ---
+The v2 DOI, 10.5281/zenodo.25717994, is now in both `LATER.md` and the paper,
+committed on `v2` (eafe4fe, not pushed).
+
+- **Paper:** the release section now links the v2 DOI instead of the v1 one. A
+  red note next to it, "DOI reserved, publish the v2 record", replaces
+  "archive of v2"; delete it once the record is public. The appendix still
+  cites record 25374000, correctly, for the first version. The paper builds
+  without undefined references.
+- **`LATER.md`:** the DOI is under "State", next to the v1 record. I also
+  listed the four files that still give the v1 DOI and need changing at
+  release: `README.md`, `scripts/release_README.md`, `html/index.html` and
+  `html/download.html`. I left those alone, because v2 isn't published yet and
+  changes in `html/` go live when merged on neon.
+
+The `\vonetrue` default you asked me not to commit is already in the history:
+it went in with your commit f8f5fe0 ("ackn [a reader], add to AI sect").
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> thx. yes that was intentional
+
+--- Claude (done Monday 5:57 PM) ---
+Good, then nothing is left to do there. `v2` is clean, with everything
+committed and nothing pushed.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> let's look at the writing. for v1 we spent some time simplifying, getting less
+> numbers in the text and not trying to cram everything in, instead honing one
+> point at a time. pls look at all new or changed text since and make some
+> suggestions to improve.
+
+[In between, condensed]
+  - Diffed the paper against tag `v1` and read the method, validation,
+    results, planet-candidate, discussion, AI and new appendix text.
+  - Counted words and numbers per 100 words for each paragraph, v1 against
+    now, with a script in the scratchpad.
+
+--- Claude (done Monday 6:33 PM) ---
+The new text is mostly fine sentence by sentence. The trouble is concentrated
+in the planet-candidate section, which does what we took out of v1. I haven't
+changed anything.
+
+| | v1 | now |
+|---|---|---|
+| Main text up to the AI section, words | 9750 | 13 200 |
+| Numbers per 100 words, whole main text | 8.4 | 8.4 |
+| Planet candidates, words | – | 2100 (61 % of the growth) |
+| Numbers per 100 words, planet candidates | – | 15 |
+
+Several old sections did get leaner (SOAR, completeness, mass ratios).
+
+## 1. Planet candidates (l. 1392–1550)
+It has nine paragraph headings and reports each test in the order it was done.
+A reader needs four points:
+- the share of pairs
+- why to believe it
+- that DR4 has the wrong orbit for about one red pair in ten
+- that the images give orbits and masses
+
+I'd cut the main text to about 900 words. The calibrations, the centroid
+models, the image-only search and the acceptance cuts would go to a new
+appendix.
+
+"Companions the test misses" (470 words, 57 numbers) could become:
+
+> The test fails where the DR4 orbit is wrong. Of the 440 unflagged red
+candidates, 69 show a strong companion that does not follow that orbit. For 55
+of them a single different orbit, usually longer than the data, explains both
+the images and the astrometry. The same holds for 37 of 40 known pairs, but
+for only 14 of 207 simulated triples. We therefore count the 55 as pairs,
+which raises the share to about 59 %. Five stars clearly need a second orbit.
+
+Other points there:
+- **Similar numbers for different sets:** 69 and 81 stars "gain more than 5",
+  and 21 appears twice in one paragraph with different meanings.
+- **White dwarfs:** give the two candidates one sentence each, and move the χ²
+  values and half-data periods to the appendix.
+
+## 2. False alarms (l. 1037–1141)
+It has eight paragraphs, and the answer comes in the fifth. I'd open with it:
+"Fewer than 1 % of the main sample and about 4 % of the closer pairs are
+likely to be false." Then explain the bound, then why the nulls can be
+trusted. "Third stars" and "additional detections" can merge into one short
+paragraph, with the percentages in the appendix.
+
+## 3. Stars fainter than G = 13 (l. 1014)
+The main result, 98 %, only comes in the third paragraph. Suggestion:
+
+> We injected 2133 companions into 711 stars that the LSF had not seen and
+recovered 98 %. The losses are among faint, close companions: for f < 0.1 at
+40–50 mas we recover only about half at G = 19 and around red stars. The
+median position error grows from 0.4 mas at G = 14 to 1.3 mas at G = 19. These
+tests favour recovery: [as now].
+
+The threshold details go to the appendix.
+
+## 4. LSF (l. 380–480)
+This is good: one effect per paragraph, each with its reason. Only "Fainter
+stars" is crammed. It should start with "The same LSF, with a small
+correction, works to G = 19.5", and leave the star counts to a table note.
+
+## 5. History that crept back into the main text
+- **Uncertainties (l. 1008):** "120 detections fitted with the earlier window
+  selection".
+- **Very red stars (l. 1133):** the 26 % with the old colour correction.
+- **Computing table note (l. 720):** the NumPy run and the discarded first
+  pass.
+
+## 6. Smaller things
+- **Abstract:** the planet part takes three sentences of definitions. Try:
+  "Among DR4 planet candidates we find that about 59 % of those around red
+  stars are pairs of stars, but only 2.4 % around bluer, brighter ones." The
+  cuts can stay in the text.
+- **Last conclusions bullet:** same problem, and "The fraction also depends on
+  the candidate selection" says little.
+- **Last conclusions paragraph:** my two sentences from today split the DR5
+  thought. They should move to the end.
+- **Repetition:** "until the DPAC calibration appears with DR5" is in both the
+  conclusions and the release section. Keep the first.
+- **Which position to use (l. 1634):** "inspect the alternative fit" gives
+  advice and then shows that it hardly helps. Two sentences would do.
+
+## Your call on the planet part
+It has a different readership, doesn't need the full run, and is buried as the
+seventh results subsection. I think it would be stronger as its own short
+paper, with one paragraph and a citation here. If you want it in this paper,
+I'd do the appendix split above.
+
+Should I plan for a separate planet paper, or keep it here with an appendix?
+Items 2–6 don't depend on that, and I can start on them right away if you
+agree.
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> lets keep it in. I cant have two vibe-coded papers out at once, haha. but lets
+> think about placement and making it part of the title. I like your
+> suggestions, do them all pls
+
+[In between, condensed]
+  - Checked for newer commits and listed the other running sessions; one had
+    been editing the same section.
+  - Verified facts before rewriting. The table gave 25 of 27 periods longer
+    than in DR4 where the text said 21; the script turned out to count periods
+    more than 10 % longer, so the text was made to say so.
+  - Rewrote the planet-candidate section with a new appendix, the false-alarm
+    section and the faint-star section.
+  - Compared all numbers before and after (none gone, one new), rendered and
+    read back the pages, fixed three phrasings, committed (7b5e631).
+
+--- Claude (done Monday 6:43 PM) ---
+All six points are done and committed (7b5e631, not pushed). The paper builds
+without undefined references.
+
+| | v1 | before | now |
+|---|---|---|---|
+| Main text, words | 9750 | 13 200 | 11 660 |
+| Numbers per 100 words | 8.4 | 8.4 | 7.3 |
+| Planet candidates, words | – | 2100 | 940 |
+
+- **Nothing was lost:** a comparison of every number before and after shows
+  none missing. The details are in two new appendices, D (planet candidates)
+  and E (nulls).
+- **Two statements changed, please check:**
+  - "Longer than in DR4" for 21 of the 27 orbits means more than 10 % longer
+    in the script, and the text now says so.
+  - I dropped my suggested phrase that the 69 missed companions "do not follow
+    that orbit". In 26 of them the companion does follow it but is too wide.
+- **Other session:** "exopl cand orbits" was editing the same section earlier.
+  It should re-read the file before it touches the paper again.
+
+## Placement
+I made it a section of its own, Sect. 6, between Results and Discussion. As
+the seventh results subsection it was easy to miss, and it uses a different
+sample, a different magnitude range and a different test. It now has five
+short subsections: the test, the share of pairs, wrong DR4 orbits, orbits and
+masses, and white dwarfs and black holes.
+
+If it goes into the title, the introduction needs to catch up, because planets
+get only one sentence there. I'd move the first paragraph of Sect. 6 (twins
+posing as planets, the Petigura spectra) into the introduction.
+
+## Title
+The current title is "It takes two to broaden: Close pairs in Gaia DR4 epoch
+images", with the subtitle "Relative astrometry and flux ratios below 250
+mas".
+
+1. **"It takes two to broaden: Close pairs and false planets in Gaia DR4 epoch
+   images"**, same subtitle. This is my pick: it is short, still recognisable
+   as the same paper, and puts the planets where arXiv readers see them.
+2. **"It takes two to broaden: Close pairs and planet candidates in Gaia DR4
+   epoch images"**. This is more cautious, but could sound as if we found
+   planet candidates.
+3. **Title unchanged, new subtitle:** "Relative astrometry below 250 mas, and
+   planet candidates that are pairs of stars". This is the safest, but few
+   people read subtitles.
+
+"False planets" is defensible, since we show that these candidates are pairs
+of stars. Its weakness is that the paper's main product is still the
+catalogue, and the planet result is firm only for red stars with wide enough
+orbits.
+
+Shall I go with title 1 and move that paragraph into the introduction?
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> yes title 1 and intro. also yes to own section, but then we need to name
+> "Results" to something more concrete. and maybe dissolve "discussion" into the
+> pieces that go into the other sections?
+
+[In between, condensed]
+  - Applied the new title, moved the twins-as-planets paragraph to the
+    introduction, renamed Results and distributed the Discussion over
+    Validation and the catalogue section.
+  - Read back the moved passages, smoothed joins between paragraphs, and
+    committed (e6ca9c3).
+
+--- Claude (done Monday 6:50 PM) ---
+All done and committed (e6ca9c3, not pushed). The paper builds without
+undefined references.
+
+**Title:** "It takes two to broaden: Close pairs and false planets in Gaia DR4
+epoch images". The running title changed with it, and the subtitle stays.
+`README.md`, `scripts/release_README.md` and `html/download.html` still have
+the old title, since they describe the published v1. I added that to the
+release note in `LATER.md`.
+
+**Introduction:** the twins-as-planets paragraph now follows the one on the
+photocentre. The next paragraph starts with "The images can help in both
+cases", so the measurement answers both problems. Sect. 6 now opens with two
+sentences and goes straight to the test.
+
+**Results** is now "A catalogue of close pairs". Its first subsection, "The
+catalogue", became "Overview".
+
+**Discussion** is gone, and its parts went here:
+
+| Old part | New place |
+|---|---|
+| How to use the fitted positions | 5.7 "Using the catalogue", new |
+| How well the positions are tested, comparison with Shahaf+2026 | Validation, "Uncertainties" |
+| BAG 7 and missed short periods | Validation, "Short periods" |
+| How close is too close? | Validation, right after "False alarms", merged with the paragraph on detections below 40 mas |
+| Counting pairs | Validation, end of "Completeness of the target selection" |
+| What the catalogue can be used for | 5.7 "Using the catalogue" |
+
+The order is now Introduction, Data, Method, Validation, A catalogue of close
+pairs, Luminous companions of planet candidates, Conclusions.
+
+**Two things to consider:**
+- **Validation is now long**, with 11 subsections. "Red binaries" is only one
+  short paragraph and could be merged into the ORB6 comparison.
+- **There is no Discussion section any more.** A&A doesn't require one, but a
+  referee may look for the comparison with other work. That is now spread over
+  the introduction, "Uncertainties" and Sect. 5.7.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> ok, merge red binaries into the ORB6 comparison. do you like this structure
+> better or worse than before?
+
+[In between, condensed]
+  - Moved the red-binaries subsection into the ORB6 comparison, rebuilt and
+    committed.
+
+--- Claude (done Monday 6:52 PM) ---
+The red binaries are now a short paragraph at the end of the ORB6 comparison
+(24f433e), which leaves ten subsections in Validation.
+
+I like the new structure better, for three reasons:
+- **Each limit now sits next to its test.** Before, a reader learned in
+  Validation how good the positions are, and only in the Discussion that a
+  faint companion at 50 mas is essentially untested. Now both are in one
+  place.
+- **The old Discussion wasn't really one.** It was part user guide and part
+  leftover validation, with one subsection of outlook. "Using the catalogue"
+  is an honest name for what remains.
+- **The section titles now tell the story:** method, tests, catalogue, false
+  planets. The planet part no longer interrupts anything.
+
+It is worse in two ways:
+- **The first result comes late.** The reader has to get through all ten
+  validation subsections before seeing the catalogue. The abstract and Fig. 3
+  soften that, but it is a long stretch. I'd still keep the order, because the
+  catalogue is only as credible as these tests.
+- **I put "Counting pairs" in the wrong place.** It is advice to users, not a
+  test, so it doesn't belong at the end of "Completeness of the target
+  selection". It would fit better in 5.7 under "Populations", with a reference
+  back to the completeness numbers.
+
+I'd make that second move and then leave the structure alone until the v2
+numbers are in. Shall I move it?
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> yes, move counting pairs to 5.7. Could we move the hefty Validation chapter
+> after the two result chapts ? or wont they be understandable without Valid ?
+
+[In between, condensed]
+  - Moved "Counting pairs" into the catalogue's "Populations" paragraph
+    (3769162) and listed the references from the results to Validation.
+
+--- Claude (done Monday 6:55 PM) ---
+"Counting pairs" is now under "Populations" in 5.7 (3769162).
+
+**The two result chapters would be understandable without Validation.** I
+checked the cross-references. The planet section never points back to it, and
+the catalogue section does so in only three places:
+- **Mass ratios (5.5):** this is the only real dependency. It selects its
+  systems with the tests in "Short periods and the DR4 photocentre orbits".
+  That subsection could move into 5.5, where it fits anyway.
+- **Positions and Populations (5.7):** simple pointers, which work just as
+  well forwards.
+
+**I still wouldn't move it.** The central claim is 183 000 pairs that Gaia
+itself doesn't list as double. A sceptical reader first asks how many are
+false, and would then have to take five pages of catalogue and two of planets
+on trust. The physical consistency tests in 5.2 also work best as a final
+confirmation, after the direct tests.
+
+**The real problem is the length:** Validation runs from page 9 to page 16.
+I'd shorten it to three or four pages instead:
+
+1. **Open with a summary table**, one row per test: what was compared, how
+   many stars, and the result. A reader in a hurry can go from there straight
+   to the catalogue.
+2. **Move details to an appendix:**
+   - the selection of the 14 ORB6 pairs and their large table
+   - the table of DR4 resolved pairs
+   - the matching procedure for SOAR
+   - the derivation of the upper bound on false pairs
+   - the test with the affected windows
+3. **Move "Short periods and the DR4 photocentre orbits" into 5.5**, where its
+   result is used.
+
+The main text would keep, for each test, its result, its main weakness and the
+figure. HU 1320 should stay in the main text, shortened, because it is the one
+clear disagreement and shouldn't look hidden.
+
+Shall I do that?
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> ok, try it.
+
+[In between, condensed]
+  - Restructured Validation with a script: summary table, one subsection for
+    the known pairs, details into a new appendix, photocentre orbits to the
+    mass-ratio subsection.
+  - Checked that no number was lost, fixed a table that was too wide, rendered
+    the pages, committed (02a68df).
+
+--- Claude (done Monday 6:58 PM) ---
+I think the shorter Validation works, and it's committed (02a68df, not
+pushed). It builds without undefined references.
+
+| | before | now |
+|---|---|---|
+| Validation starts on page | 9 | 9 |
+| Catalogue starts on page | 16 | 14 |
+| Planet section starts on page | 21 | 19 |
+| Main text, words | 11 680 | 10 940 |
+
+The chapter itself now takes up a bit over three pages. Two of the pages in
+its range hold only method figures that LaTeX pushed there (the residual
+gallery and the classification tree).
+
+**What it looks like now**
+- **Summary table:** it opens with one row per test, giving the sample, the
+  result and the section.
+- **Known positions:** ORB6, the DR4 pairs and SOAR are now one subsection, a
+  few sentences each. HU 1320 stays in the main text.
+- **Appendix E, "Details of the validation":** it holds the ORB6 selection and
+  table, the DR4 table and figure, the SOAR matching, the derivation of the
+  upper bound, the table of other q cuts, and the tests of the nulls. The
+  window test went to the existing appendix on saturated windows.
+- **Photocentre orbits:** the comparison now sits in 5.5, right before the
+  masses that depend on it.
+
+**Please check**
+- **Shahaf+2026:** I shortened the comparison to "a small error in the colour
+  of the star shifted the positions by 11–26 mas". The 0.007 µm⁻¹ and the
+  split by magnitude are gone. This is the only detail I dropped rather than
+  moved.
+- **Red binaries:** I wrote that the 15 % discrepancies arise "mostly because
+  our track allows for constant acceleration only". That rests on six of the
+  nine pairs, where the published orbit fits the images better.
+
+**If you want it shorter still:** the classification tree takes a whole page
+and could go to the appendix, since the text already explains the classes.
+That would bring the catalogue about a page closer. I'd wait until the figures
+are redrawn from the v2 run, because the page breaks will shift anyway.
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> thx, looking forward to re-read. let's keep the tree, I like it
+
+--- Claude (done Monday 7:00 PM) ---
+The tree stays where it is. Everything is committed on `v2`, nothing pushed,
+and `paper/gaia_pairs.pdf` is up to date for your re-read.
+
+The tree still shows v1 rules, not just v1 counts: for example the cut at 5 %
+bad windows without the exception for stars with 100 good ones, and the old
+red/LPV rule. It needs its boxes changed in `classes_tree.py`, not only a
+rerun with v2 numbers. Until then, trust the text where the two disagree.
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> if you think there is no good in waiting for the numbers, sure pls fix the
+> tree
+
+[In between, condensed]
+  - `scripts/classes_tree.py` already had the v2 rules; only the PDF in the
+    paper was old.
+  - Added the missing warning `weak` and a mode without counts. The first edit
+    failed on a non-standard space character in a format string.
+  - Tidied the first decision box, ran the 59 tests and committed (874e9bd).
+
+--- Claude (done Monday 7:02 PM) ---
+The tree in the paper now shows the v2 rules (874e9bd, not pushed). The paper
+builds and all 59 tests pass.
+
+I was wrong earlier that `classes_tree.py` needed new boxes: the script
+already had the v2 rules, and only the PDF in the paper was old.
+
+**What changed**
+- **Counts:** they read `[todo]`, except for the 353 837 targets, which are
+  known. Putting v1 counts next to v2 rules would have been misleading. The
+  caption now says "counts from the v2 run" instead of "shows v1".
+- **Warning `weak`:** this new v2 warning was missing from the tree, so I
+  added it.
+- **First decision box:** it now has brackets that make the rule clear: G <
+  5.6, or more than 5 % bad windows and (fewer than 100 good ones or a
+  neighbour within 2″).
+
+**When the v2 run is finished**
+- `finalize.py` redraws the tree with the real counts, both the PDF and the
+  SVG for the website. I left the SVG alone, so it still shows the old tree.
+- The red note in the caption has to be removed by hand.
+- If you drop the rule for very red stars below 40 mas, as planned in
+  `LATER.md`, its box has to come out of the script too.
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> 3122969749986493568 in the faint part of the catalogue now?
+
+[In between, condensed]
+  - The source was in none of the catalogues or candidate tables. A first text
+    search failed on a shell quirk and was repeated; G, colour and astrometry
+    came from the Gaia archive.
+  - Fetched its epoch images from the DZA mirror (88 transit rows) into the
+    scratchpad and ran the faint-star pair fit, including the two mission
+    halves and a comparison with the nulls.
+
+--- Claude (done Tuesday 6:18 AM) ---
+No, it isn't in any of our lists. There is no faint catalogue yet: at G > 13
+we only have the planet candidates, the black holes and the calibration and
+test stars, and this star is none of them. **But it is a clear pair**, so I
+fetched its images and fitted it:
+
+| | |
+|---|---|
+| G, BP−RP | 15.29, 1.17 |
+| Separation at 2017.5 | 44.8 mas |
+| Position angle | 311.4° |
+| Flux ratio | 0.59 (ΔG ≈ 0.58 mag) |
+| Relative motion | about 0.8 mas/yr |
+| Gain per window | 95 (613 windows, 81 transits) |
+
+**Why I believe it**
+- **Gain:** the strongest of the 646 null stars within 0.75 mag reaches a gain
+  of about 2 at 40–250 mas, excluding confirmed pairs. This star has 95.
+- **Fit quality:** χ² falls from 63 745 for a single star to 5345 for a pair,
+  at 9190 degrees of freedom.
+- **Repeatability:** the two halves of the mission, fitted separately, give
+  the same position to within 0.2 and 1.1 mas, and f = 0.59 both times.
+
+**What it probably is:** with the DR4 parallax of 0.67 ± 0.04 mas the
+projected separation is about 67 au. The small relative motion is roughly what
+a bound pair of about 2 solar masses would show there. Treat the parallax with
+care, because it was derived for a single star.
+
+**Limits**
+- **Error:** the formal position error is 0.2–0.25 mas per axis. In our
+  injections the true errors at this magnitude were about three times larger,
+  so roughly 0.7 mas.
+- **Orbit:** a Keplerian fit is no better than straight motion, so there is no
+  period or mass.
+- **Quadrant:** I didn't test how clearly the fit rules out the companion
+  being on the opposite side.
+- **Crowding:** the star lies near the Galactic plane, where we haven't tested
+  the LSF.
+
+DR4 has no orbit or acceleration solution for it. It has RUWE 1.62 and no
+multiple peaks, so it would probably pass our target selection if that went
+fainter.
+
+The images and the fit script are only in the temporary folder, and I changed
+nothing in the project. Where did you come across this star? If you want to
+keep it, I can test the quadrant and store the fit.
+
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> ok thx. another rando asked by email, I expect this to continue, so pls draft
+> a generic email that points folks to the look-up fnction of the webapp, and
+> for targets that we dont have to the repo with instructions how to run any
+> target onself.
+
+[In between, condensed]
+  - Checked what the public branches and the website offer, then ran the
+    intended instructions on fresh clones in the scratchpad.
+  - The public README quick start failed on a fresh clone because `data/` did
+    not exist. With that fixed, the run then seemed to wait on the network
+    (probably the colour lookup). A first-time tile index took about 2.5
+    minutes.
+  - Derived the rule of thumb for the gain from the faint nulls and tested the
+    bright-star commands on the public `v2` branch.
+
+--- Claude (done Tuesday 6:28 AM) ---
+Here is the draft. I ran all its commands on fresh copies of the public repo,
+except the `git clone` from GitHub itself, and they work.
+
+```
+Subject: Re: Your star in Gaia DR4 epoch images
+
+Dear ...,
+
+Thanks for your interest! You can check any star yourself.
+
+1. Is it in the catalogue?
+Enter the Gaia DR4 source_id under "Look up" at
+https://www.astro.uu.se/gaia-dr4-binaries/
+The page shows the data and both fits (one star, two stars) for
+every star we fitted, detected or not. The catalogue covers about
+350,000 stars with G < 13 whose DR4 astrometry hints at a companion.
+If yours is missing, we have not fitted it. That says nothing about
+whether it is a pair. Please use the DR4 source_id, since it can
+differ from the DR3 one.
+
+2. If not, fit it yourself.
+This works for G < 19.5. You need git and uv
+(https://docs.astral.sh/uv/):
+
+  git clone -b v2 https://github.com/ivh/gaia-binaries
+  cd gaia-binaries
+  uv sync --locked
+  uv run scripts/dza.py EpochImage try SOURCE_ID
+
+The last command downloads the images. The first time it takes a
+few minutes, because it has to index that part of the sky.
+
+For G > 13, with the star's own G and BP-RP:
+
+  uv run scripts/fit_1d.py try/SOURCE_ID.parquet --g 15.3 --bp-rp 1.2
+
+For G < 13 (for G > 11 write templates_faint_all instead of
+templates_all):
+
+  uv run scripts/joint_fit.py try/SOURCE_ID.parquet data/epoch_image/templates_all --noplot
+  uv run scripts/pair_residuals.py try/SOURCE_ID.parquet data/epoch_image/templates_all
+
+The second command draws the residuals of both fits.
+
+3. Is it real?
+The programs always return a best pair, also for a single star.
+What counts is how much better two stars fit: the drop in chi2
+divided by the number of windows (printed as "gain/window" for
+G > 13). As a rough guide for separations of 40-250 mas, a gain
+well above 5 is very likely a real companion, and below 1 I would
+not believe it. Be sceptical below 40 mas, in crowded fields and
+for very red stars. The printed errors are formal, and the true
+ones are up to about 4 times larger.
+
+The method is described in https://arxiv.org/abs/2612.32202
+The branch v2 is work in progress towards the next version, so
+numbers may still change a little.
+
+If you find something interesting, I'd be happy to hear about it.
+
+Best regards,
+Thomas
+```
+
+**About the rule of thumb:** of about 2800 faint null stars, only 4 exceed a
+gain of 5 at 40–250 mas, and some of those may be real pairs. For G < 13 I
+haven't checked it separately. The catalogue uses a threshold that depends on
+G, separation and flux ratio instead.
+
+**Why branch `v2`:** faint stars only work there, and it handles bright ones
+too. The version on GitHub is enough, so you don't need to push anything.
+
+**I also found a bug in the public README.** Its "Try it on one star" example
+crashes on a fresh clone, because the script writes to a `data/` folder that
+doesn't exist yet. The commands in the email avoid this. The README also
+promises about a minute for the first index of a sky area, but it took me two
+and a half.
+
+The fix is one line in `scripts/lsf.py` plus the time in the README, on both
+`main` and `v2`. You would then have to push `main`.
+
+Shall I commit that fix on both branches?
+
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+> thx. yes pls do that.
+
+[In between, condensed]
+  - `lsf.py` is among the files frozen while the fits run on neon, so only the
+    README was changed.
+  - Fixed it on `main` in a temporary worktree, merged into `v2` (resolving a
+    conflict) and tested the example.
+
+--- Claude (done Tuesday 6:38 AM) ---
+The README is fixed on both branches: 58e2916 on `main`, merged into `v2` as
+4a3246b. On fresh clones of both, the example now runs and gives exactly the
+values the README promises.
+
+**What changed:** the example now creates `data/` before the first fit, and
+the README says "a few minutes" instead of "a minute" for the first index of a
+sky area.
+
+**Different from what I proposed:** I didn't touch `scripts/lsf.py`. It is one
+of the files frozen until the wide fits on neon are finished, and even a
+one-line change would alter the checksum that guards them. The README line
+cures the crash just as well. `LATER.md` now has a note to move the fix into
+the code afterwards.
+
+**To put it online,** push `main`, which is one commit ahead:
+
+```
+git push origin main
+```
+
+`v2` is 52 commits ahead of GitHub and includes the unpublished planet
+results, so leave that one until you decide. The email doesn't need either
+push, because its commands avoid the crash.
+
+
+##############################################################################
+### PROMPT 18
+##############################################################################
+
+> push main
+
+[In between, condensed]
+  - Pushed `main` and confirmed on GitHub that only the one commit had gone
+    out.
+
+--- Claude (done Tuesday 6:39 AM) ---
+`main` is pushed: GitHub now has 58e2916 with the corrected README. Only that
+one commit went out, and `v2` on GitHub is unchanged.
+
+
+##############################################################################
+### PROMPT 19
+##############################################################################
+
+> the full re-fit of the catalogue with v2 lsf is ongoing. what's in LATER.md
+> that does not need to wait for this, or that is not straight-fwd enough to
+> warrant some prep work?
+
+[In between, condensed]
+  - Read the run status from neon's public status page, all of `LATER.md`, the
+    open paper notes and the `site-v2` branch.
+  - Made a rough estimate of how the 48 % centroid result would shift the mass
+    ratios.
+  - Checked which paper inputs were still v1 fits and not covered by the full
+    run.
+
+--- Claude (done Tuesday 12:12 PM) ---
+Yes, quite a bit. The default fits are at 124 000 of 427 000 stars with about
+64 hours left, so they should finish around New Year's morning. Then come the
+wide fits.
+
+## Do now: it would bite us when the fits arrive
+1. **Position errors for faint companions (f < 0.1).** They are probably about
+   2 times too small, and in v1 this concerned 72 721 pairs, 40 % of the main
+   sample. SOAR has only 31 pairs to calibrate this. The 1800 injections
+   already fitted with v2 could give the error as a function of f and
+   separation, with SOAR as the check. This is the least straightforward item
+   and matters most for users.
+2. **Photocentre orbits and masses (Sect. 5.5): a gap in the plan.** The 449
+   orbit fits are from 18 December, so they are v1, and no step in `LATER.md`
+   repeats them. They need the new quadratic fits as starting points, but the
+   script and list can be ready.
+3. **Centroid of partly resolved pairs.** We found only 48 % of the predicted
+   shift, but the mass ratios still assume 100 %. My rough estimate over all
+   orbit fits with the right sign is a median mass ratio of 0.71 instead of
+   0.66. It is a small code change, best made together with item 2.
+4. **`finalize.py` overwrites two v2 figures with v1.** It runs
+   `paper_figs.py`, which still draws `resolved_calib` and `faint_validation`
+   from v1 fits. Quick fix.
+5. **Class rules in `ingest.py`:** drop the rule for very red stars, and flag
+   stars without any clean window as `too_bright` instead of `failed`. Both
+   change the first v2 catalogue.
+6. **Rehearse `finalize.py`** on the v1 fits in a scratch folder, so that
+   errors show up now.
+
+## Independent of the run
+- **Bright-star validation with the final window cuts.** Some fits from 28
+  December exist, but the DR4 pairs are missing and I haven't checked how
+  complete the rest is. The laptop can do these.
+- **Variable stars (Sect. 5.6)** with the v2 LSF: about 680 stars, but at the
+  v1 positions unless we wait.
+- **Flux ratios against SOAR:** the comparison can be written now and rerun
+  later.
+- **Website text:** the About page still describes v1. Write it on the branch
+  `site-v2`, because changes on `v2` can go live.
+- **Release script:** folder list, README, and the variable-star scripts
+  missing from v1.
+- **Ask Docobo** for the 2023.6 measurement of HU 1320. This costs one email,
+  and the answer may take a while.
+
+## Has to wait
+- **The two fixes in `lsf.py`** (windows without a peak, the `data/` folder),
+  because fitter files are frozen until the wide fits are done.
+- **Paper numbers, residual maps and removal of v1 code.**
+
+## Leave for later
+Fitting all stars with G < 13, double white dwarfs, the search for short
+periods, and the scan-angle test.
+
+I'd start with 4 and 5, which are quick, then 1, then 2 and 3 together, and
+rehearse at the end with everything in place. **For item 5 I need your OK**,
+because it changes the catalogue: in the test, 2.3 % of very red single stars
+passed as close pairs, against 1.7 % of normal ones.
+
+Shall I drop the red-star rule and start in that order?
+
+
+##############################################################################
+### PROMPT 20
+##############################################################################
+
+> ok, pls do 4, 1, 2+3 as you suggest. for 5, pls remind me how well established
+> this change is?
+
+[In between, condensed]
+  - Item 4: removed the v1 validation figures from `paper_figs.py` and checked
+    the remaining figures against the old script (commit 8bade22).
+  - Item 5: recounted the very red nulls with the adopted LSF.
+  - Item 1: fitted error models to the injections; an extra term growing as
+    1/(ρf) did much better than the old recipe. Queued v2 fits of 562 SOAR
+    stars and the stars of 449 orbits on the laptop.
+  - Items 2 and 3: added a v2 folder, a driver (`scripts/nss_orbit_run.py`)
+    and a list for the orbit fits; a test star agreed with v1. Added a
+    measurement of the centroid fraction on bright pairs, because the 48 %
+    came from faint red ones.
+  - The ESA epoch-astrometry download stalled with batches of ten; it was
+    stopped and restarted with batches of two.
+
+--- Claude (done Tuesday 12:26 PM) ---
+That failure notice is just the download I stopped myself; its replacement is
+running. All jobs are now queued on the laptop and need roughly 45 minutes in
+total. Here is where things stand.
+
+## Item 5: how well established is it?
+**Well for ordinary single stars, only weakly for stars like our targets.** I
+recounted with the adopted LSF. These are the shares of single stars passing
+as a pair below 40 mas, with a threshold that 3 % of normal single stars pass:
+
+| Single stars | BP−RP > 2.6 | normal colours |
+|---|---|---|
+| All | 8 of 401 (2.0 %) | 27 of 1560 (1.7 %) |
+| Harmonic amplitude below our selection cut | 5 of 323 (1.5 %) | 4 of 525 (0.8 %) |
+| **Amplitude above the cut, like every target** | **3 of 78 (3.8 %; 95 % range 1–10 %)** | 23 of 1035 (2.2 %) |
+
+- **What is solid:** the large problem is gone. With one colour correction for
+  all CCDs, 26 % of the very red stars passed.
+- **What is not:** all targets lie above the amplitude cut, and there I have
+  only 78 very red single stars. Their rate could be normal or up to four
+  times higher.
+- **What is at stake:** the catalogue has 2899 targets this red. In a sample
+  of 200 of them, 5.5 % pass below 40 mas, so roughly 160 stars. With the
+  rates above, a good part of those could be false.
+
+**So I'd soften my earlier suggestion:** stop calling them `suspect`, but keep
+them out of the clean sample with the existing warning `red`. The main sample
+(40–250 mas) isn't affected either way.
+
+## The rest
+- **4 is done** (8bade22). `finalize.py` can no longer overwrite the two v2
+  figures.
+- **1, position errors:** in the 1800 injections the errors are fine beyond
+  100 mas, even for faint companions. They are too small for faint companions
+  closer than that: at f < 0.1 and 40–100 mas only about half lie within 1 σ
+  instead of 68 %. An extra term growing as 1/(ρf) fits better, as expected
+  from a small error in the LSF width. I'm refitting all 562 SOAR stars with
+  v2 to check it on real pairs.
+- **2 + 3, orbits and mass ratios:** the code for v2 is written and one test
+  star agrees with v1. All 449 orbits are queued. I'm also measuring the 48 %
+  centroid effect on the bright pairs themselves, because it was measured only
+  on faint red ones.
+
+I'll continue when the fits are finished. **For item 5, is "warning instead of
+suspect" all right with you?**
+
+[In between, condensed]
+  - The fits finished: 974 done, 23 failed, all brighter than G = 4.9 with no
+    usable window.
+  - Measured the real speckle noise from repeated same-night observations; it
+    is several mas at high contrast, well above the 1.9 mas assumed before.
+  - Refitted the error term on SOAR, ORB6 and DR4 pairs. It depends on
+    separation (exponent 1.6-1.7) and the floor needed no change.
+  - Added `scripts/position_errors.py`, a test and the paper text, and
+    committed (991920c).
+  - Tested the centroid measurement on the first finished orbits.
+
+--- Claude (done Tuesday 12:42 PM) ---
+The measurement works. Its first 16 bright pairs give about 0.35, below the 48
+% from the faint red ones, but with real scatter between pairs. I need the
+full sample before putting a number in.
+
+**So far:**
+- **Item 4:** committed (8bade22).
+- **Item 1, position errors:** committed (991920c).
+  - **Cause:** the errors were too small mainly for close pairs, not for faint
+    ones in general. That is what a small error in the LSF width does.
+  - **New term:** 1.0 mas × (1+f)²/(4f) × (100 mas/ρ)^1.5 is now added in
+    quadrature. For equal stars 100 mas apart that is 1 mas; for f = 0.1 at 60
+    mas it is 6.5 mas.
+  - **Effect:** on the v1 numbers the median error of the separation rises
+    from 2.4 to roughly 4 mas, and for about 15 % of the pairs it at least
+    doubles. I made that estimate with a slightly different form of the term.
+  - **My earlier claim was partly wrong:** SOAR's own scatter at high contrast
+    is 4–8 mas, not the 1.9 mas assumed before. So part of the disagreement
+    was speckle noise.
+  - **Weak spot:** only 13 test pairs have f < 0.1 and lie closer than 100
+    mas. Even with the new term, only 36 % of the 11 pairs at 60–100 mas agree
+    within 1 σ. The paper says these errors may still be too small.
+- **Items 2 + 3, orbits and mass ratios:** 60 of the 449 orbits are done, and
+  the rest need about an hour. Then I'll measure the centroid fraction on the
+  full sample, redo the mass ratios and commit.
+
+The fits run niced with three processes. I'll carry on when they finish.
+
+[In between, condensed]
+  - All 138 epoch-astrometry files and all 449 orbit fits finished.
+  - On 130 pairs the raw centroid fraction was 0.36, but simulated positions
+    showed a bias of the method (input 1.0 gave 1.07-1.10, 0.4 gave
+    0.47-0.49). After a correction per star the median was 0.27 ± 0.02; 0.3
+    was adopted.
+  - Checked the planet candidates: their mass ratios move by 0.06 of the
+    errors, so that code was left alone.
+  - Updated paper and notes, ran 61 tests, confirmed that the frozen fitter
+    files match neon's code hash, and committed (c652ed3).
+
+--- Claude (done Tuesday 1:00 PM) ---
+Items 4, 1, 2 and 3 are finished and committed, not pushed. The fitter files
+frozen for neon are untouched, all tests pass, and the paper builds. Neon has
+about 49 hours left.
+
+## 1. Position errors (991920c)
+The errors were too small mainly for **close** pairs, not for faint ones in
+general. That is the signature of a small error in the LSF width. The
+catalogue now adds, in quadrature:
+
+**1.0 mas × (1+f)²/(4f) × (100 mas/ρ)^1.5**
+
+| Example | Extra error |
+|---|---|
+| Equal stars at 100 mas | 1 mas |
+| f = 0.1 at 60 mas | 6.5 mas |
+
+- **Basis:** 560 pairs from SOAR, ORB6 and DR4, with the SOAR stars refitted
+  with v2. The fitted values are 0.90 ± 0.08 mas and an exponent of 1.67 ±
+  0.15; the round numbers describe the data practically as well.
+- **Correction to our old note:** it said "2 times too small at f < 0.1".
+  SOAR's own scatter at high contrast is 4–8 mas, not 1.9, so part of the
+  mismatch was speckle noise.
+- **Still weak:** only 13 test pairs have f < 0.1 and lie closer than 100 mas.
+  Their errors may still be too small, and the paper says so.
+- **New open point:** the errors of f for close pairs probably need the same
+  treatment. That's in `LATER.md`.
+
+## 2 + 3. Photocentre orbits and mass ratios (c652ed3)
+- **Orbits:** all 449 are refitted with v2. With the v1 classes, 172 pairs
+  pass all checks instead of 138. After the full run only the summary has to
+  be remade.
+- **Centroid shift:** I measured it on 130 bright pairs. The DR4 positions
+  show only **27 ± 2 %** of the shift we had assumed, and simulated positions
+  confirm that the method works. I apply 30 %.
+- **Mass ratios:** the median becomes 0.73. With the old 100 % assumption it
+  would be 0.64.
+- **Planet candidates:** practically unaffected, so I left that code alone.
+
+## 5. Still needs your answer
+The red-star change is well established for ordinary single stars, but not for
+stars like our targets: only 78 comparison stars, of which 3.8 % pass (95 %
+range 1–10 %), against 2.2 % for normal colours. About 160 detections below 40
+mas are at stake, none in the main sample.
+
+**Shall I change these from `suspect` to a normal detection with the warning
+`red`?** After that I'd do the rehearsal of `finalize.py`, so everything is
+ready when the fits arrive.
+
+
+##############################################################################
+### PROMPT 21
+##############################################################################
+
+> woiuld that be a new warning red or existing?
+
+[In between, condensed]
+  - Checked in `ingest.py` how the warning `red` and the suspect rule for very
+    red stars are defined.
+
+--- Claude (done Tuesday 1:08 PM) ---
+It's the existing one. `red` already marks every target redder than BP−RP =
+2.6, whatever the separation, so these stars carry it today as well.
+
+The only change would be to stop calling the detections below 40 mas
+`suspect`. They would become `near_floor` like any other close detection, and
+keep the warning `red`. In the code that means removing one rule from
+`ingest.py`, plus its box in the tree and the matching text on the site and in
+the paper. No new column or category is needed.
+
+I'd add one sentence to the paper saying why the warning matters there: below
+40 mas, up to 10 % of single stars this red could pass as pairs.
+
+Shall I make that change?
+
+
+##############################################################################
+### PROMPT 22
+##############################################################################
+
+> yes fine. then the rehearsal
+
+[In between, condensed]
+  - Removed the suspect rule for very red stars from code, tree, site code and
+    paper, and flagged stars without a usable window as `too_bright`. A test
+    that had pinned the old behaviour was changed (7a8574d).
+  - Set up an isolated rehearsal copy in `~/gaia/rehearsal` with hard-linked
+    v1 fits and the new v2 fits mixed in.
+  - Linking was slow; a parallel linker replaced it. A first mixing attempt
+    ran while files were still being linked and had to be repeated.
+
+--- Claude (done Tuesday 1:21 PM) ---
+That failure was harmless: two workers tried to link the same file. I compared
+the counts, and all fits are in place.
+
+**Item 5 is committed (7a8574d):**
+- **Very red stars:** detections below 40 mas are normal ones again, with the
+  existing warning `red`. The paper states the 1–10 % range.
+- **Very bright stars:** stars without a usable window (all 23 cases in my
+  sample are brighter than G = 4.9) are now `suspect` with the flag
+  `too_bright`, instead of `failed`. A test had pinned the old behaviour, so I
+  changed it and added the opposite case.
+- **Classification tree:** redrawn without that box.
+
+**The rehearsal is running** in its own copy, `/Users/tom/gaia/rehearsal`, so
+nothing in the project can be overwritten. It uses the v1 fits of all targets
+and control stars, with my 997 v2 fits mixed in to test the new file format
+and the failures.
+
+It goes through the same steps as the real thing:
+1. `finalize.py --no-wide`: first catalogue, detection map and wide lists
+   (running now)
+2. `null_companions.py`: real fits for about 150 stars
+3. `finalize.py`: final catalogue, figures and paper
+
+The first stage reads about 850 000 small files and does it twice, so it needs
+a while. I'll continue when it's done.
+
+[In between, condensed]
+  - The first stage failed because `ingest.py` rightly refused v1 fits. The
+    real `ingest.py` accepted the pure v2 fits (974 fitted, 23 failures as
+    `too_bright`); the rehearsal copy alone was patched to take v1.
+  - The stopped copy job had left two nested folders in the rehearsal copy
+    that no script reads.
+  - The first stage then ran through, and the later stages were started.
+  - Looked into the very red control stars, which showed many close detections
+    with the v1 fits.
+
+--- Claude (done Tuesday 1:35 PM) ---
+Confirmed: the excess is all in the very red stars, 1343 of the 3260 control
+stars with BP−RP > 2.6. Single stars of normal colour are detected in only
+0.14 % of cases. In the real v2 run that 1343 should fall to about 65, and
+I'll note it as a check.
+
+The last stages are running, including about 150 real fits for the null
+companions. I'll continue when they finish.
+
+[In between, condensed]
+  - `finalize.py` stopped on the mixture of v1 and v2 wide fits, so the 133
+    affected stars got v2 wide refits. The fresh copy first needed the
+    compiled fitter built; own leftover processes were stopped.
+  - The whole chain then ran: null companions, final catalogue, figures,
+    paper, `q_validate.py`.
+  - `site-v2` merged without conflicts in the copy and the site was built from
+    the rehearsal catalogue.
+  - Fixed the tree counting very bright unfitted stars as "failed", noted the
+    checks for the real run in `LATER.md` and committed (edd4e40).
+
+--- Claude (done Tuesday 2:22 PM) ---
+**The rehearsal went through from start to finish**, and the red-star change
+is in. Everything is committed on `v2` (7a8574d, edd4e40), nothing pushed.
+
+## What was rehearsed
+I used the v1 fits of all 427 000 stars with 997 v2 fits mixed in, in a
+separate copy.
+
+| Step | Time on the laptop | Result |
+|---|---|---|
+| `finalize.py --no-wide` | 10 min | first catalogue and wide lists |
+| Wide refits (133 stars with v2) | 4 min | same command as on neon |
+| `finalize.py`, stops as intended | 6 min | asks for the null companions |
+| `null_companions.py` | 9 min | 98 of 251 nulls have a real companion |
+| `finalize.py` | 12 min | final catalogue, figures, paper |
+| `q_validate.py` | seconds | runs |
+| Merge of `site-v2` and site build | 2 min | no conflict, v1 kept alongside |
+
+Don't read the catalogue numbers as a preview of v2, because nearly all fits
+are v1.
+
+## What it turned up
+Nothing broke in the pipeline itself. The two stops I hit came from my mixture
+of v1 and v2 fits, which `ingest.py` rightly refused. I fixed one small thing:
+the classification tree counted very bright stars without a fit as "failed"
+instead of `suspect`.
+
+**To watch in the real run** (also in `LATER.md`):
+- **Very red control stars:** 1343 of 3260 look like close pairs with the v1
+  fits. With v2 it should be about 65. If it isn't, dropping the red-star rule
+  was wrong.
+- **Wide refits:** `ingest.py` silently keeps the default fit when a wide
+  refit is missing. The log line "wide fits adopted … of …" shows whether any
+  are.
+- **Site:** its completeness curves still come from the v1 injections.
+
+## Your input
+- **The abstract is too long:** 341 words by the A&A class's count, and the
+  limit is 300. v1 was just under it.
+- **The rehearsal copy** is in `/Users/tom/gaia/rehearsal` (6.6 GB). To look
+  at the v2 site with these stand-in numbers:
+
+```
+cd ~/gaia/rehearsal/site/html && python3 -m http.server 8765 --bind 127.0.0.1
+```
+
+Residual maps will be missing there. The folder can go once you've looked.
+
+Shall I cut the abstract to 300 words?
+
+
+##############################################################################
+### PROMPT 23
+##############################################################################
+
+> no thx, we'll cut later. delete the rehearsal. what's next ?
+
+[In between, condensed]
+  - Started deleting the rehearsal folder in the background and counted the
+    original fits (complete).
+
+--- Claude (done Tuesday 2:37 PM) ---
+The rehearsal folder is being deleted in the background; its roughly one
+million small links take a few minutes. The original fits are complete: I
+counted them after the deletion had started. I kept the v2 fits made along the
+way in `data/early_v2`.
+
+## Next, while neon computes (about two more days)
+
+**1. Finish the bright-star validation with the final window cuts.** This is
+my pick: it clears a red note at the top of the paper's Validation section,
+and it's smaller than I thought. The cuts only change stars with affected
+windows, and most of those were already refitted on 28 December. What's
+missing is the 71 DR4 pairs (about ten minutes of fitting) and letting
+`paper_v2.py` combine both sets of fits. The table, two figures and the
+numbers in the text would then be final.
+
+**2. Errors of the flux ratio.** They have the same weakness as the position
+errors: close in, f and separation are tied together. The method and data from
+today can be reused, with SOAR's magnitude differences as the check. It should
+be ready before the catalogue is built.
+
+**3. Website texts on `site-v2`.** The About page still explains v1: the
+method, the rules, the errors and the red-star rule. The completeness curves
+should also come from the v2 injections, which works best after item 1.
+
+**4. Release script.** New folder list, the orbit data, and the variable-star
+scripts that were missing from v1.
+
+**5. Variable stars (Sect. 5.6) with the v2 LSF.** About 680 stars. I'd wait
+for the full run, since the fits hold the catalogue positions fixed.
+
+**For you:** the email to J. A. Docobo about the 2023.6 measurement of HU
+1320. It's worth sending now, because the answer may take a while and HU 1320
+is the one clear disagreement in the paper. I can draft it.
+
+Shall I do 1 and then 2, and draft the Docobo email along the way?
+
+
+##############################################################################
+### PROMPT 24
+##############################################################################
+
+> ok, pls do 1 and 2. the rest can wait
+
+[In between, condensed]
+  - Fitted the DR4 pairs and the bootstrap with the final window cuts. Stars
+    without affected windows gave the same fit with and without the cuts (chi2
+    to about 1 in 10^8), so old and new fits were combined.
+  - Compared the flux-ratio errors with injections, DR4 pairs and SOAR, fitted
+    a two-term model and built it into `ingest.py`.
+  - Entered the final validation numbers in the paper, ran the tests, checked
+    neon's code hash and committed (9023b31).
+  - Noticed the one-sided magnitude differences from the DR4 pairs and
+    recorded them in `LATER.md` (aaf3965).
+
+--- Claude (done Tuesday 4:51 PM) ---
+Both items are done and committed on `v2` (9023b31, aaf3965), not pushed. All
+tests pass, the paper builds, and the files frozen for neon are unchanged.
+Neon is at 152 000 of 427 000 stars, with about 48 hours left.
+
+## 1. Bright-star validation with the final window cuts
+**The results hold.** The numbers in the paper are now final, and the red note
+at the top of Validation is gone.
+
+| | before | now |
+|---|---|---|
+| Injected companions recovered | 78 % | 78 % |
+| of these at G = 11–11.6 | 67 % | 68 % |
+| Around red stars | 62 % | 62 % |
+| 13 visual orbits, median offset | 2.1 mas | 2.1 mas |
+| 71 DR4 pairs, median offset | 0.53 mas | 0.53 mas |
+
+- **What changed:** a few table entries, two orbit pairs that lost one transit
+  each, and the two figures.
+- **No need to refit everything:** stars without affected windows give the
+  same fit either way. I checked that on 14 of them.
+- **Bootstrap factor:** it now comes out as 3.7 instead of 4.1. With only 14
+  pairs that is within the noise, so the catalogue keeps 4.1.
+
+## 2. Errors of the flux ratio
+They were far too small, even for wide pairs: only 10–30 % of the DR4 pairs
+agreed within the stated 1 σ. The new error adds two terms:
+- **Link to the separation:** δf/f = 2 δρ/ρ, because the images of a close
+  pair mainly fix ρ²f.
+- **A constant 0.005 in f.**
+
+| Within 1 σ (68 % expected) | before | now |
+|---|---|---|
+| Injected companions | 28–72 % | 69–100 % |
+| DR4 pairs | 10–30 % | 50–62 % |
+
+On the v1 catalogue the median relative error of f rises from 5.5 to 12.5 %.
+
+## One thing I can't explain yet
+Of the 71 DR4 pairs, 19 differ by more than 0.1 mag in brightness, and in **17
+of them our companion is brighter** than in DR4, by up to 0.7 mag. The
+positions agree, so either DR4's photometry of such close pairs is off or our
+fits are. The paper only says that DR4's magnitudes may contribute. It's in
+`LATER.md`; a look at the epoch photometry of a few of these would be the next
+step.
+
+
+##############################################################################
+### PROMPT 25
+##############################################################################
+
+> good point, if the photometry often refutes the pairs that we think we found,
+> we'd want to know. pls take a look. if you stay away from the margins, I dont
+> think v2 will differ from v1 much
+
+[In between, condensed]
+  - Suspected that DR4's magnitude of the brighter star contains both stars,
+    and tested this from the total light in the windows, with the zero point
+    from 150 single stars (scatter 0.012 mag).
+  - Fetched epoch photometry of three pairs to look at single transits.
+  - Added `scripts/resolved_light.py` and rewrote the DR4 comparison in the
+    paper (2dd6e85).
+  - Searched ESA's known-issues page and arXiv; no mention was found. Recorded
+    this in `LATER.md` (c13fa0a).
+
+--- Claude (done Tuesday 5:01 PM) ---
+**The photometry doesn't refute our pairs. It's the DR4 magnitudes that are
+wrong, and once corrected they confirm our flux ratios to 0.02 mag.** None of
+the pairs themselves were in doubt: DR4 resolves all 71, and our positions
+agree to 0.5 mas.
+
+## What happens
+At 160–250 mas, DR4's magnitude of the *brighter* star often contains the
+light of both stars. The companion is then counted twice and looks too faint.
+Three independent signs:
+
+1. **Total light:** I measured it directly from the images, without any fit.
+   In 10 pairs, DR4's magnitude of the brighter star alone already equals the
+   light of the whole pair.
+2. **Single transits:** in 4322139737341949568, about half of DR4's
+   measurements lie at 11.23 mag (both stars) and half at 11.63 (the brighter
+   star alone). The catalogue gives the average, 11.46, which fits neither.
+3. **After correction:** replacing DR4's bright magnitude by the total light
+   makes the disagreement vanish:
+
+| Magnitude difference, ours against | rms | off by more than 0.1 mag |
+|---|---|---|
+| DR4 as published (71 pairs) | 0.18 mag | 19 |
+| corrected (66 pairs) | **0.02 mag** | **0** |
+
+In the other 5 pairs, DR4's fainter star contains both stars as well, so there
+is nothing clean to compare with. Four of these are exactly the four we had
+listed as "in the opposite quadrant". So that wasn't a failure of our fits
+either: DR4 can't tell which star is brighter there.
+
+## What changed (2dd6e85, c13fa0a, not pushed)
+- **Paper:** it quoted 0.18 mag as if it were our error; now it gives 0.02 mag
+  and explains why. Table, figure and conclusions are updated, and users are
+  warned about DR4 magnitudes of such close pairs.
+- **New flux-ratio errors:** they hold up against the corrected values, with
+  62 % within 1 σ and 92 % within 3 σ.
+- **Our catalogue:** not affected, because DR4 resolves no companion that
+  close to any of our targets.
+
+## Limits
+- This is a sample of 71 pairs, 20 of them affected. I don't know how far out
+  in separation it continues. DR4 lists 22.8 million resolved pairs, so it
+  could matter to others.
+- ESA's known-issues page doesn't mention it, and the resolved-pairs paper
+  (Dsilva+2026) treats blended transits only for the astrometry. I haven't
+  searched the DR4 photometry papers.
+
+You may want to report this to the Gaia helpdesk. Shall I first check on a few
+hundred wider pairs up to which separation it happens? That would make the
+report much more useful, and it needs only catalogue magnitudes and epoch
+photometry.
+
+
+##############################################################################
+### PROMPT 26
+##############################################################################
+
+> huh, I see. put this in docs/gaia_magn.md for a fresh session to pick up pls.
+
+[In between, condensed]
+  - Wrote `docs/gaia_magn.md` with a table of the affected pairs, kept the
+    epoch photometry of three pairs in `data/epoch_photometry/`, pointed to it
+    from `LATER.md` and committed.
+
+--- Claude (done Tuesday 5:06 PM) ---
+The handover is in `docs/gaia_magn.md` (64e9031, not pushed), and `LATER.md`
+points to it. A fresh session can start from it alone. It holds:
+
+- **the finding** and its three pieces of evidence
+- **a table of the 20 affected pairs**, with DR4's magnitudes, the total light
+  and our fit
+- **the files and scripts**, including the epoch photometry of three pairs,
+  now kept in `data/epoch_photometry/`
+- **what isn't known**, with our untested guess at the cause: when the
+  satellite detects only one star, that transit goes to the brighter source
+  with the light of both
+- **the next steps in order**
+
+**The first step decides how interesting this is:** does DR4 flag these
+magnitudes as unreliable (`unreliable_g_photometry`)? I haven't checked. If it
+does, the finding is much less of a surprise. That's one quick query, so it
+should come before any larger sample or a report to the helpdesk.
+
+While writing it up I also noticed that in 5336361904528503808 the DR4 mean
+equals the light of both stars, although 31 of its 83 transits show the
+brighter star alone. So the mean isn't a plain average of all transits. That
+is noted as a question too.
+
+
+##############################################################################
+### PROMPT 27
+##############################################################################
+
+> 10.5281/zenodo.25801805 is the DOI that [a reader] just gave for his
+> preprint on the white dwarf pair. pls add it to our citation. it is just
+> reserved for time being, not uploaded yet
+
+[In between, condensed]
+  - Found the existing `[a reader]2026` entry in `gaia_pairs.bib`, added the
+    reserved DOI, rebuilt and committed.
+
+--- Claude (done Wednesday 8:14 PM) ---
+The DOI is in the `[a reader]2026` entry (82517f5, not pushed). The reference
+now reads:
+
+> [a reader] 2026, Two luminous sources in relative motion in Gaia images of
+LP 579-33, a candidate double white dwarf, Zenodo preprint,
+https://doi.org/10.5281/zenodo.25801805
+
+I kept a red note behind it, because the DOI won't resolve until the preprint
+is uploaded. Once it is public, check the title and year against it, then
+delete the note. Better still, replace the entry with the ADS one if it gets
+that far. The preprint has to be online before our arXiv v2 goes out, or
+readers will hit a dead link.
+
+The paper builds without undefined references. Your own uncommitted edit to
+the acknowledgements (the [a colleague] sentence) and the new `logs/` folder are
+untouched.

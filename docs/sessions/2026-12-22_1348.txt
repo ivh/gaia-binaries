@@ -1,0 +1,91 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (the 14th visual orbit)
+===================================================================================
+
+Session of 2026-12-22 (Tue), Thomas Marquart with Claude Code (Opus 5.6), in
+~/gaia (laptop). Which of the 14 ORB6 orbits disagrees, and whether it was
+ever looked at. Edited from the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> in the abstract we write "13 of 14 visual orbits" - I forgot, did we ever look
+> closer at the 14th ?
+
+[In between, condensed]
+  - Searched the paper, notes, scripts and earlier session logs for the
+    excluded orbit, and traced it to HU 1320 through the commit history.
+  - Read its stored fits, including the Keplerian one, and checked the
+    fitter's orbit conventions.
+  - A scratch script compared the ORB6 orbit with the Keplerian solution from
+    1990 onwards, also with the latter flipped by 180°.
+
+--- Claude (done Tuesday 1:50 PM) ---
+Yes, we looked closer, but it's unresolved. The 14th is **HU 1320** (G = 7.6,
+P = 64 yr, grade 2), and we exclude it in Sect. "Calibration against ORB6
+orbits".
+
+**What we checked**
+
+| Check | Result |
+|---|---|
+| Our position vs the orbit at 2017.5 | 87.0 vs 106.4 mas, PA +10.4°, so 26 mas apart |
+| Companion forced onto the published track | χ² rises by about 67,000 |
+| Keplerian fit instead of the quadratic one | still 18–32 mas off the track, so our motion model isn't the cause |
+| Public measures | 47, the last in 2014, none during the Gaia window |
+| Published orbit (Docobo+ 2024, circular 213) | periastron at 2020.5, in the gap between the 2014 measures and one in 2023.6 |
+
+We never found a published position for 2023.6. Asking Docobo for it is still
+open in `LATER.md:15`, and I see no sign in the logs that the email was sent.
+
+**New just now:** I compared our Keplerian fit with the published orbit
+outside the Gaia window. I turned our solution by 180°, since the stars are
+nearly equal (f = 0.90).
+
+| Year | Published ρ, PA | Ours ρ, PA | Offset |
+|---|---|---|---|
+| 2014.5 | 155 mas, 32.6° | 138 mas, 33.0° | 17 mas |
+| 2017.5 | 107 mas, 65.9° | 87 mas, 76.5° | 26 mas |
+| 2020.0 | 79 mas, 123.6° | 79 mas, 146.6° | 32 mas |
+| 2023.6 | 110 mas, 208.5° | 110 mas, 217.1° | 16 mas |
+
+Our pair runs ahead of the published orbit through periastron, by up to 23° in
+PA, and the two come closer again on either side. That is what I'd expect if
+the published orbit is somewhat off in the unobserved stretch, but it's not
+proof. Our 2023.6 value is a 3.6-yr extrapolation from a fit with a poorly
+constrained period (starts gave 12–42 yr at similar χ²).
+
+**The 2023.6 measure may settle less than the paper implies.** The published
+orbit was fitted to it, so it will probably lie close to that orbit, and our
+extrapolation is too loose to be ruled out by it.
+
+A better test is a joint fit of our images and the 47 historical measures plus
+2023.6. If one slightly changed orbit fits everything, the published one was
+just poorly constrained near periastron. If none does, the problem is probably
+in our fit. I found no record of us trying this. It needs the individual
+measures, so you could ask Docobo for the full set they used, not just the
+2023.6 one.
+
+"13 of 14" in the abstract is fine as it stands.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> gaia id pls
+
+--- Claude (done Tuesday 1:51 PM) ---
+HU 1320 is Gaia DR4 source `1987908815348080128`.

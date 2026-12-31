@@ -1,0 +1,2637 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (the v2 full run on neon)
+=====================================================================================
+
+Session of 2026-12-28 to 2026-12-31 (Mon-Thu), Thomas Marquart with Claude
+Code (Opus 5.6), in ~/gaia/binaries (laptop). Taking over from Codex,
+scripts/neon.py, the v2 full run on the server neon, packing and fetching the
+fits, then the v2 catalogue, paper, release and the arXiv submission. Edited
+from the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> astra ran out of tokens mid-work. pasting below last message before start, to
+> which I replied: "ok, do 1 and 2. on 3 lets discuss a convenient way to run on
+> neon from here, without you or claude directly running there."
+>
+>
+>
+>
+> [pasted text]
+> I'd do **one more scientific improvement and a production rehearsal** before
+> committing to the full refit. I think the LSF itself is ready.
+>
+> ## 1. Fix the gate and saturation handling
+>
+> This is the most worthwhile remaining change. The LSF was calibrated on clean
+> windows, but the fitter still admits several kinds of flagged windows.
+>
+> I checked the actual gate counts for \(G\geq5.6\).
+>
+> | | Targets | Controls |
+> |---|---:|---:|
+> | At least one affected window | 112,641 | 22,109 |
+> | Currently excluded by the 5% rule | 5,885 | 964 |
+> | Of those, ≥100 nominally clean windows remain | 5,859 | 950 |
+>
+> I'd drop the individual affected windows, recompute expected charge from the
+> retained windows, and validate whether we can retire the whole-star exclusion.
+>
+> The existing experiment already shows that removing affected windows can shift
+> faint companions appreciably. This is worth fixing before spending another
+> thousand worker-hours.
+>
+> ## 2. Save competing minima
+>
+> For faint companions, particularly \(f<0.1\), I'd retain the best distinct
+> alternative solution alongside the adopted one. We already explore multiple
+> minima. Recording them should be relatively cheap.
+>
+> That could give us a useful ambiguity warning and help explain the
+> underestimated position errors against SOAR. We cannot recover this
+> information cheaply afterwards.
+>
+> ## 3. Rehearse the production run
+>
+> - Benchmark native versus NumPy on neon, including sources with more than 200
+>   transits. There are 4,934 such targets above the brightness cut.
+> - Verify image coverage and tile completion markers. `full_run.py` silently
+>   skips missing images and tiles without markers.
+> - Protect against mixing generations of fits, wide lists and confirmed-null
+>   lists. Some paths in `finalize.py` are still shared with v1.
+> - Handle the known mixed-window and singular-matrix failures.
+>
+> The local input lists, colour cache and gate-count tables are complete. All
+> 423,161 unique sources are accounted for. I haven't checked neon.
+>
+> ## 4. Can wait until after the default fits
+>
+> - Recalibrate position errors by contrast against SOAR.
+> - Validate the pooled q map and revisit the red-star suspect rule with `gvrc`.
+> - Extend injections down to \(f=0.01\).
+> - Search for short-period Keplerian solutions among selected problematic fits.
+>
+> I wouldn't delay the full run for another LSF iteration, AC corrections, or a
+> general orbital search.
+>
+> **My recommendation:** tackle the window cuts first, then competing minima,
+> then a representative end-to-end rehearsal. After that I'd freeze the fitter
+> and start the big run.
+> [end of pasted text]
+
+[In between, condensed]
+  - Started on the previous agent's uncommitted work: the diff across scripts,
+    paper and notes, and the new `fit_solutions.py`, `window_quality.py` and
+    `tests/test_window_selection.py`.
+
+
+##############################################################################
+### PROMPT 02  (sent while the agent was still working)
+##############################################################################
+
+> pls see how far she got and take it from there
+
+[In between, condensed]
+  - The code for the window cuts and competing solutions was in place and all
+    49 tests passed, but nothing had been validated: no tree of fits with the
+    new cuts existed.
+  - Patched `hessian_refresh.py` (and `nss_orbit_fit.py`), which rebuilt
+    windows without the new cuts, and checked that stars keeping the same
+    windows give the same chi2.
+  - Extended `null_sample.py` with a sample of stars heavily affected by
+    saturation or gates (`flagged_v2`) and fetched their images.
+  - Queued the validation fits in the background (3 workers, decisive sets
+    first) and wrote `scripts/window_eval.py` to evaluate them.
+  - While they ran, read `full_run.py`, `finalize.py`, the git remotes and the
+    project notes on neon.
+
+--- Claude (done Monday 8:23 AM) ---
+Astra had finished the code for both items, with 49 tests passing, but hadn't
+validated any of it. I picked it up from there, and the validation fits are
+now running.
+
+**Changes so far**
+- **Two missed scripts:** `hessian_refresh.py` and `nss_orbit_fit.py` rebuilt
+  the windows without the new cuts. Both now use them.
+- **New test sample:** `selections/flagged_v2.ecsv` has 300 null stars with
+  more than 5 % affected windows (150 with NSS orbits, 150 with low RUWE). It
+  also has 57 SOAR pairs with at least one affected window. Earlier samples
+  left out the stars above 5 %, so they couldn't tell us whether the
+  whole-star exclusion can go.
+- **New evaluation script:** `scripts/window_eval.py` compares false alarms,
+  injection recovery and SOAR residuals. It also checks how often the stored
+  alternative is right when the adopted fit is wrong. I haven't run it yet.
+
+**Checked so far**
+- When a star keeps the same windows, its fit is unchanged (|Δχ²| ≤ 0.04).
+  Only stars that lose windows need refitting.
+- About half of the stars above 5 % have a DR4-resolved neighbour at 1.2–4″.
+  That probably explains many of their mixed gates, and neighbour light could
+  still matter after the cuts.
+
+About 2,200 fits are queued with 3 workers, which should take roughly half an
+hour. When they finish I'll run the evaluation, decide on the 5 % rule from
+the result, update the paper and `LATER.md`, and commit. I'll also have a
+proposal for running on neon.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> lets discuss neon while we wait?
+
+--- Claude (done Monday 8:25 AM) ---
+I'd keep you as the only one who starts things on neon, and let me read
+progress over HTTPS. That's convenient because neon already has two things we
+need: the images on local disk and a web server.
+
+**How it would work**
+1. **Code:** I commit, you push, and neon pulls the public repo at a fixed
+   commit. The run refuses to start on a dirty tree or a different commit.
+2. **One script on neon**, `scripts/neon.py`, with a few fixed commands. You'd
+   type, for example, `ssh neon gaia/run start`:
+
+| Command | What it does |
+|---|---|
+| `check` | verifies input checksums, compiler and disk space, and that every star in the lists has a readable image |
+| `bench` | runs about 200 stars, including some with >200 transits, native vs NumPy, and projects the total time |
+| `start STAGE` / `stop` | runs one stage (default fits, wide refits, null companions) as a systemd user service that resumes after a reboot |
+| `pack` | writes the fits to one archive with a checksum |
+
+3. **Protecting the website:** systemd limits on CPU, memory and I/O priority
+   hold even if I set the worker count badly, which `nice` alone doesn't
+   guarantee.
+4. **Progress:** the service writes a small `status.json` every few minutes to
+   a folder the web server already serves: counts, rate, failures, the last
+   log lines and load. I can read that from here and tell you when something
+   looks wrong.
+5. **Results:** you `rsync` the archive back, or I download it over HTTPS.
+   `finalize.py` and the wide lists then run on the laptop, so neon only does
+   fits.
+
+Over the whole run you'd type perhaps ten commands.
+
+**Alternatives I'd avoid**
+- **neon polling the repo and running whatever job file it finds:** this saves
+  you a few commands, but every push then becomes remote execution. We could
+  add it later.
+- **A GitHub self-hosted runner:** a bad idea on a public repo, because pull
+  requests from forks could run code on neon.
+
+**Rough cost:** on the laptop the compiled fitter took about 2.7 CPU-seconds
+per star for both models. For 423,161 stars that is around 320 core-hours at
+laptop speed, plus the wide refits. If neon is 2–3 times slower, 8 workers
+would need about 3.5–5 days. That sample may not be representative, so `bench`
+has to confirm it.
+
+**What I need from you**
+- How many cores and how much RAM does neon have, and how many cores may the
+  run use?
+- Can your user run systemd services that survive logout (`loginctl
+  enable-linger`), or should I plan for `tmux`?
+- Are the images stored as `<tile>/<source_id>.parquet` on a disk your user
+  can read? Then we link them and download nothing.
+- Is a publicly readable status file OK? It would contain only counts and log
+  lines, no paths or usernames.
+
+If this suits you, I'll write `scripts/neon.py` once the validation is done
+and test it here on a small list first. Does this split work for you, or would
+you rather have the polling version?
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> sounds good. yes, write scripts/neon.py once the validation is done. neon has
+> 256g of ram, see /tmp/neon.cpuinfo . it's mostly idle but runs other services
+> that should go first. 64 cores is with hyperthread, so I was thinking sth like
+> 25 for our run?
+
+[In between, condensed]
+  - From the CPU description: neon has one EPYC 7551P, 32 cores with 64
+    threads.
+  - First evaluation: for stars with more than 5 % affected windows, the new
+    cuts lowered false alarms from 12.8 % to 5.5 %; many of the remaining
+    cases had a close neighbour.
+  - Changed the whole-star exclusion in `qvalue.py` / `ingest.py` and its
+    descriptions. A test failed on a read-only array under this pandas
+    version; fixed.
+  - Wrote `scripts/neon.py` and `tests/test_neon.py`, and made `full_run.py`
+    handle being stopped. Stop, resume, changed-code and packing paths worked
+    with a stand-in fitter, `check` and `bench` with real fits on ten stars.
+
+
+##############################################################################
+### PROMPT 05  (sent while the agent was still working)
+##############################################################################
+
+> btw, for https use neon.physics.uu.se instead of www.astro, the latter is just
+> a rev proxy.
+
+[In between, condensed]
+  - Confirmed that neon.physics.uu.se serves the images under
+    `/gaia-dr4-binaries/`, and replaced the proxy address as the default image
+    mirror in `full_run.py`.
+  - A background job updated `CLAUDE.md`, ran the tests and rebuilt the paper;
+    the changes were then staged for the commit.
+
+--- Claude (done Monday 8:37 AM) ---
+The window cuts are validated, `scripts/neon.py` is written, and both are
+committed as `d442744` (not pushed). About 1,200 validation fits are still
+running, which should take another 15–20 minutes. They'll show whether the
+stored alternative solution works as an ambiguity warning.
+
+## Window cuts
+The test used 273 single stars with more than 5 % affected windows. The
+thresholds come from 1,560 similar stars with few or no affected windows.
+
+| | False alarms | Single-star reduced χ² |
+|---|---:|---:|
+| Reference stars | 3.2 ± 0.4 % | 0.25 |
+| >5 % affected, all windows kept | 12.8 ± 2.0 % | 0.73 |
+| >5 % affected, bad windows dropped | 5.5 ± 1.4 % | 0.26 |
+| Same, without stars that have a neighbour within 2″ | 3.8 ± 1.2 % | 0.26 |
+
+- **Whole-star exclusion:** it can mostly go. A star above 5 % is now excluded
+  only if fewer than 100 good windows remain or DR4 resolves a neighbour
+  within 2″. That brings back 88 % of the excluded targets (5,180 of 5,885).
+- **Injected companions:** we recover 77 ± 3 % of them, against 78 % in the
+  reference sample.
+- **Weak point:** I chose the 2″ limit after seeing the result, and it rests
+  on 11 stars, 5 of which gave false alarms.
+- **Positions:** no measurable gain. For 57 SOAR pairs the median residual
+  stays at 3.5 mas, and only 25 move closer. The cuts reduce false alarms, but
+  I can't claim better positions.
+
+## Running on neon
+After you push, on neon:
+```
+git pull
+uv run scripts/neon.py setup --images DIR --status DIR
+uv run scripts/neon.py check
+uv run scripts/neon.py bench
+uv run scripts/neon.py start default
+```
+- **Before `check`:** copy `data/colours.ecsv`, `data/targets/targets.ecsv`
+  and `data/targets/control_list.ecsv` to neon. `check` compares their
+  checksums.
+- **The two folders:** `--images` is the folder that holds
+  `<tile>/<source_id>.parquet`. `--status` is a folder the web server serves,
+  so I can read progress over `neon.physics.uu.se`.
+- **Resources:** the default is 24 workers on three dies at idle priority. To
+  use your 25, add `-j 25` to `setup`.
+- **Tested here:** `check` and `bench` with real fits on ten stars, and stop,
+  resume and packing with a stand-in fitter.
+- **Not tested:** the systemd service, because there is no Linux here. If it
+  misbehaves, use `start default --foreground` in `tmux`.
+
+**Time:** I now expect 3–4 days rather than 2, because each star starts its
+own Python process. Reusing processes could save about 40 %, but I'd wait for
+`bench` before deciding.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> remind me how to push directly to neon's branch "laptop" ?
+
+--- Claude (done Monday 8:41 AM) ---
+There's no `neon` remote in this clone yet, only `origin` and `boom`, so add
+it once. I don't know the path on neon, so replace `PATH/TO/REPO`:
+
+```
+git remote add neon ssh://neon/home/tom/PATH/TO/REPO
+```
+
+Then, each time:
+
+```
+git push neon v2:laptop
+```
+
+This pushes your local `v2` to the branch `laptop` on neon, creating it if
+needed. Then on neon, in the repo:
+
+```
+git switch v2
+git merge --ff-only laptop
+```
+
+- **Keep `laptop` un-checked-out on neon:** git refuses a push to the branch
+  that's currently checked out. That's why you push to `laptop` and merge it
+  there.
+- **No clone on neon yet?** Run `git clone -b v2
+  https://github.com/ivh/gaia-binaries.git` there first. The new commit then
+  arrives with your push, without going through GitHub.
+- **Don't merge during a run:** if the fitter code or LSF files change,
+  `neon.py` stops the run and wants a new `check`. Pushing to `laptop` alone
+  is always safe.
+
+The three input files aren't in git, so copy them separately, from the project
+folder on the laptop:
+
+```
+rsync -avR data/colours.ecsv data/targets/targets.ecsv data/targets/control_list.ecsv neon:PATH/TO/REPO/
+```
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> assume dir layout on neon is same as here. what should --images be ?
+
+[In between, condensed]
+  - Looked at `html/`, `.gitignore` and the mirror-related code to identify
+    the image folder.
+
+--- Claude (done Monday 8:47 AM) ---
+`--images html/images`. That's the public mirror folder, and it holds targets
+and control together, as `setup` expects. Run this in the repo on neon:
+
+```
+mkdir -p html/status
+uv run scripts/neon.py setup --images html/images --status html/status
+uv run scripts/neon.py check
+```
+
+If the web server serves that same `html/` folder, I can then read progress at
+https://neon.physics.uu.se/gaia-dr4-binaries/status/status.json. It will be
+publicly readable, but contains only counts, load, commit and log lines with
+the paths removed.
+
+- **If the site is served from another copy of the repo:** give the paths to
+  that copy's `html/images` and `html/status` instead. A quick test is `ls
+  html/images | wc -l`: it should list a few hundred folders or more. If you
+  see only `index.html`, it's the wrong copy.
+- **Mirror files:** the fits only read them. If `check` reports missing
+  images, the fetch command it prints would download those files into the
+  mirror folder.
+- **`check` takes a while:** it opens all 423,161 files once to make sure each
+  is complete.
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> check is running on neon, have a look at status.json
+
+[In between, condensed]
+  - `status.json` gave 404 because only `start` wrote it, not `check` or
+    `bench`.
+  - Made both write it, tested on ten stars (native and NumPy chi2 identical)
+    and committed (`6927d84`).
+
+--- Claude (done Monday 8:50 AM) ---
+There's nothing to see there yet: `status.json` returns 404, and that was my
+omission. The version on neon writes it only during `start`, so **your `check`
+is probably fine**. For this run you'll have to read the terminal, which ends
+with `ready` or a list of problems.
+
+`check` and `bench` now publish their output line by line too (commit
+`6927d84`, tested here on ten stars).
+
+When `check` has finished, push from the laptop:
+```
+git push neon v2:laptop
+```
+Then on neon:
+```
+git merge --ff-only laptop
+uv run scripts/neon.py bench
+```
+
+- **No need to repeat `check`:** if it ended with `ready`, that stays valid,
+  because this commit doesn't touch the fitter code. Just don't merge while
+  it's still running.
+- **Web server not confirmed yet:** a 404 looks the same whether the file is
+  missing or `html/status` isn't served. To find out now, run `echo ok >
+  html/status/test.txt` on neon and I'll try to fetch it.
+- **`bench` time:** I'd guess 5–10 minutes with 24 workers. It gives us the
+  real run time and shows whether the native and NumPy fits agree on neon.
+
+If `check` reports `FAILED` lines, paste them here.
+
+[In between, condensed]
+  - All validation sets finished with no failed fits.
+  - Checked whether the penalty of the alternative solution is only a proxy
+    for a weak detection: on detected injections the detection gain found
+    wrong fits at least as well (AUC 0.89 against 0.83).
+  - Wrote this into the paper and `LATER.md`; it compiled; committed
+    (`92ffe01`).
+
+--- Claude (done Monday 9:00 AM) ---
+All validation fits are done with no failures, so items 1 and 2 are finished:
+the window cuts help, but the stored alternative solution isn't much use as a
+warning. Results are in the paper and `LATER.md`, committed as `92ffe01` (not
+pushed).
+
+**Window cuts on ordinary stars (up to 5 % affected windows)**
+
+| | Old cuts | New cuts |
+|---|---:|---:|
+| Single-star reduced χ², 436 nulls that lose 1–20 windows | 0.296 | 0.257 |
+| False alarms, same stars | 2.8 ± 0.8 % | 2.5 ± 0.8 % |
+| Injected companions recovered, 436 stars | 77.3 ± 2.0 % | 78.4 ± 2.0 % |
+
+The fits get better and nothing gets worse, but the gains in false alarms and
+recovery are within the noise. The clear benefit is for the stars above 5 %,
+most of which we now get back.
+
+**Competing solutions: mostly a negative result**
+- In 638 detected injections, a third of those with a penalty below 0.1 per
+  window were wrong, against 4 % of the rest.
+- The ordinary detection gain picks out wrong fits just as well or better (AUC
+  0.89, against 0.83 for the penalty). For fitted *f* < 0.1 the two are about
+  equal.
+- When the adopted fit was wrong, the alternative was right in only 5 of 58
+  cases.
+- Competing minima therefore don't obviously explain the underestimated
+  position errors against SOAR, as Astra had hoped. That still needs the
+  calibration by contrast.
+
+I'd keep the `alt_*` columns, since they cost almost nothing, but not add a
+warning based on them.
+
+**Next, on neon:** `status.json` still returns 404, which is expected until
+you merge the new version and run `bench`. The fitter code hasn't changed, so
+a `check` that ended with `ready` stays valid. Did it?
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> check is done, numactl step failed.
+
+--- Claude (done Monday 9:01 AM) ---
+`numactl` simply isn't installed on neon. It's what pins our fits to three
+dies and leaves the fourth free. Install it if you have root:
+
+```
+sudo apt install numactl      # or: sudo dnf install numactl
+uv run scripts/neon.py check
+```
+
+`check` has to run again, because it only clears `start` and `bench` when
+every line passes. If you merge `laptop` first, I can follow this one through
+`status.json`:
+
+```
+git push neon v2:laptop                 # on the laptop
+git merge --ff-only laptop              # on neon, before check
+```
+
+**Without root,** turn the pinning off:
+
+```
+uv run scripts/neon.py setup --images html/images --status html/status --nodes ""
+uv run scripts/neon.py check
+```
+
+The fits then spread over all 32 cores. They still run at idle priority, so
+your other services go first, but no die is kept free. I'd prefer the install.
+
+Were all the other lines `ok`, especially the images and the
+native-against-NumPy tests? And what did the `cgroup controllers` line say? If
+`cpu` and `memory` aren't listed there, systemd won't enforce those limits,
+and only the idle priority would protect your other services.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> numactl installed, check is running again, look at status.json
+
+[In between, condensed]
+  - `status.json` was served and showed neon running `check` at commit
+    `92ffe01`. Polled until it finished; images for all 353,837 targets were
+    present.
+  - Timed page and image requests on the idle website as a baseline.
+
+--- Claude (done Monday 9:05 AM) ---
+`check` passed on every line, so neon is ready for the benchmark:
+
+```
+uv run scripts/neon.py bench
+```
+
+I'll follow it through `status.json` and time the website while it runs. With
+neon idle, a page takes 0.03 s and a 1.1 MB image file 0.26 s.
+
+**One limitation:** the `cgroup controllers` line lists only `memory pids`.
+systemd will therefore enforce the memory limit, but silently ignore the CPU
+quota and CPU and I/O weights I put in the service file. What still protects
+your other services:
+- **Free die:** our fits are pinned to three dies, so 8 cores (16 threads) are
+  never touched.
+- **Few workers:** 24 single-threaded fits on the other 24 cores leave their
+  second hardware threads idle.
+- **Lowest priority:** the fits run at `nice 19`, and in the service also in
+  the idle CPU class. This may not count against system services, though,
+  because Linux can share CPU time between groups of processes before it looks
+  at priorities.
+
+I think that's enough. If the website does slow down during `bench`, the
+stronger fix is to run it as a system service under your user with a low CPU
+weight. That needs `sudo` to start and stop, so I'd only do it if the timings
+call for it.
+
+`bench` runs at only `nice 19` and has no memory limit. At about 0.4 GB per
+fit, that's around 10 GB of your 256.
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> bench is running, look at status.json
+
+[In between, condensed]
+  - Started a background watcher that reads the status and times the website
+    about once a minute during `bench`.
+
+--- Claude (done Monday 9:06 AM) ---
+`bench` is running on neon. It started at 09:05:41 and had no results yet when
+I last looked at 09:06.
+
+So far the website hasn't slowed: 0.039 s for a page (0.033 s idle) and 0.22 s
+for an image file (0.26 s idle). That was only 10–20 seconds in, though, so it
+isn't a real test yet.
+
+A background watcher now checks the status and times the website about once a
+minute, and it will alert me when `bench` ends. It gives up after about 45
+minutes.
+
+When it finishes, I'll report:
+- **Run time:** worker-seconds per star and the projected days for the full
+  run.
+- **Agreement:** the largest χ² difference between native and NumPy fits on
+  real stars on neon.
+- **Large stars:** how long the ones with the most transits take, and whether
+  any fits fail.
+- **Website:** response times under full load.
+
+Those numbers will also tell us whether reusing Python processes is worth
+doing before the full run. Please don't start `start default` until we've
+looked at them.
+
+[In between, condensed]
+  - Read the watcher's log and counted the v1 wide-refit lists (110,310
+    targets and 3,174 control lines).
+
+--- Claude (done Monday 9:18 AM) ---
+`bench` looks good, and I'd start the full run now. The default fits should
+take about **3 days**.
+
+| | Stars | Time | Worker-seconds per star |
+|---|---:|---:|---:|
+| Random stars, native | 480 | 297 s | 14.9 |
+| Largest stars (up to 260 transits), native | 24 | 78 s | – |
+| Random stars, NumPy | 80 | 356 s | 107 |
+
+- **Agreement:** native and NumPy give exactly the same χ² for all 80 stars,
+  in both models.
+- **Failures:** none, including the largest stars, where even the slowest fit
+  took under 80 s.
+- **Speed:** the compiled fitter is about 7 times faster. With NumPy the run
+  would take about three weeks.
+- **Website:** no slowdown. Page times stayed at 0.03–0.04 s, apart from one
+  minute at 0.06 s.
+
+**Reusing Python processes:** I'd skip it. It might save about a day, but it
+means changing the part that launches every fit just before the big run. Three
+unattended days are fine.
+
+**To start,** on neon:
+```
+loginctl enable-linger
+uv run scripts/neon.py start default
+```
+The first line keeps the run going after you log out and lets it resume after
+a reboot. This is the first use of the systemd service, so tell me once it's
+started and I'll check that fits are coming in. If it misbehaves, stop it and
+use `start default --foreground` in `tmux`.
+
+**While it runs,** you can push to `laptop`, but don't merge on neon: a change
+to the fitter code or LSF files stops the run.
+
+**Afterwards:**
+1. You run `pack default` and copy the archive back.
+2. I make the list for the wide refits here. In v1 that was about 113,000
+   stars, and I have no timing for those on neon yet.
+3. Meanwhile I can separate the v2 lists from the v1 ones in `finalize.py`,
+   `make_release.py` and `reproduce.py`, which has to happen before the v2
+   catalogue is built.
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> you dont think saving 1 day out of 3 is worth it?
+
+[In between, condensed]
+  - Profiled the start-up of a fit and wrote `scripts/fit_worker.py`, which
+    runs `joint_fit.py` for one source after another in the same process.
+  - Compared old and new on 84 stars: all 168 result files identical, but the
+    first version grew to 1.3 GB per worker.
+  - Fixed the memory growth and repeated the comparison (77.9 s against 107.7
+    s, files identical). The neon, fast-fit, mirror and reproduce tests
+    passed, as did `check` and `bench` on ten stars.
+
+--- Claude (done Monday 9:31 AM) ---
+Yes, it was worth it, and I was wrong to wave it off. It's built, tested and
+committed (`844028d`): each worker process now fits up to 500 stars in a row
+instead of one.
+
+| Laptop, 84 stars, 3 workers | Time |
+|---|---:|
+| One process per star (old) | 107.7 s |
+| Reused processes (new) | 77.9 s |
+
+- **Results:** identical in every value for all 168 result files, covering
+  bright, faint and `--wide` fits.
+- **Saving:** 28 %. If neon gains the same, 3.1 days becomes about **2.2
+  days**. The wide refits benefit too.
+- **Memory:** my first version grew to 1.3 GB per worker. That's fixed, and it
+  now stays around 350–400 MB, or about 10 GB for 24 workers.
+- **Crashes:** if a worker crashes, only the star it was fitting is marked
+  failed, and a new worker takes over.
+
+**To start:** `status.json` shows no run in progress yet. On the laptop:
+```
+git push neon v2:laptop
+```
+Then on neon:
+```
+git merge --ff-only laptop
+uv run scripts/neon.py check
+loginctl enable-linger
+uv run scripts/neon.py start default
+```
+`check` has to run again because the fitter code changed; last time it took a
+minute or two. You can skip `bench`, since the run reports its own speed.
+
+The run fits the stars with the most data first, so the time left in
+`status.json` will look too long at the beginning and then come down. Tell me
+when it's started, and I'll check that the service works, that fits are coming
+in and that the website stays fast.
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> started
+
+[In between, condensed]
+  - `status.json` showed the full run started at 09:36 with 24 workers and no
+    fits yet. Started a watcher for the next updates.
+
+--- Claude (done Monday 9:36 AM) ---
+The full run has started on neon. The systemd service came up at 09:36 with
+commit `844028d` and 24 workers, and `status.json` is live. There were no fits
+yet when I looked, only 12 seconds in.
+
+I'm watching the next three status updates, until about 09:52, and will then
+report on:
+- **Fits:** whether they're coming in, and whether any fail.
+- **Speed:** the first rates will look slow, because the stars with the most
+  data go first.
+- **Load and memory:** I expect a load of about 24 and around 10 GB in use.
+- **Website:** response times under full load. It's at 0.035 s per page now,
+  same as when idle.
+
+Until it finishes, please don't merge anything on neon: a change to the fitter
+code or LSF files would stop the run. Pushing to `laptop` is fine.
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> htop shows only one core busy??
+
+[In between, condensed]
+  - A minute after the start, `status.json` had not been updated and still
+    showed no fits.
+
+--- Claude (done Monday 9:37 AM) ---
+That's probably just the preparation: before the first fit, `full_run.py`
+checks for each of the 353,837 targets whether its image and any earlier fits
+exist, in a single process. On the laptop such checks take seconds. neon is
+slower and may be reading the folders from disk, so a minute or two is
+plausible. You wrote about a minute after the start.
+
+I can't confirm it from here, because the next `status.json` update is due at
+09:41. The log on neon shows it right away:
+
+```
+tail -f data/fullrun_v2/run.log
+```
+
+You should see these lines in order:
+1. `Window profiler: native`
+2. `LSF: v2 ... clean2d-1`
+3. `707674 fits for 353837 sources`
+
+**After the third line, all 24 workers should be busy** within seconds. In
+`htop` they show up as `fit_worker.py`, on three of the four dies.
+
+If the third line is there and still only one core is busy, or it hasn't
+appeared by about 09:41, something is wrong. In that case, send me the log and
+the output of:
+
+```
+systemctl --user status gaia-fits
+pgrep -fc fit_worker.py
+```
+
+There's no need to stop anything yet. If it does need a restart, finished fits
+are kept.
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> workers busy now, look at status.json
+
+[In between, condensed]
+  - The status file was still the one from 09:36; website timings were
+    unchanged with all workers busy.
+
+--- Claude (done Monday 9:38 AM) ---
+Good, so it was just the preparation. `status.json` is still the one from
+09:36:05, because it's only rewritten every five minutes. The first real
+counts come at about **09:41**.
+
+With all workers busy, the website is as fast as when idle: 0.035 s per page
+and 0.21–0.25 s for an image file.
+
+The background watcher is still running and will pick up the next updates.
+I'll then report on fits, failures, load and memory. A realistic time estimate
+needs an hour or more, because the largest stars go first.
+
+[In between, condensed]
+  - The watcher showed fits coming in. Noted the run in `CLAUDE.md`,
+    `LATER.md` and the session memory, so that nothing gets merged on neon
+    meanwhile (`d2e1cf1`).
+
+--- Claude (done Monday 9:51 AM) ---
+The full run is working: 666 stars had been fitted by 09:51, 15 minutes after
+the start, with no failures.
+
+| | 09:41 | 09:46 | 09:51 |
+|---|---:|---:|---:|
+| Stars fitted (linear model) | 190 | 426 | 666 |
+| Failed | 0 | 0 | 0 |
+| Load (1 min) | 23.7 | 24.1 | 24.1 |
+| Free memory | 252 GB | 252 GB | 252 GB |
+| Website, median page time | 0.036 s | 0.033 s | 0.051 s |
+
+- **Time left:** ignore the 160 hours in `status.json` for now. It assumes
+  today's speed, about 2,900 stars per hour, but these are the stars with the
+  most data. `bench` managed about 5,800 per hour on random stars, even
+  without reused processes. I still expect 2–3 days, and tomorrow's rate
+  should give a better estimate.
+- **Resources:** the fits use about 7 GB of memory, and the load matches the
+  24 workers.
+- **Website:** still fast. The last sample was slightly slower, but one sample
+  doesn't mean much.
+- **Cosmetic flaw:** the LSF's version label ends in `-dirty`, because its
+  files were exported before that code was committed. The files themselves are
+  in git, so the fits can be traced. We should mention it in the release
+  notes.
+
+I've noted the run in `CLAUDE.md` and `LATER.md`, so other sessions know not
+to have anything merged on neon until it's finished and packed.
+
+I'm not watching it any more, so ask me for a status whenever you like. When
+it says `finished`, run this on neon:
+```
+uv run scripts/neon.py pack default
+```
+Then copy the archive back, and I'll make the list for the wide refits. In the
+meantime I can separate the v2 lists from the v1 ones in `finalize.py`,
+`make_release.py` and `reproduce.py`. Shall I do that now?
+
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> yes pls do that. v2 state need not suport v1 any more, v1 is tagged and
+> archived.
+
+[In between, condensed]
+  - Listed every script still pointing to v1 folders, wrote `scripts/paths.py`
+    for the v2 ones and switched the catalogue, figure, site and release
+    scripts and their tests to it, leaving the fitter files untouched.
+  - Removed v1 support and the two v1 repair scripts; tests passed, and
+    `finalize.py --no-wide` was run on a small set of real stars.
+  - Noticed that another session was working in the same folder on planet
+    candidates, with a handoff note to be kept out of the public repo;
+    committed only this session's files (`68e992a`).
+
+--- Claude (done Monday 10:00 AM) ---
+The v2 lists and folders are now separate from v1, committed as `68e992a` (not
+pushed). The fitter code still has the same checksum as on neon, so the run
+isn't affected. It was at 910 stars with no failures at 09:56.
+
+**What changed**
+- **One place for all paths:** `scripts/paths.py` sets the v2 folders:
+  `data/fullrun_v2`, `data/catalogue_v2`, `data/targets/v2` and
+  `data/release/archive_v2`. The scripts that build the catalogue, figures,
+  site and release use them by default.
+- **Wide lists:** `finalize.py --no-wide` now writes them itself, one per
+  sample instead of separate linear and quadratic lists. An existing list is
+  never overwritten, and a catalogue that already contains wide fits is
+  refused.
+- **Missing wide fits:** the final `finalize.py` now stops if they aren't
+  there. Before, it would have carried on without a word.
+- **v1 support removed:** `ingest.py` only accepts fits made with the new
+  window cuts. `mirror_refit.py` and `hessian_refresh.py`, which only repaired
+  v1 fits, are gone but remain in git.
+- **`reproduce.py --images`** now takes one image folder laid out like the
+  mirror.
+
+**A bug this turned up:** `neon.py pack` left out the tile markers, so the
+laptop would have treated every star as not fetched. It's fixed, but neon
+needs the new version before you pack.
+
+**Tested:** the tests for everything I changed pass. I also ran `finalize.py
+--no-wide` on 357 real stars, through to the wide lists. `make_release.py` and
+a full `reproduce.py` run can't be tested until the v2 catalogue exists.
+
+**When neon says `finished`:**
+1. On the laptop: `git push neon v2:laptop`
+2. On neon: `git merge --ff-only laptop`, then `uv run scripts/neon.py pack
+   default`
+3. Copy the archive back and tell me. I'll build the first catalogue and the
+   wide lists.
+
+**Still v1:** `lsf.match_fits` and the old LSF files stay until the wide
+refits are done, because they're part of the fitter code. The website text and
+the validation folders in the release also still describe v1; both are in
+`LATER.md`.
+
+Your other session's `handoff.md` and `candidate_orbits.py` are in the same
+folder. I left them alone and uncommitted.
+
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+> re-building the residuals for the webapp is already part of neon.py ?
+
+[In between, condensed]
+  - Read `site_plots.py`, the site's map code and the notes on residual maps.
+
+--- Claude (done Monday 10:07 AM) ---
+No, `neon.py` only does the fits so far. The residual maps for the web app
+come from a separate script, `site_plots.py`, and they can only be made at the
+end: each map needs the final fits, including the wide refits, and the motion
+model chosen in the final catalogue.
+
+It would make sense as a third stage, `start maps`, with the same service,
+priorities and status page. Three things need care:
+
+- **Live site:** it shows the v1 catalogue and loads its maps from
+  `html/plots`. The v2 maps should go into a new folder, `html/plots_v2`, and
+  be switched over together with the v2 catalogue. Otherwise visitors would
+  see v1 numbers next to v2 residuals.
+- **Catalogue on neon:** the final catalogue is built on the laptop, so you'd
+  copy it to neon first. The maps need only six of its columns, so that can be
+  a small file.
+- **Memory:** `site_plots.py` also processes many stars per process. I haven't
+  checked whether it has the memory growth I fixed in the fitter, so I'd test
+  that before running 24 workers.
+
+I don't have a time estimate yet. It should be much quicker than the fits,
+because nothing is searched or fitted, and I can time it on a few stars here.
+
+The order would then be:
+1. Default fits (running now)
+2. Wide refits
+3. Final catalogue on the laptop
+4. `start maps` on neon
+5. Switch the site to v2
+
+There's no rush, since it's needed only after step 3, and adding it won't
+disturb the current run. Shall I build and test it now?
+
+
+##############################################################################
+### PROMPT 18
+##############################################################################
+
+> yes, build and test the maps stage now. so you think we should host v1 and v2
+> in parallel at the site?
+
+[In between, condensed]
+  - Timed the maps on real stars: 0.14 s and 42 kB each, but memory grew to
+    1.2 GB per process.
+  - Added a `maps` stage to `neon.py`, with the same memory fix. A first patch
+    script stopped on a text mismatch and was redone.
+  - End-to-end test on 357 stars: interrupted at 165 maps, resumed to 357.
+  - Checked how `html/` on `v2` differs from `main` and the live site, since
+    merges on neon go public: one page script only.
+  - Committed (`45949bf`). The full run was at about 1,650 stars.
+
+--- Claude (done Monday 10:12 AM) ---
+The maps stage is built, tested and committed (`45949bf`): `uv run
+scripts/neon.py start maps`. On hosting, I'd **show only v2** once it's ready.
+
+## One version on the site
+- **Why not both:** two sets of numbers for the same star would confuse
+  visitors, and links to a star should lead to the best result. v1 is
+  preserved on Zenodo and as a git tag, so a line on the site pointing there
+  is enough.
+- **The drawback:** links to a star in arXiv v1 would then show v2 values, so
+  each star page should say which version it shows.
+- **Only the maps overlap for a while:** v2 maps are built in `html/plots_v2`
+  while the site keeps reading `html/plots`. We then switch everything in one
+  step and delete the old maps.
+
+**Careful with merges:** the live site is the `html/` folder of neon's
+checkout, so any change there goes public the moment you merge. That's
+harmless so far: only one page script differs from `main`, and it still
+handles the v1 data. I'll keep the v2 site changes out of the branch until the
+switch, and I've noted that in `LATER.md`.
+
+## The maps stage
+| | |
+|---|---|
+| Speed on the laptop | 0.14 s per map |
+| Expected on neon | a few hours for all stars (to be confirmed there) |
+| Disk space | about 18 GB |
+| Memory | about 0.8 GB per process, 20 GB for 24 |
+
+- **Input:** the final `finalize.py` writes two small lists that you copy to
+  neon.
+- **Safeguard:** it refuses to add to a folder with maps from a different
+  catalogue.
+- **Tested on 357 real stars:** no failures, and it resumes after being
+  stopped. The memory fix left all 60 maps I compared unchanged.
+
+I also dropped the old to-do to redraw the v1 maps, since v2 replaces them.
+
+The full run was at 1,652 stars at 10:11, with no failures.
+
+
+##############################################################################
+### PROMPT 19
+##############################################################################
+
+> right, pls make a note that we'll want to time the switch of the webapp to v2
+> with the new arxiv version. and that the site info should have a short summary
+> of what is new together with a link to v1. on second
+>   thought, why throw the v1 residuals away - if someone has used v1 for sth
+>   and want to flip back and forth at a target page, why not let them?
+
+[In between, condensed]
+  - Read how the star page loads its data and rewrote the site-switch item in
+    `LATER.md` (`fcde33e`).
+
+--- Claude (done Monday 10:43 AM) ---
+Both points are noted in `LATER.md`, committed as `fcde33e`:
+
+- **Timing:** the site switches to v2 together with the new arXiv version.
+- **Site info:** a short summary of what's new in v2, with links to v1 on
+  arXiv and Zenodo.
+- **Switching on target pages:** v2 is shown by default, and you can flip to
+  v1 and back for the numbers, class and residuals. The explorer shows only
+  v2, because its plots and filters load one whole catalogue at a time.
+
+I added three details:
+- **Version in the URL:** someone who used v1 can then link to exactly what
+  they saw. The page says which version it shows, and whether the star's class
+  changed.
+- **Keeping the v1 maps:** `html/plots` stays as it is, next to
+  `html/plots_v2`.
+- **Saving the v1 numbers first:** building the v2 site deletes the v1 data
+  files for the star pages. They have to be copied to `html/data_v1/`
+  beforehand, or the switch would have residuals but no numbers.
+
+It looks like a modest change, because the star pages already load each star's
+numbers and residuals separately. I can build it while the fits run, but on a
+separate branch: anything in `html/` on `v2` goes live as soon as you merge it
+on neon.
+
+
+##############################################################################
+### PROMPT 20
+##############################################################################
+
+> yes, build the v1/v2 switch on a separate branch
+
+[In between, condensed]
+  - Worked in a separate git worktree on a new branch `site-v2`, so that the
+    other session's checkout did not change under it.
+  - Added the v1/v2 switch to the star page, "What is new" texts, and changes
+    to `build_site.py` that keep the v1 data.
+  - Built a test site from the real v1 data and a 357-star v2 catalogue and
+    checked it with Playwright screenshots, including a star whose class
+    changed and a phone-sized dark view; adjusted the page so the maps stay at
+    the same height in both versions.
+  - Committed on `site-v2` (`9d72ea8`) and noted the branch in `LATER.md` on
+    `v2`.
+
+--- Claude (done Monday 10:48 AM) ---
+The v1/v2 switch is built and tested, on its own branch `site-v2` (`9d72ea8`).
+Nothing is pushed or merged, so the live site is unchanged.
+
+**On a star's page**
+- A `v2 | v1` switch above the name changes the numbers, class, sky plot and
+  residuals. The **v** key does the same.
+- Both versions are kept loaded, so flipping is immediate. The maps stay in
+  the same place on screen and use the same colour scale and row order, so
+  differences stand out.
+- Next to the switch, a line sums up the other version, for example `v2: no
+  detection · class changed`.
+- v1 has its own address (`&v=1`) and a yellow bar saying it's the earlier
+  version, with links to its paper and to "what is new".
+
+**Elsewhere:** *Method & columns* now opens with a short "What is new in
+version 2", with links to v1 on arXiv and Zenodo. The start page points there.
+The explorer and downloads show only v2.
+
+**Tested** in Chrome on a site with the real v1 data and a small v2 build of
+357 stars, including the phone and dark layouts. If the v1 data are missing,
+the switch just disappears.
+
+**To try it,** run this and open the address below:
+```
+cd /private/tmp/claude-501/s/406248935894/scratchpad/testsite && python3 -m http.server 8765 --bind 127.0.0.1
+```
+http://127.0.0.1:8765/source.html?id=2353075490418246400
+
+Only this star and 129379327082716544 have v1 maps there. Ignore the classes
+in this test: they come from a detection map built from just 357 stars. The
+folder is temporary.
+
+**Still to do before the switch** (in `LATER.md`): the rest of the Method page
+still describes v1, and the numbers on the start page and the Zenodo link need
+v2 values.
+
+The full run was at 3,510 stars at 10:46, with no failures.
+
+
+##############################################################################
+### PROMPT 21
+##############################################################################
+
+> nice. did you pick that target intntionally bc it shows a nove v2 improvement?
+
+[In between, condensed]
+  - Compared reduced chi2 of v1 and v2 for the pairs in the small test
+    catalogue.
+
+--- Claude (done Monday 11:20 AM) ---
+No, pure luck. The script took the fourth star on a list of pairs at 60–200
+mas from the small test catalogue, and I only saw the improvement in the
+screenshots.
+
+It turns out to be fairly typical of that list. For the 53 SOAR pairs in it
+that v1 also classed as pairs:
+
+| Reduced χ² of the pair fit | v1 | v2 |
+|---|---:|---:|
+| Median of 53 pairs | 0.57 | 0.31 |
+| This star | 0.34 | 0.17 |
+
+The fit improves for 52 of the 53. This star's χ² halves, which ranks 21st;
+the median pair drops to 0.63 of its v1 value.
+
+**The list itself isn't typical, though.** These pairs are bright (median *G*
+= 8.2) and all have saturated or gate-flagged windows, so they gain from both
+the new LSF and the window cuts. I'd expect a smaller gain for most of the
+catalogue, which is mostly fainter than *G* = 11. The full run will tell.
+
+A better fit also doesn't prove a better position. In the SOAR test, dropping
+the bad windows left the median distance from the speckle positions at 3.5
+mas.
+
+If you want a showcase star for the "what is new" text, we should choose it
+deliberately from the final catalogue, and say that we did.
+
+
+##############################################################################
+### PROMPT 22
+##############################################################################
+
+> hows it going?
+
+[In between, condensed]
+  - Read the status and website timings, and estimated the remaining time from
+    the window counts per star instead of the current rate: 60-69 h.
+
+--- Claude (done Monday 5:58 PM) ---
+It's going well. After a little over 8 hours, 27,978 stars are done, all
+workers are busy and the website is as fast as ever (0.03 s per page).
+
+| | 10:46 | 17:56 |
+|---|---:|---:|
+| Stars fitted | 3,510 | 27,978 of 426,709 |
+| Stars per hour | 3,083 | 4,189 |
+| Failure markers | 0 | 6 |
+
+**Time left: about 2–3 days, so it should finish between Wednesday evening and
+Thursday afternoon.**
+- That's only 7 % of the stars, but they're the largest ones, with roughly
+  1,250 windows each against 680 on average. By window count, about 12 % of
+  the work is done.
+- The 95 hours in `status.json` assumes the present speed, which should keep
+  rising. My range comes from the benchmark on random stars.
+- In total that makes 2.5–3.2 days, so my earlier 2.2 was somewhat optimistic.
+
+**Failures:** a star that fails normally gets one marker per model, so 6
+markers probably means 3 stars. A few are expected: v1 also had some that
+couldn't be fitted. They don't hold anything up, but I'd like to know the
+reason. When convenient, run this on neon and paste the output:
+
+```
+cd data/fullrun_v2/fits
+for f in lin/*.failed; do s=$(basename $f .failed); echo "== $s: $(cat $f)"; tail -n 3 lin/$s.log; done
+```
+
+If it turns out to be a bug, we can fix it and refit just those stars
+afterwards, without stopping the run.
+
+
+##############################################################################
+### PROMPT 23
+##############################################################################
+
+> [pasted text]
+> cd data/fullrun_v2/fits
+> for f in lin/*.failed; do s=$(basename $f .failed); echo "== $s: $(cat $f)";
+> tail -n 3 lin/$s.log; done
+> == 1632499034644723968: exit 1
+> Rejected windows: {'shape': 0, 'gate': 0, 'sat': 410}
+> no usable 2-D windows after gate and saturation cuts
+> == 1836958616324554752: exit 1
+> Rejected windows: {'shape': 0, 'gate': 0, 'sat': 1149}
+> no usable 2-D windows after gate and saturation cuts
+> == 1867360078466623872: exit 1
+> Rejected windows: {'shape': 0, 'gate': 0, 'sat': 911}
+> no usable 2-D windows after gate and saturation cuts
+> == 2032457178261396736: exit 1
+> Rejected windows: {'shape': 0, 'gate': 0, 'sat': 911}
+> no usable 2-D windows after gate and saturation cuts
+> == 2944434075525436544: exit 1
+>   File
+>   "/home/tom/gaia/.venv/lib/python3.15/site-packages/scipy/optimize/_lsq/least_squares.py",
+>   line 946, in least_squares
+>     raise ValueError("Residuals are not finite in the initial point.")
+> ValueError: Residuals are not finite in the initial point.
+> == 379662675036095232: exit 1
+> Rejected windows: {'shape': 0, 'gate': 0, 'sat': 852}
+> no usable 2-D windows after gate and saturation cuts
+> == 441161693272718336: exit 1
+> Rejected windows: {'shape': 0, 'gate': 0, 'sat': 829}
+> no usable 2-D windows after gate and saturation cuts
+> == 4748477123328077696: exit 1
+> Rejected windows: {'shape': 0, 'gate': 24, 'sat': 768}
+> no usable 2-D windows after gate and saturation cuts
+> == 487286480940656768: exit 1
+> Rejected windows: {'shape': 0, 'gate': 0, 'sat': 1235}
+> no usable 2-D windows after gate and saturation cuts
+> == 5610288149803056896: exit 1
+> Rejected windows: {'shape': 0, 'gate': 0, 'sat': 969}
+> no usable 2-D windows after gate and saturation cuts
+> == 5612323414549657984: exit 1
+> Rejected windows: {'shape': 0, 'gate': 0, 'sat': 915}
+> no usable 2-D windows after gate and saturation cuts
+> == 5657043095061736448: exit 1
+> Rejected windows: {'shape': 0, 'gate': 0, 'sat': 976}
+> no usable 2-D windows after gate and saturation cuts
+> == 5845487808871992448: exit 1
+> Rejected windows: {'shape': 0, 'gate': 0, 'sat': 760}
+> no usable 2-D windows after gate and saturation cuts
+> == 5869474548409857024: exit 1
+> Rejected windows: {'shape': 0, 'gate': 0, 'sat': 800}
+> no usable 2-D windows after gate and saturation cuts
+> == 6125166320994675456: exit 1
+> Rejected windows: {'shape': 0, 'gate': 0, 'sat': 964}
+> no usable 2-D windows after gate and saturation cuts
+> == 6404338508024243200: exit 1
+> Rejected windows: {'shape': 0, 'gate': 0, 'sat': 797}
+> no usable 2-D windows after gate and saturation cuts
+> [end of pasted text]
+
+[In between, condensed]
+  - The 15 saturated failures had G = 3.2-4.8 and were all suspect in v1; the
+    gate counts predict about 130 targets and control stars without any clean
+    window.
+  - Reproduced both kinds of failure on the laptop. In the odd star, 1 of 952
+    windows had no finite peak; without it the fit converged.
+  - Noted in `LATER.md` (`dc0ba4b`).
+
+--- Claude (done Tuesday 7:15 AM) ---
+Nothing to worry about: 15 of the 16 failures are intended, and the last one
+is a small old bug that doesn't affect other stars. The run can simply
+continue.
+
+**15 stars too bright to use:** they have *G* = 3.2–4.8, and every window is
+saturated, so the new cuts leave nothing to fit. v1 fitted them but classed
+all 15 as suspect. Expect about 130 such failures by the end, nearly all
+brighter than *G* = 4.9.
+
+**1 real bug, already in v1:** 2944434075525436544 (*G* = 7.55). During one
+transit the star's signal fades out, from 280,000 electrons per window to
+nothing by the last CCD. That one empty window crashes the whole fit.
+
+Without that window the star fits well, and it was worth recovering:
+
+| | |
+|---|---:|
+| Separation | 131.6 mas |
+| Position angle | 340.6° |
+| χ², single star → pair (linear model) | 43,168 → 8,686 |
+
+So it's very probably a pair that v1 missed.
+
+**What I'll do, and when** (noted in `LATER.md`):
+- **After the wide refits:** make the fitter skip windows without a peak, then
+  refit any stars with this error on the laptop. It's a fitter file, so
+  changing it on neon now would stop the run.
+- **When building the catalogue:** mark the saturated stars as "too bright"
+  instead of "failed". Otherwise their pages would wrongly say that the fit
+  failed.
+
+If you run the same loop again when the run has finished, I only need the
+stars that don't say `no usable 2-D windows`.
+
+
+##############################################################################
+### PROMPT 24
+##############################################################################
+
+> ok, status ticking along as it should?
+
+[In between, condensed]
+  - Read the status: 68,601 stars since the previous evening, about 5,200 per
+    hour on average, with smaller stars taking less time.
+
+--- Claude (done Tuesday 7:16 AM) ---
+Yes, everything is on track. By 07:12, 96,566 of 426,709 stars were done,
+about a third of the total work.
+
+| | Yesterday 17:56 | Today 07:12 |
+|---|---:|---:|
+| Stars fitted | 27,978 | 96,566 |
+| Stars per hour | 4,189 | 5,963 |
+| Failed stars | 3 | 16 |
+| Load | 24 | 24 |
+| Free memory | 252 GB | 252 GB |
+
+- **Finish:** I now expect Thursday, between about 01:30 and noon. The 55
+  hours in `status.json` is a bit pessimistic, because the stars keep getting
+  smaller.
+- **Speed:** it's rising as expected, up about 40 % since yesterday evening.
+- **Failures:** the 32 markers are the same 16 stars you listed, two per star.
+- **Website:** still 0.03 s per page.
+
+There's nothing for you to do until it says `finished`. Then come the push,
+merge and `pack default`, as described in `LATER.md`.
+
+
+##############################################################################
+### PROMPT 25
+##############################################################################
+
+> look at status.json again. another session did a rehearsal of finalize and
+> release, fixed a few things. do you agree that the sequence of steps to do
+> once the refits are one will be straight forward? aiming to upload v2 to arxiv
+> before deadline in 35h, so that it comes out before the long week-end
+
+[In between, condensed]
+  - Read the state of the repo and `LATER.md`, including the other session's
+    rehearsal of `finalize.py`, the site merge and the site build.
+  - Two web-fetch subagents checked arXiv: the holiday schedule (no
+    announcement on 1 January) and a security-incident notice, which did not
+    mention replacements.
+  - Timed wide against default fits for the first time (3.95 against 2.26
+    worker-seconds per star on the laptop). Scaled to neon, the wide refits
+    came to about 31 h.
+  - Checked the size of the v1 wide list at looser q limits, and whether
+    merging on neon during the run would touch `html/`.
+
+--- Claude (done Wednesday 8:12 AM) ---
+**The steps are straightforward, but on neon alone they won't fit before the
+deadline.** The bottleneck is the wide refits, which I had never timed until
+now.
+
+| On neon | Duration | Done |
+|---|---:|---|
+| Default fits (263,161 of 426,709 stars done) | 20–22 h left | Thu about 04:00–06:00 |
+| Wide refits (~113,500 stars) | **about 31 h** | Fri around noon |
+| arXiv deadline | | **Thu 20:00** |
+
+A wide refit takes 1.75 times as long as a default fit. The deadline itself is
+confirmed: Thursday 14:00 ET, announced that evening. The next announcement is
+on Monday 4 January.
+
+## It can still work if we start the wide refits today
+We don't have to wait for the default fits. The stars done so far are enough
+for a provisional detection map and wide list, with a looser cut (*q* < 0.5
+instead of 0.3) that adds only about 3 % in v1. After the last default fits,
+we refit the few stars still missing.
+
+- **boom (my recommendation):** with 100 workers and cores about as fast as
+  neon's, the wide refits take roughly 7–8 h and the control sample 3 h. neon
+  would then only have to finish the targets, by this evening. This needs boom
+  to be free and the v1 images to still be there.
+- **Your laptop:** about 18 h with 8 workers, plus 120 GB of images to
+  download. That's possible, but it leaves almost no slack.
+
+## After the fits
+The rehearsal covered this part, and those steps take under an hour. The rest
+needs your attention:
+- **Paper:** 135 `\todo` numbers and about a dozen figures to update, and the
+  text has to match them.
+- **Checks:** the points the rehearsal flagged, above all false close pairs
+  among red stars and whether all wide fits were adopted.
+- **Zenodo:** the paper cites the v2 DOI, so that record should be published
+  at the same time.
+
+The new site and residual maps can follow over the weekend, if the paper
+doesn't claim they're already there.
+
+I'd decide on **Thursday at noon**: if the final catalogue and its checks
+aren't done by then, submit on Monday instead. Four days' delay is better than
+wrong numbers.
+
+Can we use boom today, with about 100 workers? If so, I'll prepare the
+commands for you to run, starting with a partial `pack` on neon.
+
+
+##############################################################################
+### PROMPT 26
+##############################################################################
+
+> nope, boom is busy, but let's use this laptop for real, no holding back bc of
+> fan noise. pls do a quick benchmark on to to how many parallel it acually
+> scales well.
+
+[In between, condensed]
+  - Benchmarked `--wide` fits on the laptop (Apple M4 Pro, 10 fast and 4
+    slower cores, 48 GB): throughput levelled off at 10 workers. Image
+    download at 8 MB/s was well above what the fits use.
+  - Tested on v1 how well a provisional detection map picks the wide list (at
+    q < 0.5 it missed 194 of 79,356 stars); a first version of the check
+    crashed on missing values.
+  - Wrote `scripts/wide_local.py` and started it.
+  - Before the partial pack on neon, found that `pack` would crash on the not
+    yet existing control folder; fixed, tested and committed (`80451fd`).
+
+--- Claude (done Wednesday 8:28 AM) ---
+The fits here look sane: of the first 98 stars, 95 % have their companion
+within 20 mas of the v1 position. **We can make it.** All 10 fast cores on the
+laptop are now doing wide refits.
+
+## Please run now
+On the laptop, in the project folder:
+```
+git push neon v2:laptop
+```
+On neon (merging is safe this time, as I checked that neither the fitter code
+nor `html/` changes):
+```
+git merge --ff-only laptop
+uv run scripts/neon.py pack default --partial
+```
+Then on the laptop:
+```
+rsync -avP 'neon:gaia/data/fits_v2_default_partial.tar.zst*' data/
+```
+From that I'll build the provisional detection map and the real wide list.
+Until then the laptop works through 20,000 stars that will very likely be on
+it, enough for 3–4 hours.
+
+## What I measured on the laptop
+| Workers | Throughput (windows/s) |
+|---:|---:|
+| 1 | 182 |
+| 6 | 821 |
+| **10** | **1,190** |
+| 14 | 1,221 |
+
+neon manages about 670 on the same kind of work. The wide refits should
+therefore take about 17 h here instead of 31 h there, or a little longer if
+the laptop throttles.
+
+## Expected schedule
+| When | What |
+|---|---|
+| Today, late morning | wide list for the stars finished so far |
+| Tonight, ~18:00–20:00 | neon finishes the targets; second partial pack, rest of the list |
+| Thu ~04:00–06:00 | neon and laptop both done; full pack, last ~3,000 control stars (under an hour) |
+| Thu morning | final catalogue, checks, numbers and figures |
+| **Thu noon** | go or no-go |
+| **Thu 20:00** | arXiv deadline |
+
+There are only a few hours of slack, so please **keep the laptop plugged in
+and open**, and avoid other heavy jobs, including fits in your other sessions.
+It won't go to sleep by itself while this runs.
+
+The 135 `\todo` numbers can't be filled until Thursday morning, but the text
+around them, the abstract (341 words, A&A allows 300) and the Zenodo record
+can be prepared today. Shall I start on a script that fills in as many of
+those numbers as possible automatically?
+
+
+##############################################################################
+### PROMPT 27
+##############################################################################
+
+> yes, start on the script for the todo numbers. pack is running on neon
+> meanwhile
+
+[In between, condensed]
+  - Went through the `\todo` values in the paper and the output files they
+    come from, and wrote `scripts/paper_numbers.py`.
+  - On the v1 catalogue 116 of 124 computed values matched the paper at first;
+    corrections to the formulas brought this to 122.
+  - Applied it to a copy of the paper: only the two remaining values changed,
+    and the copy compiled.
+
+--- Claude (done Wednesday 8:33 AM) ---
+The script is ready: `scripts/paper_numbers.py` (commit `76b9bd2`) works out
+124 of the 135 `\todo` values from the final catalogue and writes them into
+the paper.
+
+**How far you can trust it:** the paper still holds the v1 values, so I ran
+the script on the v1 catalogue. It gave 122 of the 124 exactly as printed. The
+other two are small rounding slips in v1 itself: 81.2 % was printed as 82, and
+6.4 % as 7. On a copy of the paper, filling in changed only those two numbers,
+and it compiled.
+
+**On Thursday**
+```
+uv run scripts/paper_numbers.py            # table of old and new values
+uv run scripts/paper_numbers.py --apply    # write them into the paper
+```
+Values that changed by more than about 15 % stay red and are marked `LOOK`,
+because the sentence around them may no longer be true. Three things only show
+up in the final run: what the wide refits add, how many pairs the larger null
+sample adds, and changes in the figure examples.
+
+**By hand (up to 11)**
+- **Can be done today:** the test behind "one in five companions moved by more
+  than 3 mas" (three places) needs repeating with v2. It's a small job, but it
+  takes laptop time from the wide refits.
+- **Can be drafted today:** the date and the comparison with v2 in the
+  appendix.
+- **Your judgement:** "positions good to 10–20 mas" below 40 mas (three
+  places).
+- **Needs a separate look:** the effect of the full centroid correction on the
+  mass ratio (0.09).
+
+**Numbers outside the `\todo`s will change too.** The script lists seven, such
+as "leaving out 5970 targets" and "the 87 targets with *G* < 5.6". For that
+last one I count 173, because v2 can't fit stars brighter than *G* = 4.9 at
+all.
+
+**Fits:** the laptop has done 424 wide refits without failures, at about 4,500
+stars per hour. These are larger stars than average, so the rate should rise.
+
+The packed file isn't here yet. When `pack` finishes, please run:
+```
+rsync -avP 'neon:gaia/data/fits_v2_default_partial.tar.zst*' data/
+```
+Then I'll build the provisional map and the wide list.
+
+
+##############################################################################
+### PROMPT 28
+##############################################################################
+
+> is the neon pack supposed to take this long?
+
+[In between, condensed]
+  - Timed packing of small fit files on the laptop (about 2,300 per second)
+    and checked the status of the run on neon and of the wide refits on the
+    laptop.
+
+--- Claude (done Wednesday 8:38 AM) ---
+Probably, yes. It has to open about 533,000 small files one after another. The
+same code here manages about 2,300 per second, which would be 4 minutes;
+neon's cores are 4–5 times slower, so I'd expect **15–20 minutes**. If the
+files have to come from disk rather than memory, it could take longer. neon's
+load is 25 instead of 24, which fits one extra process working.
+
+You can check that it's making progress on neon:
+
+```
+ls -la --time-style=full-iso ~/gaia/data/*.part
+```
+
+- **The file's size and time keep changing:** all is well, just let it finish.
+- **Nothing changes for a minute or two:** send me the output of `ps aux |
+  grep "neon.py pack"`.
+
+The file should be called `fits_v2_default_partial.tar.part`. If it's
+`fits_v2_default.tar.part`, the old version is running, without the merge.
+That one also packs the logs and would crash at the end on the missing control
+folder, so stop it, merge and start again.
+
+There's no harm in waiting: the laptop has 19,000 stars queued, enough for
+about 4 hours, and has done 846 without failures.
+
+
+##############################################################################
+### PROMPT 29
+##############################################################################
+
+> gaia is in home on neon, which is a large spinning disk array. it has an SSD
+> which we could move to, how much would that help?
+
+[In between, condensed]
+  - First answer: an SSD would do practically nothing for the fits, which are
+    CPU-limited (2-3 MB/s of images read), and nothing should be moved during
+    the run.
+  - `pack` could be disk-bound, as many small files had probably left the
+    cache; gave a command that reads them ahead in parallel, in on-disk order.
+  - Built the same read-ahead into `neon.py pack` (tests passed, commit
+    `eb5abd5`).
+
+--- Claude (done Wednesday 9:07 AM) ---
+`pack` now reads all files ahead by itself (`eb5abd5`, tests pass). You only
+need that version for the final pack on Thursday, so there's no reason to stop
+the one that's running.
+
+The laptop has done 3,219 wide refits without a failure, at 4,700 stars per
+hour, and has work for another 3.5 hours. The provisional list isn't holding
+anything up yet, but it should be here **before about 12:30**, or the laptop
+runs out of work.
+
+What did the read-ahead command report, and is the `.part` file growing? If
+`pack` still isn't done in 20–30 minutes, tell me the file's size and I'll
+work out whether it's worth restarting with the new version.
+
+
+##############################################################################
+### PROMPT 30
+##############################################################################
+
+> pack is done, rsync finished
+
+[In between, condensed]
+  - Checksum of the partial archive was fine, but unpacking it into single
+    files ran past the 10-minute limit. It was stopped and the unpacked tree
+    moved aside.
+  - Wrote `scripts/unpack_fits.py`, which reads the archive straight into one
+    table per model (266,247 linear and 271,996 quadratic fits in 50 s), with
+    a test.
+  - Built a provisional catalogue and the real wide-refit list, and restarted
+    `wide_local.py` with the essential stars first. Commit `ef293d2`.
+
+--- Claude (done Wednesday 9:28 AM) ---
+The wide refits now work from the real list, and **the plan still holds: about
+20 hours, so until roughly 06:00 tomorrow**, about when neon finishes too.
+
+| Still to refit on the laptop | Stars | Hours |
+|---|---:|---:|
+| Stars neon has finished | 82,100 | 16.5 |
+| Targets still to come tonight (estimate) | ~30,000 | 3.5 |
+| Control sample, tomorrow morning | ~3,300 | 0.6 |
+
+**One problem avoided:** Microsoft Defender scanned every unpacked file, which
+would have cost an hour or more tomorrow. The fits are now read straight from
+the archive in 50 seconds, with results identical to the unpacked files
+(`ef293d2`).
+
+## First look at v2
+For the 266,000 finished stars, still without the wide refits and most of the
+quality rules:
+
+| | v1 | v2, provisional |
+|---|---:|---:|
+| Detections | 137,689 | 160,919 |
+| Of these at 40–250 mas | 130,814 | 147,279 |
+
+- **Almost nothing is lost:** 99.6 % of the v1 detections are found again,
+  with a typical change in separation of 1.1 mas.
+- **23,839 are new.** That's plausible, because the better LSF lowers the
+  detection threshold, but it's a big change. The null test tomorrow has to
+  show that the false-alarm rate hasn't risen with it.
+- **For the paper:** expect clearly more than 183,277 pairs. Check today that
+  the abstract and conclusions would still read well with around 200,000.
+
+## What helps now
+1. **Free up the tenth core:** a Python process from `binaries-site-v2` is
+   using a full core, probably from your other session. Pausing it would save
+   up to two hours.
+2. **Tonight, once neon has finished the targets** (about 18:00–20:00): push,
+   merge, then run `pack default --partial` on neon again and copy the
+   archive. Until midnight or so the laptop won't run out of work.
+
+Shall I look into the 23,839 new detections in the meantime? That needs hardly
+any computing time, and it's the first thing a referee would ask about.
+
+
+##############################################################################
+### PROMPT 31
+##############################################################################
+
+> sure why not, but I expect no surprises there, smply due to better lsf
+
+[In between, condensed]
+  - A scratch script compared v1 and provisional v2 detections and why the new
+    ones had been missed (mostly q above 0.03 in v1, then bad windows).
+  - The number below 40 mas had nearly doubled. As errors in the LSF width can
+    imitate pairs there, that range was tested separately.
+
+--- Claude (done Wednesday 9:38 AM) ---
+You were right, with one caveat below 40 mas.
+
+**Where the 23,737 new detections come from**
+- **Better LSF:** 93 % simply missed the v1 threshold, most of them narrowly.
+  72 % of those already had their companion at the same separation in v1; the
+  typical gain is now 1.5 times larger.
+- **New rules:** about 1,500 were excluded in v1 for bad windows or for being
+  red.
+- **What they look like:** just over half are faint companions (*f* < 0.05)
+  beyond 40 mas, and a third are close pairs below 40 mas.
+
+**Main sample, 40–250 mas: solid**
+
+| | v1 | v2, provisional |
+|---|---:|---:|
+| Detections | 131,129 | 147,189 |
+| Nulls that pass | 98 of 28,792 | 118 of 28,985 |
+| Upper bound on false pairs (paper's method) | 0.69 % | 0.55 % |
+
+Slightly more nulls pass, but the difference is within the noise. "Below 1 %"
+still holds.
+
+**Below 40 mas: nearly twice as many, 7,329 → 13,626**
+- The upper bound on false pairs stays about the same (5.3 → 4.2 %), and 97 %
+  of the new ones were at the same place in v1.
+- This is the weakest part, though. Both versions use the same images, so
+  agreement between them doesn't rule out a shared error in the image width.
+  Few nulls have scan-angle signals as strong as these stars do. Assuming that
+  every target could be a null, the false fraction rises from 20 to 41 %.
+- Only two of the new ones have a SOAR measurement: 34 mas against SOAR's 23,
+  and 16 against 43. That's too few to judge, and not encouraging.
+
+**For the paper:** the headline number can grow safely. I'd keep the pairs
+below 40 mas out of the main sample, as now, and say plainly that their number
+doubled because of the lower threshold. A reader will ask, and it's better
+answered in the text than in a referee report. If you like, I can draft that
+sentence and mark the passages in the abstract and conclusions that need to
+change.
+
+The laptop has now done about 5,400 refits without failures, with 18.5 hours
+left for this batch. That excludes the ~30,000 stars from tonight's pack.
+
+
+##############################################################################
+### PROMPT 32
+##############################################################################
+
+> ok, maybe thi is best mentioned together with a samll summary of what's
+> new/different in v2 - do we have that already?
+
+[In between, condensed]
+  - Added to the paper's v1/v2 appendix a list of what is new and a comparison
+    of the two catalogues, with a pointer from the catalogue section.
+  - A script recomputed the drafted figures. One was wrong (1,509, should be
+    1,632) and was corrected before the commit.
+
+--- Claude (done Wednesday 9:46 AM) ---
+It's now in the paper (commit `7972d9f`), in the appendix on the two versions,
+where only a `\todo` stood before:
+
+1. **"What is new"**, a list of six points at the start of that appendix: LSF,
+   single bad windows instead of whole stars, nulls, red and very bright
+   stars, larger errors for close and faint companions, and the new fainter
+   stars with the planet candidates.
+2. **A comparison of the two catalogues** at the end:
+   - how many v1 detections v2 confirms (provisionally 99.6 %, typically
+     within 1.1 mas)
+   - how many are new, and why: mostly companions that v1 had already placed
+     at the same separation but that fell just short of the threshold
+   - the growth below 40 mas. The text says plainly that the bound on false
+     pairs is no higher than in v1, but rests on few comparable nulls, and
+     that an error in the image width shared by both versions would go
+     unnoticed. That's why these pairs stay out of the main sample.
+3. **One sentence in the catalogue section**, saying that there are more pairs
+   than in v1 because the threshold is lower, with a pointer to the appendix.
+
+The main text otherwise describes only v2, as you wanted. The comparison
+numbers are provisional and marked red; `paper_numbers.py` replaces them
+tomorrow along with the others. The new text compiles, and the script still
+passes its test on v1.
+
+**Please read those two paragraphs today,** while there's time, in particular
+"For those we trust the detection more than the position" (about the faint new
+companions). It's a frank statement, and it's your paper.
+
+For arXiv's comments field, I'd suggest something like this:
+> v2: new line spread function, all stars refitted, more pairs; planet
+candidates tested; changes from v1 listed in the appendix
+
+The website list still lacks the larger errors, the growth below 40 mas and
+the change for red stars. That's noted in `LATER.md` for the site switch.
+
+The laptop is at 4,700 stars per hour without failures, with 17.7 hours left
+for this batch.
+
+
+##############################################################################
+### PROMPT 33
+##############################################################################
+
+> looks good. add the arxiv comment suggestion to LATER
+
+--- Claude (done Wednesday 10:03 AM) ---
+The suggested arXiv comment is now in `LATER.md`, under the paper step, along
+with the two deadlines: Thursday 20:00 our time, otherwise Monday 4 January at
+20:00 (commit `291d8c1`).
+
+
+##############################################################################
+### PROMPT 34
+##############################################################################
+
+> new eta? there was some power supply issue draining battery so it might have
+> throttled. but now charging again slowly with new cable.
+
+--- Claude (done Wednesday 12:44 PM) ---
+No throttling: the speed stayed at 4,500–4,900 stars per hour all morning,
+even with the power problem.
+
+**New ETA: the laptop finishes around 05:00 tomorrow**, an hour earlier than I
+estimated this morning.
+
+| | Now | Expected |
+|---|---:|---|
+| Laptop: current batch | 20,265 done, 66,599 left | Thu ~01:00 |
+| Laptop: plus tonight's stars and the control sample | ~33,000 more | Thu ~05:00 |
+| neon: targets | 305,633 of 353,837 | today ~17:00–17:30 |
+| neon: control sample | 72,872 | Thu ~04:00 |
+
+There have been no failures on the laptop. On neon there are 120 failure
+markers, about 60 stars, in line with the ~130 we expect by the end.
+
+**The battery is the real risk now.** It's at 11 % and charging slowly, under
+full load. If this cable can't keep up either, the laptop will switch off
+during the night and we lose the deadline. Please check again in half an hour
+with `pmset -g batt`:
+- **Percentage rising:** fine, leave it alone.
+- **Flat or falling:** use the original charger with its MagSafe cable, or a
+  USB-C charger with at least 100 W. If you have neither, tell me and I'll
+  reduce the number of workers.
+
+If it does switch off, no finished fits are lost and the script picks up where
+it stopped, but it has to be restarted by hand.
+
+**Your next step** is around **17:30**, once neon has moved on to
+`control_list.ecsv`:
+```
+git push neon v2:laptop                                      # laptop
+git merge --ff-only laptop                                   # neon
+uv run scripts/neon.py pack default --partial                # neon
+rsync -avP 'neon:gaia/data/fits_v2_default_partial.tar.zst*' data/    # laptop
+```
+Any time before about 01:00 will do, since the laptop has work until then.
+
+
+##############################################################################
+### PROMPT 35
+##############################################################################
+
+> good, then we have all day tomorrow to finish up, I get up at 5.30. cable
+> seems to do fine. remind me, will run neon continue through all steps by
+> itself or needs intervention after main sample
+
+[In between, condensed]
+  - Proposed automating the two pack-and-copy steps on neon and started on it;
+    the user interrupted.
+
+
+##############################################################################
+### PROMPT 36
+##############################################################################
+
+> no, its fine, I pack and copy tonight and first thing tomorrow
+
+--- Claude (done Wednesday 2:05 PM) ---
+neon goes through both samples by itself: first the targets, then the control
+sample, then it stops and reports `finished`. It needs you only for packing.
+
+**Tonight, once the control sample has started (from about 17:30; I need the
+archive by midnight or so):**
+```
+git push neon v2:laptop                                               # laptop
+git merge --ff-only laptop                                            # neon
+uv run scripts/neon.py pack default --partial                         # neon
+rsync -avP 'neon:gaia/data/fits_v2_default_partial.tar.zst*' data/    # laptop
+```
+Then send me a message here, so I can queue the remaining stars. Without that,
+the laptop runs out of work around 01:00–02:00.
+
+**Tomorrow at 05:30, if the status says `finished`:**
+```
+uv run scripts/neon.py pack default                                   # neon
+rsync -avP 'neon:gaia/data/fits_v2_default.tar.zst*' data/            # laptop
+```
+`start wide` on neon isn't needed any more, because the laptop does the wide
+refits.
+
+**What's left after that:** the last ~3,300 wide refits (about 40 minutes),
+then the final catalogue, null tests, figures and numbers. If nothing goes
+wrong, those should be ready by mid-morning, which leaves the day for the text
+and for checking.
+
+**About tonight's merge:** it won't stop the run, since the fitter code is
+unchanged. But your other session has changed two website files (licence and
+credit on the start and download pages, `bfc7e84`), and **those go live the
+moment you merge**. If you don't want that yet, tell me before you merge.
+
+The laptop is at 5,070 stars per hour with no failures; this batch will be
+done around 02:30.
+
+
+##############################################################################
+### PROMPT 37
+##############################################################################
+
+> website changes are intentional, but good you asked. we'll merge the separate
+> branch with v2 site and plan.cand. when we go public.
+
+--- Claude (done Wednesday 2:09 PM) ---
+Good, then tonight's merge is safe as it is. The v2 site and the planet
+candidates stay on their own branch until you go public, so the only visible
+change tonight is the licence note.
+
+Just send me a message once the archive is copied tonight, and I'll queue the
+remaining stars.
+
+
+##############################################################################
+### PROMPT 38
+##############################################################################
+
+> partial pack is copied, queue the remaining stars pls
+
+[In between, condensed]
+  - Unpacked the new partial archive: all 353,837 targets done (108 failed)
+    and the first few thousand control stars.
+  - Built the wide list from the complete target sample, queued it on the
+    laptop and re-estimated the finishing times.
+
+--- Claude (done Wednesday 5:31 PM) ---
+Everything is queued: the list for the full target sample has 115,810 stars,
+and 29,985 of them were new. My early guess was good: only 136 of the stars
+queued before are no longer needed.
+
+| Laptop queue | Stars | Done by |
+|---|---:|---|
+| Rest of this morning's list | 42,288 | Thu ~02:00 |
+| New tonight | 29,978 | Thu ~05:30 |
+| Just-in-case stars (looser cut) | 4,334 | Thu ~06:10 |
+| Control sample, after your morning pack | ~3,300 | ~40 min |
+
+**neon** has all targets and is on the control sample. It reports 12 hours
+left but overestimates while the large stars come first, so I expect it to
+finish around 04:00.
+
+**Failures among the targets:** 108 of 353,837.
+- 86 are brighter than *G* = 4.9, where every window is saturated, as
+  expected.
+- 11 have no usable windows, which is also expected.
+- The other 11 are probably the known bug with an empty window. Once the wide
+  refits are done, I can fix that and refit them here in a minute.
+
+**At 05:30:**
+```
+curl -s https://neon.physics.uu.se/gaia-dr4-binaries/status/status.json | grep state    # should say "finished"
+uv run scripts/neon.py pack default                                   # neon
+rsync -avP 'neon:gaia/data/fits_v2_default.tar.zst*' data/            # laptop
+```
+This pack may take a little longer, because it includes the logs. Send me a
+message once it's copied, and I'll put the control sample at the front of the
+queue and start on the catalogue.
+
+The battery is at 67 % and charging. Leave the laptop open and plugged in, and
+sleep well.
+
+
+##############################################################################
+### PROMPT 39
+##############################################################################
+
+> full pack is copied, build the catalogue pls and get onto the todos
+
+[In between, condensed]
+  - Unpacked the full archive; all 116,524 queued wide refits had finished
+    without failures, and neon had finished at 03:53.
+  - Built a catalogue without wide fits (`finalize.py --no-wide`; 205,942
+    pairs) and the final wide lists; a copy was kept in
+    `data/catalogue_v2_nowide`.
+  - Redid the per-transit fits of the 679 pairs in the eclipsing-binary
+    section with v2 positions and window cuts, and updated its figure and
+    text.
+  - Changed `results_gallery.py` to take the fit files it needs from the
+    archives.
+  - Traced the failed targets in a patched copy of the code: one was the
+    empty-window bug, the others sampled had no usable windows.
+  - Updated the computing times in the paper and set up a shell chain to build
+    the final catalogue once the last refits were done.
+
+--- Claude (done Thursday 6:59 AM) ---
+**The first v2 catalogue is built, and it looks good.** This is still without
+the wide refits, which are in fact done for the targets and only missing for
+the control sample:
+
+| | v1 | v2, provisional |
+|---|---:|---:|
+| Pairs at 40–250 mas | 183,277 | **205,942** |
+| Closer than 40 mas | 9,693 | 14,809 |
+| Suspect | 7,698 | 1,281 |
+| Control sample: pairs at 40–250 mas | 2,886 | 3,358 |
+
+- **Overnight run:** the laptop did 116,524 wide refits without a single
+  failure.
+- **False alarms look very low:** of 51,925 single stars in the control
+  sample, only 3 are detected. None of the 2,843 very red ones shows up as a
+  false close pair, which was the rehearsal's main worry.
+- **Failures:** the empty-window bug hit exactly one star,
+  2944434075525436544. With the fix it's a clear pair at 131.6 mas. The others
+  have no usable windows.
+
+**Finished in the paper:** the eclipsing-binary section with new fits for all
+679 pairs. The scatter between transits drops from 0.011 to 0.008, and all
+five conclusions hold. The text on computing times is updated, too.
+
+**Running now, without further input:**
+1. The last 2,900 wide refits, almost all control stars, until about 07:45.
+2. Then the third-star check, the final catalogue with its figures, and the
+   null test, done by about 08:15.
+
+After that I'll fill in the numbers, redraw the residual figures, repeat the
+"one in five companions" test and go through every sentence whose number has
+changed noticeably.
+
+You had an uncommitted change in the paper's acknowledgements (Thomas
+[a colleague]'s resources "for the first version"). I've left it as it is, and it
+will go in with my next commit. If you're editing the paper now, please tell
+me, so we don't overwrite each other.
+
+[In between, condensed]
+  - The wide refits finished at 07:33, but the chain failed at its first step:
+    its `sed` edit ran with BSD `sed`.
+
+
+##############################################################################
+### PROMPT 40  (sent while the agent was still working)
+##############################################################################
+
+> ok. yes fold the small dit into the next commit. i'll start reading again only
+> after the numbers are in
+
+[In between, condensed]
+  - Made the edit to `lsf.py` with Python and refitted the recovered star (a
+    pair at 131.6 mas).
+  - `ingest.py` was crawling while Microsoft Defender scanned files; the chain
+    was stopped, the wide fits were read into tables (121,237 targets, none
+    unreadable), then restarted.
+  - All wide fits were adopted (118,076 targets, 3,620 control stars). Reran
+    the bad-window test, ran the third-star check and built the final
+    catalogue (208,524 pairs, write-protected).
+  - A mismatch of 0.29 in one paper number was the script's own mistake (full
+    centroid effect compared with the 30 % the paper applies);
+    `paper_numbers.py` was fixed and applied.
+  - `position_errors.py` read only single fit files and so had no SOAR pairs;
+    changed to read the final tables, giving 476 SOAR pairs and a calibration
+    matching the adopted error terms.
+  - Redrew the residual figures, rewrote sentences whose numbers had changed,
+    and refitted 100 random stars on the laptop (same class, model, flags and
+    warnings as before).
+  - The abstract came out at 2,009 characters against arXiv's limit of 1,920.
+  - Committed the lists for the website's residual maps and started packing
+    the wide refits to copy to neon.
+
+--- Claude (done Thursday 8:01 AM) ---
+**The v2 catalogue is final and its numbers are in the paper (commit
+`4612571`), so you can start reading.** It's 08:00, twelve hours before the
+deadline.
+
+| | v1 | v2 |
+|---|---:|---:|
+| Pairs at 40–250 mas | 183,277 | **208,524** |
+| Closer than 40 mas | 9,693 | 14,792 |
+| False pairs in the main sample, upper bound | 0.73 % | **0.35 %** |
+| Same, below 40 mas | 4.3 % | 3.8 % |
+| Median distance from SOAR positions | 3.8 mas | 3.5 mas |
+| v1 detections found again | – | 99.2 % |
+
+All wide refits were adopted, and both of the rehearsal's worries are cleared.
+100 random stars refitted on the laptop agree with neon to better than 10⁻⁴
+mas, with the same class for every star. All figures are redrawn, and the
+paper compiles.
+
+## Sentences I had to change, not just the numbers
+- **SOAR outliers:** the *poor_fit* warning no longer catches "most" of the
+  discrepancies above 20 mas, only 9 of 26, though these include the seven
+  largest. Most of the others have faint companions.
+- **Below 40 mas:** positions are now "good to 10–15 mas" (was 10–20).
+- **Bad windows:** one in six faint companions moved by more than 3 mas (was
+  one in five).
+- **Residual figure:** in v2 no nearly equal pair at 40–150 mas has *q* ≥ 0.1
+  any more, so I chose a different example and changed the caption.
+- **Very bright stars:** half of the 173 targets with *G* < 5.6 have no fit at
+  all.
+
+## What I need from you
+1. **Shorten the abstract:** it has 2,009 characters and arXiv allows 1,920.
+   One candidate to cut is "At a few hundred parsecs this leaves a gap across
+   the peak of the separation distribution of solar-type binaries".
+2. **Read the paper,** above all the abstract, the false-alarm section, the
+   conclusions and the v1/v2 appendix.
+3. **Decide what goes public today:** the paper cites the v2 Zenodo record,
+   and the text describes the website and code as available.
+
+## Still open
+- **Release archive for Zenodo:** I can prepare it now. One sentence, that
+  both catalogues were rebuilt from the saved fits, is still marked red until
+  I've tested that with the finished archive.
+- **Residual maps on neon:** these need the laptop's wide refits, which I'm
+  packing now. I'll send you the commands when that's done.
+
+Shall I go on with the release archive while you read? If you edit the paper,
+I'll keep my hands off `gaia_pairs.tex` until you say so.
+
+[In between, condensed]
+  - Packing finished (194 MB, 499,433 files); the archive's contents were
+    counted by folder.
+
+--- Claude (done Thursday 8:04 AM) ---
+The wide refits are packed (194 MB) and complete: all 121,237 targets and
+3,620 control stars in both models, plus the recovered star. neon can now make
+the website's residual maps while you read.
+
+**On the laptop:**
+```
+git push neon v2:laptop
+rsync -avPR data/targets/v2 data/fits_v2_wide.tar.zst data/fits_v2_wide.tar.zst.sha256 neon:gaia/
+```
+**On neon:**
+```
+cd ~/gaia
+git merge --ff-only laptop
+(cd data && sha256sum -c fits_v2_wide.tar.zst.sha256)
+uv run python -c "import tarfile; tarfile.open('data/fits_v2_wide.tar.zst').extractall(filter='data')"
+uv run scripts/neon.py check
+uv run scripts/neon.py start maps
+```
+- **Unpacking with Python** is on purpose: the `zstd` program on the old
+  server was broken, and Python doesn't need it. Unpacking half a million
+  files may take a few minutes.
+- **`check` has to run again**, because the fix for the empty window changed a
+  fitter file.
+- **Time:** I'd guess 2–4 hours; `status.json` will show the real rate.
+- **The live site doesn't change:** the maps go to `html/plots_v2`, which
+  nothing links to yet.
+
+This isn't urgent, and nothing you need for arXiv depends on it. The wide
+refits are also needed on neon for the release archive, so the copying is
+worth doing either way.
+
+I'm not touching `gaia_pairs.tex` while you read. Shall I start preparing the
+release archive for Zenodo in the meantime?
+
+
+##############################################################################
+### PROMPT 41
+##############################################################################
+
+> thx. check passed on neon and maps are started . yes, start preparing the
+> release archive for zenodo
+
+[In between, condensed]
+  - Rewrote `make_release.py` for the v2 contents, let `reproduce.py` read the
+    fits as tables, and updated the release README with the new title and DOI.
+    Commit `7927b9d`.
+  - Built a draft in `data/release/draft_v2`; fit counts came out as expected
+    (949,934 targets, 152,900 control).
+  - Looked at the `site-v2` branch and left the website to the other session;
+    started the reproduction test on the draft.
+
+--- Claude (done Thursday 8:22 AM) ---
+**The release archive for Zenodo exists as a complete draft** (2.7 GB, commit
+`7927b9d`). A test is now rebuilding both catalogues, the null test, the
+figures and the paper from it, and comparing every column with the published
+files. I'll tell you as soon as it's done.
+
+**What's in it**
+- both catalogues as Parquet, CSV and FITS, with the detection map and all
+  numbers quoted in the paper
+- the new LSF, and the images of the stars it was derived from
+- all 1.1 million fits, including the wide refits
+- the validation fits, and the planet candidates with their orbits
+- the code, the paper source and a README with the new title and DOI
+
+**Residual maps on neon:** the first 12,201 are done, at 146,000 per hour, so
+they should finish around 11:15.
+
+**The remaining order for today**
+1. You read and edit the paper and shorten the abstract (89 characters too
+   long).
+2. Once your text is final, commit it. I then rebuild the final archive,
+   because it contains the paper. That takes about 5 minutes, plus the test.
+3. You upload it to Zenodo and publish the record. That can take a while with
+   2.7 GB, so I'd allow an hour.
+4. You upload the paper to arXiv, by 20:00 at the latest, but better by 18:00.
+5. The site goes over to v2: your other session is already working on that
+   branch, so I'm staying out of it. It needs the final catalogue in
+   `data/catalogue_v2`, and the residual maps in `html/plots_v2` on neon.
+
+**Two decisions for you:**
+- **GitHub:** the paper points to the repository, so `v2` has to be pushed
+  there too. `LATER.md` says not to push until you decide, because of the
+  planet candidates. Is that settled for tonight?
+- **Order:** I'd publish Zenodo before arXiv, so that the DOI works as soon as
+  anyone reads the paper.
+
+
+##############################################################################
+### PROMPT 42
+##############################################################################
+
+> great thx. do we merge v2 and v2-site into main before the final archive build
+> ?
+
+[In between, condensed]
+  - Checked that `main` can fast-forward to `v2` and that `site-v2` (6 commits
+    not in `v2`) merges cleanly.
+
+--- Claude (done Thursday 8:25 AM) ---
+Yes. The archive packs the code of the current commit, so everything has to be
+merged first, or Zenodo would hold a different version than GitHub. The final
+build also refuses to run unless the website was built from the same
+catalogue, and that needs the site branch too.
+
+I've checked that it will go smoothly: `site-v2` merges into `v2` without
+conflicts, and `main` can then simply be moved forward to `v2`. The
+candidate-orbits branch is no longer separate.
+
+**The order, once your text is final:**
+1. The other session commits what's left on `site-v2`, including the v2 texts.
+2. Merge `site-v2` into `v2` (local only, nothing goes live).
+3. Rebuild the catalogue once from the committed code (1 minute), so that its
+   build record names a clean commit. The numbers must not change, and I'll
+   check that.
+4. Build the site locally from that catalogue.
+5. Commit, move `main` forward to `v2`, and set the tag `v2`.
+6. Build the final archive and run the reproduction test.
+7. **Going public, by you:** publish Zenodo, submit to arXiv, push `main`,
+   `v2` and the tag to GitHub.
+8. **The website last:** copy the site data to neon, then merge there. The
+   merge is what makes it live, so the residual maps must be finished and the
+   data in place before it.
+
+**Two cautions:**
+- **Set the tag only when nothing will change any more.** If you find a typo
+  after step 6, we have to rebuild the archive and move the tag. That's
+  harmless as long as nothing has been pushed.
+- **Pushing makes the planet candidates public** along with everything else,
+  including the full history of `v2`.
+
+I can do steps 2–6 in about 20–30 minutes. Just tell me when the paper is
+final and the site branch is ready. Until then I'll leave the branches alone;
+the reproduction test of the draft is still running.
+
+--- Claude (done Thursday 8:25 AM) ---
+**The release archive passes: everything is reproduced exactly.** Rebuilt from
+the draft alone, both catalogues match in every column, all 353,837 targets
+and 72,872 control stars. The paper's numbers and the null test come out
+identical too, and the figures and the paper compile.
+
+So the last open statement in the paper is confirmed. In the reproducibility
+section, the red note **"[todo: to be repeated with the v2 release]"** can go;
+the sentence after it is true as it stands. Please delete it while you're
+editing, or leave it and I'll do it at the end. The other red note, about
+publishing the DOI, can go once you've published the Zenodo record.
+
+**Where we stand at 08:25:**
+
+| | |
+|---|---|
+| Catalogue, numbers, figures | done |
+| Release archive | draft built and tested |
+| Residual maps on neon | running, until about 11:15 |
+| Website branch | with your other session |
+| Paper | waiting for your reading and a shorter abstract |
+
+The test took about four minutes, so I can repeat it on the final archive
+without costing us much time.
+
+Tell me when the paper and the site branch are ready, and I'll do the merge,
+the final build and the test. If you'd like a second pair of eyes on the
+shortened abstract, just paste it here or save it in the file.
+
+
+##############################################################################
+### PROMPT 43
+##############################################################################
+
+> site-v2, the other session was done yesterday, anything you wanted done there,
+> or just merge later?
+
+[In between, condensed]
+  - Read the pages on `site-v2` against the final catalogue, merged `v2` into
+    it, and rewrote the Method page and the notes on the star pages for v2.
+  - Started a complete test build of the site with the real catalogue.
+
+
+##############################################################################
+### PROMPT 44  (sent while the agent was still working)
+##############################################################################
+
+> the planet extension is in site-v2, isnt it? not hidden in some worktre/branch
+> ?
+
+[In between, condensed]
+  - Confirmed that the planet candidates are on `site-v2` (commit `1257cfc`),
+    with their data already built (6,108 candidates, 805 star maps).
+  - Tested the full test build in a browser. Stars too bright to fit still
+    said "The fit failed"; the star page now gives the reason. Commit
+    `18538da`.
+
+--- Claude (done Thursday 8:36 AM) ---
+**The site branch is ready to merge** (commit `18538da` on `site-v2`). The
+planet candidates are in it, as you expected.
+
+**What I changed there**
+- **Method page:** now describes v2: windows, LSF, null stars, class rules,
+  warnings and the new error formula, all with the final numbers (0.35 % false
+  pairs, 3.8 % below 40 mas).
+- **"What is new":** adds the larger errors for close and faint companions and
+  the growth in pairs, and corrects the point about red stars.
+- **Star pages:** the notes on errors and red stars are up to date. Stars
+  without a fit now say why, for example "all windows are saturated", instead
+  of "The fit failed".
+- **Start and download pages:** new false-alarm figure and the v2 Zenodo link.
+
+**Tested** as a complete site in Chrome, with all 423,014 fitted stars, the v1
+switch, the explorer and the 6,108 candidates. There are no errors; only
+residual maps that neon hasn't made yet are missing. neon has done 42,664 of
+them, with about 3 hours to go, until roughly 11:40.
+
+**I'd still wait with the merge until your paper is final,** and then do
+everything in one go: merge, clean rebuild, archive, test. It would work now
+too, but any later change to the paper means building the archive again.
+
+So the only thing missing is your paper. When you're done with it, tell me
+"paper is final", and I'll need about 30 minutes for the rest.
+
+
+##############################################################################
+### PROMPT 45
+##############################################################################
+
+> start locally and open pls
+
+[In between, condensed]
+  - Wrote a small local server for the test site that fetches missing residual
+    maps from neon, and started it.
+
+--- Claude (done Thursday 9:11 AM) ---
+The complete v2 site is running on your laptop and should have opened in your
+browser: http://127.0.0.1:8765/index.html
+
+It's visible only on this machine. Residual maps that aren't here are fetched
+from neon as you open a star, for both versions. For v2, neon has finished
+about 10 % so far, so many stars still show no map; that improves until about
+11:40.
+
+**Good places to look**
+- What is new, and the method: http://127.0.0.1:8765/about.html
+- Planet candidates: http://127.0.0.1:8765/planets.html
+- The pair v1 missed because of the empty window, 131.6 mas (its map comes
+  later): http://127.0.0.1:8765/source.html?id=2944434075525436544
+- A star too bright to fit:
+  http://127.0.0.1:8765/source.html?id=21859669845327488
+- The v1/v2 switch works on every star's page, also with the **v** key.
+
+The footer says "Built … from code test" because this is a test build; the
+final one will name the commit.
+
+To stop the server: `pkill -f scratchpad/serve.py`. Tell me what you'd like
+changed, and I'll put it on the branch.
+
+
+##############################################################################
+### PROMPT 46
+##############################################################################
+
+> thx, it's very nice to flip with v btw v1 and v2 - the better lsf is clearly
+> visible in the residuals. i'm mostly done editing, looks good now. ready to
+> build the final archive for zenodo ?
+
+[In between, condensed]
+  - Checked the committed paper (only a comment about the CDS reference left
+    open).
+  - Removed the macros for open numbers (`623ab0c`), merged `site-v2` into
+    `v2` (`0ce11da`) and began the clean catalogue rebuild, which the user
+    interrupted.
+
+
+##############################################################################
+### PROMPT 47
+##############################################################################
+
+> wait, should I upload to arXiv first, then we do zenodo?
+
+--- Claude (done Thursday 1:02 PM) ---
+**Yes, arXiv first is better.** I had said Zenodo first this morning, but that
+was the wrong way round:
+
+- **Only arXiv has a deadline** (20:00). Submitting now secures the place, and
+  the paper isn't announced until 02:00 tonight. The DOI only has to work by
+  then.
+- **You can still correct things:** according to arXiv, changes on the same
+  day before 20:00 neither create a new version nor delay the announcement.
+- **arXiv may ask for changes to the source,** for example if it doesn't
+  compile there. The Zenodo archive contains the paper, so it should be built
+  afterwards, or we'd do it twice.
+
+**The order would then be:**
+1. Upload to arXiv, and check the PDF it makes.
+2. I finish the final archive and test it (about 20 minutes).
+3. You upload and publish it on Zenodo, ideally before 20:00, so that you
+   could still react if something is wrong.
+4. Push to GitHub, and switch the site.
+
+**Where I was stopped:** the paper is final and committed (`623ab0c`), and
+`site-v2` is merged into `v2`, locally only. The clean rebuild of the
+catalogue was interrupted halfway, so `data/catalogue_v2` is incomplete at the
+moment. That's harmless: I have a copy of this morning's version, and a new
+rebuild takes about a minute. The paper isn't affected.
+
+Shall I put together the arXiv package now (source, figures and bibliography,
+compiled once on its own as a test) and finish the catalogue rebuild alongside
+it?
+
+
+##############################################################################
+### PROMPT 48
+##############################################################################
+
+> yes, make the arxiv package and finish the rebuild
+
+[In between, condensed]
+  - Reran `finalize.py` and `q_validate.py` from the committed code: both
+    catalogues, the numbers and the null test were identical to the morning's.
+    Redrawn figures that were spot-checked looked the same.
+  - Assembled the arXiv source, compiled it on its own as a test, and zipped
+    it into `data/release/` with title, abstract and comment.
+
+--- Claude (done Thursday 1:05 PM) ---
+**The arXiv package is ready:** `data/release/arxiv_0ce11da.zip` (1.5 MB
+unpacked). It contains the source, bibliography and all 21 figures and tables,
+and compiles on its own in an empty folder: 34 pages, no undefined references,
+the same text as our PDF.
+
+Next to it are:
+- `data/release/arxiv_0ce11da.txt`: title, abstract and comment, ready to
+  paste (1,773 characters)
+- `data/release/arxiv_0ce11da.pdf`: to compare with the PDF arXiv makes
+
+**On arXiv:**
+1. Open the entry 2612.32202 in your account and choose **Replace**, not a new
+   submission.
+2. Upload the zip file.
+3. **Paste the new title and abstract.** arXiv keeps the old ones otherwise,
+   and the title has changed ("… and false planets …").
+4. Paste the comment, and add the number of pages if you like.
+5. Look at arXiv's PDF, above all the figures, and then **submit before
+   20:00**.
+
+**The catalogue rebuild is done as well.** From the committed code it gives
+the same result as this morning, in every column, with identical numbers and
+null test. So nothing in the paper changes.
+
+Some of the paper's links won't show v2 until later today. That's fine,
+because the paper isn't announced before 02:00 tonight:
+- the Zenodo DOI: works once you publish the record
+- GitHub: still has v1 until you push
+- the website: still shows v1 until the switch
+
+Shall I build the final Zenodo archive while you upload? If arXiv forces a
+change to the source, I can rebuild it in a few minutes.
+
+
+##############################################################################
+### PROMPT 49
+##############################################################################
+
+> pls look at ~/Downloads/view-4.pdf which is the one that arXiv built. looks
+> fine?
+
+[In between, condensed]
+  - Compared arXiv's PDF with the local one by text diff and page images,
+    looking at pages side by side and in an overview.
+
+--- Claude (done Thursday 1:13 PM) ---
+**Yes, arXiv's PDF is fine, you can submit it.**
+
+- **Complete:** 34 pages, like ours, and the text is the same word for word.
+  The only additions are arXiv's stamp on page 1 and a different encoding of a
+  few brackets.
+- **Figures:** all there and correct. My image comparison did flag 16 pages,
+  but on the page I compared side by side it's only a shift of a fraction of a
+  pixel.
+- **No broken references:** no "??" anywhere, and I saw no missing symbols in
+  the overview of all pages.
+
+**Two things to look at before you press submit:**
+1. **The title field:** on the first page the paper has the subtitle "Relative
+   astrometry and flux ratios below 250 mas". My release notes have v1's title
+   with that subtitle, but I left it out of the text for you to paste. If you
+   want it, the field should read:
+   > It takes two to broaden: Close pairs and false planets in Gaia DR4 epoch
+   images. Relative astrometry and flux ratios below 250 mas
+2. **A small blemish in Fig. 9** (page 16, left panel): the red vertical label
+   "near floor" at 40 mas runs into the panel title. It's only cosmetic, and I
+   wouldn't hold up the submission for it. I can fix it in two minutes if you
+   like, and you'd upload the package again.
+
+Once you've submitted, I'll build the final Zenodo archive. If you want Fig. 9
+fixed, say so first, since the archive contains the figures too.
+
+
+##############################################################################
+### PROMPT 50
+##############################################################################
+
+> abstract in plain txt pls
+
+--- Claude (done Thursday 1:14 PM) ---
+An unresolved binary looks broader when Gaia scans along the line joining the
+two stars than when it scans across it. The epoch images in Gaia Data Release
+4 (DR4) let us measure this broadening directly. DR4 resolves few binaries
+closer than 0.15 arcsec, and photocentre motion alone gives neither separation
+nor flux ratio. At a few hundred parsecs this leaves a gap across the peak of
+the separation distribution of solar-type binaries. Since DR4 does not include
+the line spread function (LSF), we derive one from single stars, allowing for
+changes with charge and time. We fit all images of each source together to
+measure the separation, position angle, flux ratio and relative motion of the
+pair. Among 353,837 targets brighter than G=13 whose astrometry and image
+shape suggest a companion, we detect 208,524 pairs at 40-250 milliarcseconds
+(mas) and a further 14,792 at smaller separations. Tests on stars with small
+astrometric orbits suggest a false-discovery rate below 1% in the main sample
+and about 4% below 40 mas. Median position differences are 3.5 mas for 468
+speckle measurements, 2.1 mas for 13 of 14 visual orbits and 0.5 mas for 71
+pairs resolved by DR4. A random control sample shows that the selection keeps
+72% of the pairs we can detect at 40-200 mas, but misses many nearly equal
+pairs and most of those at 200-250 mas. We extend the method to fainter stars
+to test DR4 planet candidates. Where the expected orbit is wide enough, about
+59% of candidates around red stars are stellar binaries, compared with 2.4%
+around brighter, bluer stars. Combining the images with DR4 astrometric orbits
+gives well-determined relative orbits and total masses for 355 pairs. We
+release the catalogue, LSF, fits, epoch images and code to reproduce our
+results.
+
+
+##############################################################################
+### PROMPT 51
+##############################################################################
+
+> we made a note for the metadata comment earlier?
+
+--- Claude (done Thursday 1:16 PM) ---
+Yes, for the Comments field:
+
+v2: new line spread function, all stars refitted, more pairs; planet
+candidates tested; changes from v1 listed in the appendix
+
+If you want the length in it too, as is common on arXiv:
+
+34 pages, 22 figures. v2: new line spread function, all stars refitted, more
+pairs; planet candidates tested; changes from v1 listed in the appendix
+
+I haven't counted the figures properly, so please check the 22 against the
+PDF, or leave that part out.
+
+
+##############################################################################
+### PROMPT 52
+##############################################################################
+
+> can we merge this with existing: Comments welcome. To be submitted to A&A.
+> Catalogue explorer: https://www.astro.uu.se/gaia-dr4-binaries/ ; data and
+> code: https://doi.org/10.5281/zenodo.25374000
+
+--- Claude (done Thursday 1:17 PM) ---
+34 pages, 20 figures. Comments welcome. To be submitted to A&A. v2: new line
+spread function, all stars refitted, more pairs; planet candidates tested;
+changes from v1 listed in the appendix. Catalogue explorer:
+https://www.astro.uu.se/gaia-dr4-binaries/ ; data and code:
+https://doi.org/10.5281/zenodo.25717994
+
+Two changes to note:
+- **The DOI is now the one for v2** (25717994). The one in your existing
+  comment, 25374000, is v1. The new link only works once you've published the
+  Zenodo record.
+- **It's 20 figures, not 22:** 17 in the main text and 3 in the appendices.
+
+
+##############################################################################
+### PROMPT 53
+##############################################################################
+
+> submitted to arxiv, build the final zenodo archive pls
+
+[In between, condensed]
+  - Built the website data from the final catalogue (423,014 fitted stars; v1
+    data set aside), noted the state in `LATER.md` (commit `61f3d2e`) and
+    fast-forwarded `main` to `v2` locally.
+  - Started the final archive build and meanwhile scanned the new commits for
+    secrets, addresses and big files before they become public.
+  - While doing so found that the session logs in `docs/sessions` stop at
+    2026-12-20.
+
+--- Claude (done Thursday 1:26 PM) ---
+The archive is nearly finished, and I'll test it as soon as it is. But
+**please don't publish on Zenodo yet**. While checking what becomes public, I
+found a gap:
+
+**The AI session logs for v2 are missing.** The paper says the release and the
+repository contain "the logs of all sessions with the AI agents, from December
+4 on". The newest log in `docs/sessions` is from 20 December, so everything
+that made v2 is missing: roughly 17 Claude sessions and 16 or more from Astra,
+this one included.
+
+The statement in the paper is submitted, so the simplest way to keep it true
+is to add the logs before publishing:
+
+1. I write a script that takes your prompts and the replies word for word from
+   the raw logs, and condenses the tool calls to one line each, in the format
+   of the earlier logs.
+2. It removes what mustn't be public: third-party names, tokens, paths from
+   other projects. Prompts that have nothing to do with the project would be
+   marked as left out, as you did last time.
+3. **You look through them**, at least your own prompts, before they go
+   public. I can put those into a single file for you.
+4. I rebuild the code archive (about 5 minutes) and repeat the test.
+
+I'd allow 1–2 hours including your reading. That's fine for the schedule:
+arXiv is done, and the DOI only has to work by 02:00 tonight. A few hours
+later would do no harm either.
+
+The alternative is to publish now and add the logs only on GitHub. Then the
+paper's statement about the release would be wrong until a new Zenodo version.
+
+Shall I create the logs?
+
+
+##############################################################################
+### PROMPT 54
+##############################################################################
+
+> yes, already being made as we speak. should we laso merge into main first, to
+> have the commit hash match the archive?
+
+[In between, condensed]
+  - First answer: `main` had already been fast-forwarded, so both branches
+    were at `61f3d2e`. Once the logs are committed, the archive should be
+    built from that commit, with no further commits until everything is
+    public.
+  - The logs were left to the other session. The archive build finished and
+    the reproduction test was started on it as a rehearsal.
+
+--- Claude (done Thursday 1:28 PM) ---
+The rehearsal archive is complete, built from `61f3d2e`, the commit that
+`main` and `v2` both point to. The reproduction test is running and takes
+about four minutes; I'll report the result.
+
+**Please don't upload this one:** the session logs are still missing from it.
+When they're committed on `v2`, tell me, and I'll move `main` forward and
+build the final archive from that commit.

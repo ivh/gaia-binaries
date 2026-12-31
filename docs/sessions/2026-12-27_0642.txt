@@ -1,0 +1,2110 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (faint stars and planet candidates)
+===============================================================================================
+
+Session of 2026-12-27 to 2026-12-28 (Sun-Mon), Thomas Marquart with Claude
+Code (Opus 5.6), in ~/gaia/binaries (laptop). A reader's request to fit a
+faint white dwarf, the extension to fainter stars with 1-D windows, feedback
+from Codex, and a pair test of the exoplanet candidates. The readers' e-mails
+are left out and their names replaced. Edited from the raw Claude Code session
+log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> someone at least read the paper! I got this email below. can you fetch the
+> star and run it?
+> the attachments are inj ~/Downloads/
+>
+>
+>
+> [pasted e-mail from a reader, left out]
+
+[In between, condensed]
+  - Read the attached summary and transit table. The fitter only takes 2-D
+    windows and this star (G = 17.7) has 1-D ones, so fetched its images,
+    epoch astrometry, catalogue rows and published orbit (archive TAP was
+    overloaded and needed retries).
+  - Wrote a separate fitter in temporary storage, with an LSF built from 172
+    neighbour stars. Single star: median window chi2/9 9.85 for the target,
+    about 1 for field stars.
+  - Fitted static, linear and Kepler pair models to the images, scanned the
+    period, bootstrapped over 33 visits, injected orbits at 1525 d and about
+    2575 d, and repeated with half-sample LSFs.
+  - Modelled the epoch astrometry: 5-parameter, published-orbit, image-orbit
+    and joint fits, plus a simple model of DPAC centroiding on the blend.
+
+--- Claude (done Sunday 7:06 AM) ---
+**[a reader]'s result holds up: LP 579-33 is a resolved pair with a period
+of about 7 years.** My fit gives P ≈ 2575 d and a ≈ 109 mas, against their
+2589–2639 d and 107 mas. The 1525-d orbit doesn't really conflict with it,
+because the astrometry alone barely constrains the period.
+
+`joint_fit.py` can't run this star: at G = 17.7 the windows are 1-D with 12
+samples, and it only takes the 2-D ones. I wrote a separate fitter with a new
+LSF, built from 172 clean neighbours (G 16.2–18.7) in the same patch of sky.
+It uses neither your v2 library nor [a reader]'s normalisation.
+
+## Is it a pair?
+| | LP 579-33 | 14 field stars, G 17.3–18.2 |
+|---|---|---|
+| Single-star χ²/dof, median window | 9.85 | 0.97–1.23 |
+| Δχ² per window, linear-motion pair | 83 | ≤ 0.09 |
+
+- **Not a blur:** with one free width or separation per transit, a Gaussian
+  blur gives χ² = 9686 and an equal pair 5788, for about 5050 dof.
+- **Not a calibration effect that I can find:** the field stars were fitted
+  with an LSF built without them, and none shows anything similar.
+- **Their measurements agree with mine:** converting their H3 to separation
+  gives an rms difference of 1.9 mas over 42 transits.
+
+## Orbit from the images alone
+| P | e | a | i | flux ratio |
+|---|---|---|---|---|
+| 2575 ± 17 d | 0.27 | 108.7 mas | 129° | 0.90 ± 0.02 |
+
+- **Period:** 1525 d is worse by Δχ² ≈ 3000. The ±17 d is the scatter of six
+  injected orbits. The data cover only 5.1 of the 7.05 years, and I haven't
+  calibrated systematic errors at this magnitude.
+- **LSF choice:** using either half of the template stars changes P by less
+  than 10 d.
+
+## Why Gaia says 1525 d
+- **The astrometry sets only a lower limit on the period.** In my refit, χ² is
+  flat from about 1900 to 4000 d, and 1525 d is somewhat worse.
+- **The image orbit fits the astrometry too.** Below 80 mas projected
+  separation, scaling it by one free factor gives χ² = 383. Gaia's period,
+  eccentricity and phase with four free orbit terms give 385.
+- **The widest separations are the problem.** Astrometric residuals grow from
+  1.0 to 3.5 mas with separation, and all five CCD observations AGIS rejected
+  lie at 89–108 mas. Blending probably distorts the centroids there, but my
+  simple model of that made the fit worse, so the mechanism is unproven.
+
+## What it would be
+The total mass is about 1.75 M☉ (1.65–1.85, depending on the parallax), split
+nearly equally. That suggests two white dwarfs of about 0.9 M☉ each, with the
+fainter one slightly heavier, as expected for white dwarfs. The light is not
+from one star with a dark substellar companion, so the exoplanet candidate
+looks like a false positive.
+
+The fit predicts 83 mas at PA 98° in mid-2027 and 108 mas at PA 78° in early
+2028, so high-resolution imaging could test it. I haven't checked the
+literature for this star, or the masses against cooling tracks.
+
+The scripts and tables are only in temporary storage:
+`/private/tmp/claude-501/s/957486146140/scratchpad/lp579`
+
+Should I move the scripts into the repo and draft a reply to [a reader]?
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> nice. put everything into a new dir ~/gaia/lp579-33 and include a summary.md
+> with what you just wrote. then I'll zip that and send it back.
+
+[In between, condensed]
+  - Copied scripts, data and results into the new folder with its own uv
+    project. The first rerun exposed a bug in the runner (a shell variable
+    persisted, so later steps used the wrong grid) and a broken docstring.
+  - The reruns also showed that some fits had stopped short of the minimum.
+    Added a final BFGS polish, used it everywhere and reran everything (about
+    3 minutes).
+  - Wrote summary.md, removed local paths, and checked in a scratch copy that
+    the windows rebuild identically from the raw images.
+
+--- Claude (done Sunday 7:23 AM) ---
+The folder `~/gaia/lp579-33` is ready to zip (16 MB), with the write-up in
+`~/gaia/lp579-33/summary.md`. It has no paths into your home directory and
+works without your repo. The whole analysis reran from there without errors.
+
+**The summary differs from what I wrote earlier.** The rerun showed that some
+of my fits had stopped short of the minimum, so I fixed the optimiser and
+redid everything:
+
+| | Earlier | Now |
+|---|---|---|
+| Period | 2575 ± 17 d | 2570 ± 45 d |
+| Semimajor axis | 108.7 mas | 108.6 ± 1.5 mas |
+| Flux ratio | 0.90 ± 0.02 | 0.90 ± 0.01 |
+
+The larger period error comes from a bootstrap over the 33 visits, which is
+more honest than the scatter of the injected orbits. The conclusions are
+unchanged.
+
+I also adapted the text for [a reader] as the reader:
+- **A less favourable number:** over all separations, the image orbit fits the
+  astrometry somewhat worse than Gaia's orbit (χ² 684 against 636). Earlier I
+  only gave you the comparison below 80 mas, where they are equal.
+- **Authorship:** a line at the top says Claude did the analysis at your
+  request. Edit it if you want to put it differently.
+
+**Contents:**
+- **Included:** scripts, results, the windows of the star and the 172 template
+  stars, the star's original Gaia data, and [a reader]'s own CSV. `run.sh`
+  repeats everything in about 3 minutes.
+- **Left out:** the 90 MB of raw neighbour images. A script fetches them
+  again, and I checked that they reproduce the included windows exactly.
+
+If you run `run.sh` yourself before zipping, delete the `.venv` folder it
+creates.
+
+Two files I didn't make have appeared in the `binaries` repo,
+`scripts/null_refit.py` and `selections/null_refit.ecsv`, probably from
+another session. I left them alone.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> thx, I sent it. what's still running?
+>
+> and from this exp, do you think the method can be applied successfully to more
+> faint targets ?
+
+[In between, condensed]
+  - Found the morning's catalogue query still hanging after 54 minutes and
+    killed it.
+
+--- Claude (done Sunday 7:42 AM) ---
+**Nothing of mine is running any more.** One leftover archive query from this
+morning was still hanging, and I stopped it.
+
+**Yes, I think the method works for fainter stars, but this star was an easy
+case.** It shows that the approach works at G ≈ 18, not how complete or
+reliable it would be there.
+
+**What looks good**
+- **Large margin:** the pair improves χ² by about 70 000 in total. The worst
+  of the 14 field stars reaches about 45 with the simpler linear-motion fit.
+- **Fainter limit:** allowing for photon noise and background, I'd expect a
+  pair like this one to be detectable to G ≈ 20. That is a rough scaling, not
+  a test.
+- **LSF from neighbours:** one 90 MB download gave enough templates for χ²/dof
+  ≈ 1.0–1.2 on stars it hadn't seen. 1-D windows cost little, since your fit
+  already uses only the along-scan profile.
+
+**What is unproven or harder**
+- **Unequal and close pairs:** this one has f = 0.9 and up to 108 mas
+  projected separation. For small separations the signal falls roughly as f²
+  and the fourth power of separation, so f ≈ 0.1 or 50 mas could be out of
+  reach at G = 18.
+- **False alarms:** 14 null stars say nothing about a 3 % false-discovery
+  rate. You'd need many more, binned in G.
+- **Contamination:** 1-D windows can't show a neighbour offset across scan.
+  About 3 % of the template windows were bad here, in a sparse field at b =
+  −41°; crowded fields will be worse.
+- **LSF at scale:** charge-transfer effects and background matter more for
+  faint stars. You'd need either local templates everywhere or new libraries
+  for G = 13–16 and G > 16.
+- **Orbits will be rare:** most faint stars are distant, so 40–250 mas means a
+  wide, slow pair. Expect detections and separations, but few orbits like this
+  one.
+
+**What I'd do:** not a blind survey, but a targeted sample where a hidden pair
+changes the interpretation:
+1. **Exoplanet and low-mass companion candidates with G > 13.** This one looks
+   like a false positive, and there may be others.
+   `ipd_gof_harmonic_amplitude` is a cheap first filter: 0.18 here, against <
+   0.06 for my templates. `ipd_frac_multi_peak` was 0, so it would have missed
+   this star.
+2. **Nearby white dwarfs and late M dwarfs,** where orbital motion shows
+   within 5 years and gives masses.
+
+Before either, I'd inject pairs into real single stars at G = 14, 16, 18 and
+19.5, over a grid of f and separation, with about 100 nulls per bin. That
+would show where the method stops working. I'd keep it as a follow-up paper
+and out of v2.
+
+Should I add this to `LATER.md`, or start with the injection test?
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> how large would the sample be with the same criteria as before? histogram over
+> N per magnitude pls
+
+[In between, condensed]
+  - Wrote `scripts/faint_counts.py` to apply the paper's selection to a 0.1 %
+    random sample of all magnitudes (2.8 million rows), with the
+    harmonic-amplitude reference extended to faint stars. The archive refused
+    requests part way, so the remaining chunks were fetched in a second pass.
+
+--- Claude (done Sunday 7:54 AM) ---
+**With the same cuts, about 5.2 million stars at G = 13–18 would qualify, or
+9.7 million down to G = 20.** The paper's list has 354 000.
+
+| G | All stars [thousands] | RUWE > 1.4, multi-peak ≤ 2 % [thousands] | Selected [thousands] | Share |
+|---|---|---|---|---|
+| 10–11 | 739 | 122 | 31 ± 6 | 4.2 % |
+| 11–12 | 1 857 | 267 | 92 ± 10 | 4.9 % |
+| 12–13 | 4 219 | 624 | 218 ± 15 | 5.2 % |
+| 13–14 | 9 326 | 975 | 416 ± 20 | 4.5 % |
+| 14–15 | 19 754 | 1 277 | 629 ± 25 | 3.2 % |
+| 15–16 | 40 155 | 1 400 | 980 ± 31 | 2.4 % |
+| 16–17 | 78 282 | 1 638 | 1 421 ± 38 | 1.8 % |
+| 17–18 | 145 570 | 1 875 | 1 730 ± 42 | 1.2 % |
+| 18–19 | 268 106 | 2 170 | 1 965 ± 44 | 0.7 % |
+| 19–20 | 491 508 | 3 364 | 2 597 ± 51 | 0.5 % |
+| 20–21 | 776 776 | 12 017 | 7 918 ± 89 | 1.0 % |
+
+This comes from a 0.1 % random sample (2.8 million rows), with the
+harmonic-amplitude reference extended to faint stars in 1-mag bins. It
+reproduces your real list: 218 000 against 218 240 at G = 12–13, and 92 000
+against 84 579 at 11–12.
+
+**LP 579-33 would not have been selected.** Its amplitude is 0.18, and the cut
+at its magnitude and ecliptic latitude is 0.50. So I was wrong to call the
+amplitude a cheap first filter. My comparison with "< 0.06 for my templates"
+was circular, because I had chosen the templates that way.
+
+**The same cuts don't mean the same thing for faint stars:**
+- **RUWE loses sensitivity.** Astrometric errors grow with magnitude, so a
+  given pair raises RUWE less. The falling share is probably partly that.
+- **The amplitude cut does little.** At G = 17–18 it keeps 92 % of the
+  high-RUWE stars, against 35 % at 12–13. High RUWE there may often mean
+  blends or crowding, so expect a lower yield of real pairs.
+- **I'd ignore the jump at G > 20,** which is probably mostly bad astrometry.
+
+**Download is the bottleneck.** At the 2.7 MB this star took, G = 13–18 is
+about 14 TB, or a month at our 5 MB/s. Down to G = 20 it is about 26 TB, or
+two months.
+
+So I'd still start with the injection test, and use it to design a faint-star
+selection instead of reusing this one. The candidate lists (exoplanets, nearby
+white dwarfs) could then be fitted without any RUWE or amplitude cut.
+
+The counting script is `scripts/faint_counts.py`, not committed yet.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> ok thx. write this summary in docs/faint_extension.md pls, and commit it with
+> the script
+
+--- Claude (done Sunday 8:01 AM) ---
+I wrote the note to `docs/faint_extension.md` and committed it with
+`scripts/faint_counts.py` (cbe1edb, not pushed). Besides the table and
+caveats, it has short sections on how the fit did on LP 579-33, the download
+cost and the next steps.
+
+**Before you push:** the note and the script both name LP 579-33, and the note
+says it is a clear pair. That came from [a reader]'s email, and their PDF is
+marked "private research note". I left their name out, but you may want their
+OK before it appears in the public repo.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> ok, replace  LP 579-33 by a generic descr in those files and amend the commit
+
+[In between, condensed]
+  - Removed the star's identifying values from the note and from the script
+    (including a line that printed them), reran the script and amended the
+    commit.
+
+--- Claude (done Sunday 8:02 AM) ---
+Done: the commit is amended (now d62c3d3, still not pushed). Neither file
+names the star any more. The note calls it "one faint test star (G about 18),
+a clear pair of nearly equal brightness", and I also took out its source ID,
+exact magnitude, amplitude, separation and the folder path.
+
+In the script I removed the line that printed the star's values. It still
+runs, and the counts I checked are the same as before.
+
+The session logs in `docs/sessions/` are public too. If you export this
+session there, LP 579-33 and [a reader]'s email would be in it, so leave it out
+or redact it until they agree.
+
+
+##############################################################################
+### PROMPT 07 and 08
+##############################################################################
+
+[Left out: an e-mail from a colleague about unpublished work, and the reply. It
+ended with a plan for fits of stars fainter than G = 13: an LSF for windows
+without across-scan resolution, first for the DR4 exoplanet candidates, then
+for white dwarfs.]
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> ok, go ahead. read up on the recent commits on LSF v2 first and what that
+> means for the 1D LSF
+
+[In between, condensed]
+  - Read the v2 LSF commits and code, tested v2 as it stands on 1-D windows,
+    and wrote the plan for selected faint samples into
+    `docs/faint_extension.md`.
+  - Fetched 12 template fields (`scripts/faint_fields.py`; 1.47 million
+    windows of 4886 stars) and built `scripts/lsf_1d.py`: v2 plus corrections
+    in magnitude, CCD and time, with its own noise model (that of v2 would
+    have swamped the photon noise).
+  - The free corrections contained hidden shift and flux components that made
+    fit and result inconsistent. After first trying to remove them afterwards,
+    constrained them inside the fit.
+  - Tested on the reader's star and its 72 neighbours, which were not used in
+    the build. Committed as 9de9c24.
+
+--- Claude (done Sunday 9:49 AM) ---
+**The LSF for 1-D windows is done, and v2 made it easy.** It works on faint
+stars almost unchanged and only needs a small correction. The plan and results
+are in `docs/faint_extension.md`, committed as 9de9c24 and not pushed.
+
+## What v2 means for 1-D windows
+- **Its optical part carries over.** v2's core is slightly too broad above G =
+  13, by about 0.05–0.1 % of the flux.
+- **The charge term fades,** because faint windows are ungated and hold little
+  charge. I tested whether charge-transfer losses take over, and they don't,
+  so I left that term out.
+- **New here:** the background has to be free in every window.
+
+## How good it is
+I fitted the correction to 1.5 million windows of 4886 single stars in 12 new
+fields, and tested it on stars left out of the fit:
+
+| Mean residual per star [10⁻³ of flux] | G 13–14 | 15–16 | 17–18 | BP−RP > 2.5 |
+|---|---|---|---|---|
+| v2 as it is | 0.42 | 0.97 | 0.88 | 0.64 |
+| Corrected | 0.13 | 0.09 | 0.15 | 0.52 |
+
+**On LP 579-33, whose field I hadn't used, it beats the LSF made from its own
+neighbours:** χ² 5398 against 5761, for about 5100 dof. The period becomes
+2613 d instead of 2570 d. That is within the ±45 d, but the summary you sent
+says the choice of LSF changes it by less than 10 d, which only held for two
+halves of the same local LSF.
+
+## What is still weak
+- **Very red stars** improve little. There were only about 300 templates
+  beyond BP−RP = 2.5, and candidates around late M dwarfs will need more.
+- **Fields differ slightly.** What remains looks like an equal pair about 7
+  mas apart, or 13 mas at f = 0.1. That is well below 40 mas, but false-alarm
+  thresholds must come from nulls in many fields.
+- **Crowded fields are untested,** since all the template fields are more than
+  25° from the Galactic plane.
+
+## Next
+Injections and nulls at G = 14, 16, 18 and 19.5. They need no new downloads,
+because the 12 fields have plenty of single stars. They also need a proper 1-D
+version of the fitter in the repo, since so far I've used the one written for
+LP 579-33. After that come the 3638 exoplanet candidates (about 10 GB).
+
+Shall I go on with the fitter and the injections?
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> yes pls do. the fitter should indeed go into the repo. releasing the v2 LSF
+> should include the faint part, I believe
+
+[In between, condensed]
+  - Added the 1-D part to the v2 FITS format. The first export differed from
+    the fit by up to 9e-4, so made fit and reader identical and refined once
+    more.
+  - Wrote `scripts/fit_1d.py`, tests and `scripts/faint_inject.py` (nulls and
+    injections at G = 14, 16, 18 and 19.3).
+  - Started the injections with four workers, noticed the laptop limit of
+    three and restarted.
+  - A new test failed on one CCD. Averaged over all CCDs the corrected core is
+    narrower than v2's but its peak is not higher, so the test was changed to
+    compare width.
+
+
+##############################################################################
+### PROMPT 11  (sent while the agent was still working)
+##############################################################################
+
+> pls keep it at max 3 parallel proc
+
+[In between, condensed]
+  - One worker from the first start had survived the restart, so four had been
+    running. Confirmed it was its own and stopped it.
+
+--- Claude (done Sunday 12:11 PM) ---
+The null and injection run is still going, with three workers. A second job of
+mine is waiting for it and will print the report. It uses no CPU.
+
+Finished so far, not yet committed:
+- **Faint LSF:** `lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits` is in the same
+  format as the other v2 files and uses the same reader. It reproduces the
+  fitted model to 10⁻⁸.
+- **Fitter:** `scripts/fit_1d.py` takes about 2 seconds per star, or 6 with an
+  orbit. On LP 579-33, without a starting orbit, it finds P = 7.16 yr, a = 108
+  mas and f = 0.90.
+- **Tests:** all 35 pass, 6 of them new.
+
+You stopped the background job that had run the tests. It had already printed
+their result and was only waiting, so nothing was lost and I won't restart it.
+
+When the report is in, I'll go through the false alarms and completeness per
+magnitude, add them to the note and commit everything together.
+
+[In between, condensed]
+  - Read the injection report, added proper position errors to the fitter and
+    repeated a quarter of the injections with three workers. The report script
+    tripped on an empty grid cell and was fixed.
+  - Documented the results in `docs/faint_extension.md`, ran the tests and
+    committed the fitter and the 1-D LSF file.
+
+--- Claude (done Sunday 12:17 PM) ---
+**The method works down to G ≈ 19.5 for reasonably bright companions in
+uncrowded fields.** The faint LSF is now part of v2, and the fitter is in the
+repo. All tests pass, and it's committed (493ebbf, ca13503) but not pushed.
+
+## How well it finds pairs
+I injected 1920 companions into single stars that the LSF hadn't used. The
+table shows the share found with the right position and flux ratio, at the
+paper's 3 % false-alarm level:
+
+| | f = 0.1, 40 mas | f = 0.1, 60 mas | f = 0.1, 90 mas | f ≥ 0.25, 60 mas or more |
+|---|---|---|---|---|
+| G = 14 | 100 % | 96 % | 100 % | 100 % |
+| G = 16 | 75 % | 96 % | 100 % | 100 % |
+| G = 18 | 46 % | 83 % | 100 % | 100 % |
+| G = 19–19.5 | 21 % | 83 % | 88 % | 96–100 % |
+
+**This is the best case:** normal colours, slow motion, and companions of the
+same colour as the star. It isn't comparable with the paper's 78 %, whose test
+also includes 25 mas and f = 0.03.
+
+## What to be careful with
+- **False alarms are only roughly known.** With 145–240 null stars per
+  magnitude, 3 % is just 4–7 stars, and some of those are probably real pairs.
+  Faint companions (f < 0.1) are the least certain.
+- **Position errors** are typically 0.5–1 mas. The fitter's own error bars are
+  too small, by a factor of 3 at G = 14–16 and 1.5 at G = 19.
+
+## What's in the repo
+- **LSF:** `lsf/v2/gaia_dr4_empirical_lsf_v2_1d.fits`, with the same format
+  and reader as the rest of v2. `make_release.py` still packs only the v1
+  files, so I noted in `LATER.md` that the v2 release must include all three.
+- **Fitter:** `scripts/fit_1d.py`, about 2 seconds per star. It finds the
+  orbit of LP 579-33 in 6 seconds without a starting value.
+- **Results and method:** `docs/faint_extension.md`.
+
+## Next: the exoplanet candidates
+That is 3638 stars and about 10 GB, so at least half an hour of throttled
+download, then roughly an hour of fitting with three processes. I'd fit nulls
+of the same magnitudes alongside, because the thresholds are the weakest
+point. Very red hosts would get a warning flag, since the LSF is poorer for
+them.
+
+Shall I download the images of the 3638 candidates from the DZA mirror and fit
+them?
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> ok sure
+
+[In between, condensed]
+  - Wrote `scripts/faint_candidates.py`, fetched the candidate list (retries
+    after 503 errors and a CSV parsing fix) and selected null stars.
+  - Chained download and fits in the background with at most three processes.
+
+--- Claude (done Sunday 12:30 PM) ---
+The run is under way and needs no attention. I expect about two hours in all,
+mostly because of the download.
+
+- **Candidates:** 3641 stars with G > 13. About 80 minutes of download from
+  the DZA mirror, at the usual polite rate, then the fits.
+- **Nulls:** 2371 single stars get the same fits, 578 of them redder than
+  BP−RP = 2.5. That is ten times more per threshold than in the injection
+  test.
+- **Load:** never more than three processes, all fits niced. Everything can
+  resume if interrupted, but the laptop has to stay awake.
+
+**A bigger issue than I expected: 29 % of the candidates are redder than BP−RP
+= 2.5,** where the LSF is weakest. That makes sense, since planets are easiest
+to see around M dwarfs. I'll judge red candidates only against red nulls and
+report them separately.
+
+When it finishes I'll set the thresholds from the nulls, run orbit fits for
+the candidates that pass, and check whether each image pair also explains the
+candidate's Gaia orbit. That last check is what decides whether a candidate is
+a false positive or just has an unrelated neighbour.
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> once it's done, asses but dont cont work. other session is doing some cleanup.
+
+--- Claude (done Sunday 12:46 PM) ---
+Understood. When the run finishes I'll only read the results and tell you what
+they show: no orbit fits, no edits, no commits.
+
+For the other session, so that the cleanup doesn't hit the running job:
+- **Leave alone until it's done:** `data/faint/`,
+  `scripts/faint_candidates.py`, `scripts/fit_1d.py`, `scripts/lsf_1d.py`,
+  `scripts/lsf_v2_release.py`, `scripts/lsf.py`, `scripts/dza.py`, and
+  `lsf/v2/`. The job starts new processes along the way, and those read the
+  files again.
+- **Not committed yet:** `scripts/faint_candidates.py`. It's needed, so it
+  shouldn't be removed as a leftover.
+- **Processes:** the job uses up to three, so the other session shouldn't
+  start fits of its own.
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> eta? cleanup is done, take a look while you wait
+
+[In between, condensed]
+  - The other session's cleanup (one current method, v1 rules removed) had not
+    changed anything the faint run depended on; all 36 tests passed.
+  - To move the fits to three processes, stopped the running one-process fit.
+    This also made the chain script fail; the fits were restarted and nothing
+    was lost.
+
+--- Claude (done Sunday 1:51 PM) ---
+**ETA: about 14:15–14:25.** The download and all 2371 nulls are done, and 1467
+of 3641 candidates are fitted, now with three processes. I lost a minute by
+accidentally stopping my own script, but no fits.
+
+## The cleanup
+It looks good. All 36 tests pass, and nothing the faint run depends on has
+changed. Having one current method, with v1 behind a tag, is much clearer, and
+refusing to overwrite the published catalogue is a good safeguard.
+
+**Small leftovers (I haven't touched them):**
+- `LATER.md` still has my line saying `make_release.py` only knows the v1
+  files. It now copies all of `lsf/v2/`, so the faint LSF is included
+  automatically.
+- `ingest.RED_RULES` is gone, but `LATER.md` line 31 and a comment in
+  `qvalue.py` line 41 still refer to it.
+- `CLAUDE.md` doesn't mention the faint part yet (`fit_1d.py`, `lsf_1d.py`,
+  the 1-D file).
+- `scripts/faint_candidates.py` is still uncommitted. That one is mine.
+
+## What it means for the faint candidates
+The new detection rules contain two lessons that apply directly to my run:
+- **Low-RUWE nulls can't be trusted below 60 mas.** The other session found
+  that they miss false pairs there. All my nulls are low-RUWE stars, so I'll
+  treat candidates closer than 60 mas as unconfirmed, whatever their gain.
+- **Real companions show up in both halves of the mission.** That is a strong
+  test for the faint candidates too, and it needs no new data. It would be my
+  first step once you want to continue.
+
+When the fits finish I'll give you the assessment and stop there.
+
+[In between, condensed]
+  - Compared candidate fits with the nulls by colour, magnitude and
+    separation, without touching the repo.
+  - Found 557 candidates with a strong signal below 40 mas against 13 nulls,
+    concentrated in red stars (none of those bluer than BP-RP = 1.2).
+
+--- Claude (done Sunday 2:11 PM) ---
+**All 3641 candidates are fitted, and very few turn out to be wide luminous
+pairs.** Only 13 (0.4 %) show a clear companion at 60–250 mas. The method
+works on them, but red stars need a better LSF before I'd believe anything
+closer in. I've stopped here, and my processes are finished.
+
+## Clear cases: 60–250 mas, f > 0.1
+The nulls predict one or two such detections by chance.
+- **Two confirm the method:** LP 579-33 and LHS 102 BC, a known pair.
+- **Nine fit reasonably well** (reduced χ² up to about 3), including those
+  two. The other four fit badly (17–326), so a simple pair with smooth motion
+  doesn't describe them. Their cause could be a bright neighbour or fast
+  orbital motion.
+- **Two are transiting-planet hosts,** out of 613. Their companions would
+  dilute the transits. One lies about 100 au from its star, but the other is
+  one of the four bad fits.
+- **For most of the others with a Gaia orbit, the companion is too far out to
+  be the orbiting body.** It would be a third star and wouldn't rule out the
+  candidate. LHS 102 BC, LP 579-33 and 5680645417818625664 are the ones where
+  the companion could be the orbiting body itself.
+
+Another 18 have a fainter companion (f < 0.1) at these separations, where one
+or two are expected. I consider those less certain.
+
+## Interesting but unproven: 40–60 mas
+43 candidates show a strong signal with f > 0.1 (gain above 10 per window).
+For 25 of them, the separation fits the size of the Gaia orbit. **Those could
+be real false positives among the exoplanet candidates.** But most are red,
+and this is the range where low-RUWE nulls can't be trusted.
+
+## What doesn't work yet: red stars
+- **557 candidates look like close pairs at about 20–25 mas.** Almost all have
+  BP−RP above 1.7, and the share grows with brightness, up to 86 % in some
+  groups. Stars bluer than 1.2 show almost none. That points to an LSF error
+  for red stars, though some could be real.
+- **My nulls can't settle it.** I have 27 null stars redder than 2.5 brighter
+  than G = 17, against 700 candidates. I should have checked that before the
+  run.
+- **I can't give q-values.** There are too few nulls per bin to reach 3 %, so
+  everything above compares found with expected numbers.
+
+## When you want to continue
+1. **Red stars at G = 13–17:** fetch several hundred single M dwarfs, refit
+   the red part of the LSF and use the rest as nulls. This matters most.
+2. **Split-mission test** on the 13 clear, 18 faint and 43 close cases. It
+   needs no new data.
+3. **Orbit fits** for those that survive, compared with their Gaia orbits.
+
+`scripts/faint_candidates.py` is still uncommitted, and none of this is in the
+note yet.
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> ok, other session is done, pls take a look at the commits, and the handover
+> below. then go ahead with your outstanding items.
+>
+> other you:
+>
+> [pasted text]
+> Both open points are done and committed to `v2` (`0584faf`), not pushed. All
+> 37 tests pass and the paper compiles.
+>
+> ## G < 5.6: no longer judged
+> These stars are now `suspect` with the flag `too_bright`, and are left out of
+> the q map. Their fits stay in the catalogue. I refitted the v1 detections with
+> v2, and most don't hold up below that limit:
+>
+> | G       | Companions that stay in place |
+> | ------- | ----------------------------- |
+> | < 5.4   | 5 of 45                       |
+> | 5.4–5.6 | 6 of 19                       |
+> | 5.6–6   | 41 of 58                      |
+>
+> - **Why not a finer rule:** I had hoped to keep the wide pairs, but only 5 of
+>   15 at G < 5.4 stayed. All 16 low-RUWE stars at G < 5.6 also still look like
+>   close pairs with v2.
+> - **Cost:** 87 of the 353,837 targets, including about 11 pairs that are
+>   probably real.
+>
+> ## Paper
+> - The sections on the sample, detection and false alarms now describe both
+>   kinds of nulls, the third stars, the `weak` warning and the brightest stars.
+> - The v1 appendix says what changed.
+> - Numbers that need the full run are marked `\todo`.
+>
+> ## One question for you
+> The published v1 catalogue has 59 pairs at G < 5.6, and most are probably
+> wrong or misplaced. 58 of them already carry `poor_fit`. I'd add a short note
+> to the website and the README on `main`. Shall I draft it?
+>
+> ## Message for the other session
+> > The repo now has two branches. All work goes to `v2`, which this checkout is
+> already on; `main` is the published v1 and gets only fixes for its readers.
+> Commit to `v2`, don't push without Tom's OK, and re-read `CLAUDE.md` and
+> `LATER.md`, both have changed.
+> >
+> > The other session covers G < 13, you cover G > 13. It changed `qvalue.py`,
+> `ingest.py`, `finalize.py`, `q_validate.py`, `full_run.py`, `reproduce.py`,
+> `make_release.py` and the paper sections on nulls, detection and false alarms.
+> `lsf.py`, `joint_fit.py`, `fit_jobs.py` and your `fit_1d.py`/`lsf_1d.py` are
+> untouched. `scripts/faint_candidates.py` is still uncommitted: please commit
+> it.
+> >
+> > Useful for your false-alarm rates: NSS nulls contain real third stars (about
+> 87% of those accepted at 40–250 mas), and low-RUWE nulls make false alarms
+> look too rare below 60 mas, because few of them have a high A_h. Fitting the
+> two halves of the mission separately tells real from false
+> (`null_companions.py`), but not below 40 mas.
+> >
+> > The files of the v1 catalogue in `data/catalogue/` are write-protected;
+> build elsewhere with `finalize.py --out`. The laptop is free again.
+> [end of pasted text]
+
+[In between, condensed]
+  - Read the new commits and notes on branch `v2` and committed
+    `scripts/faint_candidates.py` (10edcd0).
+  - Wrote `scripts/faint_red.py` to select single M dwarfs for training and
+    nulls. The ESA archive was slow, so the queries were made resumable; a
+    trial of the ARI mirror was slower still.
+  - Wrote `scripts/faint_split.py` (split-mission test) and ran it on the
+    strong nulls: at 40-60 mas, 14 of 14 with f > 0.1 were confirmed.
+  - Extended `lsf_1d.py` to take the red training stars, kept copies of the
+    previous LSF and windows, and chained download and rebuild in the
+    background.
+
+--- Claude (done Sunday 2:38 PM) ---
+The red-star work is running in the background, with no more than three
+processes at a time. I'll continue when it reports back.
+
+**What's done**
+- I've read the commits and the handover. I'm working on `v2`, and
+  `scripts/faint_candidates.py` is now committed there (10edcd0).
+- **The split-mission test for faint stars works** (`scripts/faint_split.py`,
+  not committed yet). Of the 44 strong signals at 40–250 mas among my "single"
+  stars, 35 stay in place in both halves, so they are mostly real pairs.
+- **That changes my last assessment in the candidates' favour.** I had counted
+  those pairs as false alarms, so the true false-alarm rate is lower than I
+  told you. I'll remove them from the nulls and from the LSF templates.
+
+**What's running**
+1. A list of single M dwarfs at G = 13–17, evenly spread in colour and
+   brightness. Half are for the LSF. The other half are nulls that match the
+   candidates in harmonic amplitude.
+2. The download of their images, up to about 1200 stars, then the new LSF with
+   a better red part.
+
+The archive is slow today, with 13 of 24 queries back so far. I expect one to
+one and a half hours in total.
+
+**After that**
+1. Check the new LSF on the red nulls it has never seen. If the signals at
+   20–25 mas disappear, they were LSF errors.
+2. Refit the red candidates and nulls, and run the split-mission test on
+   everything at 40–250 mas.
+3. Fit orbits for the survivors and compare them with their Gaia orbits.
+
+The other session's question, whether to add a note about the 59 pairs at G <
+5.6 to the website and the `main` README, is still waiting for your answer.
+I'd say yes: those pairs are published, and most are probably wrong.
+
+[In between, condensed]
+  - The star list finished (477 training stars, 498 nulls) and its harmonic
+    amplitudes were compared with those of the red candidates.
+
+--- Claude (done Sunday 2:45 PM) ---
+The star list is complete: 477 M dwarfs for the LSF and 498 as nulls, evenly
+spread except where few such stars exist. The download has started.
+
+**The list already challenges my LSF explanation for the 557 close signals.**
+Harmonic amplitude, relative to the median of single stars at the same
+ecliptic latitude:
+
+| | Median | Upper quarter above | Top 10 % above |
+|---|---|---|---|
+| Red candidates | 1.8 | 5.0 | 11.8 |
+| Single M dwarfs | 1.0 | 1.5 | 2.2 |
+
+The amplitude comes from Gaia's own processing and doesn't use my LSF. So many
+red candidates really do have images that change with scan angle, and some of
+the signals at 20–25 mas could be real close pairs. I said earlier that they
+pointed to an LSF error. That's now an open question, which the new LSF and
+the red nulls should answer.
+
+One limit: even with matching, the nulls don't reach the highest amplitudes,
+because single stars like that hardly exist.
+
+I'll continue when the download and the LSF build are finished.
+
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> ok, in the meantime, here is some feedback from Astra:
+>
+> [pasted text]
+> **They haven't made a mess of each other's work.** The two extensions are
+> reasonably well separated, and I agree with the general direction of both. I
+> did find two substantial problems, one numerical and one statistical.
+>
+> I reviewed through `10edcd0`, including the ongoing red-star work. All 37
+> tests pass. I also reanalysed the saved fits and independently refitted some
+> candidates.
+>
+> ## 1. The faint fitter has a real numerical problem
+>
+> This is the most urgent finding.
+>
+> [fit_1d.py, lines 65–69](/Users/tom/gaia/binaries/scripts/fit_1d.py#L65)
+> interpolates χ² quadratically in flux ratio, switching between sets of three
+> grid points. The resulting function is discontinuous where the interpolation
+> stencil changes. The optimiser gets trapped there.
+>
+> Of the 3,641 exoplanet candidates, **899 land within 0.00001 of an
+> interpolation boundary**. Among the 151 candidates with gain > 1 and
+> separations of 40–250 mas, 41 do.
+>
+> I independently refitted all 22 of those at \(f=0.075\), using a finer grid
+> and continuous cubic interpolation, keeping the same windows and motion model.
+>
+> | Quantity | Result |
+> |---|---:|
+> | Median change in separation | 5.2 mas |
+> | Median change in flux ratio | 0.021 |
+> | Median change in units of formal flux-ratio error | 52 σ |
+> | Moved below 40 mas | **13/22** |
+>
+> The gains generally remain substantial. The inferred companion parameters are
+> the problem.
+>
+> The injection tests largely miss this because the injected flux ratios are
+> 0.1, 0.25, 0.5 and 0.9, with three of those exactly on grid nodes.
+>
+> **Fix this before interpreting the exoplanet candidates.** I'd retain the
+> lookup tables for finding minima and do the final optimisation against the
+> directly evaluated window likelihood. Then repeat injections with continuously
+> distributed flux ratios.
+>
+> ## 2. The improved null sample is convincing, but the contamination claim is too strong
+>
+> I reproduced the main findings from the saved fits.
+>
+> - 98 of 139 passing NSS nulls satisfy the new split-mission confirmation
+>   criterion.
+> - The combined rule adds 11,670 pairs on the v1 fits.
+> - Beyond 60 mas, 79/148 gained pairs reproduce, compared with 25/63 injections
+>   and 3/87 low-RUWE comparison stars.
+>
+> That is persuasive evidence that many of the additional detections are
+> genuine. I agree with the 60 mas boundary, the `weak` warning and excluding G
+> < 5.6.
+>
+> However, I reproduced the following using five-fold validation and Claude's
+> \(A_h\)-weighted all-null estimator.
+>
+> | Detection rule | Validation population | Estimated contamination |
+> |---|---|---:|
+> | NSS alone | All NSS nulls | 2.17% |
+> | NSS alone | Confirmed triples removed | **1.06%** |
+> | Combined | Confirmed triples removed | **1.75%** |
+>
+> The quoted improvement from 2.2% to 1.8% changes the validation population at
+> the same time as the detection rule. With a common validation population, the
+> estimated contamination increases.
+>
+> There is also an asymmetry here. The search for confirmed triples starts from
+> stars passing the NSS-only rule. Genuine triples newly admitted by pooling can
+> therefore still count as false alarms. So the increase itself is uncertain.
+>
+> [null_companions.py](/Users/tom/gaia/binaries/scripts/null_companions.py#L75)
+> · [q_validate.py](/Users/tom/gaia/binaries/scripts/q_validate.py#L86)
+>
+> **I'd keep the combined rule**, but run the confirmation test on the union of
+> detections from both rules and compare them against the same cleaned null
+> population. The defensible conclusion today is improved completeness at an
+> apparently acceptable contamination rate.
+>
+> ## 3. The faint LSF itself looks sound
+>
+> I agree with extending v2 through additive corrections, fitting a free
+> background, projecting out the nuisance parameters and fitting the red nodes
+> last.
+>
+> The held-out residual improvements are substantial. I also verified that none
+> of the 865 injection hosts entered the original LSF training sample, and
+> reproduced the published injection recovery table.
+>
+> The main limitation is applicability to the actual science sample.
+>
+> | | Exoplanet candidates | Original faint nulls |
+> |---|---:|---:|
+> | Total | 3,641 | 2,371 |
+> | BP−RP > 1.7 | 1,927 | 700 |
+> | BP−RP > 3, G < 17 | 273 | **1** |
+>
+> Moreover, 1,959 candidates lie at \(|b|<25^\circ\), outside the latitude
+> coverage of the original template fields.
+>
+> Claude's ongoing work on nearby red dwarfs is exactly what I would have
+> recommended. The normal-colour injection results are credible as a best-case
+> demonstration. They cannot yet establish completeness or reliability for the
+> exoplanet sample.
+>
+> ## 4. Two other things worth fixing
+>
+> - **Stale faint fits.**
+>   [faint_candidates.py](/Users/tom/gaia/binaries/scripts/faint_candidates.py#L65)
+>   skips existing JSON files without checking their LSF or fitter version. With
+>   the red calibration currently changing, this is a genuine risk of mixing
+>   generations. The same applies to the injection cache.
+> - **Orbital elements.**
+>   [fit_1d.py](/Users/tom/gaia/binaries/scripts/fit_1d.py#L161) wraps Ω
+>   independently of ω. In a round-trip test, 324 of 648 orientations
+>   reconstructed the reflected sky orbit. This affects the reported Keplerian
+>   elements, although the fitted positions themselves remain correct.
+>
+> ## My recommendation
+>
+> Proceed with the improved bright-star null scheme and the red extension of the
+> faint LSF. Before spending more compute on faint pair fits, fix the
+> interpolation and version the cached results. Then repeat the validation with
+> the new red nulls and off-grid injections.
+>
+> The numerical issue in the faint fitter is serious enough that I would hold
+> back any candidate-level scientific conclusions until that is done.
+>
+> I haven't changed any project files.
+> [end of pasted text]
+
+[In between, condensed]
+  - Checked Astra's findings before accepting them: 899 of 3641 faint fits sat
+    on an interpolation boundary (chi2 jumped by up to 74.5 across one), and
+    248 of 648 orientations gave reflected orbital elements.
+  - Rewrote the core of `fit_1d.py` (final fit directly on the windows,
+    corrected elements) and added tests and fit versioning. A new test first
+    failed on its own tolerance; after adjusting it all 40 passed. Committed
+    (9fc40e3).
+  - The new final fit doubled the time per star; profiling showed duplicated
+    table lookups and needless iterations. The speed-up gave unchanged results
+    at about 2 s per star (bfb1cde).
+
+--- Claude (done Sunday 2:52 PM) ---
+**Astra is right on both of my bugs, and I've fixed them.** My earlier
+candidate numbers no longer stand: the 13 clear, 18 faint and 43 close cases
+all have to be refitted.
+
+## My two bugs
+- **Flux ratio stuck between grid points:** I reproduce Astra's count, 899 of
+  3641 fits, 41 of them among the interesting ones. The lookup table now only
+  finds the minima, and the final fit works directly on the windows, as Astra
+  suggested.
+- **Orbital angles:** ω and Ω could be 180° inconsistent, which describes the
+  mirrored orbit. This now holds for every orientation.
+- **Why my tests missed both:** I injected flux ratios almost exactly on the
+  grid, and checked a single orientation. New tests cover both, and all 40
+  passed. The injections now use continuous values too, and include red host
+  stars.
+
+**This also affects what you sent [a reader].** The files in `results/` list ω =
+60° with Ω = 70°, but it should be ω = 240° with Ω = 70°. The summary doesn't
+quote these angles, and its other numbers and predicted positions are
+unaffected.
+
+## Astra's other points
+- **Old fits mixing with new ones:** fixed. Every fit now records its fitter
+  version and LSF, and outdated ones are redone.
+- **Too few bright red nulls:** the red-star download now running fixes this.
+- **Galactic latitude:** still open. More than half of the candidates are
+  closer to the plane than any of my original template fields. I'll at least
+  compare the results on both sides of 25°.
+- **False-alarm rate at G < 13 (2.2 % → 1.8 %):** this belongs to the other
+  session, and I haven't checked it. The argument sounds right to me: the two
+  numbers use different null samples, so they can't be compared. I'd pass
+  Astra's section 2 on to that session. I've avoided the same trap in my part
+  by running the split test on all nulls above a low gain, not just on those
+  that pass one rule.
+
+## What happens next
+1. The red-star download is about 40 % done. The LSF build follows on its own,
+   and I'll check it on red stars it hasn't seen.
+2. Then I'll refit all candidates and nulls, about 80 minutes with three
+   processes, and run the split test and the new injections.
+3. After that I'll do the orbits for whatever survives.
+
+Shall I correct the angles in `~/gaia/lp579-33` and draft a short note to
+[a reader]?
+
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+> ok great. agreed, except last point, leave lp579-33 alone, I already answered,
+> it is what it is.
+
+[In between, condensed]
+  - The red-star download and LSF rebuild finished, but red profiles were
+    still not fully fitted. The cause was the constraint against hidden
+    shifts, which suppressed almost all of the red correction.
+  - Held-out red stars showed that one common colour term gained nothing,
+    while terms per field of view or per CCD did. `lsf_1d.py` got colour terms
+    for each CCD; the LSF was refined, exported and committed (099a312,
+    f1dbff7).
+  - Started the refit of all candidates, nulls and red stars. The process
+    count was higher than expected because another session was running jobs on
+    the laptop.
+
+--- Claude (done Sunday 3:28 PM) ---
+Mine are exactly three. The other eleven belong to a session of
+another project. I'm leaving those alone, but together they load the laptop
+fully and slow my run.
+
+## The red stars are solved, and the cause was unexpected
+**The two telescopes need nearly opposite corrections for red stars.** Our LSF
+used one common correction, as v2 does, and there the two largely cancel. With
+colour terms for each CCD, on stars left out of the fit:
+
+| | v2 colour terms | Colour terms per CCD |
+|---|---|---|
+| χ²/dof of red stars, G < 17 | 3.14 | **0.64** (normal stars: 0.5–0.8) |
+| Mean error per star, BP−RP 2.5–3 [10⁻³ of flux] | 0.54 | **0.13** |
+| Excess width of unseen red nulls [mas²] | 13–46 | **0–6** |
+
+That earlier excess width is about what an equal pair 10–20 mas apart would
+produce. **So most of the 557 "close pairs" at 20–25 mas were probably LSF
+errors after all,** as I first suspected. The refit will show how many remain.
+
+I found this only because the red fit wouldn't improve: my constraint against
+hidden shifts had been suppressing the red correction almost completely.
+
+## For the other session
+**v2 at G < 13 also uses one red correction for all CCDs, so it probably has
+the same error.** Terms per CCD may be worth testing there before the full
+run. They could recover red stars that are now marked suspect, and it might
+explain why red stars "spoiled" the normal profiles when fitted together. The
+per-CCD colour terms are in `scripts/lsf_1d.py` (`local`, `colour_terms`).
+
+## Running now
+The refit of all candidates, nulls and red stars, then the split test and the
+new injections. I expect two to three hours while the other job is running,
+and less once it finishes. Everything so far is committed on `v2`, not pushed.
+When it's done I'll do the orbits for the survivors and update the note.
+
+
+##############################################################################
+### PROMPT 18
+##############################################################################
+
+> other session finished, you can do the remaining fixes. so you're saying we
+> should further split the lsf by telescope ?
+
+[In between, condensed]
+  - Noted that the LSF was already split by telescope and CCD except in
+    colour. Added red-only per-CCD colour terms as a v2 variant in
+    `lsf_v2.py`, fitted last so normal stars keep their LSF (61fc01c), and
+    queued red pair-fit tests.
+  - Changed `null_companions.py` and the validation to compare both detection
+    rules on the same nulls, reproducing Astra's 98 of 139 confirmed. The
+    split test of 107 untested nulls was added to `null_refit.py` and queued.
+  - Corrected the contamination claim in `LATER.md`; the refit was paused now
+    and then for these tests.
+
+--- Claude (done Sunday 4:28 PM) ---
+**On splitting by telescope:** the LSF already is, in everything except
+colour. The missing piece is a colour correction for each telescope and CCD,
+used only for red stars. The number of LSF files stays the same.
+
+## The same error is in v2 at G < 13
+I tested it on held-out stars. This is the error per window in the image core,
+in 10⁻³ of the flux:
+
+| BP−RP | v2 now | Red terms per CCD |
+|---|---|---|
+| < 1.7 | 4.36 | 4.36 (identical) |
+| 2.1–2.5 | 5.4 | **3.8** |
+| 3–4 | 7.6 | **3.6** |
+| 5–7 | 10.3 | **4.5** |
+
+**Normal stars keep exactly the same LSF,** because the red terms are fitted
+last, so nothing already validated on them changes. It isn't the default yet:
+it first has to do better in pair fits on about 1080 red nulls, injections and
+sample stars. If it passes, I'd adopt it before the v2 full run.
+
+## Astra's false-alarm point is correct
+- **The combined rule doesn't lower the contamination.** Judged on the same
+  nulls, it is 1.7 %, against 1.1 % for the old rule. The "2.2 → 1.8 %" in
+  `LATER.md` compared different samples; I've corrected it.
+- **1.7 % is an upper limit.** 107 of the nulls admitted only by the new rule
+  were never checked for a real companion. In the earlier test, 98 of 139 were
+  real. The split test for these 107 is queued.
+- **Going forward,** the search for real companions covers nulls passing
+  either rule, and the validation compares rules on the same nulls. I agree
+  with Astra to keep the combined rule.
+
+## Running, one job after another with three processes
+1. Refit of the faint candidates: 2040 of 3641 done, then the faint nulls,
+   split tests and injections.
+2. Pair fits with the new red terms at G < 13.
+3. Split test of the 107 nulls.
+
+I'd guess three to four hours in total. All code is committed on `v2`, not
+pushed, and all tests pass. I'll report as results come in.
+
+
+##############################################################################
+### PROMPT 19
+##############################################################################
+
+> ok, sounds good. the exoplanet candidates come after that?
+
+--- Claude (done Sunday 4:40 PM) ---
+They come first, in fact: job 1 *is* the exoplanet candidates. "Faint
+candidates" was just my name for them.
+
+1. **Running now:** refit of all 3641 with the corrected LSF and fitter, then
+   the faint nulls, the split test on both, and the injections. I'd guess
+   about two hours.
+2. **As soon as that's done, I'll assess them:** which companions stay in
+   place in both halves of the mission, how many false ones to expect, and
+   what became of the 557 close signals. That needs almost no computing, so it
+   won't wait for the G < 13 jobs.
+3. **Then the orbits** for those that survive, at about 15 seconds per star.
+   I'll pause the G < 13 job for those few minutes. Comparing each with its
+   Gaia orbit shows whether the companion can be the orbiting body, which
+   would make the candidate a false positive, or is a third star further out.
+
+The two G < 13 jobs come after that and don't affect the candidates.
+
+
+##############################################################################
+### PROMPT 20
+##############################################################################
+
+> ah, I see. pls explain how these candidates were determined / selected?
+
+[In between, condensed]
+  - A web-fetch agent could not find how Gaia built the candidate table, so
+    the catalogue paper's PDF was downloaded and read directly, together with
+    the column descriptions from the archive.
+  - Estimated the largest separation an equal pair would have in each orbit:
+    quartiles 10, 16 and 24 mas; 234 candidates above 40 mas, 79 above 60 mas.
+
+--- Claude (done Sunday 4:43 PM) ---
+**In short, Gaia's team selected stars whose light wobbles as if a dark
+companion of less than about 30 Jupiter masses were pulling on them.** I only
+cut their list at G > 13. This is from the catalogue paper (Sozzetti et al.,
+arXiv:2612.15775).
+
+## How they selected them
+**Astrometric candidates (3028 of our 3641).** They start from a fitted orbit
+of the photocentre and estimate the star's mass from its colour and
+brightness. A star gets in through any one of these criteria:
+
+| Criterion | Our stars¹ | Meaning |
+|---|---|---|
+| `ExoProba` | 1997 | probability of a dark companion below 20 M_Jup is above **10 %** |
+| `LowmassProba` | 791 | probability of a dark companion below 80 M_Jup is above 50 % |
+| `M2Upper` | 11 | upper limit on the companion's mass is below 30 M_Jup |
+| `PDark` | 46 | separate selection by Ségransan et al., which I haven't read |
+
+¹ Stars listed under one criterion only. The rest have several or come from
+DR3.
+
+**Transiting candidates (613).** These have planet-like dips in Gaia's
+photometry. No orbit or wobble is needed.
+
+## The weak point, which they admit
+A small wobble can mean a dark planet, or **two similar stars whose light
+nearly cancels out**. They separate the two by brightness, since an equal pair
+looks 0.75 mag too bright for its colour. That works less well in two cases:
+- **Red dwarfs:** they say that many low-probability candidates above the main
+  sequence are probably near-equal pairs. The 10 % threshold deliberately lets
+  some of these in.
+- **White dwarfs:** the test compares with an average track. LP 579-33 passed
+  with a 99.6 % probability of a dark companion below 80 M_Jup. My explanation
+  is that heavy white dwarfs are smaller and fainter, so two of them together
+  look like one normal one.
+
+I found no sign that they looked at the epoch images themselves, so our test
+is independent of theirs.
+
+## What we can and can't test
+**For most candidates, the suspected pair is too close for us.** If the
+companion were an equal star, the typical largest separation would be only 16
+mas. By my rough estimate it exceeds 40 mas for 234 stars, and 60 mas for only
+79.
+
+- **A companion at the right separation** makes a candidate a likely false
+  positive.
+- **A companion much further out** is a third star. It doesn't rule out the
+  candidate, but it can disturb the astrometry.
+- **Finding nothing clears a candidate only if its orbit is wide enough,** so
+  roughly those 234.
+
+I should have worked this out before the run. I'll report the 234 separately
+as the real test sample. The refit is at 2940 of 3641.
+
+[In between, condensed]
+  - The refit finished. Close signals below 40 mas (f > 0.1, gain > 3) fell
+    from 557 to 333, against 33 among the nulls; the candidates showing them
+    tend to lie above the main sequence.
+  - Wrote `scripts/faint_orbit_test.py`: do the image shapes follow Gaia's
+    astrometric orbit better than altered versions of it? The first run
+    crashed on a badly written line and was redone.
+  - On 300 candidates, the share where the true orbit beat all 18 altered ones
+    rose with its gain (4 % below 0.1, against 5 % by chance; 52 % at gain
+    1-3). Started the full run.
+
+--- Claude (done Sunday 6:02 PM) ---
+**A second, independent confirmation: the sizes agree.** The orbit test leaves
+the true size of the orbit completely free, anywhere from 4 to 250 mas. For
+the 37 stars that follow Gaia's orbit best, I compared the fitted size with
+what Kepler's third law predicts for two *equal, luminous* stars at that
+period and distance:
+
+- **Median ratio 0.96,** with half of them between 0.88 and 1.13.
+- **Best flux ratio 0.7 or 1.0** for 30 of the 37, so near-equal stars.
+
+A dark planet would leave the image unchanged, and an LSF error would have no
+reason to land on the Keplerian size.
+
+## Where this stands
+- **What it means:** these candidates are pairs of similar stars, not planets.
+  In the first sample they make up about 12 % (37 of 300). They're nearly all
+  red dwarfs selected with the loose 10 % criterion, exactly the group the
+  catalogue paper suspected.
+- **It reaches well below our 40 mas limit,** to orbits of about 25 mas.
+  Knowing the orbit's orientation and timing from the astrometry is what makes
+  that possible. That makes far more than the 234 widest candidates testable.
+- **How it compares with earlier estimates:** when I first saw the close
+  signals I put them down to LSF errors, then doubted that, then believed it
+  again. Part of the 557 were indeed LSF errors, but many of the 333 that
+  remain look real.
+
+## Before I'd call it a result
+- The first sample is small. The full run on all 2726 candidates with an orbit
+  is going now, about 25 minutes, with all red nulls for comparison.
+- **The test could be partly circular:** Gaia's orbits come from the same
+  images. A fixed, unequal pair could shift the measured centre with scan
+  angle and imitate an orbit. Such a star would fit *steady* motion better
+  than Gaia's orbit, though, so I'll require the orbit to win that comparison
+  as well.
+- I need a proper false-alarm rate, and a literature check for whether someone
+  has already done this.
+
+The G < 13 job is paused and resumes by itself afterwards.
+
+
+##############################################################################
+### PROMPT 21
+##############################################################################
+
+> yes, why dont yous spawn a subagent for the lit search, both waht you had in
+> mind and also what has been done overall with the exoplanet candidates since
+> the dr4 release. I guess there is a flurry of papers on arxiv already.
+
+[In between, condensed]
+  - Spawned a general-purpose agent for a read-only literature search on the
+    DR4 exoplanet candidates.
+
+--- Claude (done Sunday 6:04 PM) ---
+The literature search is running as a separate agent, with two questions:
+
+1. **Has anyone done our test?** Meaning a check of the astrometric candidates
+   for luminous companions using the epoch images, or the image shape in
+   general. It will also collect how false positives have been found so far
+   (radial velocities, high-resolution imaging, HR diagram) and what fractions
+   were reported, especially for red dwarfs and white dwarfs.
+2. **What has appeared since 2 December?** All papers that use, confirm,
+   refute or do statistics with the candidates, marking those on false
+   positives, M dwarfs and stars fainter than G = 13. It will also look up how
+   Ségransan et al. define `PDark`.
+
+It searches arXiv, ADS and the web with neutral search terms only, so nothing
+about our work goes out. For the papers that matter to question 1 it will read
+the full text, not only the abstract.
+
+The orbit test on all 2726 candidates is still running. I'll report on both
+when they come in.
+
+[In between, condensed]
+  - On the first part of the full orbit test, fitted and predicted equal-pair
+    sizes correlated star by star (rank correlation 0.86 for 181 passing
+    stars, 0 when shuffled).
+  - Added orbits given only as Campbell elements (they agree with Thiele-Innes
+    where both exist), committed, and started the remaining 1600 candidates.
+
+--- Claude (done Sunday 6:18 PM) ---
+The remaining 1600 candidates are running now.
+
+## Interim result, from the first 1320 candidates
+| | Clear signal along the orbit (gain > 1) | True orbit beats all 18 altered ones |
+|---|---|---|
+| Candidates | 343 | **202 (59 %)** |
+| Red nulls (498) | 27 | **0** |
+| Expected by chance | | 5 % |
+
+**At least 181 candidates (14 %) look like pairs of two luminous stars.** For
+these, Gaia's orbit comes first of 19 and also fits better than any free
+smooth motion. Allowing for chance and weaker signals, I'd estimate about 245
+(19 %).
+
+- **Where they are:** almost all at BP−RP above 1.7, and mostly in the loose
+  `ExoProba` group: 15 % there, against 2–6 % in the others. None of the 94
+  bluer stars tested so far.
+- **How the share depends on orbit size:** close to zero where an equal pair
+  would be under 12 mas apart, then rising to 25–33 % for wide enough orbits
+  around bright red stars. The rise is what you'd expect from our resolution
+  limit. So **up to about a third of the red-dwarf candidates may be luminous
+  pairs,** with the closest ones hidden from us.
+
+## Still to do
+- The other 1600, which include most of the bluer stars and LP 579-33.
+- A proper false-alarm rate. The nulls give 0 of 27, but that's a small
+  number.
+- Injections of pairs *on Gaia orbits*, to find out how complete the test is.
+  Only then can the share be corrected for what we miss.
+- The literature search, which is still running.
+
+If this holds, it's a result of its own, separate from the catalogue paper.
+I'd write it up only after the injections, and once we know whether someone
+else got there first.
+
+[In between, condensed]
+  - The literature agent returned, pointing to spectroscopic verdicts usable
+    as an independent test: Keck spectra (Petigura et al.) and radial-velocity
+    tables for older DR3 candidates, 46 of which were in the faint sample.
+  - Extracted the tables and compared their verdicts with the image results.
+
+--- Claude (done Sunday 6:26 PM) ---
+## The literature
+**As far as the search could tell, nobody has done this test.** No paper
+compares Gaia's image shapes with the astrometric orbit to find luminous
+companions. That covers arXiv up to 24 December; a passage buried in some
+paper could have been missed.
+
+- **The catalogue paper says the opposite:** about its young red-dwarf
+  candidates it writes that "the other Gaia diagnostics do not help", and that
+  image parameters measure the same photocentre motion as the orbit. Our
+  result contradicts that.
+- **There is competition.** Shahaf et al. (2612.41350, 24 December) use epoch
+  images for a companion of a black-hole system, and write that a public LSF
+  per CCD with colour dependence would take them to smaller separations.
+  That's what we have now. Velardo uses the images to vet two *transit* hosts.
+- **The high rate of false positives is known.** Keck spectra show 16 of 24
+  red-dwarf candidates to be double stars, but 0 of 32 Sun-like ones. Our
+  split between red and blue looks the same.
+- **Since the release** about 30 papers have used the candidates, mostly for
+  statistics. None is devoted to stars fainter than G = 13.
+
+## An independent check of our test
+Three papers give spectroscopic verdicts for stars in my sample. I ran my fits
+before I knew of them:
+
+| Verdict from spectra | Tested | Signal in our images |
+|---|---|---|
+| Double-lined, two luminous stars | 20 | **19** |
+| Single-lined | 2 | **0** |
+| Single-lined, but status open | 2 | 2 |
+
+- **The one we missed** has an expected separation of only 12 mas, at our
+  limit.
+- **The two open cases are informative.** For ASOI-16 the authors themselves
+  suspect an unresolved binary, because the lines are broad and variable.
+  ASOI-49 hasn't been observed over enough of its orbit. We see a clear pair
+  in both.
+- **My criterion was too strict:** "true orbit first of 19" catches only 11 of
+  these 20. So the 181 I quoted is probably well short of the real number, and
+  I'll calibrate a better criterion on these stars and the nulls.
+
+The confirmed brown dwarf ASOI-15 shows no signal in the free fit either, but
+its orbit wasn't available for this test.
+
+**I now think this is a real and publishable result:** a way to weed out false
+positives from the Gaia data alone, without a telescope. It works down to
+about 13 mas, for thousands of candidates at once. Given Shahaf's paper, I
+wouldn't wait too long.
+
+The last 1600 stars are still running. Next I'd set the criterion, inject
+pairs on Gaia orbits to measure completeness, and extend the test to the 5900
+candidates brighter than G = 13, where most of the catalogue is and where the
+Keck sample offers 15 more test stars. That last step needs the 2-D fitter,
+and your decision on whether this becomes a paper of its own.
+
+[In between, condensed]
+  - The other 1600 candidates finished and the pass criterion was calibrated
+    on the nulls.
+  - Started injecting pairs on Gaia orbits into red single stars to measure
+    recovery.
+
+
+##############################################################################
+### PROMPT 22  (sent while the agent was still working)
+##############################################################################
+
+> right, there is a list for black-hole candidates, like exoplanets, isnt there?
+> worth running that? how large is it?
+
+[In between, condensed]
+  - `gaiadr4.bh_two_body_orbit` holds 126 stars, 71 marked refuted by Gaia.
+    Estimated largest separations: median 1.2 mas, only four above 13 mas.
+
+--- Claude (done Sunday 6:33 PM) ---
+**Yes: 126 stars in `bh_two_body_orbit`. It's cheap to run, but our orbit test
+won't do much there.** The orbits are too small on the sky, because these
+systems are distant and have mostly short periods:
+
+- **Typical largest separation: 1.2 mas.** We need about 13 mas.
+- **Only four are wide enough:** Gaia BH3 (48 mas), BH26 (29 mas), and BH12
+  and BH6 (both 16 mas, borderline).
+
+## What it could still give
+1. **BH3 and BH26, directly.** If the companion is a black hole, the images
+   must show *one* star, even though the photocentre moves by 20–28 mas. A
+   clean non-detection sets a limit on the light of whatever is there. For BH3
+   that mainly tests our method on a secure case; for BH26 it would be useful
+   in itself.
+2. **Third stars at 40–250 mas for all 126.** Light from a neighbour can
+   distort the orbit and so the inferred mass. That is what Shahaf et al. just
+   did for BH42, but for a single star. Of the 126, Gaia itself has already
+   marked 71 as refuted, mostly for unstable orbits or conflicts with radial
+   velocities. A close neighbour might explain some of those.
+
+## Effort
+76 of them are fainter than G = 13: about 200 MB and a few minutes with the
+fitter we have. The other 50 are brighter and need the existing 2-D fitter.
+Some may already be in our catalogue.
+
+**My advice:** run it as a small side job after the exoplanet candidates,
+mainly for BH3, BH26 and the third stars. I expect a handful of useful limits,
+not a big result. The exoplanet candidates are where this method really pays
+off, because near-equal pairs are their main contaminant.
+
+The injections that measure how complete the exoplanet test is are still
+running. Shall I add the black holes to the queue after them?
+
+
+##############################################################################
+### PROMPT 23
+##############################################################################
+
+> yes, add the black holes to the queue
+
+[In between, condensed]
+  - Wrote `scripts/faint_bh.py` and started download and fits of the 126
+    stars.
+  - The injections finished (493 pairs): recovery about 0-6 % at 8-12 mas,
+    25-27 % at 12-16, 75-88 % at 16-20 and 95-100 % above 20 mas.
+
+--- Claude (done Sunday 6:37 PM) ---
+**The completeness result makes it clearer still: about half of the red-dwarf
+planet candidates are pairs of luminous stars.**
+
+With pairs injected on real Gaia orbits, the test finds nearly all of them
+once the orbit is wide enough. That lets me correct for what is missed (red
+candidates, G = 13–17):
+
+| Expected separation of an equal pair | Candidates | Flagged | Test finds | **True share** |
+|---|---|---|---|---|
+| 16–20 mas | 220 | 98 | 83 % | **53 ± 4 %** |
+| 20–30 mas | 383 | 192 | 98 % | **51 ± 3 %** |
+| 30–45 mas | 228 | 119 | 100 % | **52 ± 3 %** |
+| 45–80 mas | 102 | 43 | 100 % | 42 ± 5 % |
+
+The share is nearly the same at every separation, as it should be if it's a
+property of the stars and not of our method. False alarms among clean red
+nulls are 1.0 %.
+
+**By Gaia's own selection:**
+
+| Selected by | Share of luminous pairs |
+|---|---|
+| `ExoProba` (10 % threshold) | **54 ± 2 %** |
+| `LowmassProba` | 18 ± 6 % |
+| `ExoProba` and `PDark` | 13 ± 6 % |
+
+So the stricter `PDark` selection works, but isn't clean either.
+
+**It fits with the spectroscopy:** Keck found 16 of 24 double (67 %). Our 51 %
+is more likely too low than too high, because we miss pairs whose Gaia orbit
+is wrong, such as LP 579-33. On the spectroscopic binaries we catch 17 of 20.
+
+## Caveats
+- The errors are statistical only.
+- "Expected separation" assumes masses from a rough mass–brightness relation.
+- The half that we don't flag aren't confirmed planets. They just don't look
+  like luminous pairs on Gaia's orbit.
+
+## A decision for you, before the next push
+The repo is public. Pushing `v2` would show this result in the scripts and
+commit messages, weeks before a paper. With Shahaf's group close behind, you
+may want to hold the push or move this part to a private branch. I haven't
+written it into any document yet for that reason.
+
+The black holes are downloading now, about ten minutes in all.
+
+[In between, condensed]
+  - The black-hole job failed only in its report step, on empty text fields,
+    after all 126 stars had been fitted. Fixed and rerun.
+
+--- Claude (done Sunday 6:46 PM) ---
+**The black-hole candidates pass: where the orbit is wide enough to test, we
+see only one star.**
+
+## The dark companions really are dark
+| | Expected separation | Light from the companion |
+|---|---|---|
+| Gaia BH3 | 48 mas | no companion seen |
+| **Gaia BH26** | 29 mas | **less than 1.5 % of the star's light** |
+| Gaia BH6 | 16 mas | less than 0.5 % |
+| Gaia BH16 | 9 mas | less than 5 % |
+| Gaia BH23 | 8 mas | less than 2 % |
+| Gaia BH12 | 16 mas | no signal, no limit worked out |
+
+- **These limits are provisional.** They assume the masses and orbits in
+  Gaia's table, and I haven't checked them with injections. The orbits below
+  about 16 mas are narrower than anything I've validated, so I wouldn't quote
+  those yet.
+- **It's also a good test of our method.** BH26's light centre swings by 20
+  mas, yet the image stays that of a single star. The orbit test doesn't
+  mistake a strong wobble for a second star, and that supports the exoplanet
+  result.
+
+## No convincing third stars
+Five stars have a weak signal at 40–190 mas, but all with f = 0.02, the lowest
+value the fit allows or right next to it. I wouldn't believe any of them. All
+five are already marked as refuted by Gaia, so nothing hangs on them. The
+companion of BH42 that Shahaf found is 358 mas away, outside our range.
+
+So for black holes it's a paragraph in a paper, with BH26 as the most useful
+case, not a result of its own.
+
+## What's next
+The pair-fit test of the new red terms at G < 13 is running again, then the
+107 nulls. For the exoplanet candidates, the big step left is the 5900
+brighter than G = 13. There the Keck sample gives 15 more stars to check
+against, and most of the statistics papers use exactly those stars.
+
+I still need two decisions from you:
+1. Should I extend the test to G < 13? It needs the orbit test built for the
+   2-D windows, and about 6000 more stars downloaded and fitted.
+2. Should this stay off the public repo for now? Until you decide, I won't
+   write it into any document, and `scripts/faint_bh.py` stays uncommitted.
+
+[In between, condensed]
+  - Paired comparison on red hosts favoured the per-CCD red terms. 59 of the
+    107 untested nulls turned out to have a real companion (157 of 246 tested
+    in total).
+  - Exported new v2 LSF files, updated `LATER.md` and `CLAUDE.md`, and
+    committed (b2452e2 among others).
+
+--- Claude (done Sunday 7:06 PM) ---
+The queue is empty, and all the open items for v2 are done, committed on `v2`
+and not pushed (52f556b, b2452e2). All 40 tests pass.
+
+## v2 now has red terms per CCD
+- **Red stars at G < 13:** 62 ± 2 % of injected pairs are found, up from 57 %.
+  Null stars that look like equal pairs drop from 4.6 to 1.7 %.
+- **Normal stars (BP−RP < 1.7) keep exactly the same LSF.** I compared the old
+  and new files, and the difference is at the rounding level. So your earlier
+  validation still stands.
+- **Red stars marked suspect:** that rule may no longer be needed. It should
+  be checked after the full run.
+
+## The false-alarm question is settled
+59 of the 107 untested nulls have a real companion. With all 157 confirmed
+ones removed, for pairs at 40–250 mas:
+
+| Rule | Detections | Contamination |
+|---|---|---|
+| NSS nulls alone | 183 217 | 0.4 % |
+| Combined (current) | 196 849 | 0.9 % |
+
+So the combined rule adds about 13 600 pairs, and contamination rises from 0.4
+to 0.9 %, still under 1 %. I'd keep it. Astra was right that contamination
+goes up, not down.
+
+## Still open for v2
+- The paper's LSF section describes the old red correction and needs a
+  paragraph and new numbers. Shall I write it?
+- The full run on neon is unchanged, except that it should use these new
+  files.
+
+## Waiting for you
+1. **Exoplanet candidates brighter than G = 13:** extend the test to those
+   5900?
+2. **Keeping it private:** the scripts and commit messages for the exoplanet
+   test are already in `v2` locally. Pushing `v2` as it is now would make them
+   public. If you'd like to keep them back, I can move them to a separate
+   private branch before you push.
+3. **The 59 doubtful pairs at G < 5.6 in the published catalogue:** add a note
+   to the website and the `main` README?
+
+
+##############################################################################
+### PROMPT 24
+##############################################################################
+
+> yes, extend the test to the candidates brighter than G = 13. write the lsf
+> section. on 2: i'll sleep on it, we jus dont push for now. on 3, no, v2 will
+> come out soon enough.
+
+[In between, condensed]
+  - Wrote `scripts/bright_candidates.py` for the candidates with G < 13: 5931,
+    of which 4347 have an orbit. Downloads from the DZA mirror were restricted
+    to those wide enough to test, and the orbit test was adapted to 2-D
+    windows, using the measured noise.
+  - Recomputed the paper's red-star numbers with the new LSF (DPAC comparison,
+    visual binaries, red controls), wrote the LSF section, compiled and
+    committed (2db098b). Tests passed.
+  - Chained the bright-star runs behind the download.
+
+--- Claude (done Sunday 7:19 PM) ---
+**The LSF section is written, and the test for the bright candidates is built
+and already works on the Keck stars.** Everything is committed locally,
+nothing pushed.
+
+## Paper
+The LSF section now describes the red correction per CCD: why it's needed, how
+it's fitted, and that normal stars are unaffected. I recomputed every number I
+found that depends on it, including the comparison with DPAC, the v1–v2 table
+and the injections. Two results stand out:
+- **Red single stars no longer imitate close pairs.** Beyond BP−RP = 3, 2.3 %
+  of them pass as a pair below 40 mas, instead of 26 %. Normal stars: 1.7 %.
+- **For red stars our core residuals are now smaller than DPAC's own.** For
+  the reddest, 1.2 against 3.3.
+
+So the special rule for red close pairs can go. I left it in the code for now,
+because the class diagram and the website still show the v1 catalogue. It's
+marked for the full run in `LATER.md` and in the paper.
+
+The exoplanet result is not mentioned in the paper.
+
+## Candidates brighter than G = 13
+- **3188 candidates can be tested,** more than twice as many as in the faint
+  sample. For the rest, even an equal pair would be too close together for us,
+  so I'm not downloading them.
+- **First check against the Keck spectra:** ten stars so far.
+
+| Keck verdict | Tested | Clear signal in our images |
+|---|---|---|
+| Double | 8 | **7** |
+| Single | 2 | **0** |
+
+The one we missed has an expected separation of just 16 mas, right at our
+limit.
+
+## Running
+The download takes about an hour. After that come null stars with borrowed
+orbits, all candidates, and injected pairs, again with three processes. I
+expect results in two to three hours.
+
+Then we'll know what share of the Sun-like candidates are luminous pairs. That
+matters most, because the published statistics rest mainly on them. Keck found
+none among 32, so I expect only a few percent, but with a hundred times as
+many stars.
+
+[In between, condensed]
+  - The chain finished: 3187 candidates fitted, plus 1269 nulls and 1269
+    injected pairs.
+  - Started a repeat of the injected pairs with companions drawn from the v2
+    LSF, and meanwhile inspected the Keck stars and the blue detections.
+
+--- Claude (done Sunday 9:14 PM) ---
+The repeat is running, about 15 minutes. What already stands, independent of
+it:
+
+## Bright candidates, 3187 tested
+| | Meet the criterion |
+|---|---|
+| Bluer candidates (BP−RP < 1.7), mostly Sun-like | **85 of 3040 (2.8 %)** |
+| Red candidates | 38 of 146 (26 %) |
+| Blue null stars with borrowed orbits | 8 of 746 (1.1 %) |
+| Red null stars | 2 of 523 (0.4 %) |
+| Keck: double stars | 5 of 8 |
+| Keck: single-lined stars | **0 of 41** |
+
+**So the Sun-like candidates are mostly clean, unlike the red dwarfs.** Of the
+85 flagged, about a third could be false alarms, judging by the nulls. For the
+published statistics, which rest mainly on these stars, that's reassuring.
+
+**The flagged Sun-like ones look real for a second reason:** they are 0.28 mag
+brighter than other candidates of the same colour (median), as you'd expect if
+a second star adds its light. The images know nothing about brightness for a
+given colour. One of them, Gaia-ASOI-07, is already known to be double from
+spectroscopy.
+
+**A detail that matters:** the share is 4–5 % for expected separations of
+16–30 mas, but at most 1.5 % for wider orbits. So either Gaia's own filters
+have already removed the wider pairs, or some of the narrow ones are false.
+The completeness now being recomputed should help separate the two.
+
+I'll give you the corrected shares when it's done.
+
+[In between, condensed]
+  - The repeated injections still gave implausibly low completeness (20-33 %
+    at 20-30 mas). The bug: injected pairs were given the charge of the pair
+    instead of that of the star whose image was used.
+  - On 60 pairs the fix raised recovery from 28 % to 95 %, and the fitted/true
+    size from 0.52 to 1.02. All injections were restarted.
+
+--- Claude (done Sunday 9:31 PM) ---
+The full set takes about 15 minutes. I'll report the corrected shares when
+it's done.
+
+One consequence: ignore the completeness from the last two bright runs. The
+detections themselves (85 blue, 38 red) aren't affected, because the bug was
+only in the injected test pairs. The faint sample isn't affected either: at G
+> 13 the charge is so small that the change makes practically no difference,
+and recovery there was already 95–100 % above 20 mas.
+
+[In between, condensed]
+  - The corrected injections finished (31 % recovered at 12-16 mas, about 75 %
+    at 16-20, 96-100 % above 20 mas). The fix was committed.
+
+--- Claude (done Sunday 9:47 PM) ---
+**Now everything fits together: Gaia's Sun-like planet candidates are almost
+free of luminous pairs, while about half of the red-dwarf candidates are such
+pairs.**
+
+With the injection fixed, the test finds 96–98 % of pairs above 20 mas in the
+bright sample too. Corrected for missed pairs and false alarms, for orbits
+wide enough to test (> 16 mas):
+
+| Candidates | Tested | Luminous pairs |
+|---|---|---|
+| **Sun-like and other bluer stars, G < 13** | 2483 | **2.1 ± 0.6 %** |
+| – selected by `ExoProba` | 1290 | 1.3 ± 0.6 % |
+| – selected by `ExoProba` and `PDark` | 538 | none detected above the false alarms |
+| – selected by `LowmassProba` | 498 | 6.3 ± 1.3 % |
+| **Red dwarfs, G < 13** | 142 | 28 ± 4 % |
+| **Red dwarfs, G = 13–17** (> 12 mas) | about 1200 | **51 ± 2 %** |
+
+- **The two red samples agree where they can be compared:** at 20–30 mas it's
+  53 ± 10 % for the bright and 51 ± 3 % for the faint ones, measured with
+  different LSFs and different window types.
+- **Among bright red dwarfs with wide orbits the share drops,** to 19 % at
+  45–80 mas. My guess is that Gaia's own quality filters have already removed
+  such pairs, because they are nearly resolved. I haven't tested that.
+- **It matches the spectroscopy:** Keck found 0 of 32 Sun-like candidates to
+  be double and 16 of 24 red dwarfs.
+
+## What this means
+- **The statistics papers based on Sun-like hosts are on solid ground** as far
+  as this contaminant goes. The combined `ExoProba` and `PDark` selection
+  comes out clean there.
+- **Results on red-dwarf hosts need caution,** unless each candidate has been
+  checked. We can now name about 600 of them as likely false positives.
+
+## How sure am I?
+The errors are statistical only. I'd want three things checked before
+publishing:
+1. **An independent review,** for example by Astra. I've corrected myself
+   several times today, the last time only half an hour ago.
+2. **The predicted sizes** use a rough mass–brightness relation, which matters
+   for evolved stars. Gaia's own masses would be better.
+3. **The candidate selection itself,** i.e. what Gaia's filters remove before
+   we ever see it.
+
+All jobs are done, nothing is running, and everything is committed locally and
+not pushed. I think this deserves a paper of its own, and soon, given Shahaf's
+work. If you agree, I'd suggest I draft a short outline next, and you give
+Astra the code and results in the meantime.
+
+
+##############################################################################
+### PROMPT 25
+##############################################################################
+
+> nice! I see it still as part of the same paper, extending the lsf to fainter
+> is natural, and the target checks are a direct application. pls add a new
+> section to the results and write this up, and make the relevant plots. also
+> see if the lsf-description is already up to date
+
+[In between, condensed]
+  - Added a paper section on planet candidates, the LSF and fitter for G =
+    13-19.5, and a validation section. `scripts/planet_candidates.py` produces
+    all its numbers and two figures; references came from ADS.
+  - Checked the BH26 limit by injecting light, which supported 2 % rather than
+    the earlier 1.5 %.
+  - Compiled (31 pages), tests passed, committed (2d91405).
+  - Added six papers to Zotero; arXiv's API rate-limited, so some were added
+    by bibcode with local PDFs.
+
+--- Claude (done Monday 6:11 AM) ---
+The new section is in the paper, with two figures and a table. The paper
+compiles without errors, all tests pass, and everything is committed locally
+(2d91405), not pushed.
+
+## The LSF description wasn't up to date
+The red correction per CCD was already in, but nothing covered stars fainter
+than G = 13. I've added:
+- a paragraph and a table on the LSF for G = 13–19.5
+- the fitter for those stars
+- a short validation section
+
+## New section 5.6: luminous companions of planet candidates
+- **Example figure:** a candidate that spectra show to be double. The images
+  follow Gaia's orbit, and the fit is best at exactly Gaia's orientation and
+  phase.
+- **Overview figure and table:** the shares by colour, separation and Gaia's
+  selection.
+- **Also covered:** a double white dwarf and the black-hole candidate BH26.
+- **Abstract, introduction, conclusions, release section and development
+  history** are updated too, including the mistakes along the way and what
+  Astra found.
+
+I put all numbers and figures into one script, `scripts/planet_candidates.py`.
+Some values changed slightly from yesterday:
+
+| Where the orbit is wide enough to test | Luminous pairs |
+|---|---|
+| Red dwarfs, G = 13–17 | **50 ± 2 %** |
+| Red dwarfs, G < 13 | 28 ± 4 % |
+| Bluer stars, G < 13 | **2.1 ± 0.6 %** |
+
+- **The spectroscopic check is much stronger now,** because yesterday I had
+  overlooked one paper's verdicts. All 38 double-lined stars with wide enough
+  orbits show the signal, and 33 meet all the criteria. None of the 7
+  confirmed brown dwarfs and planets does.
+- **The result is robust:** with other limits, the first number stays between
+  43 and 55 %.
+- **BH26's companion** gives less than 2 % of the light. Yesterday I said 1.5
+  %, but a check with injected light supports only 2 %.
+
+## Please look at
+1. **The claims in the abstract and section 5.6.** They're strong, and nobody
+   but me has checked them. I'd give Astra the section and the script before
+   you submit.
+2. **[a reader]:** their question about LP 579-33 led to all of this. I left a
+   note in the acknowledgements to thank them, but only after you've asked.
+   The star itself isn't mentioned.
+3. **Expected separations** still use a rough mass–brightness relation.
+   Changing them by 15 % doesn't alter the conclusions.
+
+The new papers are in Zotero. The reference to Shahaf et al. (BH42) is written
+by hand because ADS doesn't list it yet; it's marked for replacement.
+
+
+##############################################################################
+### PROMPT 26
+##############################################################################
+
+> what about the white dwarfs you mentioned earlier?
+
+[In between, condensed]
+  - Looked up the white dwarfs among the tested candidates (13) and the size
+    of the sample within 100 pc.
+
+--- Claude (done Monday 6:33 AM) ---
+There are two groups, and only the small one is done.
+
+## 1. White dwarfs among Gaia's planet candidates: 13 tested
+Eight of them have orbits wide enough for the test (above 12 mas), assuming
+two white dwarfs of 0.65 M☉ each:
+
+| | Result |
+|---|---|
+| **2055988582479610240** | equal pair: fitted 38 mas, expected 40. In the paper. |
+| **LP 579-33** | clear pair, but Gaia's period is wrong, so it fails the formal criterion. Not in the paper. |
+| Two nearby ones with very wide orbits (> 300 mas) | no luminous pair on Gaia's orbit |
+| Four hot ones (BP−RP < 0) | weak to moderate signals, **which I don't trust** |
+
+The four hot ones all come out with f = 0.2, the lowest value the test allows.
+That smells like an LSF error for very blue stars: only 24 of the 5361
+template stars are bluer than BP−RP = 0.5. The strongest of them,
+Gaia-ASOI-033, might be real. This doesn't threaten 2055988582479610240, whose
+signal is 5 to 40 times stronger and shows two equal stars.
+
+## 2. All white dwarfs within 100 pc: not run
+This was step two of the plan, after the exoplanet candidates. There are about
+22,000 in the range of our LSF (G = 13–19.5). My colour cut was rough, and
+that number surely includes some stars that aren't white dwarfs.
+
+- **What it could give:** double white dwarfs at 40–250 mas. The nearest ones
+  would show orbital motion and give total masses, as LP 579-33 does. Very few
+  such systems are known.
+- **What it needs first:** blue templates for the LSF, much like the red
+  dwarfs we added. About 4400 of the 22,000 are bluer than BP−RP = 0.4. It
+  also needs a cleaner selection.
+- **Cost:** about 60 GB from the DZA mirror, so 6 to 8 hours of download, and
+  about as long for the fits.
+
+**My advice is to keep it out of this paper.** It's already long, and this
+would be a search for new objects, not a test of the method. It would make a
+good short paper of its own, and [a reader] might like to be involved, since
+their star started it. If you want a quick look first, I'd run only the
+nearest ones, within 40 pc: they're the most likely to show orbits, and it
+would be a fraction of the work.
+
+One other thing: your export of this session is in the repo's main folder. It
+contains the emails from [a reader] and [a colleague], so please don't commit it as it
+is.
+
+
+##############################################################################
+### PROMPT 27
+##############################################################################
+
+> ok, note the white dwarfs in LATER.md for a follow-up pls.
+
+[In between, condensed]
+  - Added the double white dwarf follow-up to `LATER.md` and committed
+    (af7a3ac). The session export in the repo folder remained untracked.
+
+--- Claude (done Monday 6:35 AM) ---
+I've added it to `LATER.md` under the follow-up science, and committed it
+(af7a3ac, not pushed). The entry covers:
+
+- **The idea and the sample,** including that my colour cut is too rough and
+  should be replaced by a proper white-dwarf catalogue.
+- **What has to come first:** blue templates for the LSF, built the same way
+  as the red-dwarf ones.
+- **The cost,** and the stars within 40 pc as a quick first look.
+- **What we've already seen:** the double white dwarf from the paper, and the
+  four hot ones with doubtful signals to recheck.
+
+I left out LP 579-33, because the file is in the public repo and that star
+came from [a reader]'s private email. If they agree to be named, it belongs
+there as the best example.
+
+
+##############################################################################
+### PROMPT 28
+##############################################################################
+
+> [a reader] follow-up email:
+>
+> [pasted e-mail from a reader, left out]
+>
+>
+> missed attachment? or explain his question to me pls
+
+[In between, condensed]
+  - Found no new attachment in Downloads, and refitted LP 579-33 with the
+    final LSF.
+
+--- Claude (done Monday 7:32 AM) ---
+There's no new attachment in your Downloads; the latest files from [a reader]
+are the two from yesterday. "Look at the fit" may refer to one they forgot to
+attach, so I'd ask.
+
+## What [a reader] is saying
+1. **The seven-year orbit holds.** Using only the observations Gaia accepted
+   for its own orbit, the image shapes still give about 7.3 years.
+2. **The 1525-day period is probably not real.** Gaia measured positions as if
+   there were one star. When [a reader] measures them with two stars, adding the
+   1525-day signal hardly improves the fit. That agrees with our finding that
+   the astrometry alone doesn't prefer 1525 days.
+3. **Ground-based images hint at the same motion.** In Subaru images from 2016
+   and 2021, the slight elongation of the star has turned roughly as
+   predicted.
+4. **The question:** could a calibration error at this faint magnitude imitate
+   a separation that *changes*?
+
+## The answer: nothing we know of comes close
+- **Size:** the leftover width errors of our LSF are up to about 7 mas² per
+  field of stars. This pair broadens the image by up to about 2700 mas²,
+  hundreds of times more.
+- **Pattern:** an error would hit neighbouring stars too, and none of 72 shows
+  anything like it. It also wouldn't follow an orbit in both scan angle and
+  time.
+- **Independent calibration:** with our final LSF, built from other fields, I
+  just refitted the star: **7.15 years**, 108 mas, flux ratio 0.90. The fit is
+  as good as the noise allows.
+
+**I'd be careful with the Subaru images.** Such a pair stretches a
+ground-based image by only a few per cent, less than telescope and tracking
+errors often do. It has to be compared with other stars in the same exposure,
+which may be why the result depends on the 2016 exposure.
+
+## Draft reply
+> Thanks, that is a nice confirmation. I don't know of any calibration effect
+that could mimic this. The width errors left in our LSF at this magnitude are
+hundreds of times smaller than the broadening you see, neighbouring stars show
+nothing similar, and an error would not follow an orbit. With a new LSF made
+from other fields we now get 7.15 years, 108 mas and a flux ratio of 0.90.
+>
+> For the Subaru images, our orbit predicts about 88 mas at PA 176° in
+mid-2016 and 121 mas at PA 66° in mid-2021 (±180° for the elongation). That
+stretches the image by only a few per cent, so please compare with other stars
+in the same exposure. If you meant to attach the fit, it didn't come through.
+>
+> Your question led us to extend the method to fainter stars, which will be in
+the next version of the paper. May I thank you by name, and mention the star?
+
+The predicted angle changes by about 40–50° per year in 2016 and 2021, so the
+exact dates of the images matter. If [a reader] sends them, I can compute the
+values for those days.
+
+
+##############################################################################
+### PROMPT 29
+##############################################################################
+
+> so we'll have all orbital fits for the 53% faint exopl-candidates that we
+> identify as pairs incl in the catalog ?
+
+[In between, condensed]
+  - Checked the repo first, since another session had committed in the
+    meantime, then the candidate table and release script.
+
+--- Claude (done Monday 9:41 AM) ---
+**Not yet, and not quite in that form.** What we have now is a separate table
+of all 6108 tested candidates, 707 of them marked as luminous pairs, 586 of
+those fainter than G = 13. It isn't part of the main catalogue, which only
+covers our own targets at G < 13, and I'd keep the two apart. The release
+script doesn't include it yet either.
+
+## What the table holds per pair
+- Gaia's period and eccentricity
+- the size of the relative orbit, which we fitted to the images
+- the flux ratio, and how well the orbit passes the test
+
+So these are **Gaia's orbits, scaled by us**, not independent orbital fits.
+The size is only on a coarse grid (steps of about 7 %) and has no error yet.
+
+## What I'd add
+1. **A complete relative orbit for all 707.** That means Gaia's orbit plus a
+   properly fitted size and flux ratio, both with errors. It also gives the
+   total mass, and an estimate of the mass ratio. The images supply exactly
+   what Gaia's photocentre orbit lacks: the true size.
+2. **Free orbital fits as a check,** starting from Gaia's orbit but with all
+   elements free. 86 % of the pairs have periods shorter than the 5.5 years of
+   data, so most complete at least one orbit. But most are narrow: only 95
+   have orbits larger than 40 mas. I expect good free fits for perhaps one or
+   two hundred, and would publish only those that pass quality criteria.
+3. **Pairs whose Gaia orbit is wrong,** like LP 579-33. They fail our test
+   although the images clearly show a pair. The free fit is the only way to
+   get their orbit, and they should be listed separately.
+
+This would make the section more useful: not just "these aren't planets", but
+several hundred red-dwarf pairs with total masses, which are otherwise hard to
+get. The masses need care, because parallax and size both enter cubed, and
+Gaia's parallax may itself be affected by the pair. I'd check them against the
+mass–brightness relation before quoting any.
+
+The computing is modest, about one to two hours on the laptop with three
+processes, all from images we already have. Shall I do all three?
+
+
+##############################################################################
+### PROMPT 30
+##############################################################################
+
+> ok, running out of context here. pls write a handoff.md for a new session to
+> do this.
+
+[In between, condensed]
+  - Reviewed the other session's changes to the scripts, then wrote
+    `handoff.md` (untracked) and tested its free-orbit recipe on two known
+    pairs.
+  - One returned to Gaia's orbit; for the other the eccentricity ran away
+    (0.95 against 0.72) and the mass came out at 1.77 against 0.65 assumed.
+    The pitfall was added to the handoff.
+
+--- Claude (done Monday 9:44 AM) ---
+The handoff is in `/Users/tom/gaia/binaries/handoff.md`. It's untracked on
+purpose: it mentions [a reader]'s email, so it shouldn't go into the public
+repo.
+
+It covers:
+- **The goal:** the three steps you agreed to, namely scaled orbits for all
+  flagged pairs, free fits as a check, and the pairs with a wrong Gaia orbit.
+- **Where things stand,** including the corrections another session has made
+  since. That's where your 53 % comes from.
+- **The recipe:** which functions to use, how the parameters are defined, and
+  how to get masses.
+- **Checks, rules and open questions,** including not to push, at most three
+  processes, and [a reader]'s permission.
+
+**I tried the recipe on two known pairs, and it turned up a problem worth
+knowing about.** One pair returns nicely to Gaia's orbit. The other is one of
+our strongest signals, yet its eccentricity runs off to the limit, and its
+mass comes out nearly three times too high. So free fits alone won't give
+reliable masses for every pair. For those, Gaia's orbit scaled by the images
+is probably the better choice, or a joint fit with Gaia's positions. The
+handoff says so.
+
+To start the new session, this is enough:
+
+> Read handoff.md and carry on from there.

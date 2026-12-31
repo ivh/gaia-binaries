@@ -4,9 +4,9 @@ Gaia DR4 epoch-image pairs: Claude Code session log, edited (updating the sessio
 Session of 2026-12-16 (Wed), Thomas Marquart with Claude Code (Opus 5.5), in
 ~/gaia (laptop). Collecting the session logs from the laptop, the server and
 Codex and editing them into docs/sessions; Sonnet subagents wrote the
-condensed notes. It was resumed for later updates on 2026-12-18, 2026-12-19
-and 2026-12-21 (PROMPT 02 to 05); the last one, on 2026-12-21, is not
-included. Edited from the raw Claude Code session log (not included).
+condensed notes. It was resumed for later updates on 2026-12-18, 2026-12-19,
+2026-12-21 and 2026-12-31; the last update, on 2026-12-31, is not included.
+Edited from the raw Claude Code session log (not included).
 
 How to read this:
 - Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
@@ -303,3 +303,70 @@ Two things to know before you push:
 
 As before, this final update session itself isn't in the logs. The repo is
 already public, so pushing this commit publishes the logs too.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> one more update pls. no boom
+
+[In between, condensed]
+  - Only local Claude Code and Codex activity since the previous update (after
+    12-19 16:00) was collected.
+  - The scratchpad had been cleared, so the converter and assembler were
+    rewritten as one script, `logs.py`, from the same design.
+  - The raw skeletons came to about 86 kB, so a single Sonnet subagent wrote
+    all the condensed notes.
+  - While it worked, the new formatter was regression-tested against a
+    committed log: 52 blocks, 0 mismatches.
+  - The four logs were assembled, headers updated, redacted and scanned. The
+    verbatim check flagged only one reply, in this log, where a name had been
+    redacted.
+  - The index was updated and the logs committed. An untracked `logs/` folder
+    in the repo root was looked at and left alone.
+
+--- Claude (done Monday 8:48 PM) ---
+The session logs are updated through today and committed as a80d837, not
+pushed. Codex had nothing new since the language-edit session.
+
+- **`2026-12-19_0650` extended (4 more prompts):** the check after the
+  residual-map rerun, and moving the maps up on the source page.
+- **`2026-12-20_0800` (new, 5 prompts):** a check of every value the website
+  derives from the catalogue, then fixes to the red/LPV warning, RA/Dec
+  rounding, legend labels and the q display.
+- **`2026-12-20_1058` (new, 3 prompts):** the README and the start, about and
+  download pages updated to make our own mirror the default.
+- **`2026-12-16_0914` extended:** the previous log update. Its verbatim reply
+  named [...] once more; that's now `[...]`.
+
+The scratchpad had been cleared since last time, so I rewrote the converter
+and assembler. Before using it, I checked it against the committed
+`2026-12-19_0650` log: all 52 prompt and reply blocks came out identical.
+
+There's an untracked `logs/gaia.log` (2.2 MB, from 12-21 15:20) in the repo
+root. I didn't create it and left it alone; it isn't covered by `.gitignore`.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> thx. push pls and set the repo to public, if not already
+
+[In between, condensed]
+  - Checked that `main` was one commit ahead and the GitHub repo already
+    public, then pushed to origin (c61b406..a80d837).
+
+--- Claude (done Monday 8:49 PM) ---
+I pushed `main` to GitHub (it's now at a80d837), and the repo was already
+public: https://github.com/ivh/gaia-binaries
+
+I didn't push to boom. The untracked `logs/gaia.log` stayed out of the push.
+
+
+##############################################################################
+### PROMPT 08 to 10
+##############################################################################
+
+[Left out: instructions for another project on how to edit session logs.]

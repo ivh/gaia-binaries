@@ -1,0 +1,206 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (arXiv link, repository and Zenodo)
+===============================================================================================
+
+Session of 2026-12-22 (Tue), Thomas Marquart with Claude Code (Opus 5.6), in
+~/gaia (laptop). The paper appeared on arXiv: links in the README and on the
+website, the repository description, the Zenodo record and LATER.md. Edited
+from the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> paper is out https://arxiv.org/abs/2612.32202
+> pls add the link to the repo readme and the download page in html/ .
+> anywhere else ?
+
+[In between, condensed]
+  - Searched the tracked files for mentions of the paper, arXiv and Zenodo,
+    and fetched the arXiv abstract page for the title and metadata.
+  - A scratch script inserted the links into seven files (README, three HTML
+    pages, release README, `export_lsf.py`, `LATER.md`).
+  - Committed as df53936.
+
+--- Claude (done Tuesday 6:10 AM) ---
+The arXiv links are in and committed locally (df53936). Nothing is pushed or
+deployed yet.
+
+**The two you asked for**
+- `README.md`: the arXiv link replaces "draft, December 2026". I also added a
+  BibTeX entry next to "Please cite the paper".
+- `html/download.html`: new "Paper" section with the link and a request to
+  cite.
+
+**Also done, mostly from your list in `LATER.md`**
+- `html/index.html` and `html/about.html`: a link where the paper is
+  mentioned.
+- `scripts/release_README.md`: link and BibTeX, which take effect with the
+  next release build.
+- `scripts/export_lsf.py`: "Marquart, in prep." is now the arXiv reference.
+- `LATER.md`: finished items removed.
+
+The BibTeX is hand-written from the arXiv metadata; swap in the ADS export
+once ADS has indexed the paper.
+
+**Still open, outside the repo**
+1. **Website:** copy the three changed html pages to the web server.
+2. **GitHub:** push, and add the arXiv ID to the repository description, which
+   currently gives only the Zenodo DOI. I can do both. The new description
+   would be: "Close pairs in Gaia DR4 epoch images: catalogue, empirical LSF
+   and code. Paper: arXiv:2612.32202. Data: doi:10.5281/zenodo.25374000".
+3. **Zenodo:** this is a metadata edit, so no new version is needed. Per
+   `LATER.md`:
+   - Replace "(arXiv identifier to follow)" in the description.
+   - Add arXiv:2612.32202 as a related identifier ("is supplement to").
+   - Add the GitHub URL ("is supplemented by"), version 1.0 and keywords.
+4. **Your own records:** ORCID, and Uppsala's DiVA if you register preprints
+   there. You may also want to add it to Zotero.
+
+Want me to push main to GitHub and update the repository description?
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> yes, push and update the repo description .
+
+[In between, condensed]
+  - Pushed `main` (a80d837..df53936) and set the new GitHub repository
+    description with `gh repo edit`.
+
+--- Claude (done Tuesday 6:11 AM) ---
+Both done: `main` is pushed (now at df53936), and the repository description
+on GitHub now includes arXiv:2612.32202 alongside the Zenodo DOI.
+
+Still for you: copy `html/index.html`, `html/about.html` and
+`html/download.html` to the web server, and edit the Zenodo metadata.
+`LATER.md` still lists the push and the description as open; I'll clear that
+with the next commit.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> your lst zenodo item, not enough to have the link in the "Repo url" field ?
+
+--- Claude (done Tuesday 6:17 AM) ---
+Yes, that's enough. The "Repository URL" field shows the GitHub link on the
+record page, so skip the "is supplemented by" entry. Listing it as a related
+identifier too would mainly put the link in the DOI metadata at DataCite,
+which matters little for a GitHub URL.
+
+The arXiv ID is different: do add that one under related identifiers ("is
+supplement to", 2612.32202, scheme arXiv). That is the machine-readable link
+between dataset and paper that services such as ADS can use. The description
+text alone doesn't provide it.
+
+So for Zenodo that leaves the arXiv related identifier, the "(arXiv identifier
+to follow)" text in the description, and optionally version 1.0 and keywords.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> zenodo is done, pls check it and website. update LATER.md
+
+[In between, condensed]
+  - Fetched the Zenodo record through its API and compared the three web pages
+    on the server with the repo.
+  - Rewrote the status section of `LATER.md`, dropping finished items.
+
+--- Claude (done Tuesday 6:18 AM) ---
+The website is fine, and Zenodo is fine except for one field I'd fix.
+
+**Website:** `index.html`, `about.html` and `download.html` on the server are
+identical to the repo versions, with the arXiv link in each.
+
+**Zenodo**
+- **Correct:** arXiv:2612.32202 is a related identifier ("is supplement to"),
+  the GitHub URL is in the repository field, and both licences are there. The
+  "identifier to follow" text is gone.
+- **Worth fixing:** the paper's title is in the **Journal title** field, which
+  is meant for the name of a journal. The record therefore says the dataset
+  was published in a journal called "It takes two to broaden…", and that can
+  end up in exported citations. I'd clear the field; the related identifier
+  already makes the connection.
+- **Minor:** the description says "(link below)", but the text below it has no
+  paper link, only the related-identifier entry on the page. Writing
+  "arXiv:2612.32202" there would be clearer.
+- **Optional:** version and keywords are still empty.
+
+I removed the finished section from `LATER.md` and updated its status, but
+didn't list the Zenodo points there. That is committed locally, not pushed.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> right, paste error. removed the journal title. the arxiv id is a link when
+> viewing  the page, so all good
+
+[In between, condensed]
+  - Re-queried the Zenodo record: the arXiv relation and the code-repository
+    field were present.
+
+--- Claude (done Tuesday 6:22 AM) ---
+Confirmed: the journal title is gone from the public record, and the arXiv
+relation and repository URL are still there. Zenodo is done.
+
+The only thing left from today is the `LATER.md` commit, which is still local;
+it can go with your next push. Congratulations on the paper!
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> thx! anything left in later.md ?
+
+[In between, condensed]
+  - Read the "Later" section of `LATER.md` and searched the paper for
+    remaining `\todo` and `% TODO` marks.
+
+--- Claude (done Tuesday 6:23 AM) ---
+Yes, but nothing urgent.
+
+**To do**
+1. **Submit to A&A.** This is the main one. First drop the two
+   `\nolinenumbers`, since A&A wants line numbers.
+2. **Email J. A. Docobo** for the unpublished 2023.6 measure of HU 1320. This
+   is best done before submission or while the paper is with the referee, so
+   that it can still go in.
+3. **Re-render the residual maps on the website** with `site_plots.py --redo`
+   for both catalogues, on neon. The change is invisible for detected pairs
+   and only shows for runaway nulls beyond 400 mas, so it's cosmetic.
+4. **CDS at acceptance**, then fill in the one remaining `% TODO` in the paper
+   (line 1536).
+
+**Only if there is another full refit:** the method list, e.g. decoding the
+gate bits, dropping saturated windows instead of whole stars, and an
+image-seeded search for short periods. BAG 7 is the strongest case there: χ²
+is 3,844 on the ORB6 track against 63,209 for our best fit, so the signal is
+there and the search misses it.
+
+**Follow-up science:** epoch RVs for detections with G_RVS < 14 look the most
+promising to me, because they add line-of-sight accelerations and total
+masses. The others are a blend-centroid model, seasonal positions for orbit
+computers, and the G = 13–16 windows.
+
+I can remove the `\nolinenumbers` and build the A&A version, and draft the
+Docobo email. Want me to do those two?

@@ -1,0 +1,537 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (LSF check against DPAC images)
+===========================================================================================
+
+Session of 2026-12-24 (Thu), Thomas Marquart with Claude Code (Opus 5.6), in
+~/gaia (laptop). Using DPAC's diffuse-light images to check our LSF, a figure
+for an appendix, a red extension of the LSF, and the plan for a v2. The
+session was forked. What belongs to another project is left out, here and in the
+forks. Edited from the raw Claude Code session log (not
+included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> the LSF calibration that we did for the binaries seems to work well for other
+> extended targets, [left out]. pls take a look around and think
+> about what else we could do with this. reconstructing larger images of things?
+> other time-variable things that are not resolved by standard methods?
+
+[In between, condensed]
+  - Read the notes and code of the pairs project; searched ADS and the web, with two subagents reading DR4
+    documentation and papers (diffuse-light imaging among them).
+  - Piloted a two-star fit per visit, to separate
+    variable from constant light (Z CMa).
+
+--- Claude (done Thursday 9:11 AM) ---
+Yes, there is more to do with it. The best next project is variable stars
+whose faint surroundings hold steady while the star changes. Image
+reconstruction also works, but only inside a window about 1″ wide. I ran quick
+pilots on both with data already on disk.
+
+## Pilot results
+
+[Point 1 left out: another project.]
+
+**2. Separating variable from constant light: Z CMa**
+- I fitted two stars at a fixed offset, with their brightness free in each
+  visit. This gives 118 mas at PA 136°. MATISSE is reported at 117.9 mas and
+  139°.
+- In the 12 visits separated by more than 60 mas, one star ranges over G =
+  8.05–10.76 and the other stays at 10.18–10.39.
+- The variable one is the Herbig star, as already known. So this validates the
+  method, but isn't a discovery.
+
+## What I would do next
+
+| Idea | Why it suits us | Main risk |
+|---|---|---|
+| **1. Fading stars as their own coronagraph** (R CrB, UX Ori, Miras, YSOs) | Scattered light at 1% of the star becomes 50% when it fades by 5 mag. The bright state calibrates the LSF. | Red colours, few deep fades |
+| **2. Light curves for each star in a close pair** | Extends your eclipsing-pair work to YSOs, CVs and symbiotics | Needs more than about 60 mas |
+| **3. Moving structure**: jets, knots, ejecta (R Aqr, CH Cyg, young stars) | [left out] | Emission-line LSF |
+| **4. Images of compact nebulae and discs** | Tomography as above; G < 13 also has across-scan data | DPAC already has stacks |
+| **5. Lensed or dual quasars below 0.3″** | DR4 delays seem to stop at 0.32″ (from a summary; check) | Faint, LSF untested there |
+
+DPAC's diffuse-light images (G < 13, about 0.1″ resolution) are stacked over
+all epochs. **Time resolution is therefore our niche**, not static images. My
+prior-work search was brief, so repeat it before claiming anything is new.
+
+**Probably not worth trying:**
+- **Debris discs:** our residual floor is about 0.25% of the flux.
+- **Microlens separation after an event:** typically tens of mas at most,
+  below our floor.
+- **Large images:** these need a mosaic of windows from neighbouring DR4
+  sources, so only knotty nebulae would work.
+
+[Left out: remarks on another project.]
+
+Sources:
+- https://arxiv.org/abs/2612.03891
+- https://arxiv.org/abs/2612.02659
+- https://www.aanda.org/articles/aa/abs/2025/11/aa53374-24/aa53374-24.html
+  (probably the MATISSE paper; I saw only the search summary)
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> interesting. DPAC's diffuse-light images, are these basically drizzled images
+> of all indiv 2d-scan images ?
+
+[In between, condensed]
+  - Fetched the diffuse-light paper (arXiv:2612.03891) and read its method
+    section before answering.
+
+--- Claude (done Thursday 9:19 AM) ---
+Yes. The paper says its algorithm is "now essentially Drizzle", with
+inverse-variance weighting and outlier rejection. There is one important step
+before that: **they subtract the star from every window first**.
+
+1. Take all 2-D AF2–9 windows, 18 × 12 pixels or about 1.1″ × 2.1″. That is
+   about 630 windows per source on average, and it limits the product to G ≲
+   13.
+2. In each transit, fit the star's flux and position with DPAC's internal PSF
+   for the source colour, and subtract it.
+3. Realign, derotate and drizzle the residuals from the whole mission into one
+   102 × 102 pixel image. It comes with an error map, a sample-count map and a
+   mask.
+
+**How ours differs**
+
+| | DPAC | Our image |
+|---|---|---|
+| Method | Stack of residuals | Forward model of all windows, solved for a non-negative image |
+| LSF/PSF | Removed for the star, but still blurs the diffuse light | Deconvolved for the extended light too |
+| Input | 2-D windows, G ≲ 13 | 1-D profiles, so fainter sources work |
+| Time | Averaged | Any time dependence we put in, here expansion |
+| PSF quality | Calibrated, colour-dependent 2-D PSF | Our empirical 1-D LSF, weak for red stars |
+
+This leaves gaps we can use (the first and third points are my inference, not
+from the paper):
+- **Moving or varying structure is smeared.** The star's flux is refitted in
+  every transit, so its variability is handled, but the surroundings are
+  averaged.
+- **Some targets are excluded.** Only sources that SEAPipe classed as isolated
+  point sources were processed. Strongly extended objects and those with a
+  detected companion are missing.
+- **Light close to the star is partly lost**, because fitting the star alone
+  absorbs some of it into the star's flux and position.
+
+**I need to correct one thing I said.** I called debris discs not worth trying
+because of our 0.25% residual floor. But DPAC shows three known edge-on ones
+(HD 129590, HD 146897 and HD 32297), plotting only pixels with S/N ≥ 15.
+Hundreds of windows at many scan angles beat the floor of a single visit. DPAC
+has already covered static discs well, so I still wouldn't start there, but my
+reason was wrong.
+
+This also helps with the fading stars. The paper says that most of the
+residual-image sources with mean G > 13 are probably Miras, which get 2-D
+windows when they are bright. We could use DPAC's stacks to **pick targets**
+with extended light, then go back to their epoch images and split them by
+brightness or date. The paper also lists 373 visually checked candidates,
+which is a natural starting list.
+
+Source: https://arxiv.org/abs/2612.03891
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> we could also check our LSFs against theirs this way, no?
+
+[In between, condensed]
+  - Looked at the existing centroid-comparison code, the local epoch
+    astrometry and the diffuse-light paper's section on residual systematics.
+
+--- Claude (done Thursday 9:21 AM) ---
+Yes, though only an average check. The epoch centroids give a sharper one,
+window by window.
+
+**Test 1: residual images, sensitive to width and wings**
+- Their product is the stack of data minus their PSF. If we drizzle the raw
+  windows of the same star and subtract their residual image, **what remains
+  is their PSF, averaged over that star's windows**. DR4 doesn't release the
+  PSF itself.
+- The fair comparison is to drizzle our own residuals in the same way and see
+  which LSF leaves less.
+- One star says little. Take the median over a few hundred single stars in
+  bins of colour and magnitude, as they do in their Figs. 4 and 5.
+- **Limits:**
+  - Everything specific to a CCD, field of view, gate or date is averaged out.
+  - Our LSF is summed across scan, so we need an across-scan profile. I'd
+    measure that from the same stars.
+  - We can't reproduce their outlier rejection and weights exactly.
+
+**Test 2: epoch centroids, sensitive to asymmetry**
+- DR4 gives the along-scan position for each CCD, which DPAC fitted with their
+  own PSF. We fit the same windows with ours and compare.
+- A constant offset per CCD means nothing, because the zero point of our LSF
+  is arbitrary. **Trends with colour, date, gate or magnitude do mean
+  something.**
+- This works for each window and needs no across-scan model. It can't see a
+  symmetric error such as a wrong width, so the two tests complement each
+  other.
+
+**Their PSF is not the truth either**
+- Their residuals show rings at all magnitudes, and rise sharply towards the
+  centre for red stars. They put that down to poor knowledge of the PSF.
+- They excluded extremely red sources from their candidate search. The binary
+  section uses ν_eff ≥ 1.24 µm⁻¹, which is roughly BP−RP ≤ 3. Our library ends
+  at 1.7.
+- So the comparison could guide us between 1.7 and about 3. **Beyond that,
+  neither model is reliable**, and Miras or very red YSOs need an LSF built
+  from red single stars.
+- They also find that data before revolution 1330 are bad. We cut at 1317 on
+  our own, so that agrees nicely.
+
+I'd run both on about 300 single stars with G = 9–12.5 and BP−RP = 0.4–3,
+leaving out the stars that built our library. Test 2 comes first because it is
+simpler. The result would also [left out] make a good validation figure for the pairs paper before
+you submit it to A&A.
+
+Shall I select the 300 stars, download their epoch images, centroids and
+residual images (roughly 1–2 GB, throttled), and start with the centroid test?
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> do they give the diffuse-light images only for targets that have diff
+> emission, or also for clear stars ? we could make the image the same way with
+> our psfs, to judge how well we're doing?
+
+[In between, condensed]
+  - Tested access to DPAC's residual images (135 kB per star; one exists even
+    for the 88-mas binary B 1870) and picked single stars in four colour bins
+    that were not in the LSF library.
+  - Stacked data minus the empirical LSF on the same 30-mas grid as DPAC and
+    compared per star, separating the along-scan LSF error from the crude
+    across-scan approximation.
+
+--- Claude (done Thursday 9:34 AM) ---
+Yes, it works, and the answer is clear: **inside our colour range the LSF is
+good but not as good as DPAC's PSF, and for red stars it fails in a way we can
+correct.**
+
+I compared 32 single stars that weren't used in our library (G = 9.7–12.3, 8
+per colour bin) with DPAC's residual images of the same stars. My sample-count
+maps correlate at 1.00 with theirs, so the geometry is right.
+
+Residual rms, in 10⁻⁵ of the star's flux per 30 mas pixel (median over the
+stars):
+
+| BP−RP | Radius (mas) | DPAC | Our LSF error | Ours, corrected |
+|---|---|---|---|---|
+| 0.5–0.8 | 0–150 | 1.4 | 1.7 | 1.6 |
+| | 150–400 | 0.14 | 0.57 | 0.55 |
+| 0.9–1.3 | 0–150 | 1.3 | 2.7 | 2.9 |
+| | 150–400 | 0.14 | 0.65 | 0.74 |
+| 1.8–2.3 | 0–150 | 1.0 | 1.9 | 1.5 |
+| | 150–400 | 0.13 | 0.73 | 0.58 |
+| **2.7–4** | 0–150 | 1.1 | **7.0** | **1.6** |
+| | 150–400 | 0.20 | **2.0** | **0.67** |
+
+For scale, the brightest pixel of a star is about 1000 in these units.
+"Corrected" means I subtracted the mean residual profile of the *other* stars
+in the same colour bin.
+
+**What this shows**
+- **Core (< 150 mas):** we are within a factor of 1.2–2 of DPAC for BP−RP <
+  2.3.
+- **Wings (150–400 mas):** DPAC is 4–6 times better. Neither is limited by
+  photon noise, which is about 0.04 there.
+- **Red stars:** our error is nearly the same in every star, up to 0.9% of the
+  flux per sample: too little light at ±50–100 mas, too much in the centre. A
+  single mean profile removes about 80% of it in the core.
+- **DPAC is fine up to BP−RP ≈ 3.2**, the reddest star here. Their trouble
+  must start redder than that.
+- **B 1870:** DPAC's image clearly shows our 88 mas binary, at about 50 times
+  the level of a single star. Their images could cross-check our pairs.
+
+**Caveats**
+- The "LSF error" column is only the along-scan part, so it flatters us. My
+  full 2-D version is about 2–4 times worse in most bins, because my
+  across-scan model is crude. We can't yet make images as clean as theirs.
+- We centre each window separately, while they fit each transit.
+- Eight stars per bin is a small sample.
+
+**What I'd do next**
+1. **Extend the colour term to BP−RP ≈ 4** with a few hundred red single
+   stars. It is cheap, and it is what the fading-star idea [left out] needs.
+2. [Left out: another project.]
+3. **For G < 13, don't compete on static images.** Use DPAC's, and keep our
+   LSF for anything time-dependent or fainter.
+
+The figure is at
+`/private/tmp/claude-501/s/594960400705/scratchpad/dpac_vs_ours.png`. The
+project itself is unchanged.
+
+Shall I build the red extension? I'd use about 200 red single stars from the
+control sample (roughly 150 MB from our own mirror) and hold back a quarter
+for testing.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> nice, I like the fig. is an appendix in the binary-paper the best place for
+> this check, since we publish the LSFs there?
+>
+> yes go aghead with the red extension, but keep it in a separate catalog for
+> the time being.
+
+[In between, condensed]
+  - Selected red single stars from the control sample without using the
+    project's own "single" class (the colour error may have biased it), and
+    downloaded their images.
+  - Wrote `scripts/lsf_red.py` (experimental, apart from the released
+    libraries), built the colour extension and tested it on held-out stars.
+  - Tested it on injected companions.
+
+--- Claude (done Thursday 9:47 AM) ---
+**The red extension works.** The LSF now covers stars up to BP−RP ≈ 6.5 [rest of
+the sentence left out].
+
+## Red extension
+I built it from 218 red single stars from the control sample and tested it on
+83 held-out ones. It adds a colour-dependent correction on top of the released
+LSF, and changes nothing below BP−RP = 1.7.
+
+Mean residual profile of the **held-out** stars, as % of flux per sample
+(median):
+
+| BP−RP | G ≥ 11: old | new | G < 11: old | new |
+|---|---|---|---|---|
+| 1.9–2.3 | 0.11 | 0.06 | 0.16 | 0.09 |
+| 2.7–3.1 | 0.65 | 0.11 | 0.44 | 0.20 |
+| 3.5–4 | 0.80 | 0.09 | 0.90 | 0.14 |
+| 4–5 | 1.19 | 0.10 | 1.13 | 0.19 |
+| > 5 | 1.50 | 0.10 | 1.24 (2 stars) | 0.26 |
+
+- **Real companions survive.** I injected companions at 100 mas into 44
+  held-out stars. At f = 0.1, the share recovered within 15 mas rises from 5%
+  to 61%, and at f = 0.3 from 70% to 86%.
+- **Limits:** the correction is the same for all CCDs, gates and dates, so
+  some scatter between windows remains. It uses one mean colour per star,
+  which is not ideal for Miras. The injected companions had the same colour as
+  their star.
+
+## What it means for the papers
+- **Pairs paper:** I see little sign of damage. Among about 1,160 control
+  stars that look single, with BP−RP = 2.3–3.1, only one is classed as a pair.
+
+## Where the DPAC check belongs
+**Yes, an appendix in the pairs paper**, added to the A&A version and
+referenced from the LSF section. I'd keep it to one figure, one small table
+and three points:
+1. In the core we are within a factor of about 2 of DPAC's PSF. In the wings
+   theirs is 4–6 times better.
+2. The released LSF should not be used beyond BP−RP ≈ 1.9.
+3. DPAC's images show B 1870 independently.
+
+For print I'd use about 100 stars per colour bin instead of 8, and show only
+the along-scan comparison, because my across-scan model isn't good enough to
+publish. The red extension can stay out, or get one sentence.
+
+## Files
+Nothing is committed, and the released libraries are untouched.
+- `/Users/tom/gaia/binaries/scripts/lsf_red.py`: builder and reader (`RedLSF`)
+- `/Users/tom/gaia/binaries/data/lsf_red/`: the two library files, star list,
+  test results and images (248 MB, ignored by git)
+
+Shall I do the larger DPAC comparison for the appendix? [one alternative left out]
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> sounds good. yes pls do. current thinking is to make a v2 of the catalog and
+> paper for the time of submission (I'll give it at least until late jan for ppl
+> to digest it after the holidays), so this would be the first iteration of v2
+> LSF and catalogue
+
+[In between, condensed]
+  - Selected a larger comparison sample from the control stars (450) and
+    started the downloads. ESA's server took about a minute per residual image
+    and dropped connections, so that job was stopped and the DZA mirror used
+    instead (3 s and 3 MB per star, throttled); two test images from both
+    archives agreed exactly.
+  - Wrote `scripts/dpac_residuals.py` and recorded the v2 plan in `LATER.md`:
+    19,102 targets and 12,323 control stars are redder than BP-RP = 1.7.
+
+--- Claude (done Thursday 10:02 AM) ---
+The job is still running, and I'll continue when it finishes [another job left out]:
+
+| Job | Status | Time left |
+|---|---|---|
+| DPAC residual images for 450 stars (100 per colour bin, plus 50 redder than 4) | just started, throttled | about 10 minutes |
+
+**On v2:** 19,102 targets and 12,323 control stars are redder than BP−RP =
+1.7, about 7% of everything we fitted. Refitting only those would take roughly
+**100 worker-hours instead of 1,290**, plus a new q map. About 1,400 targets
+and 1,650 control stars redder than 3 are now set aside as "suspect", and some
+of those may become usable.
+
+The choice to make before the catalogue run is **whether to improve the LSF
+for normal stars as well**, because that means refitting everything. The
+larger DPAC comparison should show how much there is to gain in the wings.
+
+I've put this plan in `LATER.md` of the pairs project. Nothing is committed.
+
+[In between, condensed]
+  - Ran the comparison on the full sample (448 stars); beyond BP-RP = 4 the
+    extended LSF beat DPAC's PSF in the core.
+  - Fixed the figure layout (colliding titles) and a pandas warning, drafted
+    the appendix in `paper/gaia_pairs.tex` and compiled it (27 pages).
+
+--- Claude (done Thursday 10:12 AM) ---
+The DPAC comparison is finished, and **I've drafted it as Appendix C of the
+pairs paper**. [Left out: another job.]
+
+## Result with 448 single stars
+Median residual rms, in 10⁻⁵ of the star's flux per 30 mas pixel:
+
+| BP−RP | Core (0–150 mas): DPAC | v1 LSF | with red ext. | Wings (150–400 mas): DPAC | v1 LSF | with red ext. |
+|---|---|---|---|---|---|---|
+| 0.5–0.8 | 1.1 | 1.8 | 1.8 | 0.14 | 0.61 | 0.61 |
+| 0.9–1.3 | 1.0 | 1.7 | 1.7 | 0.14 | 0.59 | 0.59 |
+| 1.8–2.3 | 0.9 | 2.0 | 1.3 | 0.14 | 0.65 | 0.55 |
+| 2.7–4 | 1.2 | 8.5 | 1.8 | 0.21 | 2.27 | 0.64 |
+| **4–7** | **3.3** | 15.8 | **2.0** | **0.77** | 4.79 | **0.72** |
+
+- **Normal stars:** our core is 1.6 times worse than DPAC's, and our wings
+  about 4 times worse.
+- **Redder than 4:** with the extension we are as good as DPAC or better. None
+  of these stars was used to build an LSF.
+- **This still flatters us**, because ours covers only the along-scan error
+  and we centre each window separately. The appendix says so.
+
+## What this means for v2
+- **The red extension is worth including.** It fixes a real failure and needs
+  only about 100 worker-hours of refits.
+- **Better wings for normal stars are possible,** and would mainly help faint
+  companions beyond 150 mas. That means refitting everything (about 1,290
+  worker-hours), so I'd first check on injections how much it gains.
+- The error in normal stars isn't one shared profile: in the first 8-star
+  test, subtracting the mean didn't help. Time, gate or CCD are the likely
+  places to look, though your notes say per-CCD time corrections and per-visit
+  corrections brought nothing for the pairs.
+
+## To review
+Nothing is committed.
+- `/Users/tom/gaia/binaries/paper/gaia_pairs.tex`: the new Appendix C, plus
+  one sentence pointing to it in the LSF section. It compiles cleanly.
+- `/Users/tom/gaia/binaries/paper/figs/dpac_residuals.pdf`: the figure
+- `/Users/tom/gaia/binaries/scripts/dpac_residuals.py`: the comparison,
+  reusable for every new LSF
+
+
+##############################################################################
+### PROMPT 07 to 13
+##############################################################################
+
+[Left out: work on another project (12-24, 10:12 to 12:17 and 15:46). For the
+pairs, prompt 07 asked for a commit (3838760).]
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> no, I meant the two branches besides main in binaries
+
+[In between, condensed]
+  - Inspected the two other branches, `speedup` and `codex/lsf-wings`, and the
+    Codex worktree of the latter, including its git-ignored data and links
+    into the main project.
+
+--- Claude (done Thursday 3:48 PM) ---
+Yes, as branches both are obsolete: every commit on them is already in `main`.
+
+| Branch | Deleting it |
+|---|---|
+| `speedup` | Safe, nothing is lost. |
+| `codex/lsf-wings` | The branch itself is safe to delete, but it's checked out in a separate Codex folder that would have to go first. |
+
+That folder is `/Users/tom/.codex/worktrees/lsf-wings/gaia` (103 MB). It has
+no uncommitted changes to tracked files, but its `data/` is ignored by git and
+so exists only there. It includes the test fits from the LSF wing work
+(`data/epoch_image/wing_refits/`). The result of that work is in `main`, but I
+haven't checked whether those fits were copied anywhere else. Removing the
+folder would delete them for good.
+
+The Codex app is running, though nothing has files open in that folder. If you
+still have a Codex session for it, that session would lose its working
+directory.
+
+There are also `laptop` and `speedup` branches on boom. I'd leave those alone,
+since `laptop` is how you move code there.
+
+Shall I delete both branches and the Codex folder, including its wing test
+fits?
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> yes, delete both and the codex folder
+
+[In between, condensed]
+  - Removed the Codex worktree and both merged branches, and checked that the
+    linked template folder in the main project still had its files.
+
+--- Claude (done Thursday 3:51 PM) ---
+Both branches and the Codex folder are gone, so `binaries` now has only
+`main`.
+
+Some of the folder's data entries were links into your main project. Only the
+links were removed: `templates_all`, the one I checked, still has all its
+files. An empty parent folder, `/Users/tom/.codex/worktrees/lsf-wings`, is
+left over and harmless.
+
+Still open, whenever you want them:
+- **Push:** 7 commits in `binaries` are only on this laptop.
+- **`binaries/logs/`** (contains `gaia.log`) is untracked. I haven't touched
+  it.
+
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> push both to origin pls
+
+--- Claude (done Thursday 3:53 PM) ---
+It is pushed, and `main` matches GitHub:
+
+- `binaries`: 7 commits, now at `3838760` (github.com/ivh/gaia-binaries)
+
+`gaia-binaries` is the repository your arXiv paper links to. Its `main` now
+includes the draft appendix, the experimental red LSF script and the v2 plan
+in `LATER.md`, so readers can see those. The LSF files in `lsf/` are still the
+released v1 ones.
+
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+[Left out: another project.]

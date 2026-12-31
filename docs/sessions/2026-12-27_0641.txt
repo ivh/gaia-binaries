@@ -1,0 +1,767 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (null samples, tag v1, branch v2)
+=============================================================================================
+
+Session of 2026-12-27 (Sun), Thomas Marquart with Claude Code (Opus 5.6), in
+~/gaia/binaries (laptop). Better null samples, the git tag v1 and a clean-up
+of code needed only for v1, and the branch v2 for further work. Edited from
+the raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> we ran out of context win when I asked about the null sample. this was your
+> last reply, pls take it from there.
+>
+>
+>
+> [pasted text]
+> ## Motivation
+> The detection threshold (the q map) rests entirely on **nulls**: stars that
+> should show no companion. So far these are about 33,000 targets with a small
+> DR4 astrometric orbit, and they have two weaknesses:
+>
+> 1. **They may be too well behaved.** The NSS processing had already rejected
+>    stars with distorted images. Shapes with a strong scan-angle signal (high
+>    A_h) are therefore missing, yet about 47,000 targets have them. If such
+>    stars produce more false pairs, we underestimate the false-alarm rate.
+> 2. **There are few at the bright end.** Below G = 11, only 13–45 nulls set the
+>    rate at the strictest cuts.
+>
+> ## Plan
+> Add a second, independent kind of null: **low-RUWE stars** without an NSS
+> solution, chosen on purpose with high A_h. About 500,000 exist, and the idea
+> was to fit around 50,000, binned in A_h, magnitude and ecliptic latitude. The
+> NSS nulls stay in, because low-RUWE stars don't represent targets whose high
+> RUWE has another cause.
+>
+> ## Status
+> **Done, as a pilot:** 1800 stars (900 of each kind, half of the low-RUWE ones
+> with high A_h), fitted with v1 and v2. With v2, for normal colours:
+>
+> | Nulls              | Gain exceeded by 10% | by 3% | Look like a clear pair (40–250 mas, gain > 3) |
+> | ------------------ | -------------------- | ----- | --------------------------------------------- |
+> | NSS                | 0.29                 | 0.81  | 2 of 817                                      |
+> | low RUWE, all      | 0.19                 | 0.38  | 0 of 743                                      |
+> | low RUWE, high A_h | 0.27                 | 0.42  | 0 of 356                                      |
+>
+> - **The main worry was not confirmed:** stars with high A_h are no worse than
+>   the NSS nulls.
+> - **In the tail, the NSS nulls are the worse ones,** perhaps because some have
+>   a real third star. If so, our false-alarm rate is on the cautious side.
+>
+> **Not done:**
+> - The q map still uses NSS nulls only; `qvalue.py` doesn't know the new sample
+>   yet.
+> - The large sample of about 50,000. 743 stars can't pin down rates well below
+>   1%, which is what the main sample needs.
+>
+> ## Suggestion
+> We may not need many extra fits. The 1% control sample already contains tens
+> of thousands of low-RUWE stars and will be refitted in the full run anyway.
+> Only those with high A_h are scarce there, about 5,000, so I'd add just those,
+> perhaps 10,000–20,000.
+>
+> In the meantime I could teach `qvalue.py` to use both kinds of nulls and
+> compare the two maps on the existing v1 fits. That needs no new fits. Shall I?
+> [end of pasted text]
+
+[In between, condensed]
+  - Added optional pooling of low-RUWE control stars as nulls to `qvalue.py`.
+    The default map and q values were identical to the published ones; new
+    `scripts/null_compare.py` compares maps, scoring both kinds of nulls out
+    of fold.
+  - To tell false alarms from real third stars among the passing NSS nulls,
+    compared them with other samples at matched gain; the existing v1 fits
+    could not settle it.
+  - Added a test (29 tests passed), recorded the result in `LATER.md` and
+    committed (9f74f8b).
+
+--- Claude (done Sunday 6:46 AM) ---
+I've built and compared the q maps from both kinds of nulls on the v1 fits.
+**I would not pool them yet, so the default stays NSS only.** The comparison
+also showed that the v1 detections at G < 5.6 can't be trusted.
+
+`qvalue.py --low-ruwe CONTROL` now pools the two samples, and
+`scripts/null_compare.py` does the comparison. The default map is identical to
+before. This is committed, with notes in `LATER.md`.
+
+## Nulls wrongly accepted as pairs
+This uses the present map at 40–250 mas; no null is judged by a map it helped
+build.
+
+| Nulls | G > 11 | G < 11 |
+|---|---|---|
+| NSS | 113 of 29,839 (0.38%) | 26 of 3203 (0.81%) |
+| low RUWE | 4 of 40,577 (0.01%) | 13 of 7690, all at G < 5.6 |
+| low RUWE, A_h above the cut | 0 of 3943 | 0 of 383 |
+
+- **Faint stars:** the two kinds disagree by a factor of about 40. A_h doesn't
+  explain it: at the NSS rate for the same A_h, I'd expect about 12 low-RUWE
+  stars to pass, and none do.
+- **Contamination at G > 11:** the NSS nulls give 0.7%, the low-RUWE stars
+  about 0.02%. Many of the passing NSS nulls are probably real triples, which
+  would make 0.7% an upper limit. The existing fits don't prove that.
+- **Effect of pooling:** it would add about 14,500 pairs (+8%), mostly at f ≈
+  0.015 and a gain of only 0.3 per window. They are only as good as the triple
+  explanation.
+
+## Problem at G < 5.6
+- **False pairs:** all 16 low-RUWE stars there are "detected", at 38–63 mas
+  and f > 0.8. No NSS null is that bright, so the map couldn't show this.
+- **In the v1 catalogue:** 59 pairs are this bright, and 32 of them look just
+  like the false ones. 58 of the 59 carry the `poor_fit` warning.
+- **Pooling doesn't fix it:** this needs either v2 or a magnitude limit.
+
+## Correction to my last suggestion
+I proposed adding low-RUWE stars with high A_h in general. The real gap is
+**A_h above 1.5 times the cut**: 75% of the targets are there, but only 837
+low-RUWE control stars. So "high A_h is no worse" is only well tested just
+above the cut. About 10,000 new stars in that range would be enough, as part
+of the full run.
+
+## Next step
+About 160 v2 fits on the laptop would address both open questions:
+- **The ~140 NSS nulls that pass:** real companions should stay in place with
+  the new LSF, while false ones should move or fade.
+- **The 20 low-RUWE stars at G < 5.7:** these show whether v2 cures the bright
+  end. If not, I'd exclude G < 5.6.
+
+Shall I fetch the images for these stars from our mirror on neon and run the
+v2 fits here, at most three at a time?
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> yes pls do
+
+[In between, condensed]
+  - Wrote `scripts/null_refit.py`, selected and fetched 568 stars from the
+    image mirror, and started v2 fits (whole mission and each half) in the
+    background with three workers and the compiled fitter.
+  - Fixed the criteria for a companion that "stays" in the script before
+    looking at any group results.
+
+--- Claude (done Sunday 6:52 AM) ---
+The evaluation is ready. It reads the finished fits correctly, but I'm not
+looking at group results until all the fits are done.
+
+The criteria are fixed. A companion "stays" if both of these hold:
+- **v1 against v2:** the position agrees within 20 mas, f agrees within a
+  factor of 2, and v2 keeps at least half the gain.
+- **First against second half of the mission:** the positions agree within 20
+  mas and f agrees within a factor of 2.
+
+| Group | Stars | Purpose |
+|---|---|---|
+| NSS nulls that pass | 179 | the question: false alarms or triples? |
+| Matched detected pairs | 179 | how often a real companion stays |
+| Nearest low-RUWE stars | 179 | how often a false one stays |
+| Low RUWE, G < 6 | 31 | does v2 cure the bright end? |
+
+The low-RUWE reference is the weak one. So few of those stars pass that the
+nearest matches have lower gain (median 0.97 against 1.68) and smaller
+separations (35 against 54 mas). I'll take that into account when reading the
+result.
+
+The 1704 fits should take about half an hour in total. I'll continue with the
+evaluation when they finish.
+
+[In between, condensed]
+  - All 1704 fits finished without failures. Added uncertainties and checked
+    whether the lower gain of the low-RUWE reference stars biased the result.
+  - Computed the q map with the confirmed companions removed from the nulls
+    (113 removed).
+  - Recorded the findings in `LATER.md`; 29 tests passed; committed (5e1c955).
+
+--- Claude (done Sunday 7:23 AM) ---
+**Most of the NSS nulls that pass are real third stars, and v2 fixes most of
+the false pairs at G < 5.6.** All 1704 fits ran without failures. The results
+are committed, with notes in `LATER.md`.
+
+## Are the passing NSS nulls real companions?
+A companion "stays" if v1 and v2 agree on it and both halves of the mission do
+too: position within 20 mas, f within a factor of 2. v2 must also keep at
+least half the gain.
+
+| Range | NSS nulls that pass | Matched detected pairs | Low-RUWE stars (false) |
+|---|---|---|---|
+| G > 11, 40–250 mas | 68 of 113 (60%) | 84 of 117 (72%) | 3 of 52 (6%) |
+| G > 11, below 40 mas | 21 of 33 (64%) | 27 of 31 (87%) | 0 of 83 |
+| G < 11, 40–250 mas | 23 of 26 (88%) | 20 of 23 (87%) | 1 of 21 |
+| G < 11, below 40 mas | 1 of 7 | 6 of 8 | 0 of 23 |
+
+- **G > 11, 40–250 mas:** about 82% of the passing nulls are real (95% range
+  66–100%). That lowers the v1 contamination from 0.72% to **about 0.13%, and
+  below 0.25%**. This assumes the matched pairs are themselves real.
+- **G < 11, below 40 mas:** here the nulls do their job. Six of the seven
+  don't hold up with v2.
+- **Lower gain of the low-RUWE stars:** this doesn't explain the difference,
+  because even those with high gain almost never stay.
+
+## G < 5.6
+With v2, the gain of the 16 false pairs drops by a factor of 4–12. Only two
+would still pass, at G = 4.94 and 5.26, though that is judged with the v1 map.
+At G 5.6–6, none of 15 pass. The 59 v1 pairs at G < 5.6 remain unreliable
+until they are refitted.
+
+## Also worth knowing
+28% of the ordinary detected pairs in the matched faint sample don't stay
+either, and 36% of those with f < 0.1. That is mostly because their position
+shifts by more than 20 mas. These are weak detections by selection, but it
+fits our suspicion that the position errors at f < 0.1 are too small.
+
+## What this means for the q map
+For v2 I'd now **pool both kinds of nulls, after removing the NSS nulls whose
+companion stays**. On the v1 fits this gives 198,900 pairs instead of 183,300
+(+8.5%). Most of the gain comes from adding the low-RUWE stars.
+
+The extra pairs are still untested: they have f ≈ 0.015 and very low gain,
+fainter than the nulls I just checked. The same test on about 200 of them,
+plus 200 low-RUWE stars at similar gain, would take around 25 minutes here.
+
+Shall I run that test on the extra pairs, again fetching the images from our
+mirror and using three workers?
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> ok sure
+
+[In between, condensed]
+  - Set up `scripts/gained_refit.py` with synthetic companions injected into
+    low-RUWE stars as the yardstick for real companions at very low gain.
+  - An inline year formula had a stray "-1" and was replaced by the function
+    from `lsf.py` before the fits were started (three workers, in the
+    background).
+
+--- Claude (done Sunday 8:22 AM) ---
+The injections work: v1 recovers most of them near the right place and flux
+ratio. As I expected, though, some shift by 20–35 mas at this gain. That's why
+they are a better yardstick here than stronger, confirmed pairs.
+
+The fits are running in the background with three workers, about 15–20 minutes
+in total. As before, I won't look at group results until they're finished:
+
+| Group | Stars | Purpose |
+|---|---|---|
+| Extra pairs from pooling | 200 | real or not? |
+| Nearest low-RUWE stars | 150 | how often a false one stays (median gain 0.28, against 0.36 for the extra pairs) |
+| Injected companions | 238, minus those v1 doesn't turn into an "extra" pair | how often a real one stays |
+
+I'll report the real share of the extra pairs when they're done.
+
+[In between, condensed]
+  - All fits finished without failures. Broke the result down by gain, G, f
+    and A_h.
+  - Updated `LATER.md` and `selections/README.md`; 29 tests passed; committed
+    (00ef4b0).
+
+--- Claude (done Sunday 8:54 AM) ---
+**The extra pairs are mostly real, so I'd use the pooled null sample for v2.**
+They stay in place as often as injected real companions do, and about 20 times
+more often than false ones. No fits failed, and the results are committed.
+
+| Group | Median gain | Stays v1 → v2 | Stays in all tests |
+|---|---|---|---|
+| Extra pairs from pooling | 0.36 | 70% | 106 of 200 (**53%**) |
+| Injected companions | 0.31 | 67% | 40 of 83 (**48%**) |
+| Nearest low-RUWE stars (false) | 0.28 | 6% | 4 of 150 (**3%**) |
+
+The injections row only includes the 83 of 238 that v1 itself turns into an
+"extra" pair.
+
+## How many are real?
+- **Overall:** the best estimate is all of them, with a 95% lower limit of
+  86%. Matching the injections in gain gives the same limit.
+- **Without relying on injections:** at least 52% are real, even if every real
+  companion always stayed.
+- **Weakest group, f > 0.03:** 79% (57–113%), based on only 25 injections. It
+  makes up a third of the extra pairs, so some false ones could still hide
+  there.
+- **High A_h:** extra pairs with A_h above 1.5 times the cut stay at least as
+  often as those below it. That eases my worry about this poorly covered
+  range, but doesn't replace proper nulls there.
+
+## Real doesn't mean well measured
+**About half of these pairs don't reproduce in position or flux ratio**, and
+neither do the injected ones. The companion is there, but its position can be
+off by more than 20 mas. In the catalogue they need a warning, and they
+shouldn't be used for orbits or separation statistics without one.
+
+## For the v2 full run
+1. Pool both kinds of nulls, after removing the NSS nulls whose companion
+   stays. On v1 this added 15,500 pairs (+8.5%).
+2. Fit the mission halves for the roughly 200 NSS nulls that pass, to decide
+   which ones to remove.
+3. Add a warning such as `weak` for the pairs that only the pooled map
+   accepts.
+4. Add about 10,000 low-RUWE stars with A_h above 1.5 times the cut.
+5. Check G < 5.6 separately, because pooling doesn't fix it: 19 of the 15,500
+   extra pairs are that bright, and none of them were in this test.
+
+Points 1 and 2 are in `LATER.md`, and so is the need for a warning. The code
+can already pool the nulls, but `finalize.py` doesn't do it yet, and the
+current catalogue and q map are unchanged.
+
+Shall I build points 1–3 into `finalize.py` and `ingest.py` now, active only
+for v2 fits so that v1 stays reproducible?
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> what's the best way forward with keeping things reproducible while also moving
+> on? should we simply tag v1 in git and not keep old things around at all?
+
+[In between, condensed]
+  - Checked tags, remotes, the contents of the release archive and the size of
+    the v1 and v2 data. There were no git tags, and `main` was 17 commits
+    ahead of `origin`, a remote on boom.
+
+--- Claude (done Sunday 12:40 PM) ---
+**Yes, tag v1 and stop supporting it in the current code.** One exception for
+now: keep the ability to *read* v1 fits until the v2 full run is finished.
+
+v1 is already preserved, and better than a tag alone could do. The Zenodo
+release holds the code, LSF, inputs, all fits, the catalogue and
+`reproduce.py`. The tag just makes that version easy to find in git, where
+there are no tags so far. Every v1/v2 switch we keep has to be tested, can go
+wrong unnoticed, and adds nothing the archive doesn't already give.
+
+So I take back my last suggestion: the new null rules should **not** be
+"active only for v2". They should simply replace the old ones.
+
+## What I'd do
+1. **Tag `c85a558` as `v1`.** This is the version the release archive is named
+   after. The later arXiv commit `a703dbe` differs only in the paper source
+   and `LATER.md`.
+2. **Protect the v1 catalogue.** `finalize.py` writes to `data/catalogue/`, so
+   a trial run with new rules would overwrite the published files. New builds
+   should go to a separate folder, with v1 left read-only.
+3. **Remove v1 now from everything that produces results:** the old red-star
+   rule in `ingest.py`, the NSS-only default in `qvalue.py`, and the option to
+   make new v1 fits. README and `CLAUDE.md` would then point to the tag and
+   Zenodo for v1.
+4. **Keep reading v1 until the full run is done:** `lsf.match_fits` and the 5
+   MB of v1 LSF files. The website, the gallery and the only complete set of
+   fits are still v1.
+5. **After the full run,** delete that too, along with one-off scripts whose
+   results are already in the paper. The local v1 fits can go once you've
+   checked that the Zenodo copy is complete.
+
+## What to keep in mind
+- **v2 needs its own archive.** Its LSF starts from the v1 base profiles, so
+  whatever `lsf_v2.py` needs must stay, or go into the v2 release.
+- **Validation scripts:** `null_refit.py` and `gained_refit.py` compare
+  against v1, and injections in `gained_refit.py` need v1 fits. Their results
+  are recorded, so they can be retired at v2 and remain in git history.
+- **Backup:** `main` is 17 commits ahead of `origin` (boom), so today's work
+  and the v2 LSF code may exist only on this laptop. A push would fix that.
+
+For the future, the same pattern works: one current method in `main`, and one
+tag plus one Zenodo version per published catalogue.
+
+Shall I create the local tag `v1` on `c85a558` and then do steps 2 and 3,
+including the new null rules, without pushing anything?
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> yes, tag v1 and do the cleanup. should we have a second non-public repo for
+> prel work until release, or at least push to a branch instead?
+
+[In between, condensed]
+  - Tagged `c85a558` as `v1`. `main` turned out to hold commits from a
+    parallel session (G > 13 work, `ca13503`); also found that the GitHub repo
+    `ivh/gaia-binaries` is public.
+  - Started the cleanup in a temporary worktree to avoid colliding with the
+    other session, until the user interrupted.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> indeed, parallel work ongoing, but done. so work in main anyway.
+
+[In between, condensed]
+  - Removed the worktree and worked in `main`. Deleted the v1 rules, made the
+    v1 catalogue files write-protected, and wrote `scripts/null_companions.py`
+    (98 of 139 candidate companions confirmed).
+  - A small end-to-end run showed that pooling the nulls fails at close
+    separations: at G < 11 below 40 mas, far more NSS nulls passed, and at
+    40-60 mas only about 68% of the extra pairs were real. Pooling was limited
+    to 60 mas outwards.
+  - Checked that tag `v1` is identical to the code in the release archive; 36
+    tests passed. Committed (c66de74), nothing pushed.
+
+--- Claude (done Sunday 12:51 PM) ---
+`v1` is tagged, and `main` now contains only the current method. Everything is
+committed and nothing is pushed. The code at the tag is identical to the code
+in your release archive.
+
+## Second repo or branch?
+**Use a second, private repo, not a branch.** `origin` is your public GitHub
+repo, so any branch pushed there is public too. That also means I was wrong to
+suggest a push there as a backup: it would have published all the v2 work.
+
+- **Daily work:** one local checkout as now, with `main` going to a private
+  repo such as `ivh/gaia-binaries-dev`.
+- **At release:** push the same `main` and a `v2` tag to the public repo. The
+  full history then becomes public, including `LATER.md`, as it has been so
+  far.
+- **Safety:** I'd rename the remotes so that a plain `git push` goes to the
+  private repo.
+
+`main` is 18 commits ahead of GitHub. Unless boom or another backup has them,
+they exist only on this laptop.
+
+## What changed
+- **v1 is protected:** the published catalogue files are write-protected, and
+  `finalize.py`, `ingest.py`, `full_run.py` and `reproduce.py` refuse v1 with
+  a clear message. New builds go to their own folder with `--out`.
+- **v1 rules removed:** only reading v1 fits remains, plus the v1 red-star
+  rule that the website displays. `LATER.md` lists what to delete after the
+  full run.
+- **New null rules built in:** `null_companions.py` finds the NSS nulls with
+  real companions. The catalogue gets a `weak` warning for pairs that only the
+  larger null sample supports.
+
+All 36 tests pass, and I ran the main steps on real data. A complete
+`finalize.py` run has to wait for a full set of v2 fits.
+
+## Correction: pool only from 60 mas outwards
+I had recommended pooling the nulls everywhere, but the validation showed that
+this fails at small separations:
+
+| Separation | Effect of pooling | Now |
+|---|---|---|
+| below 40 mas | at G < 11, 27 of 3183 NSS nulls pass instead of 7 | v1 rule |
+| 40–60 mas | only about 68% of the extra pairs are real | v1 rule |
+| 60–250 mas | extra pairs hold up like real ones | pooled |
+
+On the v1 fits this adds 11,700 pairs instead of 15,500, all marked `weak`.
+The estimated contamination, weighted to the targets' A_h, falls from 2.2% to
+1.8%.
+
+**Still open:** G < 5.6 has no rule yet, and the paper's detection section
+doesn't describe the new nulls. The second point is in `LATER.md`.
+
+Shall I create the private repo `ivh/gaia-binaries-dev` on GitHub, make it the
+default remote, and push `main` and the tag `v1` there?
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> well yeah, second repo was may first thought too for same reason. otoh, I dont
+> think secrecy is necessarily needed, do you?
+
+[In between, condensed]
+  - Searched the 18 unpushed commits for passwords, keys, addresses and
+    private paths, and listed the added files.
+
+--- Claude (done Sunday 1:59 PM) ---
+No, I don't think it's needed. I'd drop the private repo and **push `main` to
+the public one**. My argument was only that pushing would *publish* the work,
+not that publishing it would do harm.
+
+**Why public is fine**
+- **Nothing sensitive:** I searched the 18 commits for passwords, tokens,
+  keys, email addresses, server addresses and private paths, and found none.
+  There are no very large files either.
+- **It's already open:** `LATER.md`, the working notes and the full history up
+  to 24 December are public. That openness is also part of the paper's
+  argument.
+- **Less to go wrong:** a second remote has to be kept in sync, and it's one
+  more place to push to by mistake.
+
+**What it does expose**
+- **Unfinished results:** someone could take v2 as final. The README now says
+  that the code is on its way to v2 and doesn't reproduce v1. The tag `v1`
+  gives them a stable version, and its commit is already public. The v2 paper
+  draft would be visible too, with its `\todo`s.
+- **Your plans:** `docs/faint_extension.md` describes the extension to G > 13.
+  That's the only thing I can see someone getting ahead of you on. I think the
+  risk is small, since it takes your LSF and fitter to do it, but it's your
+  call.
+
+**When a private place does make sense:** other people's unpublished data,
+referee reports, or a result you want to announce first. Those can stay in an
+untracked folder or their own small repo.
+
+From then on, `main` is work in progress, and tags plus Zenodo are what people
+should cite. A branch for v2 would add nothing, because `main` already is v2.
+
+I'd leave out the untracked `logs/` and `scripts/faint_candidates.py`, which
+belongs to your other session.
+
+Shall I push `main` and the tag `v1` to the public GitHub repo
+`ivh/gaia-binaries`?
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> well, I wonder thought whether it will confuse visitors coming from the link
+> in paper, that the repo has moved on. so either we make a dev branch and leave
+> main alone, or we point to v1 tag prominently at the top of the readme
+
+[In between, condensed]
+  - Compared the public `main` with tag `v1`: the fitter, LSF, detection rule
+    and catalogue code were unchanged; the 30 later commits held extras such
+    as residual plots and paper edits.
+
+--- Claude (done Sunday 2:02 PM) ---
+**I'd make a dev branch and leave `main` alone.** I said earlier that a branch
+would add nothing, but I was only thinking about us, not about people arriving
+from the paper.
+
+The check supports this. The public `main` already works for those visitors:
+its fitter, LSF, detection rule and catalogue code are **identical to v1**.
+Everything added since is extras: better residual plots, the variable-star
+scripts, the comparison with DPAC's residual images, and paper edits. So
+visitors get code that matches the paper, a README example that gives the
+numbers it promises, and nothing extra to read.
+
+A note at the top of the README would be weaker. People skip notes, and the
+code they browse, search or clone would still be v2. The README example would
+also give slightly different numbers from v1.
+
+## How it would work
+- **`main`** stays the published version and only gets fixes for v1 readers.
+  `v1` is tagged there.
+- **`v2`** is the working branch, public but clearly separate. I'd call it
+  `v2` rather than `dev`, because the name explains itself.
+- **At the v2 release**, `main` moves forward to `v2` and gets the tag `v2`.
+  That's a simple fast-forward as long as `main` hasn't changed; any fixes
+  made there would have to be merged into `v2` first.
+- **One line in the README on `main`:** "This is the code of the published
+  catalogue (v1). Work on the next version is on the branch `v2`."
+
+The local switch has one catch: your other session shares this checkout, so it
+would be on `v2` too. That's what we want, because its G > 13 work builds on
+v2, and switching doesn't change any files. I'd also add the branch rule to
+`CLAUDE.md`, so that no session commits to `main` by mistake.
+
+**The steps:**
+1. Create `v2` from the current state and switch to it.
+2. Set the local `main` back to the public state. No commits are lost, since
+   `v2` contains them all.
+3. Add the README line on `main`, and bring it into `v2` as well.
+4. Push `main`, `v2` and the tag `v1` to the public repo.
+
+Shall I do these four steps, including the push to the public GitHub repo
+`ivh/gaia-binaries`?
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> yes, do all four steps including the push
+
+[In between, condensed]
+  - Created branch `v2` from the current state, reset local `main` to the
+    public state, and added a README line on `main` (in a temporary worktree,
+    as the other session was running fits) that was merged into `v2`; added
+    the branch rule to `CLAUDE.md`.
+  - Pushed `main` (ebee931), `v2` (397aa87) and tag `v1` to GitHub.
+
+--- Claude (done Sunday 2:04 PM) ---
+All four steps are done, and everything is on the public repo.
+
+| Ref | Commit | What it is |
+|---|---|---|
+| `main` (default) | `ebee931` | published version; new line at the top of the README pointing to `v2` |
+| `v2` | `397aa87` | all new work, with a line at the top pointing back to `main` |
+| tag `v1` | `c85a558` | exactly the code in the release archive |
+
+Visitors from the paper land on `main`, whose fitter, LSF and detection rules
+are identical to v1. I read both READMEs back from GitHub, and each shows the
+right line.
+
+- **This checkout is now on `v2`,** including for your other session. No files
+  changed under its running fits. Its new commits will land on `v2`, and
+  `scripts/faint_candidates.py` is still uncommitted there.
+- **The branch rule is in `CLAUDE.md`,** so new sessions will see it. A
+  session that is already running may not know it yet, so tell it that work
+  now goes to `v2`.
+- **Future pushes:** as before, I'll commit to `v2` as I go, but only push
+  when you say so.
+
+Still open for v2 are a rule for G < 5.6 and the paper's section on the new
+null samples.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> ok, do those two open points. have you pushed with -u to make v2 default ?
+
+[In between, condensed]
+  - Gathered the evidence on bright stars and wrote the null-sample text in
+    the paper (Sect. 2, detection, false alarms, v1 appendix); LaTeX compiled.
+  - Queued a v2 refit of the bright targets to start once the other session's
+    fits freed the three laptop slots.
+
+--- Claude (done Sunday 2:07 PM) ---
+The paper's null-sample part is written and compiles without unresolved
+references:
+
+- **Sect. 2, "Nulls":** describes both kinds, including the weakness of the
+  low-RUWE stars (few reach the targets' A_h).
+- **Sect. 3, detection:** says which nulls count at which separation, how
+  third stars are recognised, and the new warning `weak`.
+- **False alarms:** two new paragraphs, one on the third stars and one on
+  whether the additional pairs are real.
+- **Appendix on v1:** a short paragraph on what v1 did, and why pooling at all
+  separations failed.
+
+Numbers that need the full run are marked with `\todo`, as elsewhere. Nothing
+is committed yet.
+
+The G < 5.6 rule is waiting for data. My refit of the bright targets is queued
+and starts when your other session's fits finish, so the laptop stays at three
+fits at a time. It should then take a few minutes. What I'll decide from it:
+
+- **If the wide, strong pairs stay in place with v2,** only close detections
+  at G < 5.6 become `suspect`, probably below 60 mas. That keeps the 20 or so
+  pairs that look real.
+- **If they don't,** all stars at G < 5.6 are excluded.
+
+Once the fits are done I'll build the rule, add it to the paper and commit
+both.
+
+
+##############################################################################
+### PROMPT 11
+##############################################################################
+
+> isnt that better done by the other session?
+
+[In between, condensed]
+  - Checked that the other session's notes and scripts (G > 13) did not touch
+    the bright end.
+
+--- Claude (done Sunday 2:08 PM) ---
+No, I'd keep it here. The two jobs are at opposite ends of the magnitude
+range:
+
+| | This session | Other session |
+|---|---|---|
+| Stars | G < 5.6 | G > 13 |
+| Images | 2-D windows, bright LSF library | 1-D windows, its own LSF |
+| Fitter | `joint_fit.py` | `fit_1d.py` |
+| Detection rule | `qvalue.py`, `ingest.py` | uses neither |
+
+The G < 5.6 rule goes into the two files I've just rewritten, and it builds on
+the bright null stars I tested here. The other session would have to work all
+of that out again. Its notes and scripts don't mention the bright end either.
+
+The only thing the two share is the laptop. That's why my fits are waiting:
+its run is still going, at about 2100 so far, and mine haven't started. The
+queue starts by itself, so you don't need to do anything.
+
+If you'd rather have a clean split, the natural line is the magnitude: **G <
+13 here, G > 13 there.** Two files could still collide, `LATER.md` and the
+paper, because both sessions may edit them in the same folder. The other
+session has no uncommitted changes in either right now, and I'll commit my
+paper edits together with the rule.
+
+If you meant that the other session should run my queued fits too, that would
+work, but it wouldn't save any time.
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> ok, fits are done. go ahead, and finish with a short msg to give the other
+> session
+
+[In between, condensed]
+  - Ran the queued refit (145 fits, detections up to G = 6) and found that
+    companions mostly do not stay in place below G = 5.6.
+  - Added the `too_bright` rule to `qvalue.py`, `ingest.py`, the
+    classification tree and the website's source page; updated tests,
+    `LATER.md`, `CLAUDE.md` and the paper.
+  - 37 tests passed and the paper compiled. Committed to `v2` (0584faf), not
+    pushed.
+
+--- Claude (done Sunday 2:14 PM) ---
+Both open points are done and committed to `v2` (`0584faf`), not pushed. All
+37 tests pass and the paper compiles.
+
+## G < 5.6: no longer judged
+These stars are now `suspect` with the flag `too_bright`, and are left out of
+the q map. Their fits stay in the catalogue. I refitted the v1 detections with
+v2, and most don't hold up below that limit:
+
+| G | Companions that stay in place |
+|---|---|
+| < 5.4 | 5 of 45 |
+| 5.4–5.6 | 6 of 19 |
+| 5.6–6 | 41 of 58 |
+
+- **Why not a finer rule:** I had hoped to keep the wide pairs, but only 5 of
+  15 at G < 5.4 stayed. All 16 low-RUWE stars at G < 5.6 also still look like
+  close pairs with v2.
+- **Cost:** 87 of the 353,837 targets, including about 11 pairs that are
+  probably real.
+
+## Paper
+- The sections on the sample, detection and false alarms now describe both
+  kinds of nulls, the third stars, the `weak` warning and the brightest stars.
+- The v1 appendix says what changed.
+- Numbers that need the full run are marked `\todo`.
+
+## One question for you
+The published v1 catalogue has 59 pairs at G < 5.6, and most are probably
+wrong or misplaced. 58 of them already carry `poor_fit`. I'd add a short note
+to the website and the README on `main`. Shall I draft it?
+
+## Message for the other session
+> The repo now has two branches. All work goes to `v2`, which this checkout is
+already on; `main` is the published v1 and gets only fixes for its readers.
+Commit to `v2`, don't push without Tom's OK, and re-read `CLAUDE.md` and
+`LATER.md`, both have changed.
+>
+> The other session covers G < 13, you cover G > 13. It changed `qvalue.py`,
+`ingest.py`, `finalize.py`, `q_validate.py`, `full_run.py`, `reproduce.py`,
+`make_release.py` and the paper sections on nulls, detection and false alarms.
+`lsf.py`, `joint_fit.py`, `fit_jobs.py` and your `fit_1d.py`/`lsf_1d.py` are
+untouched. `scripts/faint_candidates.py` is still uncommitted: please commit
+it.
+>
+> Useful for your false-alarm rates: NSS nulls contain real third stars (about
+87% of those accepted at 40–250 mas), and low-RUWE nulls make false alarms
+look too rare below 60 mas, because few of them have a high A_h. Fitting the
+two halves of the mission separately tells real from false
+(`null_companions.py`), but not below 40 mas.
+>
+> The files of the v1 catalogue in `data/catalogue/` are write-protected;
+build elsewhere with `finalize.py --out`. The laptop is free again.

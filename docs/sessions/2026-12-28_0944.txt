@@ -1,0 +1,1138 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (orbits of planet-candidate pairs)
+==============================================================================================
+
+Session of 2026-12-28 (Mon), Thomas Marquart with Claude Code (Opus 5.6), in
+~/gaia/binaries (laptop). Orbits for the exoplanet candidates that turned out
+to be pairs, feedback from Codex, and what most of them are. Edited from the
+raw Claude Code session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> pls read handoff.md and take it from there.
+
+[In between, condensed]
+  - Read the handoff file (orbits for the luminous pairs among the DR4 planet
+    candidates), `LATER.md`, the paper section and the related scripts.
+  - Fetched the full DR4 orbits from the archive and took the parameter order
+    of the correlation matrices from the data-model documentation.
+  - Wrote `scripts/candidate_orbits.py`, moved the bright-star injection in
+    `bright_candidates.py` into its own function (test stars gave identical
+    results), and started 450 injections to calibrate errors.
+  - Started a blind search while the injections were still running, having
+    misread the log, which gave six workers instead of three. Stopped it,
+    including three orphaned workers.
+  - Added a computation of along-scan parallax factors (within about 0.002 of
+    the archive values), masses and mass ratios. The centroid correction
+    matched the slower existing one to about 0.01 mas.
+  - Found flux ratios biased towards equal stars on real injections. Synthetic
+    stars drawn from the LSF came back unbiased.
+
+--- Claude (done Monday 9:55 AM) ---
+The orbit fits for the flagged pairs work, but I'm waiting for the calibration
+injections before running all 707: 150 of 450 were done at the last check, at
+just under 2 s per star.
+
+**Scaling the DR4 orbit alone isn't enough.** A better model fits all the
+elements, using the DR4 values and their covariance as a prior. On the
+injections so far:
+
+| Fit | Scatter in the semi-major axis, G < 13 | Same, G = 13–15 | Fitted mass / true mass, 16–84 % |
+|---|---|---|---|
+| DR4 elements fixed, only scale and flux ratio free | 14–15 % | 17 % | 0.62–1.55 |
+| DR4 elements as prior | 6–8 % | 9 % | 0.89–1.64 |
+| All elements free | 8–11 % | 14 % | 0.93–3.44 |
+
+I plan to use the prior fit for the table and keep the free fit as the check.
+For G = 13–17, the formal errors are still about 2 times too small, even after
+the factor of 2 I already apply. I'll set the final factor from the full set.
+
+**Flux ratios are weaker than the plan assumed.**
+- **Bias:** they come out too close to equal, even at 40–55 mas. Six synthetic
+  stars drawn from our own LSF come back unbiased, so the cause is how real
+  images differ from the LSF, not the fitter.
+- **Consequence:** below about 30 mas the images hardly constrain the flux
+  ratio. Individual mass ratios will therefore only mean something for the
+  wider pairs, while total masses are not affected in the same way.
+
+**Many pairs may be missing from the flagged list.** There are 221 unflagged
+candidates with a strong image signal (gain above 1 per window) at a plausible
+separation.
+- 114 of them are red stars at G = 13–17 with an expected size above 16 mas,
+  where 435 of 875 are flagged now. Most of these 114 have DR4 periods above
+  1500 d, close to the length of the mission.
+- Many could be real pairs with a wrong DR4 orbit, so the 53 % in the paper
+  may be too low.
+- About 4–5 % of single stars reach the same gain, so I'm not counting any of
+  them yet.
+
+**Next:**
+1. Set the error factors from the full injection set.
+2. Fit the 707 flagged pairs.
+3. Run a blind orbit search on the 221, with 87 single stars as a control.
+4. Update the table, paper section and release script.
+
+At one point I had six fits running instead of three for a few seconds. I
+stopped the extra ones and checked that none survived. Nothing is committed
+yet.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> ok, sounds good. other session is also working. can you move/keep your edits
+> to a worktree or scratchpad?
+
+[In between, condensed]
+  - Found that the other session's commit d2e1cf1 had already taken in the
+    `bright_candidates.py` edit.
+  - Created a git worktree on branch `candidate-orbits`, with links to the
+    existing data folders and a private copy of `data/planet_candidates`, and
+    copied the script over.
+
+--- Claude (done Monday 10:01 AM) ---
+Your main checkout is almost clear of my work, and from now on I work in a
+separate worktree:
+
+- **Where:** `/Users/tom/gaia/binaries/.claude/worktrees/candidate-orbits`, on
+  its own branch `candidate-orbits`, started from the current `v2` (68e992a).
+  Git ignores `.claude/`, so it won't show up in the other session's status.
+- **Data:** the worktree links to your existing `data/` folders, so nothing
+  large was copied. `data/planet_candidates/` is my own copy, so my results
+  can't overwrite the table the other session sees. The links do point to the
+  real files, but my scripts only read from them.
+
+**Not moved yet:** the injection run was started from the main checkout and
+still uses it, with 395 of 450 done and about two minutes to go. When it
+finishes, I'll move its results and my downloaded DR4 orbits to the worktree.
+I'll then remove `scripts/candidate_orbits.py` from the main checkout. Until
+then, the other session should avoid `git add -A`, or it will commit that
+script.
+
+**One of my edits is already in `v2`.** The other session's commit d2e1cf1
+("v2 full run started on neon") also contains my change to
+`scripts/bright_candidates.py`. It only moves the injection code into its own
+function, and two stars I refitted gave exactly the same results as before. I
+suggest leaving it there. The run on neon uses the earlier commit 844028d, so
+it isn't affected.
+
+`handoff.md` and `logs/` stay where they were. After the move I'll carry on
+with the error factors and the 707 pairs in the worktree, then commit to
+`candidate-orbits`. You can merge that into `v2` when it suits both sessions.
+
+[In between, condensed]
+  - Moved the results and downloaded orbits to the worktree and removed the
+    script from the main checkout.
+  - Set the new error factor, committed 0f61b31, and started the faint
+    injections again followed by the 707 flagged pairs.
+
+--- Claude (done Monday 10:03 AM) ---
+The move is finished. Your main checkout has only `handoff.md` and `logs/`
+left as untracked files, and `data/planet_candidates/` holds just the original
+table and numbers again. If the other session uses `git add -A`, it no longer
+picks up anything of mine, but it would pick up those two.
+
+My script is committed as 0f61b31 on the branch `candidate-orbits`. Nothing
+has been pushed.
+
+**Calibration with all 450 injections** (396 of them above the gain
+threshold):
+
+| Magnitude | Scatter in the semi-major axis, DR4 elements as prior | Same, DR4 elements fixed | True error / quoted error (prior fit) |
+|---|---|---|---|
+| G < 11 | 10 % | 15 % | 1.2 |
+| 11–13 | 7 % | 12 % | 1.1 |
+| 13–15 | 14 % | 15 % | 1.9 |
+| 15–17 | 12 % | 18 % | 1.9 |
+
+- **Errors:** the factor of 2 is right for G < 13. For G = 13–16 I raised it
+  to 4, falling to 1 at G = 19. No injections are fainter than G = 17, so the
+  factor there is an assumption.
+- **Total masses:** the prior fit gives a median of 1.05 times the true mass,
+  with a 16–84 % range of 0.87–1.72. The long tail towards high masses needs a
+  closer look before we quote individual values.
+- **Flux ratios:** below 27 mas they are barely constrained. From 40 mas they
+  are good to about 0.1, and on average 0.05 too high.
+
+**Running now, in the worktree:** the faint injections again with the new
+factor, then the 707 flagged pairs, about 20–25 minutes in total. After that
+comes the blind search on the 221 unflagged candidates and 87 single stars.
+
+[In between, condensed]
+  - Started the blind search on 221 unflagged candidates and 87 single stars,
+    and meanwhile compared the flagged pairs with the injections.
+  - Added search sets for the 49 discrepant pairs and 39 double-lined
+    binaries, committed (9e6a326) and queued them behind the running search.
+  - Checked that the queue was waiting on the right process, since the `pgrep`
+    pattern also matched the waiting shell.
+
+--- Claude (done Monday 10:26 AM) ---
+The orbits for the 707 flagged pairs are done, and their errors are calibrated
+on injected pairs. The blind searches are still running and need about 40 more
+minutes. The queue is waiting on the right process.
+
+**Flagged pairs (707)**
+
+| Result | Pairs |
+|---|---|
+| Images agree with the DR4 orbit | 658 |
+| Images contradict the DR4 orbit | 49 |
+| Companion much too faint to be the orbiting star | 39 (10 of them also among the 49) |
+
+- **Best orbits:** 376 pairs agree with DR4, have a semi-major axis known to
+  better than 15 % and e < 0.8. The same cuts on injected pairs give total
+  masses with a median of 1.01 times the true mass and a 16–84 % range of
+  0.86–1.29.
+- **Masses:** for the 376, the median is 1.12 times our rough estimate from
+  the brightness. The flag already requires a plausible size, so this is only
+  a weak test.
+- **Double-lined binaries:** none of the 39 flagged ones contradicts its DR4
+  orbit, and for 35 the free fit gives the DR4 period within 10 %.
+- **Free orbits worth publishing:** 134 pass the quality cuts, and 93 % of
+  those match the DR4 period within 10 %. Of the injected pairs that pass, 5
+  of 135 miss the true period by more than 10 %.
+- **The 39 faint ones:** probably unrelated stars or false alarms. The paper
+  already expects about 1 % false alarms among the 6108 tested, or roughly 60,
+  so its corrected share shouldn't change much. They shouldn't be listed as
+  pairs with orbits, though.
+
+**2707796667595813248:** the fit started at the DR4 orbit got stuck at 4.3 yr
+with χ² = 7717. The earlier blind search found 7.15 yr with χ² = 4774. Pairs
+that contradict DR4 therefore need the blind search, which is why all 49 are
+queued.
+
+**Mass ratios:** they're only useful for pairs wider than about 40 mas, where
+the typical error is 0.08. At 27–40 mas it's 0.3, so I suggest leaving the
+column empty for narrower pairs.
+
+When the searches finish, I'll see how many of the 221 unflagged candidates
+stand out from the 87 single stars, then write the table and the paper
+section. The work is committed on `candidate-orbits`, and nothing has been
+pushed.
+
+[In between, condensed]
+  - Compared the blind orbits of unflagged candidates with the single-star
+    control: among red stars at G = 13-17, 13.8 % exceed a gain of 1 per
+    window against 6.1 % of single stars.
+  - Added the table and numbers steps to `candidate_orbits.py`, with unit
+    tests.
+
+--- Claude (done Monday 11:09 AM) ---
+The table step is written and its four new unit tests pass. The last two
+search sets are still running, and I need them for the final numbers.
+
+**What the control says about the 221 unflagged candidates:**
+
+| Group | Unflagged candidates, gain > 5 | Expected from single stars | Orbit from the images usable | Of those, expected by chance |
+|---|---|---|---|---|
+| Red, G = 13–17 | 74 of 943 | 23 | 12 | 4 |
+| Red, G < 13 | 3 of 107 | 0 | 1 | 0 |
+| Bluer, G < 13 | 3 of 2958 | 0 | 3 | 0 |
+
+- **A gain of 1 is too low for bright stars.** Bluer single stars reach it
+  more often (5.8 %) than the unflagged candidates do (2.1 %). I'm therefore
+  using a limit of 5.
+- **The excess among red stars is real.** Some of the single stars that pass
+  may be pairs themselves, so the chance counts are more likely too high than
+  too low.
+- **The paper's 53 % is too low.** Pairs whose DR4 orbit is wrong add roughly
+  6–10 percentage points for red stars at G = 13–17 with an expected size
+  above 16 mas, giving about 60 %. The final script will give the exact figure
+  with its error.
+- **Most of these pairs get no orbit.** 59 of the 74 have fitted periods above
+  8 years, longer than the 5.5 years of data. I'll list them as pairs without
+  elements.
+- **The usable orbits look right.** At the looser gain limit of 1, 21 orbits
+  pass, and their masses are 0.97 times the brightness estimate with a scatter
+  of about 25 %. The cut allows anything within a factor of 3, so this
+  agreement is good evidence.
+
+Next I'll build the table, a figure and the paper text, and add the results to
+the release script.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> ok, once you're done pls merge back into v2. tree is clean in ~/gaia/binaries
+> and I deleted the stale handover.md
+
+[In between, condensed]
+  - Found two commits on `candidate-orbits` that the other session had made
+    there by mistake. Its plan was already on `v2` in a newer form, so the
+    `LATER.md` conflict was resolved with the `v2` version.
+  - Added a figure of periods and masses, and put the new tables into
+    `make_release.py` and the release README.
+  - Inspection of mass outliers and of known binaries led to shorter search
+    periods, the DR4 orbit as an extra start and a two-star "too faint" test.
+    Refit of the finished searches started.
+
+--- Claude (done Monday 11:22 AM) ---
+The short-period refit of all 396 stars needs about 20 minutes. I'll finish
+the table and paper text with its results, then merge.
+
+**Correction to my last update:** 6 of the too-faint companions are also among
+the 49 that contradict DR4, not 10. I had used a looser threshold for that
+count.
+
+**New since then**
+- **DR4 periods are often too short.** Where the image orbit replaces the DR4
+  one, DR4 typically gives 4–5 yr and the images give 6–30 yr. DR4 seems to
+  settle on a period near the length of its data.
+- **Test case 2707796667595813248 is recovered.** The images give 7.15 ± 0.06
+  yr and a = 108 mas, matching your model case, with a total mass of 1.74 ±
+  0.06 M☉ from the DR4 parallax.
+- **Your 53 % becomes about 60–63 %.** Pairs missed because of a wrong DR4
+  orbit add 6.7 ± 1.0 points at the strictest gain limit and 10.0 ± 1.3 at the
+  loosest.
+
+**Two mistakes of mine that the checks caught**
+- **Search grid:** it started at 0.8 yr, so a known 0.58 yr binary came back
+  at twice its period. I've added shorter periods and the DR4 orbit as a
+  start; that's the refit now running.
+- **"Too faint" test:** it checked only one of the two stars, which let an
+  orbit with 423 M☉ through as "good". It now checks both, and every good
+  orbit must also have a total mass within a factor of 3 of the estimate.
+
+**Long periods:** the injections only test periods up to about 8 yr, so longer
+image orbits will be listed but not marked as good.
+
+The release script now includes the planet-candidate tables. The other session
+accidentally made two commits on my branch at 10:39, one of them a plan for
+the site in `LATER.md`. `v2` already has a newer version of that plan, so I
+kept the `v2` one. The older text also said that free space on neon for both
+sets of residual maps (36 GB) hadn't been checked, which the new one leaves
+out.
+
+[In between, condensed]
+  - Built the final table: the blind search now finds the DR4 period for 12 of
+    13 strong double-lined pairs, and all 11 passing the quality cuts are
+    right.
+  - Wrote the paper section (the paper compiled and its numbers matched the
+    table), and all 58 tests passed.
+  - Committed, merged the two newest `v2` commits, retested, fast-forwarded
+    `v2` (be8e8dd) and copied the result files to the main `data/`.
+
+--- Claude (done Monday 11:44 AM) ---
+All three steps are done and merged into `v2` (be8e8dd); nothing has been
+pushed. After the final merge, all 58 tests pass and the paper compiles.
+
+**Result for the 788 stars in the new table**
+
+| Orbit | Stars | Well determined |
+|---|---|---|
+| DR4 orbit, improved with the images | 621 | 355 |
+| From the images alone, because DR4 is wrong or the star failed our test | 36 | 22 |
+| Clear pair, but no usable orbit | 88 | – |
+| Companion too faint to be the orbiting star | 43 | – |
+
+- **Share of pairs:** the 53 % for red stars at G = 13–17 is a lower limit.
+  Pairs with a wrong DR4 orbit add 7–10 points, so the paper now says "at
+  least 53 %" in the abstract and about 60 % in the conclusions.
+- **DR4 periods:** 30 of the 36 image orbits have a longer period than in DR4,
+  mostly 6–30 yr where DR4 gives 4–5 yr.
+- **Total masses:** the median is 1.10 times our rough brightness relation
+  (16–84 %: 0.82–1.49). This is a weak test, because the flag already requires
+  a similar size; the paper says so.
+- **Free fits as a check:** 134 pass the quality cuts, and 124 of them return
+  the DR4 period within 10 %.
+- **Double white dwarf candidates:** the total mass is 1.93 ± 0.14 M☉ for
+  Gaia-ASOI-02560. For your model case 2707796667595813248 it is 1.74 ± 0.06
+  M☉ (formal error), with a period of 7.15 yr.
+
+**Limits**
+- **Mass ratios:** only given for pairs wider than 40 mas, with a typical
+  error of 0.11. Flux ratios come out about 0.05 too high even there.
+- **Untested ranges:** no injected pair is fainter than G = 17 or has a period
+  above 8 yr. Longer image orbits are listed but not marked as good.
+- **Chance orbits:** 2 of the 87 single stars in the control also pass the
+  cuts for an image orbit. They may be real pairs.
+
+**Where things are**
+- **Code:** `scripts/candidate_orbits.py`
+- **Table and numbers:** `orbits.ecsv` and `orbit_numbers.json` in
+  `data/planet_candidates/`
+- **Paper:** two new paragraphs and a figure in Sect. `sec:planets`
+- **Release:** `make_release.py` now packs both tables. I haven't run it,
+  because it needs the finished v2 catalogue.
+
+**Still open for you**
+1. Has [a reader] agreed to be named and thanked? The star is in the paper,
+   now with an orbit and mass.
+2. The independent review by Astra should cover the new orbits too.
+3. The worktree is no longer needed; its results are all in your main `data/`.
+   Shall I remove it and the `candidate-orbits` branch?
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> here is some feedback from astra, who overall agrees this is good work:
+>
+> [pasted text]
+> A. The image-only search underestimates uncertainties
+> This is the most important bug. [candidate_orbits.py (line
+> 176)](/Users/tom/gaia/binaries/scripts/candidate_orbits.py#L176) runs the
+> search with soft=1, although the paper specifies inflation factors of 2–4. The
+> subsequent selection applies the correction to Δχ² but omits it from the
+> parameter errors.
+>
+> I reapplied the stated scaling to the saved solutions.
+> Accepted image orbits    Current    Corrected
+> Previously unflagged    16    11
+> Discrepant with DR4    20    16
+> Total    36    27
+> Of which P < 8 yr    22    22
+> The mass errors also omit the covariance between period and semi-major axis.
+> Including both effects approximately doubles the median reported mass
+> uncertainty across the 36 solutions.
+>
+> Fortunately, the 355 good DR4-prior solutions use the correct scaling.
+> B. The 1% contradiction criterion isn't calibrated
+> The statistic is the displacement from the DR4 prior at the fitted solution.
+> It doesn't generally follow χ² with six degrees of freedom.
+>
+> The injections demonstrate this directly. 12 of 396 exceed the nominal 1%
+> threshold, or 3%. The empirical 99th percentile is 36.8, compared with the
+> adopted 16.8. Using that empirical threshold would leave 19 of the 43 claimed
+> contradictions.
+>
+> I'd report the observed injection rejection rate and call these discrepant
+> solutions.
+> C. The additional 7% and the resulting 60% need more caution
+> The excess of strong companions among unflagged candidates is convincing. Its
+> interpretation is less secure.
+>
+> Of those 69 red candidates,
+> - 63 already exceed the gain threshold with a static companion.
+> - 26 pass the original gain and orbital-rank tests, failing only the predicted
+>   separation requirement.
+> - Only 17 significantly improve on quadratic motion using the adopted Δχ²
+>   criterion.
+> Some may be triples, some may have incorrect assumed masses, and some may
+> genuinely have erroneous DR4 orbits. Moreover, the original 53% already
+> includes a completeness correction for missed pairs.
+>
+> I'd keep 53% as the principal estimate and present approximately 60% as a
+> plausible estimate under additional assumptions.
+> D. The 43 faint companions aren't necessarily unrelated
+> The statement that \(f<0.4\) makes the companion physically incompatible with
+> the photocentre orbit is too strong.
+>
+> Six of those stars pass every other quality criterion. For example,
+> Gaia-ASOI-08011 gives \(f=0.092\), inferred \(q=0.264\pm0.030\), and total
+> mass \(0.80\pm0.13\,M_\odot\). That deserves further investigation before
+> rejecting an association.
+> E. Long-period solutions need an ambiguity flag
+> I independently reran three searches with different random starts.
+> Gaia-ASOI-01288 repeatedly gives two competing solutions.
+> Period    Total mass    Scaled Δχ²
+> 5.41 yr    1.22 M☉    0
+> 28.99 yr    0.97 M☉    4.25
+> It currently receives good=True. The local covariance misses this ambiguity.
+>
+> Also, the paper says injections reach only eight years. Nine accepted
+> injections actually have true periods above eight years, reaching 21.8 years.
+> More importantly, those injections test the DR4-seeded fitting procedure,
+> whereas the wider search has no equivalent injection validation.
+> [end of pasted text]
+
+[In between, condensed]
+  - Rechecked the review on the saved fits: corrected errors cut accepted
+    image orbits from 36 to 27 and raise mass errors by a median factor of
+    1.97.
+  - 12 of 396 injections exceed the nominal 1 % penalty threshold (empirical
+    99th percentile 36.8, against 16.8 adopted).
+  - Fixed the search errors, added an ambiguity flag and a blind-search test
+    on 150 injected pairs, and started it.
+  - Rewrote the claims in the paper and release notes.
+  - The test looked far too slow with 1 of 150 pairs done, so the process was
+    checked.
+
+--- Claude (done Monday 12:42 PM) ---
+False alarm: the run had only been going for 47 seconds, and it's at about 28
+s per pair, so it needs roughly 25 minutes.
+
+**All five of Astra's points hold up; every number I rechecked came out the
+same.**
+
+| Point | Finding | What I changed |
+|---|---|---|
+| **A. Search errors** | Real bug: errors of the image-only orbits lacked the factor of 2–4, and mass errors ignored that period and size are correlated | Fixed. Accepted image orbits drop from 36 to 27, and their mass errors roughly double |
+| **B. 1 % threshold** | It's really 3 % on injected pairs, so about 20 of the 49 stars would exceed it by chance | The paper gives the 3 % and calls them "discrepant", no longer "contradicting DR4" |
+| **C. About 60 %** | I claimed too much. 63 of the 69 stars clearly have a companion, but it could be a third star, for example | 53 % is the estimate again, without "at least". 60 % is only mentioned as what you'd get under stated assumptions |
+| **D. Faint companions** | "Cannot belong" was too strong; six stars pass every other cut | Reworded, with Gaia-ASOI-08011 as the example. The table now gives the fitted orbit for faint companions that agree with DR4 |
+| **E. Ambiguous periods** | Confirmed for Gaia-ASOI-01288: 5.4 or 29 yr | The table now flags these and gives the second solution. They no longer count as good |
+
+- **What remains:** 21 image orbits still count as good, down from 22. The
+  only one lost is Gaia-ASOI-01288. The 355 good DR4-based orbits are
+  unaffected.
+- **2707796667595813248:** the mass is now 1.74 ± 0.07 M☉ (was ± 0.06); the
+  period stays at 7.15 yr.
+- **My 8-year statement was also wrong:** nine injected pairs have longer
+  periods. As Astra says, they only tested fits started near the right orbit,
+  never the blind search.
+
+**The running test** closes that gap: 150 injected pairs with periods of 1–30
+yr, searched without a hint of the true orbit. It will show whether the 8 yr
+limit and the ambiguity flag are good enough. If they aren't, I'll tighten the
+cuts before finishing the paragraph on image orbits and merging into `v2`.
+
+I also saw that you've added the acknowledgement to [a reader], so that
+question is settled.
+
+[In between, condensed]
+  - Evaluated the blind-search test, rebuilt the table (788 rows, 376 good)
+    and wrote the paragraph on image-only orbits.
+  - A check of the text found a wrong number (68 % of masses within 10 %
+    should be 81 %), which was corrected, and a mass-error test was added.
+  - Committed 0e60198, fast-forwarded `v2` and synced the results.
+
+--- Claude (done Monday 1:07 PM) ---
+All of Astra's points are addressed and merged into `v2` (0e60198); nothing
+has been pushed. The tests pass, the paper compiles, and the updated results
+are in your main `data/`. No fits are still running.
+
+**The blind search now has its own test.** I injected 150 pairs with periods
+of 1–30 yr and searched for them without a hint of the true orbit:
+
+| Fitted period | Accepted and unambiguous | Wrong period (off by > 20 %) |
+|---|---|---|
+| Below 5 yr | 38 | 0 |
+| 5–8 yr | 11 | 0 |
+| Above 8 yr | 4 | 0 |
+
+- **Masses:** 81 % are within 10 % of the true value.
+- **Ambiguity flag:** it marked four more orbits, including the only wrong
+  one.
+- **Long periods:** the search accepts few pairs above 8 yr, and none with a
+  fitted period above 9.5 yr. I kept 8 yr as the limit for "well determined".
+- **Errors:** period errors are still about 1.2–1.3 times too small below 8
+  yr; the paper says so.
+
+**What changed in the results**
+
+| | Before | Now |
+|---|---|---|
+| Orbits from the images alone | 36 | 27 |
+| Of those, well determined | 22 | 21 |
+| Longest image period | about 28 yr | 11 yr |
+| Pairs without a usable orbit | 88 | 97 |
+| Well-determined orbits based on DR4 | 355 | 355 |
+| Share of pairs, red stars at G = 13–17 | "at least 53 %, about 60 %" | 53 % |
+
+DR4 periods that are too short remain a clear result: 21 of the 27 image
+orbits are longer than in DR4, up to 11 yr where DR4 mostly gives 4–5 yr.
+
+**Still open, noted in `LATER.md`**
+- What the 69 strong companions missed by the test really are: pairs with a
+  wrong DR4 orbit, or third stars.
+- The six well-fitted pairs with a faint companion, such as Gaia-ASOI-08011.
+- Orbits longer than 8 yr, where a joint fit with the epoch astrometry would
+  help.
+
+It would be worth having Astra look over the new "Orbits from the images
+alone" paragraph, since it wasn't part of the review.
+
+Shall I remove the worktree and the `candidate-orbits` branch now? Everything
+in them is in `v2` and your main `data/`.
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> yes remove the worktree and the candidate-orbits branch, switch to v2. then
+> take a stab at figuring out what the 69 really are
+
+[In between, condensed]
+  - Removed the worktree with git (the built-in tool did not apply to a
+    hand-made one) after checking it held nothing unique, unlinking the data
+    symlinks first, and deleted the branch.
+  - Compared the direction of the DR4 photocentre acceleration with that of
+    the companion, and checked with proper motions that none of the 69 moves
+    like a background star.
+  - Downloaded epoch astrometry from the DZA mirror, throttled.
+  - Wrote a scratchpad script fitting one orbit to images and astrometry
+    against two separate orbits, with a control where the DR4 orbit is turned
+    by 90 degrees.
+
+--- Claude (done Monday 1:15 PM) ---
+The early evidence says most of the 69 are ordinary bound pairs whose orbit is
+longer than DR4 gives. The test that decides it star by star is running now
+and needs about 45 minutes.
+
+**What the data already show**
+- **They're not background stars.** None of the 69 companions moves relative
+  to its star the way a background star would. The typical relative motion is
+  11 mas/yr, against a proper motion of 50 mas/yr.
+- **DR4 is seeing the companion's pull.** I compared the direction of the
+  photocentre's acceleration in the DR4 orbit with the direction to the
+  companion:
+
+| DR4 period | Stars | Aligned within 30° | Expected by chance |
+|---|---|---|---|
+| Above 1500 days | 57 | 67 % | 33 % |
+| Below 1500 days | 12 | 33 % | 33 % |
+
+  For the long periods, where one star is clearly fainter, the photocentre
+  moves towards the fainter one in 34 of 41 cases, as expected for a
+  main-sequence pair. This only says something about the group, not about
+  single stars.
+
+**The test per star:** I'm downloading the epoch astrometry for the 69 and 40
+control stars, throttled as agreed for the DZA mirror. Each star then gets two
+explanations:
+1. **Pair:** one orbit has to fit both the images and the astrometry.
+2. **Triple:** the image companion plus a separate inner orbit.
+
+For the first three stars, the shared orbit fits the astrometry about as well
+as a separate DR4-type orbit, although it has six fewer free parameters. That
+favours a pair in all three, but the test isn't calibrated yet.
+
+**Two controls** will show how far to trust it:
+- 40 flagged pairs that agree with DR4 should come out as pairs.
+- The same 69 stars with their DR4 orbit turned by 90° should fail, because
+  that mimics an unrelated inner orbit.
+
+The cleanup is done: worktree and branch are removed, you're on `v2`, and your
+data is untouched. The test scripts are in my scratchpad for now; I'll only
+add them to the repo if the result belongs in the paper.
+
+--- Claude (done Monday 1:44 PM) ---
+All 109 stars downloaded without a failure (3.7 MB in total). The joint fits
+have started: 175 remain across the 69 stars and both controls, on three niced
+processes. At about 26 s each, that's roughly 25 minutes.
+
+I'll be notified when they finish. Then I'll check whether the two controls
+come out as they should, before I classify any of the 69.
+
+[In between, condensed]
+  - Compared the 69 with both controls and examined the 13 failures.
+  - Checked how much of the DR4 orbit the blended centroid alone could fake:
+    the predicted shift did not explain the measured astrometry.
+  - Moved the test into `scripts/candidate_companions.py` with the frozen list
+    `selections/candidate_companions.ecsv`, reproduced three results exactly,
+    and committed (a83619b).
+
+--- Claude (done Monday 2:05 PM) ---
+Most of the 69 are ordinary bound pairs whose real orbit is longer than the
+one DR4 gives. For at least 56 of them, the companion in the images is the
+star causing the DR4 signal.
+
+**The test:** can a single orbit explain both the images and Gaia's epoch
+astrometry, or is a separate inner orbit needed?
+
+| Sample | One orbit is enough |
+|---|---|
+| The 69 missed companions | **56 of 69** |
+| Control: flagged pairs that agree with DR4 | 40 of 40 |
+| Control: the same 69, with the DR4 orbit turned by 90° | 1 of 69 |
+
+**Why I trust it**
+- **Masses:** I put no constraint on them, yet the median total mass of the 56
+  is 1.0 times the expected value (16–84 %: 0.8–1.5).
+- **Periods:** 55 of the 56 have a longer period than in DR4, and 53 are
+  longer than the 5.5 years of data.
+- **Not background stars:** none of the 69 moves like one.
+- **Not a centroid artefact:** the shift expected from a partly resolved pair
+  doesn't correlate with the measured astrometry.
+
+**The other 13**
+- **Two likely triples:** 6034241519750043136 needs an extra inner orbit of
+  0.40 yr. In 6442237608681598080 the DR4 orbit (2.87 yr) looks like a real
+  inner orbit.
+- **One is probably a pair on the DR4 orbit:** 2962794236080240128 gives 2.12
+  yr, against 2.13 yr in DR4.
+- **Six just miss the limit:** I set it at 30, after seeing the controls; they
+  score 31–40.
+- **Four are unclear.**
+
+**What this means for the 53 %:** the 56 pairs add 6.4 points, giving about
+**59 %** for red stars at G = 13–17. Astra's concern about counting pairs
+twice doesn't apply here: only 2 of 222 injected pairs with such a strong
+signal fail the flag test, so the completeness correction doesn't already
+include them. Weaker companions (gain 1–5) aren't tested, so 59 % could still
+be a little low.
+
+**Limits:** this shows that they are pairs, not what their exact orbits are.
+With periods longer than the data, I wouldn't publish individual periods or
+masses.
+
+It's committed on `v2` (a83619b), not pushed:
+`scripts/candidate_companions.py`, the frozen star list and a note in
+`LATER.md`.
+
+**Your decision:** shall I put this in the paper, with about 59 % as the main
+number in the abstract and conclusions? I'd recommend it, but have Astra check
+this test first, since it reverses the caution they asked for.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> sure, put it in the paper, then I ask astra.
+
+[In between, condensed]
+  - Updated the abstract, the paragraph on missed companions, the conclusions
+    and the release script.
+  - Corrected an added phrase that claimed too much, ran the tests, compiled
+    and committed 04a20e7.
+
+--- Claude (done Monday 2:12 PM) ---
+The result is in the paper and committed on `v2` (04a20e7), not pushed. The
+paper compiles and all tests pass.
+
+**What changed in the paper**
+- **Abstract:** 59 % of the candidates around red stars at G = 13–17 are
+  stellar pairs (was 53 %).
+- **Conclusions:** also 59 %, plus a sentence that about a tenth of these
+  pairs have a longer true orbit than in DR4.
+- **"Companions the test misses"** (Sect. `sec:planets`): rewritten with the
+  joint fit, both controls, the 56 of 69 result, the two likely triples and
+  the step from 53 % to 59 ± 2 %.
+- **Table 12** still shows 53 ± 2 %, since it covers only the original test.
+  The text now calls these the pairs "this test can recognise".
+
+The release script now also packs the epoch astrometry used here (3.7 MB).
+
+**What Astra should look at**
+1. **The limit of 30:** I chose it after seeing the controls, not before. At
+   20, 54 of the 69 pass; at 50, 62 do, but then about 5 of the 69 turned
+   orbits pass too.
+2. **The turned-orbit control:** does turning the DR4 orbit by 90° imitate a
+   triple well enough? It keeps the DR4 period, so it says nothing about inner
+   orbits with other periods.
+3. **The centroid model:** it uses one average LSF per star. The predicted
+   shift doesn't show up clearly in the measured astrometry, so the model
+   itself is barely tested.
+4. **The sum 53 % + 6 %:** it assumes no overlap with the completeness
+   correction, based on 2 of 222 injected pairs. Those were injected on
+   correct DR4 orbits.
+5. **The error of ± 2 %:** it only covers counting statistics.
+
+**Files for the review:** the code is `scripts/candidate_companions.py`, the
+star list is `selections/candidate_companions.ecsv`, and the results are in
+`data/planet_candidates/companions.ecsv`. The paragraph "Orbits from the
+images alone" is also new since Astra's last review.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> astra says hi:
+>
+> [pasted text]
+> **I now agree that most of the additional companions are probably the stars
+> causing the astrometric signal.** The joint analysis substantially strengthens
+> that interpretation. I'd be comfortable with *about 59%* as an estimate, but
+> there are still problems with the classification of individual systems and the
+> certainty of the paper's wording.
+>
+> I reviewed `04a20e7`, reproduced all three saved results tables exactly, ran
+> all 59 tests successfully, and independently refitted the 56 accepted systems
+> with modified assumptions.
+>
+> ## 1. The joint fit has a physical problem
+>
+> The mass fraction \(B=M_2/(M_1+M_2)\) is an unconstrained linear parameter in
+> [candidate_companions.py:45](/Users/tom/gaia/binaries/scripts/candidate_companions.py#L45).
+>
+> Some accepted solutions are extraordinary.
+>
+> | Gaia-ASOI | Period (yr) | Mass fraction | Total mass (M☉) |
+> |---|---:|---:|---:|
+> | 01598 | 389 | **34.35** | 3.96 |
+> | 04010 | 76 | **1.37** | 1.25 |
+> | 03944 | 13 | 0.38 | **98.50** |
+> | 04509 | 9.8 | 0.54 | **41.43** |
+> | 02587 | 12 | 0.45 | **8.02** |
+>
+> Eight of the 56 fail either the physical mass-fraction constraint or the
+> factor-of-three mass consistency cut already used elsewhere in the paper.
+>
+> The median mass ratio of 1.00 is correct, but it conceals this tail.
+>
+> I'd constrain \(0<B<1\) and repeat the classification with physically
+> plausible masses. Some of these stars have alternative solutions that satisfy
+> the constraints.
+>
+> ## 2. Claude's five questions
+>
+> ### The threshold of 30
+>
+> I'm reasonably comfortable with it.
+>
+> | Threshold | Agreeing controls | Missed candidates | Turned controls |
+> |---|---:|---:|---:|
+> | 20 | 38/40 | 54/69 | 0/69 |
+> | 30 | 40/40 | 56/69 | 1/69 |
+> | 50 | 40/40 | 62/69 | 5/69 |
+>
+> The population result is fairly insensitive to this choice.
+>
+> One qualification is that the statistic isn't a conventional likelihood-ratio
+> statistic. Twelve accepted systems have *negative* excess, reaching −95. The
+> shared model includes nonlinear centroid motion that the independent
+> astrometric Keplerian lacks. I'd explicitly describe this as an empirically
+> calibrated statistic.
+>
+> ### The turned-orbit control
+>
+> **90° is too favourable a control.** I tested the alignment of the image-only
+> orbital tracks with the measured epoch astrometry after projecting out the
+> five astrometric parameters, rotating the tracks through 180 orientations.
+>
+> For the 56 accepted systems, the median absolute correlations were
+>
+> | Orientation | Correlation |
+> |---|---:|
+> | Fitted | 0.56 |
+> | Median rotation | 0.40 |
+> | Rotated 90° | 0.06 |
+>
+> Nevertheless, 46 of 56 fitted orientations rank in the best fifth, including
+> 27 of the 35 that failed the original orbital-rank test.
+>
+> That is genuinely encouraging evidence of association. I'd replace the single
+> 90° control with random orientations, phases and periods, including plausible
+> hierarchical triples.
+>
+> ### The centroid model
+>
+> I ran a sensitivity experiment on all 56 accepted systems, enforcing physical
+> mass fractions and also trying a simple linear photocentre response.
+>
+> | Model | Passing |
+> |---|---:|
+> | Claude's original | 56 |
+> | Bounded mass fraction | 53 |
+> | Bounded, linear photocentre | 46 |
+>
+> My refits used fewer starting solutions, so these are sensitivity checks, not
+> replacement catalogue counts.
+>
+> I also compared the average LSF with individual CCD profiles at random
+> subpixel phases using the image-only tracks. The median difference after
+> averaging within transits was **0.052 mas rms**, compared with 0.073 mas for
+> the predicted nonlinear centroid signal itself.
+>
+> That's large enough to matter. Even so, the linear model still supports a
+> substantial majority of the proposed associations.
+>
+> ### Adding 53% and 6%
+>
+> This is where I found a reproducibility issue. The paper's **two failures
+> among 222 strong injections** doesn't match the saved data.
+>
+> | Injection selection | Failures |
+> |---|---:|
+> | Gain > 5 | 5/222 |
+> | Also expected separation > 16 mas | 1/218 |
+>
+> More importantly, those injection gains use the correct supplied orbit. The 69
+> candidates are selected on a free orbit. Of the 56 accepted additional pairs,
+> **23 have gain below 5 on their DR4 orbit**.
+>
+> The injections therefore don't establish zero overlap with the completeness
+> correction. I suspect the overlap is small, but the current argument doesn't
+> demonstrate that.
+>
+> ### The ±2%
+>
+> Reasonable as counting uncertainty. I propagated the original completeness and
+> false-alarm uncertainties together with the additional detections, accounting
+> for their being drawn from the unflagged sample. I get **59.3% with a 68%
+> interval of 57.3–61.5%**.
+>
+> The uncertainty in the physical interpretation is additional. Using 46 instead
+> of 56 gives 58.0%, so the headline estimate is reasonably robust.
+>
+> ## 3. Orbits from the images alone
+>
+> Claude fixed the previous issues here. The covariance propagation, error
+> inflation, ambiguity flag and new blind injection experiment all check out.
+>
+> The result of 53 unambiguous recoveries, all within 20% in period and 43
+> within 10% in mass, is encouraging. The two white dwarf results survive as
+> well.
+>
+> I'd retain this section.
+>
+> ## 4. What I'd change in the paper
+>
+> The strongest overstatement is in [the new
+> paragraph](/Users/tom/gaia/binaries/paper/gaia_pairs.tex#L1511).
+>
+> > Of the 69 real cases 56 pass, so the companion is the orbiting star.
+>
+> I'd say that **56 are consistent with a shared orbit, suggesting that most of
+> the additional companions account for the astrometric signal.**
+>
+> I'd also soften the conclusion that a tenth have a longer *true* orbit. Among
+> the 56, the median fitted period is 17.9 years, nine exceed a century, and one
+> reaches 1,555 years. The preference for longer periods is convincing. Their
+> determination is another matter.
+>
+> **My recommendation:** keep the 59% estimate, qualify it as approximate, fix
+> the physical constraints and injection argument, and improve the triple
+> control. I wouldn't revert to 53%. The new analysis has earned a higher
+> estimate.
+>
+> No repository changes or remote access.
+> [end of pasted text]
+
+[In between, condensed]
+  - Confirmed the review's points on the saved data. The paper's "2 of 222"
+    injection failures came from a file that still included stars with a known
+    companion.
+  - Rewrote `candidate_companions.py` with physical limits, random unrelated
+    orbits and simulated hierarchical triples as controls.
+  - Measured on the 40 control pairs how much of the predicted non-linear
+    centroid shift Gaia's astrometry shows: 0.48 +- 0.04. A first version with
+    per-window corrections was replaced by this measured model.
+  - Started the run on all stars and controls and added a summary of the pair
+    share, with and without the largest possible double counting.
+
+--- Claude (done Monday 2:31 PM) ---
+Astra is right on all the main points, and the rebuilt test is now running on
+all stars (about 35 minutes).
+
+| Astra's point | What I found | What I'm doing |
+|---|---|---|
+| **Impossible mass fractions and masses** | Confirmed: 8 of the 56 | Mass fraction limited to 0–1; total mass must be within a factor of 3 of the expected one |
+| **Turned orbits too easy a control** | Agreed | Six simulated controls per star: three unrelated orbits with random orientation, phase and period, and three hierarchical triples |
+| **Centroid model** | See below | Replaced by a measured one |
+| **"2 of 222" injections** | My mistake: I read a file that still included stars with a known companion. The right number is 1 of 218 | Corrected |
+| **Overlap with the completeness correction** | It can now be bounded: at most 21 of the 56 could be counted twice | Lower limit given alongside the estimate |
+| **Wording too certain** | Agreed | To be softened once the results are in |
+
+**The centroid model was the weak point, but not in the way Astra expected.**
+I measured on the 40 known pairs what Gaia's positions do:
+- They show 48 ± 4 % of the non-linear shift that the average LSF predicts.
+  The scatter between stars suggests the real error is closer to 8 %.
+- Corrections from each window's own LSF hardly show up at all (0–7 %), and
+  using them made the fits clearly worse for two of three test stars.
+
+I now use the 48 %, and repeat every fit with 0 % and 100 % to see how much
+the answer depends on it.
+
+**The share of pairs** barely moves. With the previous 56 stars I get 59.2 %
+(56.8–61.6), close to Astra's 59.3 %. With the largest possible double
+counting it's 56.8 %. So it's clearly above the original 53 % either way.
+
+**In the first three stars,** all nine unrelated orbits are rejected, but 3 of
+the 9 simulated triples pass. A triple can look like a pair when the outer
+star dominates the signal. I'll therefore correct the final count for the
+share of triples that slip through, and only then update the paper.
+
+[In between, condensed]
+  - The summary step ended in an error on the first full results.
+  - Found that too many simulated triples passed, added a direct test for an
+    additional inner orbit, tried it on six stars and started a new full run.
+
+--- Claude (done Monday 2:54 PM) ---
+The rebuilt test turned up a flaw in my own method, now fixed. The last pass
+over all stars is running and needs about 15 minutes.
+
+**The flaw:** the earlier test let 14–55 % of the simulated triples pass,
+depending on their inner period. I had taken the error scale from a model that
+ignores the companion. That model fits a triple badly, so the errors were
+inflated and hid the misfit. Astra's request for realistic triples brought
+this to light; my 90° control couldn't.
+
+**The new criterion** asks directly whether adding an inner orbit improves the
+fit. First results:
+
+| | Gain in χ² from an added inner orbit |
+|---|---|
+| Three known pairs | 9–30 |
+| Three of the 69 | 11–18 |
+| Nine simulated triples | 151–2370 |
+| Nine unrelated orbits | 137–2111 |
+
+In these first stars the real companions look like the known pairs and nothing
+like triples. With so few stars that isn't a result yet.
+
+When the full run is done, I'll set the limit from the 40 known pairs, count
+the pairs for all three centroid models, work out the share with and without
+the possible overlap, and then update the paper.
+
+[In between, condensed]
+  - Looked at the distributions of the gain from an added inner orbit and set
+    the limit at 50.
+  - Result: 55 of 69, 37 of 40 known pairs, 14 of 207 triples and 10 of 207
+    unrelated orbits pass. All 14 triples that slip through have inner periods
+    above 3 yr.
+  - Rewrote the paper paragraph and notes, added the table to the release, and
+    committed 5474a7f.
+
+--- Claude (done Monday 3:08 PM) ---
+The estimate of about 59 % holds, now with a much stricter test behind it.
+It's in the paper and committed on `v2` (5474a7f), not pushed.
+
+**New result:** 55 of the 69 stars are consistent with a single orbit shared
+by the images and the epoch astrometry. Corrected for the pass rates of the
+controls, that corresponds to about 59 pairs.
+
+| Sample | Passes |
+|---|---|
+| The 69 missed companions | 55 |
+| Known pairs | 37 of 40 |
+| Simulated triples | 14 of 207 |
+| Unrelated inner orbits | 10 of 207 |
+
+**How firm the 59 % is**
+
+| Assumption | Share of pairs |
+|---|---|
+| All 55 added | 59 % (57–62) |
+| Largest possible overlap with the completeness correction | 57 % |
+| Only the 44 stars that pass with all three centroid models | 58 % |
+
+**Astra's points**
+- **Impossible masses and mass fractions:** excluded. Eight of the 55 still
+  sit just at the edge of the allowed mass range.
+- **Control for triples:** replaced by 414 simulations. They showed that my
+  first criterion missed up to half of the triples, so I replaced that too.
+- **Injection count:** I had misread a file. The paper now uses the overlap
+  limit above instead.
+- **Wording:** "consistent with a shared orbit", and the images "favour" a
+  longer orbit. The periods are described as poorly determined.
+
+**Stars with a second orbit:** five clearly need one. 6034241519750043136
+needs an orbit of 0.40 yr. In 5007011889437256192 and 6442237608681598080 the
+second orbit is close to DR4's, as expected for a triple.
+
+**This may affect another part of the paper.** In partly resolved pairs,
+Gaia's positions show only about half (48 ± 8 %) of the centroid shift our LSF
+predicts. The mass ratios in Sect. `sec:res_masses` assume the full shift. The
+effect is probably small, since the paper puts that whole correction below
+0.07 in mass ratio. It should still be checked before submission, and I've
+noted it in `LATER.md`.
+
+**For Astra's next look:** I set the limit of 50 after seeing the controls and
+the real stars. At 25 or 100, 34 or 63 of the 69 pass, but so do 23 or all 40
+of the known pairs.
+
+Shall I check the effect on the mass ratios next?
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> nah, let's leave it at that for the time being. thx. are we done here
+> otherwise?
+
+[In between, condensed]
+  - Checked for loose ends: clean tree, no processes left, `v2` 43 commits
+    ahead of origin.
+
+--- Claude (done Monday 5:58 PM) ---
+Yes, we're done. Everything is committed on `v2`, the working tree is clean,
+nothing of mine is still running, and the worktree is gone. All three goals
+from the handoff are in the table, the paper and the release script.
+
+**When you pick this up again**
+- **Push:** `v2` is 43 commits ahead of GitHub. Pushing makes the
+  planet-candidate result public, so that's your call.
+- **Astra:** hasn't seen the latest version (5474a7f) yet, which has the new
+  triple test and the measured centroid shift.
+- **Mass ratios in Sect. `sec:res_masses`:** the check of the centroid shift
+  is noted in `LATER.md`. It should be done before submission.
+- **Release:** I changed `make_release.py` but haven't run it, because it
+  needs the finished v2 catalogue.
+
+The fit results in `data/planet_candidates/` (28 MB) and the epoch astrometry
+in `data/faint/epoch_astrometry/` aren't in git, so they exist only on this
+laptop. They can be regenerated with the scripts, but that takes a few hours
+of computing.
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> wich are the new figs in paper?
+
+[In between, condensed]
+  - Compared the figure folder with tag `v1` and with the day's commits.
+
+--- Claude (done Monday 6:23 PM) ---
+From this session there's one new figure: **Fig. 18** (p. 22),
+`paper/figs/candidate_orbits.pdf`. The left panel shows the period from the
+images against the DR4 period, the right panel the total mass against absolute
+magnitude.
+
+Five figures are new since v1, the version on arXiv:
+
+| Figure | Page | File in `paper/figs/` | Shows |
+|---|---|---|---|
+| 16 | 20 | `candidate_example.pdf` | One planet candidate that is a pair of stars (Gaia DR4 610387184306604160) |
+| 17 | 21 | `candidates.pdf` | Luminous companions of the planet candidates: sizes, shares, colours |
+| **18** | 22 | `candidate_orbits.pdf` | Periods and total masses of those pairs |
+| 19 | 23 | `variable_component.pdf` | Which star of a pair is eclipsed (still made with v1 fits) |
+| C.1 | 33 | `dpac_residuals.pdf` | Comparison with the DPAC residual images |
+
+Figures 1 (concept), 3 (single-star profiles), 7 (faint validation) and 8 (DR4
+resolved pairs) already existed in v1 but have been redrawn since.
+
+The 69 missed companions have no figure of their own, only text. If you want
+one, the clearest would show how much an added inner orbit improves the fit
+for the 69, the known pairs and the simulated triples.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> yes, make that figure for the 69 companions pls
+
+[In between, condensed]
+  - Added a figure command to `candidate_companions.py`, with colours checked
+    for colour-blind safety: one panel each for known pairs, the 69 and
+    simulated triples.
+  - A check caught that the axis range cut off the lowest value; widened it,
+    added figure and caption to the paper, and committed 7a642ca.
+
+--- Claude (done Monday 6:31 PM) ---
+The figure is in the paper as **Fig. 19** (p. 22), next to the text about the
+69. It's committed on `v2` (7a642ca), not pushed.
+
+It shows how much the fit improves when an inner orbit is added to that of the
+companion. There is one panel per sample, all on the same axis, with the limit
+of 50 dashed:
+
+- **Known pairs (40):** nearly all lie below the limit.
+- **Missed companions (69):** they follow the known pairs, apart from five
+  stars well to the right, above 200. Those are the ones that clearly need a
+  second orbit.
+- **Simulated triples (207):** most lie far above the limit, with a small tail
+  below it.
+
+In the middle panel you can count 56 stars below the limit, while the text
+says 55. One of them fails the condition on the total mass, and the caption
+says so.
+
+The eclipsing-pair figure has moved from 19 to 20. To redraw the new one, run
+`uv run scripts/candidate_companions.py figure`; the file is
+`paper/figs/candidate_companions.pdf`.

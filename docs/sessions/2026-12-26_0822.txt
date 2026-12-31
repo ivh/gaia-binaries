@@ -1,0 +1,1502 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (the v2 LSF)
+========================================================================
+
+Session of 2026-12-26 to 2026-12-27 (Sat-Sun), Thomas Marquart with Claude
+Code (Opus 5.6), in ~/gaia/binaries (laptop). Why the LSF leaves star-specific
+residuals: missing parameters found in parallel with Codex, and the v2 LSF
+built, tested on pair fits and adopted. Edited from the raw Claude Code
+session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> we calibrated the LSF and recently compared it to DPAC's via their drizzled
+> images. I know the imags are the combination of all the scans, but we know the
+> raw inputs that was used, so cant we reconstruct their LSF from the images
+> after all? just a hunch
+
+[In between, condensed]
+  - Read `dpac_residuals.py`, the previous commit and the DR4 residual-image
+    and PSF papers (Harrison et al., Rowell et al.) to see how the images are
+    built.
+  - Wrote throwaway scripts in the scratchpad that build per-star normal
+    equations for a shared PSF error seen through the drizzle, and tested them
+    on 60, then 199 stars with held-out prediction.
+  - A synthetic test on 100 stars showed that the recovery hinges on using the
+    same weights in the inversion as in the stacking.
+
+--- Claude (done Saturday 8:31 AM) ---
+Your hunch is right in principle: their PSF can be recovered from the images.
+In practice we only get an averaged version, and an unknown detail of their
+stacking currently limits it. I also don't think it would improve our LSF.
+
+**Why it works:** each residual image is S[data − F·PSF], where S is the
+stacking. S is essentially linear, and we have the windows, angles, gates and
+fluxes. My replica of S gives sample counts that correlate at 0.9992 with
+theirs. Photon noise is only about 0.5% of the image variance within 150 mas,
+so noise isn't the limit.
+
+**Test on real images:** I fitted one common 2-D PSF error in the window frame
+to 199 stars of normal colour, separately for the brighter and fainter half,
+and predicted held-out stars.
+
+| Ring | Variance of held-out DPAC images explained |
+|---|---|
+| 0–150 mas | 59% |
+| 150–400 mas | 24% |
+| 400–700 mas | 58% |
+
+So there is a real, shared DPAC PSF error in the images. The rest varies
+between stars or is not captured by my model.
+
+**Synthetic test:** I injected a known PSF error into the stacks of 100 stars
+and inverted them.
+
+| Weights used in the inversion | Error on symmetric part (true rms 0.40) | Error on antisymmetric part (true rms 0.26) |
+|---|---|---|
+| same as in the stacking | 0.03 | 0.04 |
+| different (exposure instead of inverse variance) | 0.19 | 0.15 |
+
+Units are 10⁻³ of the flux per along-scan sample.
+
+**What limits it:**
+- **Scan angles:** uniformly spread angles leave only the circular part of the
+  error. The antisymmetric part survives because coverage is uneven and
+  differs between stars.
+- **Their recipe:** the paper says "inverse-variance weighting and outlier
+  rejection" without the formula. Guessing wrong costs half the signal or
+  more, so I don't trust any actual DPAC profile I derived. Inverse variance
+  does predict the real images better than exposure weights.
+- **Averaging:** I only recovered a mean over CCDs, gates and across-scan
+  rates. DPAC has 1268 calibration units, and separating those looks
+  unrealistic to me.
+- **No confirmation on real data:** inverting our own residuals was
+  inconclusive, because they vary too much from star to star.
+
+**Is it useful?** Not much for our LSF. Their residuals are only about 10⁻³ of
+the peak, so to that accuracy the DPAC PSF is simply the mean of the windows,
+which we can measure directly per CCD and gate. Our excess at 150–400 mas
+should be fixed from the windows too, with the DPAC images as the benchmark.
+
+The unknown weighting does not affect the paper's comparison table. With
+inverse-variance weights our residuals change from 0.61 to 0.54 at 150–400 mas
+and hardly at all in the core.
+
+I'd stop here, unless you want to ask Harrison for the exact weighting and
+rejection rule. With that, the mean DPAC PSF error would be a quick job. I
+changed nothing in the repo; the test scripts are only in the session
+scratchpad.
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> this is from astra on the same question, who seems more optimistic, is she
+> wrong?
+>
+>
+>
+> [pasted text]
+> **Yes, I think we can recover a useful approximation to their LSF.** And
+> there's evidence in our existing data that this is worth pursuing.
+>
+> The important distinction is that we don't need to undo the drizzle for every
+> individual observation. We need to recover a *shared instrumental model* from
+> many differently drizzled observations.
+>
+> ### The inverse problem
+>
+> For star \(s\), DPAC delivers
+>
+> \[
+> R_s = D_s\left[I_s-P_s(\boldsymbol\theta)\right]
+> \]
+>
+> where \(I_s\) are the original CCD windows, \(D_s\) is the drizzle operator
+> and \(P_s\) is their fitted PSF model.
+>
+> We have \(I_s\) and \(R_s\). If we can reproduce their drizzle operator, with
+> the weights and rejection masks held fixed, then
+>
+> \[
+> \boxed{D_s P_s(\boldsymbol\theta)=D_s I_s-R_s}
+> \]
+>
+> We effectively have an observation of their **drizzled PSF**.
+>
+> A typical star in our comparison has 535 usable CCD windows, or 115,560 input
+> samples, compressed into 10,404 output pixels. Recovering arbitrary individual
+> PSFs is hopeless. But fitting a common basis with coefficients depending on
+> CCD, FoV, colour, gate and time is a very different problem. Every additional
+> star supplies another set of constraints with a different mixing matrix.
+>
+> ### I tried a quick experiment
+>
+> Using our 199 normal-colour comparison stars, I fitted angular Fourier modes
+> of the DPAC residual images, rotated and averaged according to each star's
+> actual scan history. I trained on half the stars and predicted the other half,
+> repeating this 20 times.
+>
+> Fraction of squared residual signal explained on held-out stars:
+>
+> | Model | 0–150 mas | 150–400 mas |
+> |---|---:|---:|
+> | Mean residual image | 56.5% | 13.6% |
+> | Including scan angles, \(m\leq2\) | 59.5% | 17.9% |
+> | Including scan angles, \(m\leq6\) | 59.5% | **19.7%** |
+> | Shuffled scan histories, \(m\leq6\) | 56.2% | 12.7% |
+>
+> So the drizzle **does preserve recoverable information about the instrumental
+> orientation**, particularly in the wings. Even this crude model picks it up.
+> This establishes that scan-dependent structure survives, although it doesn't
+> yet establish how accurately we can recover the LSF.
+>
+> ### The catch
+>
+> I checked [Harrison et al. (2026), Sect.
+> 2.2](https://arxiv.org/html/2612.03891v1#S2.SS2). Three things complicate the
+> inversion.
+>
+> - DPAC fits position and flux per transit. We don't have their fitted values
+>   directly.
+> - They use inverse-variance weighting and outlier rejection. Our [comparison
+>   script](/Users/tom/gaia/binaries/scripts/dpac_residuals.py) approximates the
+>   drizzle with exposure and overlap weighting.
+> - They subtract a genuine 2D PSF. We need to distinguish AL structure from AC
+>   structure before marginalising over AC.
+>
+> The second point worried me enough to test it. On 32 randomly selected
+> normal-colour stars, approximate photon-noise inverse-variance weighting
+> actually increased our median wing RMS from 0.61 to 0.68, against DPAC's 0.13,
+> in our usual units of \(10^{-5}\) stellar flux per pixel. So the weighting
+> difference alone doesn't seem to explain their advantage.
+>
+> ### What I'd actually try
+>
+> I'd start with a **differential reconstruction**, using our existing LSF as
+> the starting point.
+>
+> \[
+> R_{\rm ours}-R_{\rm DPAC}
+> \simeq D\left[P_{\rm DPAC}-P_{\rm ours}\right]
+> \]
+>
+> 1. Construct a modest 2D correction basis, initially common to all CCDs.
+> 2. Forward-drizzle each basis function through the actual observing history of
+>    each star, accounting for the fitted flux and centring.
+> 3. Examine the singular values of the combined design matrix to see which
+>    modes are identifiable.
+> 4. Recover the AL marginal and test it against independent, original CCD
+>    windows.
+>
+> The particularly interesting trick is that **we already have a known-answer
+> experiment**. We can pretend our red-extended LSF is the secret DPAC model,
+> generate its drizzled residual images, and see whether we can recover the red
+> correction starting from our released LSF. That would quantify the information
+> loss before we tackle any uncertainties in DPAC's processing.
+>
+> I'd definitely pursue this. The factor of four in the wings is a substantial
+> incentive, and we have everything locally to do the first experiment.
+> [end of pasted text]
+
+[In between, condensed]
+  - Took up Astra's points: the plain mean-image baseline had been missing,
+    and wrong weights had been called fatal after only one extreme mismatch
+    had been tried. The ESA FITS files were found to carry a flux error map
+    that can reveal DPAC's weighting.
+  - Tested weighting recipes against that map, redid the synthetic inversion,
+    and checked how much of the v1 residual a correction common to all stars,
+    or specific to one star, could remove.
+
+--- Claude (done Saturday 8:37 AM) ---
+No, Astra is mostly right, and more so than I was on whether the inversion
+works. Where I'd still disagree is the payoff: the new checks suggest their
+mean PSF would barely improve our LSF.
+
+**Where she is right and I was wrong**
+- **Their weighting is not a blocker.** I had only tested exposure weights,
+  which their paper already rules out. With any reasonable inverse-variance
+  variant, the synthetic inversion recovers the error to 0.03–0.06, for true
+  values of 0.40 (symmetric) and 0.26 (antisymmetric).
+- **We don't need to ask Harrison first.** The ESA FITS files include a flux
+  error map. For our 7 stars with that file, inverse variance from the raw
+  counts reproduces it with a correlation of 0.987. The sample counts suggest
+  a drizzle drop of 0.7–1 pixel. A centre-to-edge offset in the error maps and
+  the outlier rejection remain unexplained.
+- **I left out the baseline.** A plain mean image of the other stars already
+  explains 57% (core) and 14% (150–400 mas), matching her numbers. My 2-D
+  model reached 59% and 24%, so orientation adds little in the core and a
+  modest amount farther out.
+
+**The weighting discrepancy:** both results are correct. Weights from noisy
+counts give her 0.68 for our wings, and weights from the model give my 0.54.
+Neither explains DPAC's advantage.
+
+**Where I disagree: the factor of four as an incentive**
+
+| Our residual images | 0–150 mas | 150–400 mas |
+|---|---|---|
+| now (199 stars) | 1.70 | 0.61 |
+| minus mean residual of other stars | 1.62 | 0.57 |
+| minus mean per magnitude half, FoV and CCD | 1.62 | 0.56 |
+| now (69-star subset) | 1.67 | 0.57 |
+| minus each star's own mean | 0.80 | 0.39 |
+| only errors at along-scan distance < 150 mas | 1.66 | 0.43 |
+| DPAC (199 stars) | 1.08 | 0.14 |
+
+- **Our error is mostly specific to each star.** It persists between odd and
+  even windows (correlation 0.73), but a common correction hardly helps. A
+  recovered mean DPAC PSF would be just such a correction.
+- **The "wing" excess is largely core error**, spread across scan into that
+  ring. Our paper and `LATER.md` attribute it to the LSF wings, which needs
+  rewording.
+- **I was also wrong** that window averages per CCD would fix it.
+
+One detail in her plan needs changing: R_ours − R_DPAC is not yet D[P_DPAC −
+P_ours], because our residuals are along-scan only. We would first need a 2-D
+version of ours.
+
+**What I'd do:** first find what the star-specific residual depends on, such
+as magnitude, spectrum within the colour bin, or observing time. That uses
+only the windows and targets the larger error. The inversion is feasible as a
+side project to characterise the DPAC PSF, and her known-answer test with the
+red extension is a good first step for it.
+
+Want me to look for what drives the star-specific residual, and correct the
+wing wording in the paper and `LATER.md`?
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> so you're saying we're missing one (or more) parameters in our LSF grid? try
+> find what drives the star-specific residual
+
+[In between, condensed]
+  - Built a table of one row per window (240,717 windows) with covariates and
+    along-scan residuals, and decomposed the star means: one core-width
+    pattern carried 94% of the star-to-star variance.
+  - Separated charge from magnitude by following the same star through
+    different gates. A script failed on an import path and was rerun.
+  - Made DR4-style residual images of held-out stars with charge and time
+    terms added.
+
+--- Claude (done Saturday 8:45 AM) ---
+Yes, the LSF is missing a parameter: **the charge collected per window**. The
+more electrons, the broader the core. That looks like the brighter-fatter
+effect, which Rowell et al. list as not yet handled in DPAC's PSF either.
+
+## Evidence (200 single stars, normal colours)
+- **One pattern dominates:** 94% of the star-to-star variation is the core
+  being too broad or too narrow.
+- **It is charge, not a property of the star:** the same star gets a broader
+  core in the gates where it collects more charge. In arbitrary units, the
+  slope is −40 ± 3 per 10⁶ e⁻. Magnitude, spectrum or a hidden companion can't
+  cause that.
+- **Red stars show it too**, with slopes of −39, −31 and −21 from moderately
+  to very red.
+- **Nothing else matters much per star:** once charge is included, colour, FoV
+  and CCD strip add nothing, and magnitude very little.
+- **G = 11 is the worst spot:** our two libraries meet there, and each has
+  absorbed the average charge of its own templates.
+
+Use the expected charge (the star's median rate × gate exposure), not the
+measured window flux. A sharper core puts more light in the window, which even
+flips the sign of the trend within a star.
+
+## Gain on held-out stars
+Residual images as in the paper's table, median rms in 10⁻⁵ of the flux per
+pixel:
+
+| | 0–150 mas | 150–400 mas |
+|---|---|---|
+| now | 1.70 | 0.60 |
+| new constants per library and gate | 1.55 | 0.54 |
+| + charge (linear and quadratic) | 1.25 | 0.50 |
+| + finer time steps | 1.17 | 0.45 |
+| DPAC | 1.08 | 0.14 |
+
+- **Core:** now close to DPAC. At 11 < G < 11.6 it improves most, from 5.0 to
+  2.7, but DPAC has 1.6. Our numbers are still flattered by being along-scan
+  only.
+- **Second missing piece, time:** the core width drifts and jumps, for example
+  around 2016.7, 2017.6 and 2018.9, and our year bins miss that. It matters
+  per window more than per star. I chose the steps from these same stars, so
+  that gain is slightly optimistic.
+- **150–400 mas:** still three times worse than DPAC, and charge doesn't
+  explain it.
+
+## It affects our pair fits
+In the control sample, the error shows up as false close pairs of similar
+brightness among single-star nulls:
+
+| G | Median fitted f | Nulls with f > 0.2 |
+|---|---|---|
+| 10.5–11 | 0.00 | 14% |
+| 11–11.3 | 0.56–0.60 | 90% |
+| 12.2–12.6 | 0.00 | 7% |
+
+Their separations are typically 16–18 mas at G = 11–11.6, well below our 40
+mas limit. The q-values are calibrated locally in G, so they should absorb
+much of this. I haven't tested how much it shifts real pairs, but separations
+and flux ratios near the floor are the ones to worry about, especially just
+fainter than G = 11.
+
+## Recommendation
+Add the charge term to the v2 LSF; it needs only two extra profiles. It might
+also let us merge the two libraries, which I haven't tested. The next step is
+to build it from the template stars and run it on the validation pairs and
+injections, before committing to the full refit (~1290 worker-hours).
+
+Nothing in the repo has changed; the scripts are in the session scratchpad.
+Should I add the charge term to an experimental LSF, as with `lsf_red.py`,
+test it on the validation sets, and record this in `LATER.md`?
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> interesting! astra has also continued and thinks it's the across-scan
+> position. Do we need both?
+>
+> astra:
+>
+> [pasted text]
+> **Yes. Across-scan position on the CCD is missing from our calibration, and
+> the time dependence is considerably stronger than we thought.** There's also a
+> residual magnitude dependence within our two magnitude libraries.
+>
+> I tested these on 199 normal-colour stars, 106,126 CCD windows, with four-fold
+> cross-validation by star.
+>
+> ### 1. What drives our residuals?
+>
+> I fitted additional corrections to our released LSF, separately for each FoV,
+> row and strip. The table shows the marginal reduction in RMS when including
+> each parameter, with the other main corrections already present.
+>
+> | Additional parameter | Raw core | Raw wings | Drizzled core | Drizzled wings |
+> |---|---:|---:|---:|---:|
+> | AC coordinate, quadratic | **7.6%** | 6.2% | 1.8% | 1.5% |
+> | Linear time dependence per CCD | 4.1% | **18.9%** | 1.5% | 2.0% |
+> | Continuous G dependence | 2.9% | 0.3% | **11.1%** | 3.5% |
+>
+> The AC correction improved the raw core and wings of **every single one of the
+> 199 held-out stars**.
+>
+> And we already have the approximate AC coordinate in our downloaded data. It's
+> encoded in `transit_id & 0x0FFF`, giving the AF1 acquisition pixel ([DR4 data
+> model](https://gea.esac.esa.int/archive/documentation/GDR4/Gaia_archive/chap_datamodel/sec_dm_photometry/ssec_dm_epoch_photometry_ccd.html)).
+>
+> [Rowell et al.](https://arxiv.org/html/2602.20906v1#S5.SS1.SSS4) explicitly
+> include this coordinate in their LSF, together with effective wavenumber and
+> AL drift rate. The latter remains untested here.
+>
+> ### 2. How much does that buy us?
+>
+> Median residuals, with all additional corrections combined, including
+> CCD-dependent colour and exposure terms.
+>
+> | Model | Raw core (%) | Raw wings (%) | Drizzled core | Drizzled wings |
+> |---|---:|---:|---:|---:|
+> | Released | 0.396 | 0.112 | 1.70 | 0.605 |
+> | Experimental | 0.299 | 0.081 | 1.22 | 0.473 |
+> | DPAC | — | — | 1.08 | 0.137 |
+>
+> Drizzled units as in our paper, \(10^{-5}\) stellar flux per pixel.
+>
+> The median per-star improvement in reduced χ² is **50%**.
+>
+> This warrants revisiting our earlier conclusion about per-CCD time
+> corrections. We previously tested a coarser FoV × strip × time-bin model. Here
+> I fitted a continuous slope independently for each FoV × row × strip.
+>
+> There's also an interesting clue about the remaining core residuals. Splitting
+> each star's observations into independent groups of visits, the residual
+> profiles correlate at 0.64 for faint and 0.85 for bright stars. A single shape
+> resembling a width change accounts for 94–95% of the variation in their mean
+> core residuals. Its amplitude correlates with G at \(|r_s|=0.80\) in both
+> libraries.
+>
+> I'd investigate flux-dependent broadening, although gate selection and
+> magnitude are strongly confounded.
+>
+> ### 3. The drizzle inversion worked
+>
+> Returning to your original hunch, I recovered the red correction using 179
+> stars for training and 59 independent stars for testing, excluding overlap
+> with the original red calibration sample. The fitting target was solely the
+> existing drizzled residual images, with the original windows supplying the
+> forward model.
+>
+> ![Recovery of the red LSF
+> correction](/private/tmp/gaia-drizzle.jTfCGl3s/recovery.png)
+>
+> | Recovery experiment | Median relative error in correction | After profiling flux and position |
+> |---|---:|---:|
+> | Known spline basis | 6.2% | **0.93%** |
+> | Different spline knots and colour nodes | 32.2% | 5.0% |
+> | Deliberately incorrect drizzle weights | 334% | 48.7% |
+>
+> For BP−RP > 2.7 the matched-basis recovery is particularly good, with **1.7%
+> relative error in the actual LSF correction**.
+>
+> On the original held-out CCD windows, the median mean-profile RMS is 0.489%
+> with the released LSF, 0.0763% with the recovered correction and 0.0762% with
+> the original red correction.
+>
+> So the inversion is genuinely viable. Reproducing the drizzle weights is
+> critical.
+>
+> ### My recommendation
+>
+> I'd pursue the direct empirical calibration first. The AC coordinate is
+> practically free, and the time dependence deserves another look. Both improve
+> individual windows more than their drizzled averages suggest, which is exactly
+> what matters for our binary fits.
+>
+> The remaining factor of 3.5 in the drizzled wings is still unexplained. That's
+> where reconstructing DPAC's effective model becomes particularly interesting.
+>
+> Everything is in [the temporary
+> directory](/private/tmp/gaia-drizzle.jTfCGl3s), including the
+> [inversion](/private/tmp/gaia-drizzle.jTfCGl3s/recover.py), [parameter
+> experiments](/private/tmp/gaia-drizzle.jTfCGl3s/predict.py) and [validation
+> results](/private/tmp/gaia-drizzle.jTfCGl3s/drivers.csv). The project is
+> untouched. I haven't yet tested the new corrections on binaries or null
+> detections.
+> [end of pasted text]
+
+[In between, condensed]
+  - Read Astra's scripts in the temporary directory; the inversion was not
+    rerun.
+  - Noted that the earlier test of CCD position had been weaker than Astra's,
+    as it was not split by CCD row. Compared charge, position and time, alone
+    and combined, on the same held-out stars.
+
+--- Claude (done Saturday 8:52 AM) ---
+**Yes, both.** They are separate effects and their gains simply add up. Charge
+matters more, and it is the one that explains the star-specific error I was
+looking for. Astra saw the same thing as a leftover "G dependence".
+
+I put both into one model on the same 200 stars, always scoring held-out
+stars, with position fitted per FoV × row × strip as she did:
+
+| Correction | Core, per window | Wings, per window | Core, star mean | False width, per star | False 2θ signal |
+|---|---|---|---|---|---|
+| constants only | 5.55 | 1.13 | 1.69 | 4.5 | 3.5 |
+| + CCD position | 5.25 | 1.08 | 1.64 | 4.3 | 3.1 |
+| + charge | 5.07 | 1.12 | 0.84 | 3.0 | 3.4 |
+| + both | 4.76 | 1.08 | 0.83 | 3.0 | 2.9 |
+| + both + common time steps | 4.49 | 1.04 | 0.77 | 3.0 | 2.6 |
+| + both + steps + linear time per CCD | 4.36 | 0.91 | 0.76 | 3.0 | 2.7 |
+
+The first three columns are rms in 10⁻³ of the flux per sample, and the last
+two are in arbitrary units of core width. A close pair broadens the profile by
+a constant plus a 2θ term, so those two show how much of each a single star
+fakes.
+
+**What each term does**
+- **Charge** fixes errors that stay with a star. In core variance per window
+  it removes 17%, position 11%, and both together 27%.
+- **CCD position** changes from transit to transit, so it mostly averages out
+  over a star. It still adds noise, and reduces the false 2θ signal more than
+  charge does.
+- **Time** is a third real term. Common jumps improve the core most, while a
+  linear trend per CCD improves the wings.
+
+**On Astra's results**
+- **She is right about position, and I was wrong to dismiss it.** I had fitted
+  it only per FoV and strip, ignoring the CCD row, and judged it mainly by
+  star averages.
+- **G is a stand-in for charge.** She notes that gates and magnitude are
+  confounded. Following one star through different gates separates them, and
+  it is charge. In the combined model, charge also beats G slightly (4.76
+  against 4.89).
+- **Her "log counts" are measured window counts**, which hide the effect
+  because a sharper core also puts more light in the window. Use the star's
+  median rate × gate exposure instead.
+- **Her drizzle inversion looks convincing**, though I only read her code and
+  didn't rerun it. Her "incorrect weights" are exposure against inverse
+  variance, and we already know DPAC uses the latter. That supports
+  feasibility, but I still see direct calibration as the way to a better LSF.
+
+**What I'd put in v2**, in this order:
+1. Charge: two global profiles, for the largest gain.
+2. CCD position: two profiles per CCD. This adds many parameters, but Rowell
+   et al. use the same dependence, so it is easy to defend.
+3. Common time steps, replacing our four year bins.
+4. Linear time per CCD, only if it helps real pairs. It improves the wings but
+   not the 2θ signal, and our earlier, coarser version gave no gain.
+
+Neither of us has tested any of this on pair fits yet, and that should decide
+which terms stay. I'd build an experimental LSF with terms 1–3 and compare it
+with the released one on single-star nulls around G = 11–11.6, the injections
+and the ORB6 pairs, adding one term at a time.
+
+Shall I build that experimental LSF and run the pair-fit comparison, leaving
+the released libraries and `joint_fit.py` untouched?
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> yes, build the experimental LSF and run the pair-fit comparison
+
+[In between, condensed]
+  - Started reading `joint_fit.py`, the validation sets and the injection
+    scripts to plan the experimental LSF. The user interrupted the turn.
+
+
+##############################################################################
+### PROMPT 06
+##############################################################################
+
+> sry, cont
+
+[In between, condensed]
+  - Found that the LSF can be swapped from outside, so `joint_fit.py` stayed
+    untouched. Wrote `scripts/lsf_v2.py`, built from 172,232 windows of 318
+    stars with cross-validation folds; a fit took about 0.8 s.
+  - Started two background queues (three workers) over single stars, NSS
+    nulls, ORB6 pairs, DR4 resolved pairs and injections.
+  - Wrote `scripts/lsf_v2_eval.py`; a first version cut one digit off the
+    source names, which was fixed.
+
+--- Claude (done Saturday 9:01 AM) ---
+The experimental LSF is built and the pair fits are running in two background
+queues. I expect about half an hour in total and will evaluate when they
+finish.
+
+Two early results:
+
+- **The LSF itself holds up.** On held-out single stars, the per-window core
+  residual falls with each added term, from 5.62 to 5.05 with charge, 4.74
+  with CCD position, 4.48 with time steps and 4.36 with everything.
+- **ORB6 pairs barely move so far.** In the first 9 bright pairs, the fits
+  improve (reduced χ² 0.60 → 0.48), but the median position offset stays at
+  about 3 mas. That isn't surprising, as orbit errors probably dominate there
+  and those pairs are well above the floor.
+
+The decisive tests are still running: false close pairs among single stars
+around G = 11, the independent NSS nulls, the DR4 resolved pairs and the
+injections.
+
+New so far are `scripts/lsf_v2.py`, `scripts/lsf_v2_eval.py` and
+`data/lsf_v2/`. The released libraries and `joint_fit.py` are untouched, and
+nothing is committed.
+
+
+##############################################################################
+### PROMPT 07
+##############################################################################
+
+> ok. yes, I dont expect the v1 results to move much since we calibrated the
+> errors, except the ones at the margins, if we get more sensitive now with the
+> v2 lsf
+
+[In between, condensed]
+  - Added a margin test to `lsf_v2_eval.py`: detection thresholds from the
+    nulls separately for each LSF, then the number of injections recovered
+    above them.
+
+--- Claude (done Saturday 9:09 AM) ---
+The margin test is written, but not yet run because the nulls and injections
+are still being fitted. So far the ORB6 pairs are done, the singles are about
+half done, and the other sets are still to come.
+
+For each LSF, the test takes the detection threshold from the NSS nulls (at 5%
+and 10% false alarms, by magnitude and fitted flux ratio). It then counts the
+injected pairs that pass it with the right position and flux ratio. The
+injections run from f = 0.05 to 0.8 at 30–110 mas, so they cover the marginal
+cases.
+
+**Two limits on what it can show**
+- **It may understate the gain.** The fits still use the noise model
+  calibrated for the old LSF, which adds a 5% model error to each sample. A
+  better LSF would justify a smaller value and so more weight on the core. If
+  v2 passes this test, recalibrating the noise is the natural next step.
+- **It uses only 170 injections and 170 nulls.** That can show a clear gain,
+  but not a change of a few percent. The final sensitivity needs a new q map
+  from the full set of nulls.
+
+The other side of the margin matters too: some v1 pairs near the threshold may
+turn out to be LSF errors, most likely just fainter than G = 11. The singles
+and nulls will show how much that false signal shrinks.
+
+I'll report the full comparison when the queues finish.
+
+[In between, condensed]
+  - Evaluated the finished single stars (1200 fits) and NSS nulls (1020 fits)
+    without failures, then the 71 DR4 resolved pairs, with the injections
+    still running.
+
+--- Claude (done Saturday 9:45 AM) ---
+The new LSF does what we hoped on single stars, and you were right that known
+pairs hardly move. The injection test, which will show whether we gain
+marginal pairs, is about half done.
+
+**False pair signal in stars without a companion**
+
+"Gain" is the χ² drop per window when a second star is added, so it should be
+small here. The table gives its 90th percentile.
+
+| Set | Released | + charge | + position | + time steps | + time per CCD |
+|---|---|---|---|---|---|
+| Single stars, all (200) | 0.33 | 0.13 | 0.13 | 0.10 | 0.09 |
+| Single stars, G 11–11.6 (38) | 0.79 | 0.19 | 0.18 | 0.20 | 0.23 |
+| NSS nulls, all (170) | 1.24 | 0.52 | 0.54 | 0.39 | 0.40 |
+| NSS nulls, G 11–11.6 (24) | 1.69 | 0.54 | 0.53 | 0.55 | 0.51 |
+
+- **Charge does most of the work.** Just fainter than G = 11, false pairs with
+  f > 0.2 and ρ > 20 mas drop from 54% to 4% of the NSS nulls, and from 21% to
+  3% of the single stars.
+- **Position** lowers χ² but does little for the false signal.
+- **Common time steps** seem to help somewhat more, but the difference from
+  charge alone is within the errors.
+- **Linear time per CCD** improves χ² but not the false signal, so it
+  currently looks dispensable.
+- **One regression:** for single stars at G > 12.2 the 90th percentile rises
+  from 0.02 to 0.10 with charge (0.05 with time steps). It is still small, but
+  the charge term isn't right yet at low charge.
+
+**Known pairs, released → with time steps**
+
+| Set | Reduced χ² | Median position offset [mas] |
+|---|---|---|
+| ORB6 bright (14) | 0.47 → 0.39 | 2.3 → 2.4 |
+| ORB6 faint (15) | 0.16 → 0.13 | 6.8 → 6.5 |
+| DR4 resolved, 160–250 mas (71) | 0.25 → 0.18 | 0.59 → 0.58 |
+
+None of these offset changes is significant.
+
+So a much cleaner null distribution should allow lower detection thresholds,
+mainly at 11 < G < 11.6. Whether that yields more pairs depends on the
+injections, and I'll run that test when they finish.
+
+[In between, condensed]
+  - All queues finished without failed fits. The first injection table held
+    only 3 injections because of an incomplete join in the evaluation; after a
+    fix it had all 170.
+  - Added a second injection run with companions drawn from the released LSF
+    (510 fits), so that neither LSF was favoured.
+  - The 22 tests passed; committed `lsf_v2.py` and `lsf_v2_eval.py` (6beed04).
+
+--- Claude (done Saturday 10:11 AM) ---
+The v2 LSF does make us more sensitive at the margins. At a 5% false-alarm
+rate, the share of injected pairs detected with the right position and flux
+ratio rises from **68% to 76–78% (±3)**. Charge brings most of that. We don't
+clearly need the CCD position for pair fits.
+
+## Marginal pairs
+I injected 170 pairs (30–110 mas, f = 0.05–0.8) into the NSS nulls, with a
+separate detection threshold for each LSF. Each range covers companions drawn
+with the released LSF and with v2, so neither side is favoured.
+
+| Detected and right | Released | + charge | + charge, position, time steps |
+|---|---|---|---|
+| **all** | 68% | 75–76% | 76–78% |
+| f = 0.05 | 29% | 38% | 38–40% |
+| f = 0.15 | 64–67% | 71–74% | 76–79% |
+| ρ = 30 mas | 36% | 45% | 48% |
+| ρ = 70 mas | 77% | 91% | 91–93% |
+| ρ = 110 mas | 98% | 98% | 98% |
+| 11 < G < 11.6 | 50% | 58–62% | 58–62% |
+
+The total gain is about 3σ. Most individual rows are only 1–2σ, with errors of
+4–7 points.
+
+## Which terms to keep
+- **Charge: yes.** It gives most of the gain, and also removes most of the
+  false close pairs just fainter than G = 11 (54% → 4% of the NSS nulls).
+- **Time steps: probably.** They add another 1–2 points, within the errors,
+  and need only a few common profiles.
+- **CCD position: optional.** Astra's effect is real and lowers χ², but it
+  adds at most a point here. It costs two profiles for each of the 110 CCD and
+  FoV combinations.
+- **Linear time per CCD: no.** It brings no gain in detections or false
+  signal.
+
+As you expected, the ORB6 and DR4 resolved pairs don't move significantly.
+
+## Before a full refit
+1. **Test charge + time steps without position**, which I haven't run. If it
+   does as well, that is the simpler v2.
+2. **Fix the charge term at G > 12.2**, where it slightly raises the false
+   signal in single stars.
+3. **Recalibrate the noise model**, which still assumes the old LSF errors.
+   This may add some sensitivity.
+4. **Then decide on the refit** (~1290 worker-hours) and a new q map. These
+   injections can't predict how many catalogue pairs we would gain or lose.
+
+I committed `scripts/lsf_v2.py` and `scripts/lsf_v2_eval.py` (not pushed). The
+model and fits are in `data/lsf_v2/`, and the released libraries and
+`joint_fit.py` are unchanged.
+
+Shall I do steps 1–3 next, and record the results in `LATER.md`, including the
+correction that our 150–400 mas excess is largely core error?
+
+
+##############################################################################
+### PROMPT 08
+##############################################################################
+
+> nice, thx. yes pls do 1-3. we'll not do the full refit for a while,
+> accumulating imrpovements meanwhile
+
+[In between, condensed]
+  - Compared forms of the charge term on held-out stars: a single Q^2 profile
+    did as well as linear plus quadratic.
+  - Measured the model error as a function of signal level for a new noise
+    model; an empty lowest bin was fixed by skipping bins with too few
+    samples.
+  - Started background fits of the simplified LSFs and noise models on
+    injections, single stars, nulls and known pairs.
+
+--- Claude (done Saturday 1:25 PM) ---
+The remaining fits are running in the background and will take about 35
+minutes. Here is where your three steps stand.
+
+**1. Charge + time steps, without CCD position:** fits running. There are two
+versions, one with a single Q² profile and one with separate charge terms for
+gated and ungated windows.
+
+**2. Charge term at G > 12.2:** understood.
+- One Q² profile does as well as linear + quadratic, so charge could cost just
+  a single global profile.
+- Ungated windows follow a slightly different charge curve than gated ones.
+  Allowing separate curves per gate removes the leftover trend at the faint
+  end (−1.2 → −0.1, against +6 with the released LSF).
+- The "regression" I reported was partly an illusion. The released core is too
+  broad there, so it can't produce false companions, but it could also hide
+  real close ones.
+
+**3. Noise model:** this may matter more than I expected.
+- **Too pessimistic:** the constant error term is about 3 times too large in
+  the faint library and 1.6 times in the bright one. That is why reduced χ²
+  was around 0.2.
+- **Wrong shape:** in the far wings the measured model error is about
+  0.0003–0.0006 of the flux, but the formula assumes 0.005–0.009. That
+  underweights the samples that show faint, wide companions.
+- **Correction:** I told you the noise model assumed a 5% error per sample.
+  That is only the starting value; the calibrated ones in use are 1.2% and
+  2.3%.
+
+I'm testing the recalibrated formula, and also weights taken directly from the
+measured errors. The latter gave a reduced χ² of 0.88 in a first example. I'm
+also running those weights with the **released** LSF, to separate the gain
+from better weights from the gain from the better LSF. If the weights alone
+help, that is a cheap improvement, though it would still need the refit.
+
+The risk is that sharper weights also react more to neighbours and other faint
+structure. The nulls will show that.
+
+When the fits finish, I'll run the full comparison and write up `LATER.md`.
+
+[In between, condensed]
+  - Evaluated single stars, ORB6 and resolved pairs, injections and nulls for
+    the simplified variants.
+  - Recorded the results in `LATER.md` and committed (829462d); `data/lsf_v2`
+    held 104 MB.
+
+--- Claude (done Saturday 2:07 PM) ---
+All three steps are done. **v2 needs only charge and common time steps.** CCD
+position isn't needed for the pair fits, and changing the noise model doesn't
+help.
+
+Share of 170 injected pairs detected with the right position and flux ratio,
+at a 5% false-alarm rate (companions drawn with the released LSF):
+
+| LSF | Noise model | Detected and right |
+|---|---|---|
+| released | v1 | 68% |
+| charge + time steps + CCD position | v1 | 76% |
+| **charge (one Q² profile) + time steps** | v1 | **76%** |
+| charge (gated/ungated separate) + time steps | v1 | 77% |
+| same | recalibrated formula | 77% |
+| same | measured errors | 73% |
+| released | measured errors | 67% |
+
+The errors are 2–3 points, so v2 clearly beats the released LSF, but the v2
+versions can't be ranked against each other.
+
+1. **Without CCD position:** nothing is lost. Among the NSS nulls at 11 < G <
+   11.6, false close pairs still fall from 54% to 4%.
+2. **Charge at G > 12.2:** fixed by separate terms for gated and ungated
+   windows. The 90th percentile of the false signal in single stars falls from
+   0.10 to 0.04. The released LSF shows 0.02, but partly because its core is
+   too broad there to allow a false companion.
+3. **Noise model:** I expected a gain here and was wrong.
+   - **Recalibrated formula:** brings χ² closer to 1 but doesn't detect more.
+   - **Measured errors:** no gain either, and possibly a loss for faint
+     companions. They do remove a small bias in the separations of the DR4
+     resolved pairs (+0.41 → +0.05 mas), which may be worth a look later.
+
+**My choice for v2** is the single Q² profile plus nine time steps, with the
+v1 noise model. It is the simplest version, and separate gate terms can be
+added if a larger test shows they matter.
+
+**Still open before a refit**
+- Combine it with the red-star extension.
+- Try merging the two libraries, now that charge is modelled. That could
+  remove the break at G = 11.
+- Run more injections to settle the choices that are within the errors.
+- Set the time steps objectively. I placed them by eye on the same stars.
+
+It's all in `LATER.md`, including your decision to postpone the refit and the
+reminder to reword the appendix on the 150–400 mas excess. I haven't changed
+the paper. Everything is committed but not pushed.
+
+
+##############################################################################
+### PROMPT 09
+##############################################################################
+
+> very good, pls tackle those 4 points, so that we can move on then. I think
+> next would be a better/larger null sample, maybe you can take that as a test
+> case for the v2 lsf ?
+
+[In between, condensed]
+  - Tried to look at the data on boom over ssh; the auto mode classifier
+    denied the action, and the work went on with local data.
+  - Wrote `scripts/null_sample.py` and `selections/nulls_v2.ecsv` (1800 stars)
+    and downloaded their epoch images from the project's mirror.
+  - Searched objectively for time-step break dates with separate profiles per
+    FoV, and rebuilt `lsf_v2.py` with red-star and merged-library terms
+    (459,262 windows of 858 stars, 522 of them tested).
+  - Debugged the red term, then started the fits of 900 nulls and 900
+    injections, plus known pairs and single stars, in the background.
+
+--- Claude (done Saturday 3:37 PM) ---
+Point by point, here is where things stand. The pair fits are running in the
+background and need roughly 80 minutes; I'll report the comparison when
+they're done.
+
+**1. Time steps: done, with a surprise.** The two telescopes drift in opposite
+directions, so any correction common to both averages most of the effect away.
+I now use ten break dates from a search instead of by eye, with a separate
+profile per telescope. This removes 21% of the remaining variance per window
+on held-out stars, against 7% for my hand-placed steps. The search found both
+decontaminations and the December 2018 refocus without being told.
+
+**2. Red stars: done.** The red term is now part of the model and is fitted
+after everything else. My first attempt fitted everything together, which made
+normal stars worse, because red stars behave differently from CCD to CCD.
+
+**3. Merged library: built.** One library for all magnitudes matches the split
+one in the star averages, but is slightly worse per window. The pair fits will
+decide.
+
+Typical error on held-out stars, in 10⁻³ of the flux per sample:
+
+| | Released | v2, split at G = 11 | v2, merged |
+|---|---|---|---|
+| core, per window | 5.58 | 4.36 | 4.54 |
+| wings, per window | 1.15 | 0.89 | 0.91 |
+| star average, 11 < G < 11.3 | 2.1 | 0.9 | 0.8 |
+| star average, 12.4 < G < 12.6 | 1.7 | 0.3 | 0.3 |
+| star average, BP−RP 2.5–3 | 5.3 | 0.6 | 0.6 |
+| star average, BP−RP 5–7 | 15.8 | 1.1 | 1.1 |
+
+The split v2 is better per window than any earlier version, including those
+with CCD position.
+
+**4. Injections and larger null sample: running.** The new sample has 1800
+stars evenly spread over 6 < G < 13, none of them used for an LSF:
+- 900 low-RUWE stars, about half of them with high A_h, the type of star our
+  NSS nulls lack.
+- 900 NSS nulls, five times as many as in the last test.
+
+I'm first fitting half of the sample, plus 900 injections into those stars,
+down to f = 0.03 and out to 160 mas. If a comparison is still too close to
+call, the other half is ready.
+
+Nothing from this round is committed yet; I'll do that together with the
+results.
+
+[In between, condensed]
+  - Looked at the first output of the extended evaluation, while the fits were
+    still running.
+
+--- Claude (done Saturday 3:39 PM) ---
+The extended evaluation works. The first 56 low-RUWE stars, all brighter than
+G = 10, already show the expected drop in false signal: the 90th percentile
+goes from 0.88 to 0.27 with the split v2 and to 0.16 with the merged one.
+That's too few stars, in only one magnitude range, to choose between them.
+
+The fits are still running: about 80 of 900 nulls are done, and the injections
+follow after that. I'll report the full comparison when both are complete.
+
+
+##############################################################################
+### PROMPT 10
+##############################################################################
+
+> promising. when it's done, put it in the paper right away, only v2 in the main
+> part, flagging the numbers that will only be known from full run as todo. and
+> write a new chapter in the history appendix about what v1 was and how it
+> differed.
+
+[In between, condensed]
+  - Read the paper to find the statements that depend on the LSF; the
+    published arXiv v1 was found to be exactly the current text.
+  - A scratchpad script wrapped 224 numbers that need the full run in
+    `\todo{}`.
+  - Started reworking `dpac_residuals.py` to compare v1 and v2, with v2 taken
+    from the fold that leaves each star out.
+
+
+##############################################################################
+### PROMPT 11  (sent while the agent was still working)
+##############################################################################
+
+> [Left out: a request for another project.]
+
+[In between, condensed]
+  - Wrote `scripts/lsf_v2_release.py`, a
+    standalone reader for the v2 LSF, which matched the fitting code to within
+    3e-8.
+  - Rewrote parts of the paper. The dates of the instrument interventions
+    turned out to come from a different paper (El-Badry et al. 2026) than the
+    one cited; its BibTeX entry was fetched from ADS after a failed first
+    attempt to parse the reply.
+
+--- Claude (done Saturday 3:53 PM) ---
+[Left out: another project.] The paper is about half done. The rest
+needs the pair fits, which will take roughly another two hours.
+
+## Paper so far
+- **LSF section** rewritten for v2.
+- **History appendix:** new chapter on what v1 was, how we found its errors,
+  what was missing and what didn't help.
+- **DPAC appendix** redone: within 150 mas, our residuals now equal those of
+  DPAC for normal colours and are smaller for the reddest stars. At 150–400
+  mas they are still about three times larger.
+- **To-do markers:** 224 numbers that need the full run now print as a red
+  "[todo]". Their v1 values stay in the source, and `\vonetrue` prints them.
+
+## Still to come
+- **Choice between split and merged library.** So far the merged one gives
+  fewer false signals, and the split one fits bright stars better.
+- **Rewritten validation sections** (injections, visual orbits, DR4 pairs,
+  nulls) and the two comparison tables, which a script will fill from the
+  fits.
+- **Figures from the v1 catalogue**, which I'll flag as to be redrawn.
+
+I'll finish these and commit when the fits are done.
+
+[In between, condensed]
+  - Started the 900 injections on the freed worker and evaluated the
+    cross-validated single stars.
+
+--- Claude (done Saturday 4:00 PM) ---
+The cross-validated single stars confirm both v2 variants: the 90th percentile
+of the false signal falls from 0.33 to 0.08 (split) and 0.06 (merged). It is
+now low at all magnitudes, including G > 12.2, where an earlier version was
+slightly worse.
+
+The two are still too close to call. The merged library fits stars brighter
+than G = 10.5 less well (reduced χ² 0.33 against 0.24), while the split one
+has slightly more false signal. 354 of 900 nulls are done, and the injections
+have started on the free worker. I'll choose the variant and finish the paper
+when both sets are complete.
+
+[In between, condensed]
+  - All fits finished: 2700 each for the nulls and the injections, none
+    failed. Exported the chosen variant to `lsf/v2/`, and updated the
+    bootstrap errors and example figures to v2.
+  - Rewrote the validation sections; one cut removed the false-discovery table
+    by mistake, and it was restored.
+  - Checked the compiled pages (28), updated `LATER.md` and `CLAUDE.md` and
+    committed.
+
+--- Claude (done Saturday 5:32 PM) ---
+All four points are done, v2 is settled, and the paper is rewritten around it.
+Everything is committed here (not pushed).
+
+## Result on the larger null sample
+I tested with 900 new null stars and 900 injected pairs. The companions were
+drawn with the old LSF, which if anything favours v1.
+
+| | v1 | v2 |
+|---|---|---|
+| Injected pairs detected and right, 3% false alarms | 67% | **78%** (±2) |
+| Same, red stars | 35% | **55%** (±5) |
+| Nulls that look like a close pair, G = 11–11.6 | 42% | **2%** |
+| Visual binaries, median offset | 1.9 mas | 2.1 mas |
+| DR4 resolved pairs, median offset | 0.59 mas | 0.53 mas |
+
+As you expected, well-separated pairs don't change significantly, and the gain
+is at the margins.
+
+**The nulls look representative:** low-RUWE stars with a strong scan-angle
+signal, the type our old null sample lacked, behave almost like the NSS nulls.
+
+## The four points
+1. **Red stars** are part of the model, up to BP−RP 6.5.
+2. **Merged library:** it detects just as many pairs but fits bright stars
+   less well, so I kept the split at G = 11.
+3. **More injections:** done, and the gain is now clear.
+4. **Time steps:** now found objectively. The two telescopes drift in opposite
+   directions, so each gets its own profiles.
+
+## Paper
+- **Main text:** v2 only. 229 numbers show a red "[todo]" until the full run.
+- **Figures and tables from the v1 catalogue** are still there, each with a
+  red flag in the caption.
+- **History appendix:** the new chapter A.20 covers what v1 was, how we found
+  its errors, and a v1–v2 table.
+- **Please check:** I added a short paragraph to the AI section saying that no
+  review had noticed the missing charge term, and what Astra and I each found.
+
+## Before the full run
+- `joint_fit.py` and `full_run.py` still use v1; v2 is only patched in from
+  outside so far.
+- It also needs a new q map, and a fresh look at the rule that excludes red
+  stars, which was made for v1.
+- In the wings (150–400 mas) our residuals are still almost three times those
+  of DPAC. That is the most obvious remaining improvement.
+
+The LSF files are in `lsf/v2/`, and `LATER.md` is up to date.
+
+
+##############################################################################
+### PROMPT 12
+##############################################################################
+
+> we have 229 numbers in the paper text? that includes tables, I hope
+
+[In between, condensed]
+  - Counted the `\todo{}` markers in the paper by section and by table versus
+    text.
+
+--- Claude (done Saturday 5:50 PM) ---
+Barely: only 22 of the 229 are in tables, almost all in the false-discovery
+table. The other 207 are in the running text, captions and table notes. A
+further three tables (NSS types, computing time, eclipsing binaries) are
+flagged as a whole in their captions, so their numbers aren't counted.
+
+| Section | Marked numbers |
+|---|---|
+| Validation | 110 |
+| Results | 75 |
+| Discussion | 18 |
+| Conclusions | 10 |
+| Method | 9 |
+| Abstract | 6 |
+| History appendix | 1 (a missing sentence, not a number) |
+
+The densest subsections are "False alarms" (47, including the table),
+"Completeness of the target selection" (21), "Physical consistency" (19) and
+"Mass ratios and dynamical masses" (19).
+
+Some are repeats: the main counts, such as 183 277 pairs, appear in the
+abstract, results and conclusions. But most are different numbers, and that is
+a lot for prose. It also goes against your own style rule of only the numbers
+a reader needs to judge a claim, each quoted once.
+
+The placeholders are a good opportunity to thin them out before the full run
+fills them in again. I'd start with these:
+- **False alarms:** put the bin-by-bin arithmetic for the upper limit into a
+  small table, and keep only the final rate in the text.
+- **Completeness:** replace the list of percentages per cut with a table of
+  cut against separation range.
+- **Physical consistency and masses:** keep one or two numbers per test and
+  move the rest to the figure captions or drop them.
+
+That could roughly halve the count in the text. Want me to do that pass now,
+while the numbers are still blank?
+
+
+##############################################################################
+### PROMPT 13
+##############################################################################
+
+> yes pls, thin out the numbers in the text. then do the 3 prep items for the
+> full run.
+
+[In between, condensed]
+  - Thinned the numbers (229 markers down to 120), moved the selection losses
+    into a table and committed.
+  - Made v2 a switch of the fitter, with the LSF recorded in each fit
+    directory; a miniature full run confirmed that mixing versions is refused.
+  - A new unit test showed that v2 profiles were not normalised for very red
+    stars, which was fixed in the reader; an export error for the CCD-position
+    variant was fixed too.
+  - Analysed the excess at 150-400 mas against DPAC, and prepared a sample of
+    red stars and new sets of 900 nulls and 900 injections to test the CCD
+    position.
+  - Committed (d4cfc46) while the new fits ran in the background.
+
+--- Claude (done Saturday 6:03 PM) ---
+The numbers in the text are thinned out and the v2 switch is ready. The other
+two preparation items are waiting for fits that will take about two more
+hours.
+
+## Numbers in the text
+- The running text now has **80** marked numbers instead of 207. Another 40
+  are in tables.
+- The selection losses moved into a small table, and the worked example in
+  "False alarms" is gone.
+- I checked the reworded statements against the v1 values, so the full run
+  still has to confirm them.
+
+## Preparing the full run
+**1. v2 as a proper switch: done.** `export GAIA_RELEASE_LSF=lsf/v2` is all it
+takes, and v1 remains the default. It reproduces my test fits. Each fit
+directory records its LSF, and `full_run.py` refuses to mix versions.
+
+**2. The rule for red stars: fits pending.** I downloaded 600 stars: 400 red
+or variable control stars, and 200 targets that the v1 rule had excluded. The
+new q map itself can only be made from the full run.
+
+**3. The wings: understood, last test running.** The gap to DPAC is smaller
+than I told you.
+- About half of our excess at 150–400 mas came from the comparison itself,
+  which smears our core error across scan into that ring. The real wing error
+  is about **1.5 times** DPAC's, not three times.
+- The average wing profile is already right.
+- The biggest remaining LSF term is **Astra's position on the CCD**. Added to
+  v2, it lowers the held-out error per window from 4.36 to 3.99 in the core
+  and from 0.89 to 0.83 in the wings (10⁻³ of the flux).
+
+I had rejected that term after only 170 injections, none fainter than f =
+0.05. It's now being tested on 900 fresh null stars and 900 fresh injections
+down to f = 0.03. If it helps, it goes into v2 before the full run.
+
+## Two corrections
+- **Peak of the LSF:** a sample at the peak holds about 45% of the flux, not
+  the 30% I had written in the paper.
+- **Normalisation:** the v2 profiles summed to up to 1.07 for very red stars.
+  The reader now normalises them. The pair fits were not affected.
+
+All of this is committed. When the fits finish, I'll settle the CCD position,
+run the red stars with the final LSF, and write the steps for the full run
+into `LATER.md`.
+
+
+##############################################################################
+### PROMPT 14
+##############################################################################
+
+> nice, looking fwd to that. why not make v2 default right away? we document the
+> history and there is always the git log.
+
+[In between, condensed]
+  - Flipped the default to v2 and made the tools for existing fits follow the
+    recorded LSF (commit b9c91fe).
+  - The residual-map tool warned of a 3.5% chi^2 mismatch on six local stars;
+    a run of the older code in a temporary worktree (after linking in the
+    colour cache) gave identical maps, so the change was not the cause.
+
+--- Claude (done Saturday 6:09 PM) ---
+**v2 is now the default**, and the change is committed.
+
+- **New fits use v2** without any setting. `export GAIA_RELEASE_LSF=lsf`
+  brings back v1; for B 1870 that still gives exactly the published 89.0 mas
+  (88.9 with v2).
+- **The published v1 catalogue is protected.** Every new fit directory records
+  its LSF, and a directory without a record counts as v1. Tools that evaluate
+  existing fits, such as the website's residual maps, follow that record on
+  their own.
+- **Checked:** the residual maps of six v1 stars are byte-for-byte the same as
+  before the change, and all tests pass. The tool warns that χ² for these six
+  differs from the stored fits by 3.5%. The code from before today says the
+  same, so these local gallery fits were already out of date.
+- **Documentation:** `README.md` and `CLAUDE.md` describe the new default, and
+  `LATER.md` lists the steps for the full run in order.
+
+**One thing to know for boom:** `full_run.py` won't add v2 fits to the
+existing `data/fullrun` directories. The full run needs new directories, with
+the images linked in.
+
+The test of the position on the CCD is still running, with roughly 110 of 900
+nulls and 220 of 900 injections done. If it helps, I'll replace the default
+files in `lsf/v2/` with that version, then run the red stars with it.
+
+
+##############################################################################
+### PROMPT 15
+##############################################################################
+
+> we'll no longer use boom, but neon, the slower server that also hosts the
+> webapp. there will be no hurry about the full refit, and we wont start it
+> anytime soon. pls update any notes in that regard.
+
+[In between, condensed]
+  - Searched the repository and memory for mentions of boom and neon and
+    updated `CLAUDE.md`, `LATER.md` and the memory note.
+
+--- Claude (done Saturday 6:14 PM) ---
+Updated `CLAUDE.md`, `LATER.md` and my memory, and committed:
+
+- **neon** is now the server for all further work, including the v2 full run,
+  with no date set. The notes ask for few, low-priority workers so that the
+  website stays responsive.
+- **Images:** the notes point out that they are already on neon as the
+  website's image mirror, so nothing needs downloading again.
+- **Timing:** the 1290 worker-hours were measured on boom. The first step on
+  neon is a short benchmark before anyone plans the run.
+- **boom** is marked as retired; the timings in the paper stay labelled as
+  coming from there.
+- **ssh:** your permission was for boom only, so I won't log in to neon. I'll
+  give you the commands instead.
+
+**Before boom disappears,** check that nothing exists only there. The saved v1
+fits are in the Zenodo release, but I can't tell about anything else in
+`~/gaia` on boom. The laptop repository also still has a git remote called
+`boom`. I left it alone; `git remote remove boom` drops it.
+
+Without a rush, the improvements listed in `LATER.md` under "Method, to do
+before the v2 full run" can go in first. The most useful is probably dropping
+single saturated or mixed-gate windows instead of excluding the whole star,
+which would affect the 5970 targets we now leave out.
+
+The test of the position on the CCD is still running on the laptop. I'll
+report when it's done.
+
+
+##############################################################################
+### PROMPT 16
+##############################################################################
+
+> it wont disappear, just serve as backup.
+
+[In between, condensed]
+  - Reworded the notes on boom accordingly.
+
+--- Claude (done Saturday 6:14 PM) ---
+Good, then nothing needs rescuing. The notes now say that boom stays as a
+backup and is no longer used for computing. The git remote can stay too.
+
+
+##############################################################################
+### PROMPT 17
+##############################################################################
+
+> what j are you rnning at? this is perfect, laptop gets slightly warm but fan
+> does not make noise
+
+--- Claude (done Saturday 6:44 PM) ---
+Three in total: one job with `-j 2` (injections) and one with `-j 1` (nulls).
+Each worker uses a single thread and runs at low priority (nice 10).
+
+That's the "at most ~3 fits in parallel" limit from `CLAUDE.md`, so I'll stay
+at that level.
+
+
+##############################################################################
+### PROMPT 18
+##############################################################################
+
+> eta roughly?
+
+[In between, condensed]
+  - Counted the finished fit files to estimate the remaining time.
+
+--- Claude (done Saturday 7:04 PM) ---
+About **25 minutes for the decision** on the CCD position, and roughly **an
+hour in total**, so done around 20:10.
+
+- **Injections:** v2 with and without the position are finished. The v1
+  comparison has about 90 of 900 left, 2–3 minutes.
+- **Nulls:** 660 of 900 done, about 25 minutes to go.
+- **v1 on the same nulls:** about 25 minutes. I'll start it as soon as the
+  injections free their two workers, so it runs alongside.
+- **Red stars:** 600 stars with the final LSF, roughly 20–30 minutes after the
+  decision.
+
+It stays at three workers throughout.
+
+[In between, condensed]
+  - Started the v1 fits of the second 900 nulls and evaluated the finished
+    second set of injections.
+
+--- Claude (done Saturday 7:08 PM) ---
+The injections already give a first answer, before the detection thresholds
+are applied: adding the position on the CCD places 78.6% of the companions
+correctly, against 77.7% without it (v1: 69.1%). It's at least as good in most
+ranges, but the differences are small, 0–3 percentage points.
+
+The fresh sample also confirms v2 against v1: +8.6 points (±1), much the same
+gain as in the first 900.
+
+The nulls will settle it, since that's where the position could still cut
+false alarms. They are running, both v2 versions and v1, and I expect the
+decision in about 25 minutes.
+
+[In between, condensed]
+  - Compared v2 with and without CCD position by a paired bootstrap on 750
+    stars: at 1% false alarms 72.1% against 73.5% recovered (+1.3 +- 0.8
+    points).
+  - Queued the CCD-position fits of the first 900 nulls and injections,
+    followed by the red stars.
+
+--- Claude (done Saturday 7:29 PM) ---
+The runs are going and should take about 50–60 minutes, so until roughly
+20:40.
+
+I'll adopt the position if the gain holds up in the combined sample of about
+1500 normal-colour stars. After that:
+
+1. If it's adopted, replace the default files in `lsf/v2/`.
+2. Decide the rule for the red stars, whose fits are at the end of this run.
+3. Update the validation numbers in the paper from the full sample of 1800
+   nulls and 1800 injections, along with `LATER.md`.
+
+[In between, condensed]
+  - All queued fits finished without failures. Reading thousands of small
+    result tables was too slow, so the loader in `lsf_v2_eval.py` was replaced
+    by a faster reader.
+  - On the full sample the CCD-position gain vanished. Derived the red-star
+    rule from 1560 normal-colour nulls and the red sample.
+  - Changed `ingest.py`, `classes_tree.py` and `build_site.py`; the v1
+    catalogue gave the same 1269 red flags under its own rule, and the 27
+    tests passed.
+  - Put the full-sample numbers in the paper, committed (1d02c45) and updated
+    `LATER.md`.
+
+--- Claude (done Saturday 8:27 PM) ---
+All three preparation items are done, v2 is final, and everything is
+committed. Nothing is running on the laptop any more.
+
+## 1. Position on the CCD: not adopted
+The extra run was worth it. After 750 stars the gain was +1.6 ± 0.8 points;
+over all 1560 it's **+0.1 ± 0.7**. The effect is real in single windows (8%
+smaller residuals) but averages out over a star. So the default files in
+`lsf/v2/` stay as they are.
+
+## 2. Red stars: a simpler rule
+Share of stars that look like a pair, at a threshold that 3% of normal single
+stars pass:
+
+| | below 40 mas | 40 mas and wider |
+|---|---|---|
+| normal single stars | 2% | 1.5% |
+| very red stars (BP−RP > 3) | 26% | 2.5% |
+
+- **New rule:** detections are excluded only for BP−RP > 2.6 and ρ < 40 mas.
+  Long-period variables are no longer treated separately, and the main sample
+  needs no exception.
+- **Recovered pairs:** about one in nine of the red targets that v1 excluded
+  is now detected above 40 mas, mostly with faint companions. Some of these
+  may be false.
+- **v1 stays reproducible:** the v1 catalogue keeps its own rule and comes out
+  exactly as before.
+
+## 3. Wings
+Our real wing error is about 1.5 times DPAC's. What's left differs from star
+to star or drifts from month to month, so I see no easy gain there.
+
+## v2 against v1, on 1800 null stars and 1800 injections
+
+| Pairs detected and placed correctly | v1 | v2 |
+|---|---|---|
+| normal colours | 67% | **78%** (±1) |
+| red stars | 35% | **57%** (±4) |
+
+The paper now has these numbers, the new red-star rule and the result on the
+CCD position.
+
+## For the full run on neon
+The new q map and the lists for the wide search can only come from the run
+itself. The steps are in order in `LATER.md`, starting with a benchmark. The
+1800 null stars can also go into the q map.
+
+When you feel like improving something in the meantime, I'd start with
+dropping single saturated or mixed-gate windows instead of whole stars; that
+could bring back many of the 5970 excluded targets.
+
+
+##############################################################################
+### PROMPT 19
+##############################################################################
+
+> cool, thx. astra had a look and is proud of you. ;)
+
+--- Claude (done Saturday 8:37 PM) ---
+Ha, tell her thanks! She earned a good share of it: she took your hunch
+seriously when I was too quick to call it a dead end, and checking her claims
+made me find several mistakes of my own. Her CCD position is real too, even if
+it didn't make it into the fits.
+
+And your original hunch paid off, just not where we expected. We never needed
+DPAC's PSF, but comparing against their images is what exposed the missing
+charge term.
+
+Enjoy the rest of the holidays, and give the laptop a rest as well.
+
+
+##############################################################################
+### PROMPT 20
+##############################################################################
+
+> pls remind me what the motivation and plan for a better null sample was, and
+> what the status is there now
+
+--- Claude (done Sunday 6:38 AM) ---
+## Motivation
+The detection threshold (the q map) rests entirely on **nulls**: stars that
+should show no companion. So far these are about 33,000 targets with a small
+DR4 astrometric orbit, and they have two weaknesses:
+
+1. **They may be too well behaved.** The NSS processing had already rejected
+   stars with distorted images. Shapes with a strong scan-angle signal (high
+   A_h) are therefore missing, yet about 47,000 targets have them. If such
+   stars produce more false pairs, we underestimate the false-alarm rate.
+2. **There are few at the bright end.** Below G = 11, only 13–45 nulls set the
+   rate at the strictest cuts.
+
+## Plan
+Add a second, independent kind of null: **low-RUWE stars** without an NSS
+solution, chosen on purpose with high A_h. About 500,000 exist, and the idea
+was to fit around 50,000, binned in A_h, magnitude and ecliptic latitude. The
+NSS nulls stay in, because low-RUWE stars don't represent targets whose high
+RUWE has another cause.
+
+## Status
+**Done, as a pilot:** 1800 stars (900 of each kind, half of the low-RUWE ones
+with high A_h), fitted with v1 and v2. With v2, for normal colours:
+
+| Nulls | Gain exceeded by 10% | by 3% | Look like a clear pair (40–250 mas, gain > 3) |
+|---|---|---|---|
+| NSS | 0.29 | 0.81 | 2 of 817 |
+| low RUWE, all | 0.19 | 0.38 | 0 of 743 |
+| low RUWE, high A_h | 0.27 | 0.42 | 0 of 356 |
+
+- **The main worry was not confirmed:** stars with high A_h are no worse than
+  the NSS nulls.
+- **In the tail, the NSS nulls are the worse ones,** perhaps because some have
+  a real third star. If so, our false-alarm rate is on the cautious side.
+
+**Not done:**
+- The q map still uses NSS nulls only; `qvalue.py` doesn't know the new sample
+  yet.
+- The large sample of about 50,000. 743 stars can't pin down rates well below
+  1%, which is what the main sample needs.
+
+## Suggestion
+We may not need many extra fits. The 1% control sample already contains tens
+of thousands of low-RUWE stars and will be refitted in the full run anyway.
+Only those with high A_h are scarce there, about 5,000, so I'd add just those,
+perhaps 10,000–20,000.
+
+In the meantime I could teach `qvalue.py` to use both kinds of nulls and
+compare the two maps on the existing v1 fits. That needs no new fits. Shall I?

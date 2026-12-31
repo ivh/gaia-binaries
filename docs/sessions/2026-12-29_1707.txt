@@ -1,0 +1,232 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (blended G magnitudes in DR4)
+=========================================================================================
+
+Session of 2026-12-29 (Tue), Thomas Marquart with Claude Code (Opus 5.6), in
+~/gaia/binaries (laptop). How far blended G magnitudes of close pairs affect
+DR4, and a correction. Edited from the raw Claude Code session log (not
+included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> pls read docs/gaia_magn.md  and look into that. how big an issue is this for
+> the whole DR4 ?
+
+[In between, condensed]
+  - Read the handover `docs/gaia_magn.md`; a subagent searched the DR4
+    documentation, and four DR4 papers were searched for blending (the
+    validation paper has a section on it).
+  - Queried the 71 pairs (after a first TAP query failed): `raw_g_mean_mag`
+    agreed with the known truth to 0.019 mag rms, against 0.17 for the
+    published G, while the flags did not mark the problem.
+  - Read random sky tiles from the DZA mirror to measure how often the
+    published G is brighter than the raw one, overall and for the pairs in
+    `nss_resolved_pair`.
+  - Used epoch photometry of a few pairs to test the scan-angle explanation
+    and to see which CCD measurements DR4 kept for the means.
+  - Updated `docs/gaia_magn.md` and `LATER.md` and committed (ff085a0).
+
+--- Claude (done Tuesday 5:26 PM) ---
+For DR4 as a whole it's a small issue, but for pairs closer than about 0.4"
+it's a big one. DPAC already knows the cause, so it isn't a new finding. I
+found no number for its size in the two DPAC papers that describe it, and it
+isn't on ESA's known-issues page.
+
+## Size
+I read 19 random sky tiles from the DZA mirror (20 million `gaia_source`
+rows). I then compared the published G with `raw_g_mean_mag`, which leaves out
+blended transits.
+
+**All of `gaia_source`**, stars published too bright:
+
+| | > 0.1 mag | > 0.3 mag |
+|---|---|---|
+| G < 13 | 0.48 % | 0.25 % |
+| G < 17 | 0.58 % (0.9 M) | 0.42 % (0.7 M) |
+| G < 19 | 0.61 % (3.6 M) | 0.35 % (2.0 M) |
+| G < 20 | ~1.0 % (11 M) | 0.42 % (4.5 M) |
+
+Beyond G = 20 the raw magnitude is too noisy to say. Stars with no neighbour
+within 1.5" are fine.
+
+**Pairs in `nss_resolved_pair` with ΔG < 2**, share with at least one wrong
+magnitude (brighter star off by > 0.1 mag or fainter by > 0.3):
+
+| Separation | G < 13 | 13–17 | 17–19 |
+|---|---|---|---|
+| 160–200 mas | 67 % | 84 % | 68 % |
+| 200–250 mas | 28 % | 76 % | 71 % |
+| 250–300 mas | 15 % | 56 % | 56 % |
+| 300–400 mas | 6 % | 34 % | 32 % |
+| 400–500 mas | 2 % | 9 % | 9 % |
+
+So flux ratios, twin fractions or photometric masses from the published G are
+unreliable below 0.4".
+
+## Corrections to the handover
+- **Which star is wrong:** "the brighter star" only holds for G < 13. At
+  fainter magnitudes it's mostly the **fainter** one, which our 71 bright
+  pairs couldn't show.
+- **Why:** your scan-angle guess is right. In the three pairs with epoch
+  photometry, transits closer than ~95 mas along scan are always blended, and
+  those above ~170 mas never.
+- **What makes it worse:** for G > 13, DR4 drops 61 % of the faint star's
+  clean measurements but only 3 % of the blended ones. In 5336361904528503808
+  the outlier clipping threw out nearly all the clean ones.
+- **Flags:** they don't catch it. `unreliable_g` is false and `blended` is 0
+  for all 142 stars.
+
+## The fix is already in DR4
+Use `raw_g_mean_mag` from `all_source_astrometry`; the column of the same name
+in `all_source_photometry` was empty for our stars. Its ΔG agrees with our
+fits to **0.008 mag rms in all 71 pairs**, against 0.19 for the published G.
+That includes the five undecided pairs, and in four of them it swaps which
+star is brighter. For G > 13, the raw magnitude of the fainter star may still
+be 0.1–0.2 mag too bright.
+
+## For the paper
+- Cite Fabricius+2026 (Sect. 6.2) and Babusiaux+2026 (Sect. 3.3) for the
+  cause; both are already in the .bib. I haven't read the photometry paper,
+  Evans+2026.
+- Change "below 0.25 arcsec" to 0.4.
+- Use raw G as the check of our flux ratios; it's simpler and tighter than the
+  total-light method.
+
+I updated `docs/gaia_magn.md` and `LATER.md` and committed them; the paper is
+unchanged. The analysis scripts are only in the temporary scratchpad.
+
+Do you want me to make these paper changes and move the scripts into
+`scripts/`?
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> yes pls do, dont commit yet, I want to look at the diff
+
+[In between, condensed]
+  - Found all places in paper and code that used the total-light magnitudes.
+    The four pairs previously dropped for the wrong quadrant proved to be ones
+    where the published G reverses the order of the two stars.
+  - Moved the scratch analysis into `scripts/blended_g.py`, redrew the sky
+    sample as the first 24 tiles of the random list, and repeated the epoch
+    test on 36 newly drawn pairs.
+  - Switched `paper_v2.py`, `position_errors.py` and `resolved_light.py` to
+    raw G, fixed a bin edge in the new table, redrew the figure and edited the
+    paper.
+  - All test modules passed; the temporary tiles were removed.
+
+--- Claude (done Tuesday 5:42 PM) ---
+The paper now uses raw G for the DR4 pairs, and the analysis is in one script,
+`scripts/blended_g.py`. Nothing is committed. The paper compiles with no
+undefined references, and all 19 test modules pass.
+
+To see everything, including the new file:
+```
+git add -N scripts/blended_g.py && git diff
+```
+
+## What changed in the paper
+- **All 71 pairs count now, not 67.** The four we left out for landing in the
+  opposite quadrant are exactly those where the published G names the wrong
+  star as brighter. Our fits had them right.
+- **Flux ratios agree better:** 0.008 mag rms against raw G, where the paper
+  had 0.02. The light in the images confirms raw G with a scatter of 0.009
+  mag.
+- **Error of f:** 92 % of the DR4 pairs now lie within one standard error,
+  where the paper had 62 %. For these pairs our errors are therefore too large
+  rather than too small; I left the formula alone.
+- **Appendix on the DR4 pairs:** it has a new paragraph on the magnitudes with
+  the DR4-wide numbers, a small table by separation and magnitude (E.3), and a
+  redrawn figure (E.1).
+- **Main text:** I updated the validation section, the advice on using the
+  catalogue and the conclusions, and cited Fabricius+2026 and Babusiaux+2026.
+
+## Corrections to my last answer
+- **Sky sample:** those 19 tiles were the ones that had finished downloading,
+  which favoured small ones. I redid it with the first 24 of the random list.
+  All shares agree within their errors; the largest change is 67 → 57 ± 11 %
+  for G < 13 at 160–200 mas.
+- **Dropped clean measurements:** I said DR4 drops 61 % of the faint star's
+  clean measurements. A second draw of 36 pairs gave 48 %, so the paper says
+  "about half".
+
+## Before you commit
+- `paper_v2.py`, `position_errors.py` and `resolved_light.py` now need
+  `data/blended_g/raw71.ecsv`. It isn't versioned; `uv run
+  scripts/blended_g.py raw` recreates it.
+- `data/blended_g` holds 1.2 GB of downloaded columns. You can delete
+  `data/blended_g/columns`, and the script will fetch them again if needed.
+- I also updated `docs/gaia_magn.md` and `LATER.md`. Still open there are
+  reading Evans+2026 and whether to write to the Gaia helpdesk.
+
+
+##############################################################################
+### PROMPT 03
+##############################################################################
+
+> looks good - nice improvement! commit it pls
+
+--- Claude (done Tuesday 5:50 PM) ---
+Committed on `v2` as `26bb484`, not pushed; the working tree is clean.
+
+Two things are still open, both noted in `docs/gaia_magn.md`:
+- **Evans+2026:** check whether the photometry paper gives its own numbers for
+  blended G, before the paper goes out.
+- **Gaia helpdesk:** DPAC knows about the problem, but it's missing from the
+  known-issues page. I can draft a short report with the table and the
+  `raw_g_mean_mag` workaround if you want to send one.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> pls read Evans+2026, lets not do the helpdesk.
+
+[In between, condensed]
+  - Searched arXiv, ADS, ESA's paper list and the DR4 documentation for
+    Evans+2026; the DPAC papers cite it as "in prep".
+  - Read the relevant passages of the source-environment and BP/RP papers
+    instead, then closed both open points in the notes and committed.
+
+--- Claude (done Tuesday 5:53 PM) ---
+I couldn't read Evans+2026 because it isn't out yet. ESA's DR4 paper list has
+it as "Photometric calibrations and catalogue", **expected 2027**, and I found
+no sign of it on arXiv or ADS. The two DPAC papers we cite only list it as "in
+prep", so I was wrong to put it on the to-do list as if it could be read.
+
+I checked the closest things that are out:
+
+- **Source environment paper** (Harrison+2026, arXiv:2612.03779, already in
+  our .bib): DPAC compared its own magnitudes for close components with the
+  main pipeline and called the results "not reliable". So
+  `gaia_source_environment` is no alternative, although Fabricius+2026 suggest
+  it as a cross-check in some cases. Raw G remains the best choice.
+- **BP/RP paper** (De Angeli+2026, arXiv:2612.18888): the mean BP/RP *spectra*
+  now mostly leave out blended transits, as long as enough clean ones remain.
+  The published G has no such step.
+- **DR4 documentation, photometry chapter:** the pages I searched describe how
+  blends are treated for BP/RP. I found nothing similar for G, and no numbers.
+
+I searched these for the relevant passages rather than reading them in full. I
+still haven't found any published figure for how many stars are affected, so
+our numbers may be the first, but Evans+2026 could add its own.
+
+The paper needs no change. I updated `docs/gaia_magn.md` and `LATER.md` (no
+helpdesk report, compare with Evans+2026 when it appears) and committed that
+as `c73d08e`, not pushed.

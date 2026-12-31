@@ -1,0 +1,226 @@
+Gaia DR4 epoch-image pairs: Claude Code session log, edited (a fresh look and ideas for v2)
+===========================================================================================
+
+Session of 2026-12-22 (Tue), Thomas Marquart with Claude Code (Opus 5.6, newer
+than the model of the earlier sessions), in ~/gaia (laptop). A fresh review of
+the published paper, two new arXiv papers, and ideas for a version 2 of
+catalogue and paper collected in LATER.md. Edited from the raw Claude Code
+session log (not included).
+
+How to read this:
+- Every user prompt starts with a line "### PROMPT nn" (grep for "PROMPT").
+  The prompt text follows, quoted with "> ", unedited.
+- "[In between, condensed]" replaces the tool calls and intermediate steps
+  with a short summary of what was done and found.
+- "--- Claude (done <time>) ---" is Claude's reply, unedited. Where Claude
+  sent more than one substantial reply before the next prompt (e.g. when a
+  background job finished), each is kept.
+- Slash commands, background-job wake-ups and interrupt notices are left out.
+- File paths refer to the repo at the time; some scripts were later replaced.
+
+
+##############################################################################
+### PROMPT 01
+##############################################################################
+
+> this just came out on arxiv. you are brand new, so your predecessor opus 5.5
+> made most of it. you are even better at agentic research they say, so pls take
+> a look. can you find a major error? what would you have done differently?
+
+[In between, condensed]
+  - Read the whole paper, `LATER.md` and the main scripts (q-values, ingest,
+    errors, NSS orbit test, joint fit, LSF), and parts of the earlier session
+    logs.
+  - Scratch scripts tested the claims on the catalogues: detection fractions
+    by harmonic amplitude, f and separation; the control sample; low-RUWE
+    control stars as an independent null set.
+  - Compared the catalogue with SOAR speckle measures (separations, position
+    angles, Δm), and estimated SOAR's real errors from repeat measures:
+    same-night scatter well above the quoted values.
+  - Checked error coverage on the DR4 resolved pairs for different error
+    floors, and the acceleration across the separation vector as an internal
+    test of the errors.
+
+--- Claude (done Tuesday 6:30 AM) ---
+**I couldn't find a major error.** I tested the main claims against your data,
+and the detections, false-alarm rate and geometry all hold. I did find one
+real weakness: **position errors for faint companions are probably about 2×
+too small**. I haven't changed any files.
+
+## Position errors at f < 0.1
+The paper never tests the catalogue errors against SOAR. SOAR's quoted errors
+are also too small: same-night repeats scatter by about 1.9 mas per axis,
+against the 0.7 mas quoted. I used that measured scatter, matched by Δm:
+
+| Speckle Δm | Approx. f | N | Within 1σ (expect 68 %) | Catalogue error (mas) | Needed (mas) |
+|---|---|---|---|---|---|
+| < 0.55 | > 0.6 | 160 | 62 % | 1.4 | 2.1 |
+| 0.55–1.3 | 0.3–0.6 | 123 | 63 % | 1.5 | 2.1 |
+| 1.3–2.5 | 0.1–0.3 | 107 | 64 % | 1.8 | 2.6 |
+| > 2.5 | < 0.1 | 31 | **44 %** | 3.2 | **7.5** |
+
+- **Bright companions:** the errors are slightly small. A floor of about 2.0
+  mas fits better than 1.3, but it is inside your quoted 0.5–2.5 range.
+- **Faint companions:** 72,721 pairs, 40 % of the main sample, have f < 0.1.
+  The evidence is only 31 mostly bright stars, and I left out `poor_fit` pairs
+  and differences above 20 mas.
+- **Quadratic fits:** the sideways acceleration, which should be near zero,
+  scatters by 3× its error. A nominal 5σ is therefore weaker than it sounds,
+  though part of this may be real orbits that a parabola can't follow.
+
+## What I tried to break
+- **False-alarm rate:** the nulls are less representative than the paper
+  suggests. Their A_h stops at 0.5 (P < 1 yr) or 2.0 (longer periods),
+  apparently because of the NSS quality cuts, while about 47,000 targets lie
+  above 2.0.
+    - **Independent check:** I used control stars with RUWE < 1.2 and no NSS
+      solution. Of 3040 with A_h above 1.2× the cut, 8 are detected, and all 8
+      would fail your multi-peak cut. The "below 1 %" claim survives.
+- **Companions with f < 0.02:** I suspected the LSF shoulder at −170 mas. None
+  of the 52,499 low-RUWE control stars shows such a detection, so they look
+  real.
+- **Control sample:** I reproduced the 73 % and 12 % selection fractions.
+
+## A validation you left out
+The SOAR tables include Δm, but the paper only checks flux ratios on 14 visual
+binaries and on DR4 pairs at 160 mas or wider. For the 472 SOAR pairs, the
+fitted ΔG follows speckle Δm with a robust scatter of about 0.15 mag for
+near-equal pairs and 0.35 mag at Δm = 2–3. That supports your flux ratios at
+40–150 mas, where most of the catalogue lies.
+
+## What I would have done differently
+1. Used low-RUWE random stars as a second null sample from the start.
+2. Calibrated errors as a function of f and ρ on SOAR, not with one factor
+   from 14 bright pairs.
+3. Injected companions down to f = 0.01, since 11,072 detections are fainter
+   than anything tested.
+4. Taken LSF templates from many fields, not two.
+5. Added a short-period orbit search, because BAG 7 shows the signal is there.
+
+Items 1 and 2 need no refits and would fit in before the A&A submission. I'd
+also add the Δm comparison and a warning about the f < 0.1 errors.
+
+Do you want me to add the SOAR error calibration, the Δm comparison and the
+second null test to the scripts and the paper?
+
+
+##############################################################################
+### PROMPT 02
+##############################################################################
+
+> good suggestions, this also just came out, will allow a better cross-check for
+> v2 ? https://arxiv.org/abs/2612.30798
+
+[In between, condensed]
+  - A web-fetch subagent read arXiv 2612.30798, which turned out to be
+    OpenOrbit, a catalogue of photocentre orbits from epoch astrometry, not an
+    imaging or resolved-pair catalogue.
+  - The paper's HTML was then fetched to see whether its quality cuts also
+    remove distorted images, as the NSS cuts do.
+
+
+##############################################################################
+### PROMPT 03  (sent while the agent was still working)
+##############################################################################
+
+> btw, pls put that paper in my zotero
+
+[In between, condensed]
+  - Read the OpenOrbit flags and cuts, then tried to add the paper to Zotero.
+  - The add failed: the arXiv API timed out, then answered 429 (rate limit). A
+    retry after a 4-minute wait was interrupted by the user.
+
+
+##############################################################################
+### PROMPT 04
+##############################################################################
+
+> pdf is in ~/Downloads
+
+[In between, condensed]
+  - Found the PDF in `~/Downloads`. A small wrapper around the Zotero script
+    took the metadata from the arXiv abstract page instead of the API, and
+    added the paper with tag `gaia-dr4`.
+
+--- Claude (done Tuesday 6:39 AM) ---
+The paper is in Zotero as El-Badry et al. 2026 (APVDGEC3), with your PDF, in
+`Astronomy/Gaia DR4`. The arXiv API was rate-limiting, so I took the metadata
+from the abstract page.
+
+**It helps v2, but not with the main weakness, the position errors at f <
+0.1.** OpenOrbit is not imaging: it fits photocentre orbits to the DR4 epoch
+astrometry. It gives no separations or flux ratios, and it uses the same Gaia
+transits as we do, so it isn't an independent position check. SOAR remains the
+test for that.
+
+| Use in v2 | Value | Why |
+|---|---|---|
+| Orbit test and dynamical masses (now 449 targets, 138 retained) | **Good** | Gives a second orbit solution with full covariances. A long-period flag marks unreliable P and a₀, which matters because our fitted periods run long beyond about 4.5 yr. |
+| Seeds for short-period orbits | **Good** | Their search runs from 1–10 d to 10⁴ d, so it could supply starting orbits where our straight line or parabola fails, as for BAG 7. I haven't checked whether BAG 7 is in it. |
+| Second set of nulls | **Partial** | They skip the NSS image cuts, but drop multi-peak transits, require χ²/ν < 2 and reject orbits that a scan-angle model fits better. That last cut targets marginally resolved pairs, so these nulls are filtered too. Low-RUWE control stars are still the cleaner second sample. |
+| Position errors, flux ratios | **None** | It measures neither. |
+
+**The gain in numbers may be small.** They add 0.56 million sources with no
+orbit or acceleration solution in DR4, but mostly at G ≳ 16.5 or P ≲ 10 d,
+while we stop at G = 13. We have 284,089 targets without a DR4 orbit, 172,553
+of them detected pairs. How many have an OpenOrbit solution is the number that
+decides this, and it needs their catalogue.
+
+**Their scan-angle test could also help us.** It fits odd harmonics of the
+scan angle to the centroids, a signal they attribute mostly to marginally
+resolved pairs. Running it on our detections would use the centroids, which
+our fit deliberately ignores. That makes it a useful check at f < 0.1, though
+of whether the companion is real and in which direction, not of its position
+error.
+
+I read the method and catalogue sections, not the whole paper. The catalogue
+is on Box: https://caltech.box.com/s/m90be6hpsjypknrwswkfvw2npiqfotc3
+
+Do you want me to download the OpenOrbit catalogue from Box and cross-match it
+with our targets and control sample?
+
+
+##############################################################################
+### PROMPT 05
+##############################################################################
+
+> ok never mind then. pls put your ideas for v2 into LATER.md  - I had thought
+> of a better/larger null sample too. or even just fitting all available data.
+
+[In between, condensed]
+  - Added an "Ideas for v2" section to `LATER.md` and committed it (a2b2917).
+
+--- Claude (done Tuesday 6:45 AM) ---
+The v2 ideas are in `LATER.md`, in a new section above the refit notes,
+committed as a2b2917 (not pushed). It covers the review findings, the
+OpenOrbit uses and both of your ideas.
+
+**Larger null sample: I'd do this first.** Selecting the nulls directly is
+much more efficient than drawing them at random. We'd take stars with RUWE <
+1.2, multi-peak ≤ 2, no NSS solution and A_h above our cut. Scaling from the 1
+% control sample, about 500,000 stars meet this before the multi-peak cut, and
+50,000 would be plenty. That is about 170 GB and half a day of download at our
+usual rate, plus roughly 100 worker-hours of fitting. The current NSS nulls
+should stay in as well, because low-RUWE stars don't represent stars whose
+high RUWE has some other cause.
+
+**Fitting everything at G < 13:** the computing is feasible, but the download
+is the problem.
+
+| | 10 % random | All 7.3 M stars |
+|---|---|---|
+| Download at 5 MB/s | 2.5 TB, 6 days | 25 TB, about 2 months |
+| Fitting | ~1500 worker-hours | ~15,000 worker-hours, about a week on 100 workers |
+| Windows to store | ~0.8 TB | ~8 TB |
+
+- **What it gains:** there would be no target selection left to correct for,
+  which is the biggest limit on using the catalogue for population statistics.
+- **What it needs first:** the method fixes already listed in `LATER.md`, or
+  the full run would have to be repeated. For the full set, I'd also ask DZA
+  before pulling 25 TB.
+- **What gets harder:** most of these stars are single, so the same
+  false-alarm rate would contaminate the detections much more. That is another
+  reason to do the null sample first.
+
+The 10 % sample may be the best compromise: ten times the present control
+sample, and probably enough for most statistics.
