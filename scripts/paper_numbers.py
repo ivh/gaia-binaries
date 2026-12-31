@@ -97,15 +97,19 @@ def values(cat_dir, orbits, nowide):
     o = Table.read(orbits / "summary.ecsv").to_pandas()
     od, og = o[o.det], o[o.good]
     strict = og[og.loss_free <= 0.5]
-    B = og.beta_raw - og.k
-    dq = (B / (1 - B) - og.q).abs().max()
+    # beta_eff has PART of the centroid shift beyond the centre of light; v1 had all of it
+    beta = Table.read(orbits / "beta_eff.ecsv")
+    part = beta.meta.get("part", 1)
+    q_of = lambda b: (b - og.k) / (1 - b + og.k)  # noqa: E731
+    dq = (q_of(og.beta + part * (og.beta_raw - og.beta)) - og.q).abs().max()  # without the five astrometric terms
+    full = og.q.median() - q_of(og.beta + (og.beta_eff - og.beta) / part).median()
     both = (od.ti_corr.abs() > 0.9) & (od.dP.abs() < 0.1)
     cuts = [x for i in range(5) for lib in ("bright", "faint") for x in (count(qv["cuts"][lib][i]["det"]), f(100 * qv["cuts"][lib][i]["fdr"], 1))]
     acc_all, soar, median = num["acc"], count(s["main"]["n"]), f(s["main"]["median_mas"], 1)
     up = f(np.ceil(bound))
     v = [
         ("183\\,277", count(P)), ("9693", count(F)), ("1", up), ("4", f(below)), ("3.8", median), ("472", soar),  # abstract
-        ("1", pct(c["model"][null] == "quad")), ("0.3", f(num["red_chi2_median"], 1)),
+        ("1", f(100 * (c["model"][null] == "quad").mean(), 0 if (c["model"][null] == "quad").mean() > 0.005 else 1)), ("0.3", f(num["red_chi2_median"], 1)),
         ("41", f(b.rho)), ("0.88", f((a.f + b.f) / 2, 2) if same else None), ("1.85", f(b.dchi2_win, 2)), ("3.54", f(threshold(qmap, b.g, b.rho, b.f), 2)),
         ("0.5", f(100 * num["n_near_neighbour_det"] / det, 1)), ("0.7", f(100 * num["n_poor_fit_det"] / det, 1)),
         ("472", soar), ("3.8", median), ("20", count(nclose)), ("10--20", None), ("33\\,042", count(nulls)), ("1", up), ("4", f(below)), ("73", pct(near.ok)), ("12", pct(far.ok)),  # validation table
@@ -126,7 +130,7 @@ def values(cat_dir, orbits, nowide):
         ("5", f(100 * num["triples"]["pairs_with_resolved"] / P)), ("29", f(num["triples"]["ratio_median"])),
         ("279", count(len(od))), ("80", count((od.rho < 40).sum())), ("72", pct(od.gain_fix > 0)), ("56", pct(both)), ("279", count(len(od))), ("138", count(len(og))),
         ("1.23", f(og.M_dyn.median(), 2)), ("0.78--2.31", rng(og.M_dyn.quantile(0.1), og.M_dyn.quantile(0.9), 2)), ("7", f(100 * (1 - strict.M_dyn.median() / og.M_dyn.median()))),
-        ("0.09", None), ("0.07", f(np.ceil(100 * dq) / 100, 2)), ("0.72", f(og.q.median(), 2)), ("1.20", f(np.nanmedian(og.M_dyn / og.M_ms), 2)),
+        ("0.09", f(full, 2) if part < 1 else None), ("0.07", f(np.ceil(100 * dq) / 100, 2)), ("0.72", f(og.q.median(), 2)), ("1.20", f(np.nanmedian(og.M_dyn / og.M_ms), 2)),
         ("183\\,277", count(P)), ("9693", count(F)), ("1", up), ("4", f(below)), ("472", soar), ("3.8", median), ("10--20", None), ("73", pct(near.ok)), ("12", pct(far.ok)),  # conclusions
         ("insert date", None), ("0.5", None), ("five", None), *zip(("99.6", "1.1", "23\\,737", "1632", "72", "72", "54"), old := against_v1(c)), ("13\\,626", count(F) if old[0] else None), ("4.2", f(below, 1) if old[0] else None), ("472", soar),
         *zip(("24\\,403", "0.8", "140\\,090", "0.3", "28\\,591", "1.4", "154\\,952", "0.6", "30\\,474", "1.7", "165\\,412", "0.9", "31\\,516", "2.1", "172\\,596", "1.1", "32\\,349", "2.2", "177\\,795", "1.3"), cuts),

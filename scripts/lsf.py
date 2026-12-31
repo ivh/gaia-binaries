@@ -157,8 +157,8 @@ def read_windows(fn, *, ac_trim=0, g=None, rejected=None):
                 continue
             p = np.nansum(w, axis=1)
             j = int(np.nanargmax(p))
-            if j < 2 or j > len(p) - 3 or np.nanmax(p) <= 0:
-                continue  # peak at window edge: truncated or confused
+            if j < 2 or j > len(p) - 3 or np.nanmax(p) <= 1:
+                continue  # peak at window edge: truncated or confused, or no signal at all
             if ac_trim:
                 if w.shape != (18, 12) or not 0 < ac_trim < 6:
                     raise ValueError(f"cannot trim {ac_trim} AC columns per edge from {w.shape}")

@@ -14,6 +14,7 @@ and not detected (q >= 0.1, class null), each the typical source of its cell wit
 """
 import argparse
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -44,6 +45,9 @@ def fits_dir(row):
     """the fit the catalogue chose: wide-seed refit where ingest --wide adopted it (column wide)"""
     return "fits_wide" if row.model in str(getattr(row, "wide", "") or "").split(",") else "fits"
 
+ARCHIVE = "data/fits_v2_default.tar.zst"  # neon.py pack
+
+
 def quality(cat):
     """clean fits with typical data: no flag, 50-110 transits, 10 <= G <= 12.8"""
     c = cat[(cat["status"] == "ok") & (cat["flag"].fillna("") == "")
@@ -56,10 +60,23 @@ def typical(cell, root, label):
     """the source closest to the cell's median log q (ties broken by dchi2/window) that has images"""
     key = (np.abs(cell["lq"] - cell["lq"].median()).round(3), np.abs(cell["dchi2_win"] - cell["dchi2_win"].median()))
     cell = cell.iloc[np.lexsort((key[1].to_numpy(), key[0].to_numpy()))]
-    have = [row.source_id for row in cell.itertuples() if (root / "images" / row.tile / f"{row.source_id}.parquet").exists()]
-    if not have:
-        raise SystemExit(f"no source with images for {label}")
-    return int(have[0])
+    if not len(cell):
+        raise SystemExit(f"no source for {label}")
+    return int(cell["source_id"].iloc[0])
+
+
+def bring(rows, root):
+    """images from our mirror, and the fits from the archive of the server, for the few stars shown"""
+    from full_run import from_mirror
+    missing = []
+    for row in rows.itertuples():
+        if from_mirror(row.tile, [row.source_id], root / "images" / row.tile):
+            raise SystemExit(f"no image of {row.source_id}")
+        fit = root / fits_dir(row) / row.model / f"{row.source_id}_joint.ecsv"
+        if not fit.exists():
+            missing.append(str(fit))
+    if missing:
+        subprocess.run(["tar", "-xf", ARCHIVE, *missing], check=True)
 
 
 def pick(cat, root):
@@ -81,7 +98,14 @@ BREAK_COLS = (("strong", lambda c: c["detected"] & (c["q"] < 1e-3)),
 def pick_breakdown(cat, root):
     c = quality(cat)
     c = c[(c["warn"].fillna("") == "")]
-    return [typical(c[rsel(c) & csel(c)], root, f"{rl}, {cl}") for rl, rsel in BREAK_ROWS for cl, csel in BREAK_COLS]
+    cells = []
+    for rl, rsel in BREAK_ROWS:
+        for cl, csel in BREAK_COLS:
+            x = c[rsel(c) & csel(c)]
+            if not len(x) and cl == "not detected":  # no nearly equal pair with q >= 0.1 is left in v2
+                x = c[rsel(c) & (c["cls"] == "null")]
+            cells.append(typical(x, root, f"{rl}, {cl}"))
+    return cells
 
 
 def rebin(M, theta, mid, dth=5.0, dx=20.0):
@@ -112,6 +136,7 @@ def compute(row, root):
 def draw(rows, root, ncols, out, col_titles=None, row_titles=None):
     """Two touching maps per source (single star | pair). Each source is scaled by its own range, printed in its title, so that one
     colour bar serves all."""
+    bring(rows, root)
     nrow = int(np.ceil(len(rows) / ncols))
     small = ncols > 2   # three sources per row: smaller lettering
     top, bottom, left, right = 0.55 if col_titles else 0.41, 0.36, 0.62 if row_titles else 0.45, 0.47    # margins [in]

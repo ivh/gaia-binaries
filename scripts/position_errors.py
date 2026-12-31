@@ -22,8 +22,9 @@ sys.path.insert(0, str(Path(__file__).parent))
 import lsf_v2_eval as E  # noqa: E402
 import soar  # noqa: E402
 from blended_g import raw_dg  # noqa: E402
-from ingest import BOOT_FACTOR, FLOOR, SYS, SYS_POWER, flux_error  # noqa: E402
+from ingest import BOOT_FACTOR, FLOOR, SYS, SYS_POWER, fits_table, flux_error  # noqa: E402
 from paths import FITS  # noqa: E402
+from paths import WIDE as WIDE_LIST  # noqa: E402
 
 OUTLIERS, WIDE = 0.04, 40.0
 SIG = {1: 1.517, 3: 3.44}  # radius that holds 68.3 and 99.7 % of a two-dimensional Gaussian
@@ -75,11 +76,20 @@ def frame(t, x, y, name, noise=(0.0, 0.0), motion=0.0):
 
 
 def soar_pairs(root, s, noise):
-    o = []
-    for q in (Path(root) / "fits/quad").glob("*_joint.ecsv"):
-        a, b = E.read(q.parent.parent / "lin" / q.name), E.read(q)
-        o.append((b if (a["chi2"] - b["chi2"]) / a["n_win"] > 0.5 else a) | dict(source_id=int(q.name.split("_")[0])))
-    t = pd.concat([Table.read(x).to_pandas() for x in (soar.SAMPLE, soar.SAMPLE_CLOSE)]).merge(pd.DataFrame(o), on="source_id").merge(s[["AJ", "recno", "dm"]], on=["AJ", "recno"], how="left")
+    sample = pd.concat([Table.read(x).to_pandas() for x in (soar.SAMPLE, soar.SAMPLE_CLOSE)])
+    ids = sorted(set(sample.source_id))
+    a, b = (fits_table(Path(root) / "fits" / m, ids)[0] for m in ("lin", "quad"))
+    if Path(WIDE_LIST).exists():  # the wide refits replace the default ones, as in the catalogue
+        rule = sorted(set(ids) & set(Table.read(WIDE_LIST)["source_id"].tolist()))
+        for x, m in ((a, "lin"), (b, "quad")):
+            w = fits_table(Path(root) / "fits_wide" / m, rule)[0]
+            if len(w):
+                x.loc[w.index, w.columns.intersection(x.columns)] = w[w.columns.intersection(x.columns)]
+    i = a.index.intersection(b.index)
+    a, b = a.loc[i], b.loc[i]
+    quad = (a.chi2 - b.chi2) / a.n_win > 0.5
+    o = pd.concat([a[~quad], b[quad]]).rename_axis("source_id").reset_index()
+    t = sample.merge(o, on="source_id").merge(s[["AJ", "recno", "dm"]], on=["AJ", "recno"], how="left")
     ok = ((t.chi2_single - t.chi2) / t.n_win > 0.6) & (t.chi2 / t.dof < 1) & t["e_dra*"].notna() & t.e_ddec.notna() & t.rho.between(10, 260) & (t.rho_mas >= 40)
     t = t[ok].reset_index(drop=True)
     tau = (t.Epoch - t.tref).to_numpy(float)
