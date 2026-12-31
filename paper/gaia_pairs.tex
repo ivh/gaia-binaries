@@ -14,11 +14,6 @@
 \newcommand{\masyr}{\ensuremath{\,\mathrm{mas\,yr^{-1}}}}
 \newcommand{\dra}{\Delta\alpha^{*}}
 \newcommand{\dde}{\Delta\delta}
-% Numbers that need the full run with the v2 LSF. The argument is the v1 value (arXiv:2612.32202v1), printed with \vonetrue; \vonefalse prints [todo] instead.
-\newif\ifvone\vonetrue
-\newcommand{\todo}[1]{\ifmmode{\color{red}\ifvone #1\else[\mathrm{todo}]\fi}\else\textcolor{red}{\ifvone #1\else{\small[todo]}\fi}\fi}
-\newcommand{\todonote}[1]{\textcolor{red}{[todo: #1]}}
-\newcommand{\vonefig}{\todonote{shows v1, redraw from the v2 run}}
 % looser float limits, so that wide figures share pages with the text that cites them
 \renewcommand{\topfraction}{0.9}
 \renewcommand{\dbltopfraction}{0.9}
