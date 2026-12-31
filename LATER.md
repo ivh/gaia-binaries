@@ -2,7 +2,11 @@
 
 Done items are removed; see git history (last long version: 8eda1f5).
 
-## State (2026-12-22)
+## State (2026-12-31)
+v2 submitted to arXiv (replacement of 2612.32202, package made from 0ce11da). Catalogue `data/catalogue_v2` (built from 0ce11da), release archive `data/release/archive_v2` (`make_release.py`, checked with `reproduce.py --paper`), Zenodo DOI 10.5281/zenodo.25717994.
+Going public: publish the Zenodo record, push `main` and `v2`, tag `v2`; then the site: copy `html/{data_v1,data,download,plots_planets,vendor}` to neon (no `--delete`), merge there. The residual maps are in `html/plots_v2` on neon.
+
+## State of v1 (2026-12-22)
 Paper out as arXiv:2612.32202 (astro-ph.SR, cross-list IM, CC BY 4.0); linked from Zenodo, the website, `README.md` and the GitHub description.
 Zenodo record of v1: 10.5281/zenodo.25374000 (concept 10.5281/zenodo.25373999), one tar built from c85a558
 (`data/release/gaia_dr4_pairs_c85a558.tar`).
