@@ -116,7 +116,7 @@ function render(box) {
     return;
   }
   const cls = M.classes.findIndex(c => c.id === r.cls);
-  const statusText = { ok: "", failed: "The fit failed for this source.", unfitted: "Epoch images fetched, fit not run yet.",
+  const statusText = { ok: "", failed: /too_bright/.test(r.flag || "") ? "Too bright: all windows are saturated, so there is no fit." : version === 1 ? "The fit failed for this source." : "No fit: no usable two-dimensional windows.", unfitted: "Epoch images fetched, fit not run yet.",
     unfetched: "Not processed." }[r.status];
   const head = `<h1><span class="mono">Gaia DR4 ${sid}</span></h1>
     <p>${cls >= 0 && r.status === "ok" ? `<span class="badge"><span class="dot" style="background:${classColour(cls)}"></span>${esc(M.classes[cls].label)}</span>` : ""}
@@ -166,8 +166,8 @@ function render(box) {
       ${warnNote(r)}
       ${img}
       ${models(r)}
-      <p class="note">Errors: formal × ${M.rules.boot}${" "}and a ${M.rules.floor} mas per-axis floor in quadrature for positions (recipe from the
-      calibration, no per-source bootstrap). ${r.cls === "near_floor" ? "<b>Below 40 mas</b> field-coherent LSF width changes can produce false pairs; check before use." : ""}
+      <p class="note">Errors: formal × ${M.rules.boot}${" "}and a ${M.rules.floor} mas per-axis floor in quadrature for positions${M.rules.sys ? ", plus a term that grows towards close and faint companions" : ""} (recipe from the
+      <a href="about.html">calibration</a>, no per-source bootstrap). ${r.cls === "near_floor" ? "<b>Below 40 mas</b> field-coherent LSF width changes can produce false pairs; check before use." : ""}
       ${r.cls === "suspect" ? `<b>Suspect</b> (${esc(r.flag)}): ${/bad_windows/.test(r.flag) ? `${(100 * r.bad_frac).toFixed(0)} % of the windows are saturated or were taken with several gates, which no template describes; ${r.neighbour_sep === undefined ? "the fit is not judged." : `they are left out, but ${r.n_win < 100 ? "too few others remain" : "the light of a neighbour disturbs the others"}, so the fit is not judged.`}` : /too_bright/.test(r.flag) ? "at this brightness every single star looks like a close pair, so the fit is not judged." : /red|lpv/.test(r.flag) ? "close near-equal solution of a very red star or long-period variable; such stars give false pairs of this kind many times more often than other targets, so the detection is not credible." : "probably a runaway solution, parameters not meaningful."}` : ""}
       ${r.cls === "outside_range" ? "<b>Outside the catalogue range.</b> This fit passes the q cut but exceeds 250 mas. We retain the measurements for inspection and exclude it from detections." : ""}
       ${r.cls === "null" ? "Not detected: the pair parameters are those of the best (insignificant) pair model." : ""}</p>`;
@@ -271,7 +271,7 @@ function sky(r) {
     <text x="${S - 14 - nice * sc / 2}" y="${S - 19}" text-anchor="middle">${nice} mas</text></svg>`;
 }
 
-// very red stars (in v1 also LPVs) give false close pairs only in this region; detections there are suspect
+// v1: very red stars and LPVs give false close pairs in this region; detections there are suspect
 function fakeRegion(r) {
   const R = M.rules, where = `(ρ < ${R.red_rho} mas${R.red_f ? `, f > ${R.red_f}` : ""})`;
   if (!(r.rho < R.red_rho && r.f > R.red_f)) return `This fit lies outside the region where such stars give false pairs ${where}.`;
@@ -284,9 +284,9 @@ function warnNote(r) {
   const WARN = {
     dr4_secondary: "This star is the secondary of a resolved DR4 pair. Light from the brighter neighbour may bias the fit.",
     near_neighbour: () => `DR4 resolves a companion within ${M.rules.neighbour}″. Its light crosses the edge of the window at some scan angles (slanted streaks in the residual map) and can produce or distort a close pair.`,
-    poor_fit: () => `The pair model leaves a reduced χ² above ${M.rules.poor_fit} (median 0.3): light from a neighbour, saturation or a wrong model. Check the residual map.`,
+    poor_fit: () => `The pair model leaves a reduced χ² above ${M.rules.poor_fit} (median ${version === 1 ? 0.3 : 0.2}): light from a neighbour, saturation or a wrong model. Check the residual map.`,
     weak: "Accepted only with the larger null sample. The companion is probably real, but for half of these pairs its position or flux ratio does not reproduce between the two halves of the mission.",
-    red: () => `Very red star (BP−RP > ${M.rules.red_bprp}). ${fakeRegion(r)}`,
+    red: () => `Very red star (BP−RP > ${M.rules.red_bprp}). ${M.rules.red_rho ? fakeRegion(r) : "Few such single stars could be tested. Below 40 mas they may look like close pairs more often than others."}`,
     lpv: () => `DR4 long-period variable.${M.rules.red_lpv ? " " + fakeRegion(r) : ""}`,
     faint_close: () => `Faint companion (f < ${M.rules.f_faint}) closer than ${M.rules.faint_close} mas: in injections such fits are often misplaced; treat the position as unreliable.`,
     faint_wide: () => `Faint companion (f < ${M.rules.faint_wide_f}) beyond ${M.rules.faint_wide} mas: in injections ρ comes out too small (fits near 115 mas for 180 mas injected).`,
