@@ -132,6 +132,7 @@ No major error found. In order of value for effort; the first three need no refi
     2055988582479610240 (Gaia-ASOI-02560) and 2707796667595813248 (Gaia-ASOI-03036). For the latter the image orbit spans only part of a cycle and disagrees with DR4. Check the period with a longer baseline.
     Revisit the hot stars 6471102606408911360, 643183348419998336, 2098419251579450880 and 5911567667393548288 with the blue LSF. All four favour the grid floor f = 0.2. The first three pass the cuts.
 - Epoch radial velocities for all detections with G_RVS < 14: line-of-sight acceleration and total masses. 1246037121434919552: double-lined fit of its spectra.
+  (Accelerations, period profiles and velocities of the five pilot pairs were Appendix B of the paper until 2026-12-31, see it in 32537e7.)
 - Per-window forward model of the blend centroid (the astrometric fits of the pilot pairs stay at chi2/dof 60-200); Hipparcos-Gaia astrometry for HIP 69214.
 - Seasonal relative positions with covariances for orbit computers. Scan-angle signal of the epoch photometry per pair.
 - Windows without across-scan resolution (G = 13-16).

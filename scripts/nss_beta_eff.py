@@ -1,6 +1,6 @@
 """Centroid response beta_eff for the NSS-orbit test pairs (scripts/nss_orbit_run.py): the fitted centroid of a partly
 resolved blend follows the companion less than the light centroid beta = f/(1+f) does, so B = beta_eff - k, not
-beta - k (App. app:photo; the pilot's version is photocentre.py --beta-eff).
+beta - k (Sect. sec:res_masses; the pilot's version is photocentre.py --beta-eff).
 
     DZA_MAX_MBPS=1.6 uv run scripts/nss_beta_eff.py [ROOT] --fetch-factors
     GAIA_OFFLINE=1 uv run scripts/nss_beta_eff.py [ROOT] [-j 3]

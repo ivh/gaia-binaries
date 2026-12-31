@@ -204,7 +204,7 @@ single star leaves in the images, and what remains after adding a companion.
 We describe the data in Sect.~\ref{sec:data} and the method in Sect.~\ref{sec:method}, validate it in
 Sect.~\ref{sec:validation}, and describe the catalogue of pairs and its use in Sect.~\ref{sec:results}. Section~\ref{sec:planets} turns to
 the planet candidates. Appendix~\ref{app:history} records how the method developed, including the approaches
-that failed, and Appendix~\ref{sec:pilot} describes a pilot study of 26 stars.
+that failed.
 
 AI agents developed most of the method and carried out the analysis under
 the author's direction (Sect.~\ref{sec:ai}).
@@ -1166,6 +1166,7 @@ We can check which side of the primary the companion lies on without fitting
 a second orbit. When $B_\mathrm{m}>\beta$, the photocentre should accelerate
 towards the companion (Eq.~\ref{eq:photo}). We take the position angle from the
 shape of the images and the acceleration from the DR4 astrometric solution.
+\citet{AnBrandt2026} made a similar test of DR3 accelerations with resolved WDS companions.
 
 Of 26\,866 targets with an acceleration solution, only 4340 give detections, since the NSS processing accepts such solutions
 mostly for undistorted images \citep[Appendix~B]{Arenou2026}. In the main sample, for $f<0.6$ and
@@ -1248,8 +1249,7 @@ equal weights for the retained CCD windows. This approximates the
 astrometric solution, whose individual weights we do not use. The fitted
 coefficient gives $\beta_\mathrm{eff}$ and hence
 $B_\mathrm{m}=\beta_\mathrm{eff}-1/s$. Including the five astrometric
-terms changes the inferred mass ratio by less than 0.03 in the retained sample. The corresponding
-correction can be larger for an acceleration fit (Sect.~\ref{app:photo}).
+terms changes the inferred mass ratio by less than 0.03 in the retained sample.
 
 The median mass ratio is 0.73, slightly below the $f^{1/4.5}$ expected for main-sequence stars (Fig.~\ref{fig:nss_orbits}).
 The median dynamical mass is 1.19 times the rough main-sequence estimate from
@@ -1618,7 +1618,7 @@ VizieR catalogue access tool, CDS, Strasbourg, France. \end{acknowledgements}
 \section{Development history}
 \label{app:history}
 
-We record here the tests that changed the method. The numerical results in this
+We record here the first tests and those that changed the method. The numerical results in this
 appendix refer to intermediate versions unless stated otherwise.
 
 \subsection{Data access and epoch times}
@@ -1640,37 +1640,15 @@ predicted path across the windows, which fixed the signs in Eq.~(\ref{eq:w}). Fo
 (5620442208407597824, 181\mas) the profiles blended, but the excess width vanished whenever the scan was
 perpendicular to the line joining the stars, as Eq.~(\ref{eq:dvar}) predicts.
 
-\subsection{Feasibility test on four ORB6 binaries}
-\label{sec:feasibility}
+\subsection{First tests and pilot sample}
+\label{sec:pilot}
 
-For the first test on unresolved binaries we required ORB6 grade $\le 2$,
-$7 < V_1 < 10.5$, $\Delta m < 1.5$, $P > 20$\,yr, $\rho(2017.5) = 50$--130\mas, and a change
-of $\rho$ of less than 30\mas{} over 2015--2020. Of the 231 orbits with $\rho = 50$--130\mas{} and looser
-cuts, four passed (Table~\ref{tab:feas}). All four are single sources in \gdr{} with RUWE 7--54 and
-no multi-peak flag.
+The idea was first tested on four ORB6 binaries at 80--150\mas, each a single source in \gdr{}: the width of their profiles varied
+with scan angle as the visual orbits predict. The first companions, injected at 60--150\mas{} into the images of one star, came back
+within 2\mas{} in separation when the fit started at the right position.
 
-We compared the excess variance within $\pm250\mas$ of the peak with
-Eq.~(\ref{eq:dvar}), using the visual orbit and the $V$ magnitudes. All four
-stars showed the predicted dependence on scan angle (Table~\ref{tab:feas}).
-The closest pair gave the shallowest slope. We used the same $G=11$
-template for all four stars despite their different gates.
-
-\begin{table}
-  \caption{Excess profile variance compared with the ORB6 prediction.}
-  \label{tab:feas}
-  \centering
-  \begin{tabular}{lccccc}
-  \hline\hline
-  Pair & $G$ & $\rho_{2014-20}$ & $N_\mathrm{tr}$ & Spearman & slope \\
-       & mag & mas &  & $r_s$ ($p$) & \\
-  \hline
-  A 1223AB & 8.68 & 82--91   & 75  & 0.57 ($10^{-7}$)  & 0.56 \\
-  HU 767   & 6.25 & 97--112  & 90  & 0.86 ($10^{-27}$) & 0.72 \\
-  MLR 4    & 6.89 & 112--124 & 114 & 0.82 ($10^{-29}$) & 0.91 \\
-  A 2700   & 9.36 & 123--153 & 38  & 0.88 ($10^{-13}$) & 1.16 \\
-  \hline
-  \end{tabular}
-\end{table}
+We then fitted a pilot sample of 26 nearby stars with $8<G<10.5$ and detected all eight close WDS pairs and none of the six stars with a RUWE near unity.
+In the five strongest of the twelve candidates without a WDS match (RUWE $>3$), the photocentre accelerates towards the fitted companion, which led to the test of Sect.~\ref{sec:res_nss}.
 
 \subsection{First LSF library}
 \label{app:lsf1}
@@ -1765,18 +1743,6 @@ mass above $100\,\mathrm{M}_\odot$ (Eq.~\ref{eq:mmin}). Of those 1447,
 the mass threshold. The change was strongest for $f<0.1$, where the number
 above the threshold fell from 798 of 945 to 27 of 88.
 
-\subsection{First injections}
-\label{app:inject1}
-
-We added companions to the 97 transits of DR4 1767149347454400640 ($G=9.53$).
-We drew each companion from the A~1223 library with Poisson noise and fitted
-the result with the A~2700 library. We held the injected position angle at
-262\degr{}, the flux ratio at 0.83 and the relative motion at zero.
-
-For separations of 60, 90, 120 and 150\mas{} we obtained 58.3, 89.2, 119.5 and
-150.5\mas{} after the gate correction. We started each fit at the injected
-position. Only the later grid (Sect.~\ref{sec:inject}) tested the search.
-
 \subsection{Corrections from the same visit}
 \label{app:visit}
 
@@ -1809,7 +1775,7 @@ quality cuts \citep[Appendix~B]{Arenou2026}.
 \label{app:thrG}
 
 We next used the 99.5th percentile of $d$ among nulls in bins of magnitude,
-separating fits above and below $f=0.1$ (Table~\ref{tab:thrG}). The residuals
+separating fits above and below $f=0.1$ (column \texttt{thr\_det} of the catalogue). The residuals
 of some rejected pairs near 45\mas{} and $f=0.14$ looked much like those of
 accepted pairs. Very few nulls landed there. Below 30\mas{}, by contrast, we
 estimated that up to a quarter of the accepted pairs were spurious. This led
@@ -1823,30 +1789,6 @@ rejected all the 180\mas{} injections with $f\geq0.3$ in the brightest host
 ($G=7.7$), even at $d$ as large as 950. Pairs like these were rare in the
 target list. We therefore scaled the added weight by the fraction of nulls
 above the trial threshold.
-
-\begin{table}
-  \caption{Earlier thresholds at the 99.5th percentile of $d$ for the in-sample nulls.}
-  \label{tab:thrG}
-  \centering
-  \begin{tabular}{lcrr}
-  \hline\hline
-  fitted $f$ & $G$ & $N_\mathrm{null}$ & threshold \\
-  \hline
-  $\ge 0.1$ & $< 9$      & 775  & 8.34 \\
-            & 9--11      & 1658 & 8.22 \\
-            & 11--11.5   & 3571 & 3.47 \\
-            & 11.5--12   & 5964 & 1.85 \\
-            & 12--12.5   & 3821 & 1.66 \\
-            & 12.5--13   & 1625 & 2.42 \\
-  $< 0.1$   & $< 11$     & 802  & 4.36 \\
-            & 11--12     & 1763 & 0.93 \\
-            & 12--12.5   & 5955 & 0.34 \\
-            & 12.5--13   & 7392 & 0.39 \\
-  \hline
-  \end{tabular}
-  \tablefoot{We merged bins until each held at least 250 nulls.
-  The catalogue retains these thresholds in \texttt{thr\_det}.}
-\end{table}
 
 \subsection{Upper separation limit}
 \label{app:range}
@@ -2067,176 +2009,6 @@ fainter than $f=0.05$ and farther than 40\mas. For those we trust the detection 
 
 In proportion, the detections below 40\mas{} grew most, from 9693 to 14\,792. They are mostly stars of similar brightness, which only broaden the image. The bound on false pairs there is 3.8\,\%, no higher than in v1. But it rests on few
 nulls with an $A_\mathrm{h}$ as large as that of these stars, and an error in the width of the LSF that both versions share would go unnoticed. We therefore still count them apart from the main sample.
-
-\section{The pilot sample}
-\label{sec:pilot}
-
-All fits in this appendix use our first LSF (Appendix~\ref{app:v1}). Before selecting the full sample we tried the method on nearby stars
-($\varpi>10\mas$, $8<G<10.5$) with RUWE $>3$, no NSS solution and
-\texttt{ipd\_frac\_multi\_peak} $\leq2$. From a random tenth of the catalogue
-we took the 12 candidates with the lowest \texttt{random\_index} among those
-without a WDS match. We chose eight of ten close WDS matches by hand and added
-six stars of similar magnitude and parallax with RUWE near unity.
-
-In the pilot we detected all eight WDS controls and none of the six low-RUWE
-stars. Four controls have visual orbits. RST~2094 agreed to 3.5\mas. The published
-orbits for PAT~8 and BAG~7 fitted the images better than either catalogue model.
-For TOK~594Aa,Ab the published orbit fitted worse. Table~\ref{tab:pilot} gives
-the fits for the five strongest candidates without a WDS match. Of the other
-seven, one falls near the floor at 33\mas, two have $f=0.03$ at 96 and 158\mas,
-and four give no detection.
-
-The five candidates have projected separations of 5--12\,au. None is listed in the ninth catalogue of
-spectroscopic binary orbits \citep{Pourbaix2004} or in the Multiple Star Catalog \citep{Tokovinin2018}.
-One of them, HIP~69214 (1246037121434919552), has a significant proper-motion anomaly between Hipparcos and
-\gaia{} \citep{Kervella2022}.
-
-\begin{table}[!htb]
-  \caption{Five pilot candidates at the mean epoch of each fit.}
-  \label{tab:pilot}
-  \centering
-  \small\setlength{\tabcolsep}{2.5pt}
-  \begin{tabular}{lccccccc}
-  \hline\hline
-  source\_id & $G$ & $\varpi$ & $\rho$ & PA & $f$ & $\Delta\chi^2/$ & mod. \\
-             & mag & mas & mas & deg & & $N_\mathrm{win}$ & \\
-  \hline
-  1246037121434919552 & 8.6 & 12.9 & 70.3  & 62  & 0.74 & 121.2 & q \\
-  1670777776049708416 & 9.0 & 10.9 & 135.1 & 111 & 0.13 & 78.0 & l \\
-  412879539795591552  & 9.8 & 12.2 & 73.3  & 164 & 0.44 & 58.0 & q \\
-  4437544958802101376 & 8.2 & 12.1 & 113.3 & 356 & 0.09 & 19.3 & q \\
-  929455872320756736  & 10.0 & 16.6 & 125.1 & 87 & 0.07 & 16.0 & l \\
-  \hline
-  \end{tabular}
-  \tablefoot{The last column identifies linear (l) and quadratic (q) motion.}
-\end{table}
-
-\subsection{Direction of the photocentre acceleration}
-\label{app:photo}
-
-We originally tried the direction test of Sect.~\ref{sec:res_nss} on these
-five stars. A similar test has been made for DR3 accelerations using resolved
-WDS companions \citep{AnBrandt2026}. We fitted position, proper motion and parallax
-(the five standard astrometric parameters) plus constant acceleration to the epoch centroids. For comparison we
-fitted accelerations to the images even where linear motion was preferred.
-
-In all five cases the relative acceleration points towards the primary and the
-photocentre acceleration points nearly the other way (Table~\ref{tab:photo}).
-For 929455872320756736 the bootstrap uncertainties are large enough
-that the direction is poorly constrained.
-
-We match the epoch centroids used in the \gaia{} astrometric solution to the retained image windows by
-transit and CCD. Let $A$ denote the two rows of the weighted least-squares
-operator that return the acceleration, and $\vec c$ the along-scan shifts
-obtained by fitting single-star profiles to the simulated blends. We use
-\begin{equation}
-  \beta_\mathrm{eff} =
-  \frac{\vec a_\mathrm{rel}\cdot(A\vec c)}{|\vec a_\mathrm{rel}|^2}.
-\end{equation}
-We apply the same operator to the measured centroids. A shift proportional
-to the projected separation returns the proportionality constant. For a
-nonlinear response even the sign can change. For 929455872320756736 the
-slope against separation is $+0.023$, whereas the acceleration response
-is $-0.052$.
-
-\begin{table*}
-  \caption{Accelerations of the five pilot pairs from the epoch astrometry and the
-  images. Both fits assume constant acceleration.}
-  \label{tab:photo}
-  \centering
-  \begin{tabular}{lcccccccc}
-  \hline\hline
-  source\_id & $|\vec a_\mathrm{phot}|$ & $|\vec a_\mathrm{rel}|$ & $\cos(\vec a_\mathrm{phot},\vec a_\mathrm{rel})$ &
-  $\cos(\vec a_\mathrm{rel},-\vec{\Delta})$ & $k$ & $q_\beta$ & $q_{\beta,\mathrm{eff}}$ & $q_\mathrm{MS}$ \\
-   & mas\,yr$^{-2}$ & mas\,yr$^{-2}$ & & & & & & \\
-  \hline
-  1246037121434919552 & 2.37 & 24.6 & $-0.92$ & 0.99 & $-0.088 \pm 0.014$ & 1.06 & 0.95 & 0.94 \\
-  412879539795591552  & 1.18 & 6.1  & $-0.98$ & 0.99 & $-0.189 \pm 0.032$ & 0.98 & 0.76 & 0.83 \\
-  4437544958802101376 & 9.90 & 18.6 & $-0.97$ & 0.96 & $-0.52 \pm 0.08$   & 1.49 & 1.07 & 0.58 \\
-  1670777776049708416 & 2.07 & 4.6  & $-1.00$ & 0.99 & $-0.45 \pm 0.11$   & 1.29 & 1.00 & 0.64 \\
-  929455872320756736  & 3.39 & 7.3  & $-0.98$ & 0.99 & $-0.46 \pm 0.26$   & 1.10 & 0.68 & 0.56 \\
-  \hline
-  \end{tabular}
-  \tablefoot{We project the photocentre acceleration onto the relative acceleration
-  to obtain $k=\vec a_\mathrm{phot}\cdot\vec a_\mathrm{rel}/|\vec a_\mathrm{rel}|^2$.
-  The quoted uncertainties include the bootstrap error of the image acceleration.
-  The last three columns give mass ratios inferred with the light fraction, with
-  the modelled centroid response, and from the rough main-sequence relation
-  $q_\mathrm{MS}=f^{1/4.5}$, respectively.}
-\end{table*}
-
-For the two brighter companions the mass ratios inferred with the centroid
-correction agree with the rough main-sequence estimates. The three fainter
-companions appear more massive than their light suggests. The inference depends
-on how well constant accelerations describe both tracks over the same interval.
-In particular, the curvature of 4437544958802101376 changes appreciably during
-the observations. We would not infer an unseen mass from this comparison alone.
-
-Even with acceleration the centroid fits left $\chi^2$ per degree of freedom
-between 60 and 200. The NSS processing rejects poor fits and partly resolved sources
-\citep[Appendix~B]{Arenou2026}, which probably explains why these stars have no acceleration solution in DR4. For 4437544958802101376 the parallax changed from 12.1 to
-14.6\mas{} on adding the acceleration. A good indication of the direction to a
-companion can coexist with a poor astrometric solution.
-
-\subsection{Period profiles}
-\label{sec:pilot_profiles}
-
-For a short arc, several orbital periods can give much the same apparent motion.
-We fit the images and photocentre together at 12 fixed periods from 5 to
-300\,yr. We scale the astrometric errors to give unit reduced $\chi^2$ for
-a separate fit with acceleration and its time derivative (jerk). We solve for the
-photocentre scale $k$ by unconstrained least squares. This can give formally
-good fits with $|k|>1$, which are impossible in the two-star model of
-Eq.~(\ref{eq:photo}). For 929455872320756736, for example, the 32\,yr fit
-gives $k=-1.40$ at $\Delta\chi^2=17$ relative to the grid minimum.
-In three of the five stars $\chi^2$ also jumps by hundreds between neighbouring periods, so that some of the fits have
-not reached the best solution. We therefore give no masses or mass ratios from these profiles.
-
-\subsection{Epoch radial velocities}
-\label{sec:rv}
-
-The two components share a window in the Radial Velocity Spectrometer.
-The measured velocity of the blend can depend on the separation of the lines
-as well as on the velocities of the two stars. For 412879539795591552 a straight
-line describes the velocities well (Table~\ref{tab:rv}). For 4437544958802101376
-even a quadratic leaves a reduced $\chi^2$ of 41. Its velocity varies by 1--2\,km\,s$^{-1}$ within weeks,
-which points to a third body with a short period.
-
-The lines of the nearly equal pair 1246037121434919552 may separate late in the series. Until 2018.2 its
-velocity stays between $-2.7$ and $+0.6$\,km\,s$^{-1}$. At the last three epochs, 2018.9--2019.1, it is $-9.8$,
-$-5.1$ and $-3.2$\,km\,s$^{-1}$, and the first two have the largest line broadening of the series (30 and
-23\,km\,s$^{-1}$). The broadening is uncertain, however, and reaches 14--20\,km\,s$^{-1}$ at several earlier
-epochs. A double-lined fit to the epoch spectra would settle this.
-
-If the velocity of the blend follows the relative velocity with the same
-scale $k$ as the astrometry, the velocity slope gives the line-of-sight
-acceleration. Combined with the projected acceleration this gives a total
-mass of $1.25^{+0.60}_{-0.32}\,\mathrm{M}_\odot$ for 412879539795591552.
-For 1670777776049708416 the estimate is $2.4\,\mathrm{M}_\odot$
-(16th to 84th percentiles, 2.0--2.8). Using the scale expected for a
-main-sequence companion instead gives $3.6\,\mathrm{M}_\odot$ for the latter.
-The quoted ranges omit this uncertainty in the response of the blended lines.
-
-\begin{table}[!htb]
-  \caption{Radial velocities of the five pilot candidates. Columns give the number
-  of epochs, median uncertainty, linear slope with formal error and reduced $\chi^2$
-  for polynomial fits of degree 0, 1 and 2.}
-  \label{tab:rv}
-  \centering
-  \small\setlength{\tabcolsep}{3pt}
-  \begin{tabular}{lcccc}
-  \hline\hline
-  source\_id & $N$ & $\sigma_v$ & $\dot v$ & $\chi^2/\mathrm{dof}$ \\
-             &     & km\,s$^{-1}$ & km\,s$^{-1}$\,yr$^{-1}$ & 0 / 1 / 2 \\
-  \hline
-  1246037121434919552 & 20 & 0.42 & $-0.77 \pm 0.09$ & 17.7 / 14.9 / 11.1 \\
-  412879539795591552  & 42 & 0.57 & $-0.43 \pm 0.07$ & 1.8 / 0.8 / 0.8 \\
-  4437544958802101376 & 28 & 0.24 & $-0.54 \pm 0.03$ & 77.6 / 63.9 / 41.0 \\
-  1670777776049708416 & 33 & 0.40 & $+0.42 \pm 0.05$ & 5.6 / 3.6 / 3.8 \\
-  929455872320756736  & 32 & 0.53 & $+0.46 \pm 0.07$ & 3.0 / 1.6 / 0.8 \\
-  \hline
-  \end{tabular}
-\end{table}
 
 \section{Comparison with the DPAC PSF}
 \label{app:dpac}
