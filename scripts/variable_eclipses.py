@@ -20,7 +20,7 @@ SCALE = np.linspace(0.6, 1.6, 1001)
 
 def flux_ratios(sid):
     """t, f, sigma of the usable transits; same cuts as variable_component.py."""
-    z = np.load(D / f"check/scan/{sid}.npz")
+    z = np.load(D / f"check/scan_v2/{sid}.npz")
     chi, g, n, k = z["chi2"], z["fgrid"], z["n"], np.arange(len(z["t"]))
     j = chi.argmin(1)
     i = np.clip(j, 1, len(g) - 2)
