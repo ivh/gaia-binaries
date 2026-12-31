@@ -13,7 +13,7 @@ const COLS = {
 };
 const RANGES = { g: "G [mag]", bp_rp: "BP−RP [mag]", expected: "expected size [mas]", period_yr: "DR4 period [yr]" };
 const DEFAULT = () => ({ tab: "size", v: [...IDS], r: {}, origin: "", spec: "", orbit: false, wd: false, sort: "gain", dir: -1 });
-let state = DEFAULT(), SEL = [], sorted = [];
+let state = DEFAULT(), SEL = [], sorted = [], resets = 0;
 const $ = id => document.getElementById(id);
 
 // ------------------------------------------------------------------ state <-> URL hash
@@ -85,6 +85,7 @@ async function render() {
     hovertemplate: `%{text}<br>${esc(V.xt)}: %{x:.3~g}<br>${esc(V.yt)}: %{y:.3~g}<extra>${VERDICT[v].label}</extra>` }));
   const axis = (a, log, title) => ({ ...a, type: log ? "log" : "linear", ...(log ? { tickvals: LOGTICKS } : {}), title: { ...a.title, text: title } });
   L.xaxis = axis(L.xaxis, V.lx, V.xt); L.yaxis = axis(L.yaxis, V.ly, V.yt); if (V.rev) L.yaxis.autorange = "reversed";
+  L.xaxis.uirevision = L.yaxis.uirevision = `${state.tab} ${resets}`;   // keep the zoom when the filters change
   L.dragmode = "zoom"; L.legend = { ...L.legend, traceorder: "reversed" };
   const line = (x0, y0, x1, y1, o = {}) => ({ type: "line", x0, y0, x1, y1, line: { color: ink, width: 1, dash: "dot" }, ...o });
   if (state.tab === "size") {
@@ -137,7 +138,7 @@ $("origin").insertAdjacentHTML("beforeend", [...new Set(T.origin.flatMap(o => o.
 readHash(); buildFilters();
 $("origin").onchange = e => { state.origin = e.target.value; update(); }; $("spec").onchange = e => { state.spec = e.target.value; update(); };
 $("orbit").onchange = e => { state.orbit = e.target.checked; update(); }; $("wd").onchange = e => { state.wd = e.target.checked; update(); };
-$("reset").onclick = () => { state = { ...DEFAULT(), tab: state.tab }; buildFilters(); update(); };
+$("reset").onclick = () => { resets++; state = { ...DEFAULT(), tab: state.tab }; buildFilters(); update(); };
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { state.tab = b.dataset.tab; update(); });
 initTheme(() => render());
 await update();
