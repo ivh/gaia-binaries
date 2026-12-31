@@ -9,6 +9,13 @@ Zenodo record of v1: 10.5281/zenodo.25374000 (concept 10.5281/zenodo.25373999), 
 Zenodo DOI of v2: 10.5281/zenodo.25717994 (from Tom, 2026-12-28; does not resolve before the record is published). Already in the paper's release section; at the release this and the new title ("Close pairs and false planets in Gaia DR4 epoch images", 2026-12-28) also in `README.md`, `scripts/release_README.md`, `html/index.html` and `html/download.html`.
 
 ## Later
+- **Consider extending the catalogue to 350 mas.** With the v2 cuts this would add 4882 targets and 776 control pairs.
+  Inject companions at 200–350 mas with f = 0.01–0.03. The 168 DR4 primaries in the control sample that pass the other
+  cuts at 250–350 mas have fitted f >= 0.045 (paper, Appendix app:range).
+  Extend the half-mission test for third stars to the additional NSS nulls selected by any of the q maps.
+  In `q_validate.py` reapply the runaway cuts to held-out detections, since the stored flags depend on the full map
+  (one of the 12 wider NSS nulls has relative motion of 299 mas/yr). Rebuild the q maps and check contamination,
+  especially at G < 11 and high A_h, before updating the selection fractions and catalogue and paper numbers.
 - Submit to A&A (A&A wants line numbers back: drop the two `\nolinenumbers` added in a703dbe).
 - arXiv v1 is a703dbe (Box 524, no line numbers); Zenodo v1 is c85a558 (old postal box 516, line numbers). Text and numbers are the same,
   so no new Zenodo version for this alone.

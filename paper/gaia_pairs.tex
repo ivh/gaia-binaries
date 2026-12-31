@@ -680,11 +680,11 @@ the companion of the full fit to within 20\mas{} and a factor of two in $f$, eac
 \end{figure*}
 
 Detections below 40\mas{} are nearly as reliable as those in the main sample, but far less
-complete, and few have independent position measurements (Sect.~\ref{sec:close}). The upper limit of
-250\mas{} is where our tests end. Both the extended search and the comparison with resolved pairs
-reach it. Farther out, light from resolved neighbours often enters the window and the share of
-poor fits rises steeply (Appendix~\ref{app:range}). We keep the extended search so that light from a neighbour need not be
-fitted by a closer companion. The cut on $q$ is our choice. We report $q$, $d$ and the fitted
+complete, and few have independent position measurements (Sect.~\ref{sec:close}). We set the upper limit
+at 250\mas{}, the limit of our search for third stars among the nulls. At 250--350\mas{} almost
+all target fits have smaller flux ratios than any of the control pairs we can check against DR4
+(Appendix~\ref{app:range}). We search beyond 250\mas{} so that light from a
+distant neighbour need not be fitted by a closer companion. The cut on $q$ is our choice. We report $q$, $d$ and the fitted
 parameters for every fit, and Sect.~\ref{sec:nulls} and Table~\ref{tab:thr} give the effect of other cuts.
 
 \paragraph{Classes and warnings.}
@@ -1841,13 +1841,22 @@ above the trial threshold.
 
 The extended search left a group of fits beyond 400\mas, most of them on secondaries of DR4 resolved pairs. Their fitted
 companions lost 28\,\% of their flux when we cut two columns from each across-scan edge of the windows, as expected for
-light from outside. We first set the limit at 200\mas, where the share of fits with a reduced $\chi^2$ above 2 rises from 0.3
+light from outside. We first set the limit at 200\mas, where the share of fits with a reduced $\chi^2$ above 2 rose from 0.3
 to 3\,\%. Residual maps of randomly chosen pairs at 200--250\mas{} looked as good as those of closer ones. The
 poor fits turned out to be a small group that the two warnings of Sect.~\ref{sec:detect} identify, so we moved the limit to
 250\mas{} and added the warning \emph{poor\_fit}. The photocentre test of Sect.~\ref{sec:res_nss} supported this. Above $5\sigma$ the
 acceleration pointed within 30\degr{} of the companion for 73\,\% of the pairs without either warning and for only 28 of 58 with one. Most of these fits later
-proved to suffer from mixed-gate windows (Appendix~\ref{app:windows}). In the final catalogue
-the share of fits with a reduced $\chi^2$ above 1 is 0.2\,\% at 40--200\mas, 0.3\,\% at 200--300\mas{} and 9\,\% farther out.
+proved to suffer from mixed-gate windows (Appendix~\ref{app:windows}).
+
+In the final catalogue the share of poor fits rises steeply only beyond 350\mas. Among targets passing
+all other cuts, the fraction with a reduced $\chi^2$ above 1 is 0.3\,\% at 200--250\mas,
+0.4\,\% at 250--350\mas, 5.8\,\% at 350--400\mas{} and 50\,\% at 400--450\mas.
+
+At 250--350\mas{} we could check 168 control stars that pass all other cuts. Each is the primary
+of a pair resolved by DR4. We propagated the DR4 positions to the mean epoch of each fit
+(Appendix~\ref{app:dr4pairs}). Taking the closer of the two quadrants gives a median position
+difference of 0.33\mas{} and reverses 28 of the 168 fits. The smallest fitted flux ratio
+among these pairs is $f=0.045$, whereas 98\,\% of the 4882 target fits we would add have $f<0.03$.
 
 \subsection{Saturated and mixed-gate windows}
 \label{app:windows}
