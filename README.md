@@ -1,6 +1,6 @@
 # Close pairs in Gaia DR4 epoch images
 
-*Work in progress towards the second version. The code of the published catalogue and paper (v1) is on the branch [`main`](https://github.com/ivh/gaia-binaries/tree/main).*
+*This is version 2 of the catalogue, the paper and the code. Version 1: git tag [`v1`](https://github.com/ivh/gaia-binaries/tree/v1).*
 
 Many stars that *Gaia* lists as single are pairs, too close for its catalogue to separate. But a pair leaves a trace: its image is broader when
 *Gaia* scans along the line joining the two stars than when it scans across it. This project uses the epoch images published with *Gaia* DR4 to
@@ -47,10 +47,9 @@ whether it is a detection is decided by `scripts/qvalue.py`.
 
 ## Reproduce the results
 
-The published catalogue and arXiv v1 are the first version (git tag `v1`). The present code is on its way to the second, with another LSF and
-other detection rules, and does not reproduce the first: use the code that comes with the release.
+The present code makes version 2. For version 1 use the code in [its release](https://doi.org/10.5281/zenodo.25374000).
 
-Extract the [Zenodo release](https://doi.org/10.5281/zenodo.25374000) and follow its README to unpack the code.
+Extract the [Zenodo release](https://doi.org/10.5281/zenodo.25717994) and follow its README to unpack the code.
 From the resulting `gaia/` directory, choose a reproduction mode.
 
     uv run --locked scripts/reproduce.py --sample 100 --seed 20261218 --fetch   # refit the paper's random sample
@@ -58,7 +57,7 @@ From the resulting `gaia/` directory, choose a reproduction mode.
     uv run --locked scripts/reproduce.py --all --images DIR -j 1         # repeat the catalogue fits, one worker
 
 Choose your own number, seed and worker count. With the compiled profiler (`uv run scripts/fit_native.py`),
-the catalogue fits took about 1,290 worker-hours. Each run lists differences from the published catalogue. Details:
+the catalogue fits took about 1,800 worker-hours on two machines. Each run lists differences from the published catalogue. Details:
 [`scripts/release_README.md`](scripts/release_README.md).
 
 ## Use the data

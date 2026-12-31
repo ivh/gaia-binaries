@@ -90,16 +90,12 @@ def verify(archive, files):
     return {name: manifest[name] for name in files}
 
 
-def unpack(archive, name, out, refit):
+def unpack(archive, name, out):
     print(f"Extracting {name}", flush=True)
-    fits = name.startswith("fits_")
-    with tarfile.open(archive / name, "r:zst", stream=fits) as tar:
-        for member in tar:
-            if fits and not member.name.endswith(("_joint.ecsv", ".failed", ".done", "/LSF")):
-                continue
-            if refit and "/fetched/" in member.name:
-                continue  # these markers refer to the original image tree
-            tar.extract(member, out, filter="data")
+    if name.startswith("fits_"):  # a million small files: as tables
+        return run("unpack_fits", archive / name)
+    with tarfile.open(archive / name, "r:zst") as tar:
+        tar.extractall(out, filter="data")
 
 
 def run(script, *args):
@@ -241,7 +237,7 @@ def main():
                       UV_PROJECT_ENVIRONMENT=sys.prefix, GAIA_RELEASE_LSF=str(archive / "lsf"))
     for f in files:
         if f.endswith(".tar.zst"):
-            unpack(archive, f, out, not a.paper)
+            unpack(archive, f, out)
     CAT.mkdir(parents=True, exist_ok=True)
     reference = archive / "catalogue"
     subset = None

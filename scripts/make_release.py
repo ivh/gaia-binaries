@@ -1,25 +1,22 @@
 """Tier-1 release archive: everything except the epoch images, enough to rebuild the catalogue, the figures and the
 paper with scripts/finalize.py (no network access, no refitting). The epoch images are mirrored separately.
 
-    uv run scripts/make_release.py --server [OUT_DIR]   # where the full run lives: fits_targets, fits_control
-    uv run scripts/make_release.py --prepare [OUT_DIR]  # local files including validation, before server files arrive
-    uv run scripts/make_release.py --local [OUT_DIR]    # complete release, after copying both server files into OUT_DIR
+    uv run scripts/make_release.py [OUT_DIR] [--draft]      # --draft: also with uncommitted changes or a site of another catalogue, for tests
 
 OUT_DIR (default paths.RELEASE) gets:
   catalogue/    gaia_pairs{,_control}.{parquet,csv.gz,fits}, qmap.npz, q_validate.json, results_numbers.json,
                 control_stats.md, BUILD_INFO
   lsf/          the LSF libraries as FITS (scripts/export_lsf_v2.py; reader scripts/lsf_v2_release.py)
-  planet_candidates/  the tested DR4 planet candidates and the orbits of the pairs among them (planet_candidates.py, candidate_orbits.py)
   inputs.tar.zst      target/control/rule lists, cross-matches, window counts, index of the DZA tiles, colours, astrometry, epoch RVs, the calibration,
                       validation and selection tables of data/, ORB6 and WDS copies
-  validation.tar.zst  data/epoch_image: template images and LSF caches, null/calibration/injection fits (links resolved)
-  fits_targets.tar.zst, fits_control.tar.zst   all full-run fit results and logs (default and wide seeds), tile markers
+  validation.tar.zst  images of the stars from which the LSF was derived and of the calibration pairs, and the fits of all tests (validation_files)
+  fits_targets.tar.zst, fits_control.tar.zst   all full-run fit results and logs (default and wide seeds), tile markers; made from PACKS, the archives in which
+                      the fits came from the machines (neon.py pack), without unpacking them; kept if newer than these
   code.tar.zst        git archive of HEAD (scripts, selections, paper, site sources, session logs)
   README.md, SHA256SUMS
---prepare and --local stop unless html/ was built (build_site.py) from the catalogue in paths.CATALOGUE.
+Stops unless html/ was built (build_site.py) from the catalogue in paths.CATALOGUE.
 """
 import argparse
-import datetime
 import hashlib
 import json
 import os
@@ -36,9 +33,10 @@ from astropy.table import Table
 from paths import CATALOGUE, CONTROL, FITS, LISTS, RELEASE, TARGETS
 
 SAMPLES = [Path(CATALOGUE) / f for f in ("fullrun.parquet", "control.parquet")]
+PACKS = ["data/fits_v2_default.tar.zst", "data/fits_v2_wide.tar.zst"]  # later ones hold fits that replace failures of the earlier
 
-# Python's own zstd (3.14+): the conda zstd binary on the server is broken, and this needs no external tool
-ZOPT = {zstd.CompressionParameter.compression_level: 10, zstd.CompressionParameter.nb_workers: 32}
+# Python's own zstd (3.14+), no external tool
+ZOPT = {zstd.CompressionParameter.compression_level: 10, zstd.CompressionParameter.nb_workers: 8}
 
 
 def files_under(root, patterns=None, exclude_dirs=()):
@@ -115,65 +113,73 @@ def check_site(site=Path("html")):
 
 
 def validation_files():
-    # Keep historical experiments and superseded fits out of the release.
-    root = Path("data/epoch_image")
+    """What the LSF was derived from, and the fits of the tests. The images of the nulls, red stars and injection hosts of selections/*_v2.ecsv are on our mirror."""
+    root, new = Path("data/epoch_image"), Path("data/lsf_v2")
     paths = []
-    for lib in ("templates_all", "templates_faint_all", "templates_loo6", "templates_faint_loo"):
+    for lib in ("templates_all", "templates_faint_all"):
         paths.append(str(root / f"{lib}_lsf.pkl"))
         for image in sorted((root / lib).iterdir()):
             image.resolve(strict=True)
             paths.append(str(image))
-    dirs = ["nss_hosts", "nss_hosts_bright", "nss_orbit_test", "pilot_wings_boot",
-            "resolved_calib/images", "resolved_calib/lin", "resolved_calib/quad",
-            "inject_grid_v7", "faint_inject_v7", "inject_wide_std", "inject_wide_wide",
-            "inject_nss_faint", "inject_q_faint", "inject_q_bright"]
-    for sample in ("calib", "pilot", "faint_orb6", "nssnull", "faint_nulls"):
-        dirs.extend([sample, f"{sample}_v7_lin", f"{sample}_v7_quad"])
-        if sample in ("calib", "pilot", "faint_orb6"):
-            dirs.append(f"{sample}_v7_chosen")
-    for folder in dirs:
-        files = files_under(root / folder, (".ecsv", ".csv", ".parquet"))
+    tables = (".ecsv", ".csv", ".parquet", ".npz", ".txt")
+    folders = [root / x for x in ("calib", "faint_orb6", "pilot", "nss_hosts", "nss_hosts_bright", "resolved_calib/images", "nss_orbit_test/parallax")]
+    folders += [Path("data") / x for x in ("lsf_red", "dpac_check/images", "nss_orbits_v2", "early_v2/astrometry", "gate_test_v2", "variable_component/check/scan_v2")] + [new / "fits", new / "fits_clean"]
+    for folder in folders:
+        files = [f for f in files_under(folder, tables, exclude_dirs=("images",) if new in folder.parents else ())]
         if not files:
             raise SystemExit(f"missing validation data in {folder}")
         paths.extend(files)
-    paths.extend(str(root / "resolved_calib" / f) for f in ("targets.ecsv", "compare.ecsv"))
-    return sorted(paths)
+    paths += [str(f) for f in sorted(new.iterdir()) if f.is_file()]
+    paths += [str(root / x / "eval.ecsv") for x in ("inject_grid_v7", "faint_inject_v7", "inject_nss_faint", "inject_q_faint", "inject_q_bright")]  # completeness on the site
+    paths += files_under("data/gained_refit", ("_joint.ecsv",))
+    paths += [f"data/{x}/eval.parquet" for x in ("null_refit", "null_refit_pooled")]
+    paths += [f"data/{x}" for x in ("dpac_check/stars.csv", "dpac_check/residuals.csv", "early_v2/all.ecsv", "early_v2/orbits.ecsv", "early_v2/soar.ecsv",
+                                    "variable_component/eclipsing_gaia.csv", "variable_component/eclipses.csv", "variable_component/check/sample_v2.parquet")]
+    return sorted(set(paths))
+
+
+def fits_archives(out):
+    """PACKS -> one archive per sample. Streams the members, a star refitted later replaces its failure."""
+    names = {FITS: out / "fits_targets.tar.zst", f"{FITS}_control": out / "fits_control.tar.zst"}
+    newest = max(Path(p).stat().st_mtime for p in PACKS)
+    if all(n.exists() and n.stat().st_mtime > newest for n in names.values()):
+        return
+    done = set()
+    for p in PACKS[1:]:
+        with tarfile.open(p, "r|zst") as t:
+            done |= {m.name for m in t if m.name.endswith("_joint.ecsv")}
+    counts, tars = dict.fromkeys(names, 0), {k: tarfile.open(n.with_suffix(".part"), "w:zst", options=ZOPT) for k, n in names.items()}
+    for p in PACKS:
+        with tarfile.open(p, "r|zst") as t:
+            for m in t:
+                root = next((r for r in names if m.name.startswith(r + "/")), None)
+                if root is None or not m.isfile() or (m.name.endswith(".failed") and m.name.replace(".failed", "_joint.ecsv") in done):
+                    continue
+                m.uid = m.gid = 0
+                m.uname = m.gname = ""
+                tars[root].addfile(m, t.extractfile(m))
+                counts[root] += m.name.endswith("_joint.ecsv")
+    for k, n in names.items():
+        tars[k].close()
+        n.with_suffix(".part").rename(n)
+        print(f"{n.name}: {counts[k]} fits, {n.stat().st_size / 1e9:.2f} GB", flush=True)
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("out", nargs="?", default=RELEASE)
-    part = ap.add_mutually_exclusive_group(required=True)
-    part.add_argument("--server", action="store_true"); part.add_argument("--local", action="store_true")
-    part.add_argument("--prepare", action="store_true")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("out", nargs="?", default=RELEASE); ap.add_argument("--draft", action="store_true")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    if a.server:
-        for root, name in ((FITS, "fits_targets"), (f"{FITS}_control", "fits_control")):
-            fl = files_under(f"{root}/fetched")
-            for sub in ("fits", "fits_wide"):
-                fl += files_under(f"{root}/{sub}", (".ecsv", ".failed", ".log", "/LSF"))
-            if not any(f.endswith("_joint.ecsv") for f in fl):
-                raise SystemExit(f"no fits in {root}")
-            tar(out / f"{name}.tar.zst", fl, deref=False)
-        return
-    big = ["fits_targets", "fits_control"]
-    if a.prepare:
-        if any((out / f"{f}.tar.zst").exists() for f in big):
-            raise SystemExit("use --local when server archives are present")
-        big = []
-    ZOPT[zstd.CompressionParameter.nb_workers] = 2
-    if missing := [f for f in big if not (out / f"{f}.tar.zst").exists()]:
-        raise SystemExit(f"run --server first and copy its files to {out}: {missing}")
-    # the fits in the archive must not predate the ingest of the catalogue (later changes of classes or warnings do not matter)
-    built = (Path(CATALOGUE) / "BUILD_INFO").read_text().split("built ", 1)[1].split()[0]
-    made = datetime.datetime.fromisoformat(built).timestamp()
-    if old := [f for f in big if (out / f"{f}.tar.zst").stat().st_mtime < made]:
-        raise SystemExit(f"older than the catalogue build, run --server again: {old}")
-    if subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
-        raise SystemExit("commit first: the code archive is made from HEAD")
-    check_site()
+    try:
+        if subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], capture_output=True, text=True).stdout.strip():
+            raise SystemExit("commit first: the code archive is made from HEAD")
+        check_site()
+    except SystemExit as e:
+        if not a.draft:
+            raise
+        print("DRAFT:", e)
+    fits_archives(out)
     # the packed caches must cover the catalogue (older copies have only part of the stars)
     cat = pd.concat([pd.read_parquet(f, columns=["source_id", "ra", "bp_rp"]) for f in SAMPLES])
     astro = pd.read_parquet("data/astrometry.parquet", columns=["source_id"])["source_id"]
@@ -188,10 +194,9 @@ def main():
     inputs += [TARGETS, CONTROL, "data/targets/control_1pc.ecsv"] + [str(p) for p in sorted(Path(LISTS).glob("*.ecsv"))]
     for d in ("data/xmatch", "data/xmatch_control"):
         inputs += [str(p) for p in sorted(Path(d).glob("*.parquet"))]
-    inputs += files_under("data/wds") + files_under("data/epoch_astrometry") + files_under("data/epoch_rv", (".csv",))
+    inputs += files_under("data/wds") + files_under("data/epoch_astrometry") + files_under("data/epoch_rv", (".csv",)) + files_under("data/soar", (".tsv",))
     # indexing a tile of the DZA mirror takes a minute, and a random sample needs about one tile per star
     inputs += [str(p) for p in sorted(Path("data/dza/index").glob("EpochImage-*.json"))] + ["data/dza/healpix-tiles-min-max-source-id.csv"]
-    inputs += files_under("data/gate_test", (".csv", "sample.parquet", "_joint.ecsv"), exclude_dirs=("local47",)) + [str(p) for p in sorted(Path("data/ac8").glob("*.csv"))]
     # DR4 orbits, saved tests and fits of the planet candidates (their images are on the DZA mirror)
     inputs += [str(p) for d in ("faint", "bright", "planet_candidates") for p in sorted(Path("data", d).glob("*.ecsv"))] + files_under("data/planet_candidates", (".json",)) + files_under("data/faint/candidate_fits", (".json",)) + files_under("data/faint/epoch_astrometry", (".parquet",))
     inputs += [f for d in ("null_fits", "red_fits") for f in files_under(f"data/faint/{d}", (".json",))]
@@ -210,7 +215,7 @@ def main():
                     h.update(chunk)
             sums.append(f"{h.hexdigest()}  {p.relative_to(out)}")
     (out / "SHA256SUMS").write_text("\n".join(sums) + "\n")
-    print(f"code {rev}; wrote {out}" + (" (partial, missing server fits)" if a.prepare else ""))
+    print(f"code {rev}; wrote {out}" + (" (DRAFT)" if a.draft else ""))
 
 
 if __name__ == "__main__":
