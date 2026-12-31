@@ -1,6 +1,7 @@
 // Overview of the DR4 planet candidates (data: scripts/planet_site.py).
 import { fmt, esc, css, initTheme, initSearch, plotLayoutBase } from "./common.js";
 import { planetMeta, planetTable, VERDICT, verdictColour } from "./planet.js";
+import { initTabs } from "./tabs.js";
 
 initSearch();
 const [M, T] = await Promise.all([planetMeta(), planetTable()]);
@@ -96,11 +97,14 @@ async function render() {
 
 // ------------------------------------------------------------------ table, navigation, CSV
 const link = i => `source.html?id=${T.source_id[i]}`;
-const saveNav = () => sessionStorage.setItem("pairs_nav", JSON.stringify({ ids: sorted.slice(0, 5000).map(i => T.source_id[i]), back: location.href }));
+const sid = i => T.source_id[i];
+const saveNav = ids => sessionStorage.setItem("pairs_nav", JSON.stringify({ ids: ids ?? sorted.slice(0, 5000).map(sid), back: location.href }));
+const resetTabs = initTabs({ sorted: () => sorted, selection: () => SEL, sid, saveNav });
 
 function renderTable() {
   const key = T[state.sort];
   sorted = [...SEL].sort((i, j) => key[i] === null ? 1 : key[j] === null ? -1 : state.dir * (key[i] - key[j]));
+  resetTabs();
   const head = `<tr><th class="l">candidate</th><th class="l">source_id</th><th class="l">result</th>${Object.entries(COLS).map(([c, [l, , d]]) =>
     `<th data-c="${c}" class="${c === state.sort ? "sorted" : ""}" title="${esc(d)}">${l}${c === state.sort ? (state.dir < 0 ? " ▾" : " ▴") : ""}</th>`).join("")}<th class="l">spectroscopy</th><th class="l">selected by</th></tr>`;
   const body = sorted.slice(0, 200).map(i => `<tr><td class="l">${esc(T.gaia_candidate_id[i])}</td><td class="l mono"><a href="${link(i)}">${T.source_id[i]}</a></td>
@@ -111,7 +115,7 @@ function renderTable() {
     const c = th.dataset.c; if (state.sort === c) state.dir = -state.dir; else { state.sort = c; state.dir = -1; }
     renderTable(); writeHash();
   });
-  t.querySelectorAll("tbody a").forEach(a => a.onclick = saveNav);
+  t.querySelectorAll("tbody a").forEach(a => a.onclick = () => saveNav());
 }
 
 $("csv").onclick = () => {

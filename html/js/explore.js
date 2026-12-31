@@ -1,4 +1,5 @@
 import { meta, loadCol, loadCols, fmt, colInfo, axisTitle, css, classColour, initTheme, plotLayoutBase, esc } from "./common.js";
+import { initTabs } from "./tabs.js";
 
 const M = await meta();
 const N = M.n_ok;
@@ -377,40 +378,7 @@ async function renderTable() {
 }
 let sorted = [];
 
-let tabPos = 0;
-const tabBtn = document.getElementById("opentabs");
-function resetTabs() { tabPos = 0; labelTabs(); }
-function labelTabs() {
-  const n = Math.min(tabPos + 10, sorted.length);
-  tabBtn.textContent = tabPos < sorted.length ? `open ${tabPos + 1}–${n} in tabs` : "all opened";
-  tabBtn.disabled = tabPos >= sorted.length;
-}
-function openTabs(ids, navIds) {
-  saveNav(navIds);   // new tabs inherit sessionStorage, so ‹ › work there
-  let opened = 0;
-  for (const id of ids) {
-    if (!window.open(`source.html?id=${id}`, "_blank")) break;   // pop-up blocker
-    opened++;
-  }
-  if (opened < ids.length)
-    alert(`The browser blocked ${ids.length - opened} of ${ids.length} tabs. Allow pop-ups for this site and click again.`);
-  return opened;
-}
-tabBtn.onclick = () => {
-  const ids = sorted.slice(tabPos, tabPos + 10).map(sid);
-  if (!ids.length) return;
-  tabPos += openTabs(ids); labelTabs();
-};
-document.getElementById("randtabs").onclick = () => {
-  // partial Fisher-Yates: 10 distinct, uniform over the selection
-  const a = Array.from(SEL), k = Math.min(10, a.length);
-  for (let i = 0; i < k; i++) {
-    const j = i + Math.floor(Math.random() * (a.length - i));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  const ids = a.slice(0, k).map(sid);
-  if (ids.length) openTabs(ids, ids);
-};
+const resetTabs = initTabs({ sorted: () => sorted, selection: () => SEL, sid, saveNav });
 
 function saveNav(navIds) {
   const ids = Array.isArray(navIds) ? navIds : sorted.slice(0, 5000).map(sid);
