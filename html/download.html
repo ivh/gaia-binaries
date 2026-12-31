@@ -9,7 +9,7 @@
 <body>
 <header class="top">
   <a class="brand" href="index.html">Gaia DR4 close pairs</a>
-  <nav><a href="explore.html">Explore</a><a href="about.html">Method &amp; columns</a><a href="download.html" class="active">Download</a></nav>
+  <nav><a href="explore.html">Explore</a><a href="planets.html">Planet candidates</a><a href="about.html">Method &amp; columns</a><a href="download.html" class="active">Download</a></nav>
   <span class="spacer"></span>
   <button class="theme" title="toggle light/dark">◐</button>
 </header>
@@ -23,6 +23,9 @@ described under <a href="about.html">Method &amp; columns</a>. For a subset, sel
 <p class="small muted" style="max-width:52em">The SQLite file holds one table, <code>pairs</code>, indexed on <code>source_id</code>, e.g.
 <code>sqlite3 gaia_pairs.sqlite "select source_id, rho, pa, f from pairs where cls = 'pair' order by dchi2_win desc limit 20"</code>.
 The paper's catalogue will also go to CDS/VizieR.</p>
+<h2>Planet candidates</h2>
+<p style="max-width:52em">Our test of the DR4 planet and brown-dwarf candidates for the light of a second star (<a href="about.html#planets">method</a>, <a href="planets.html">overview</a>).</p>
+<div class="card" style="width:fit-content; max-width:100%; overflow-x:auto; padding:0"><table class="data" id="dlp"></table></div>
 <h2>Paper</h2>
 <p style="max-width:52em">T. Marquart, <i>It takes two to broaden: Close pairs in Gaia DR4 epoch images</i>, <a href="https://arxiv.org/abs/2612.32202">arXiv:2612.32202</a>.
 Please cite it if you use the catalogue, the LSF libraries or the code.</p>
@@ -32,7 +35,7 @@ Please cite it if you use the catalogue, the LSF libraries or the code.</p>
 <h2>Release</h2>
 <p style="max-width:52em">The archived release has the catalogues, the q-value map, the two LSF libraries with a reader, every fit result, the
 validation fits, all inputs and the code, with instructions to reproduce the paper:
-<a href="https://doi.org/10.5281/zenodo.25374000">doi:10.5281/zenodo.25374000</a>.</p>
+<a href="https://doi.org/10.5281/zenodo.25717994">doi:10.5281/zenodo.25717994</a>.</p>
 <h2>Code</h2>
 <p style="max-width:52em">Everything behind this catalogue is in one repository: the pair fit, the line spread functions, the detection rule, the paper, this
 website and the logs of the work. The README shows how to fit a star yourself in under a minute.</p>
@@ -46,12 +49,15 @@ Please cite the paper when you use the tables, the LSF libraries or the code, an
 </main>
 <script type="module">
 import { meta, initTheme } from "./js/common.js";
+import { planetMeta } from "./js/planet.js";
 initTheme();
+const list = (id, files, what) => document.getElementById(id).innerHTML = `<thead><tr><th class="l">file</th><th class="l">content</th><th>size</th></tr></thead><tbody>` +
+  Object.keys(what).filter(f => f in files).map(f => `<tr><td class="l mono"><a href="download/${f}" download>${f}</a></td><td class="l">${what[f]}</td><td>${(files[f] / 1e6).toFixed(1)} MB</td></tr>`).join("") + "</tbody>";
+planetMeta().then(m => list("dlp", m.downloads, { "planet_candidates.csv": "all tested candidates with the result of the test, CSV", "planet_candidate_orbits.csv": "relative orbits of the pairs, CSV" })).catch(e => console.error(e));
 const M = await meta();
 const what = { "gaia_pairs.parquet": "Parquet (pandas, astropy, TOPCAT)", "gaia_pairs.csv.gz": "CSV, gzipped", "gaia_pairs.sqlite": "SQLite",
   "gaia_pairs_control.parquet": "control sample (1 % random, no selection), Parquet", "gaia_pairs_control.csv.gz": "control sample, CSV, gzipped" };
-document.getElementById("dl").innerHTML = `<thead><tr><th class="l">file</th><th class="l">format</th><th>size</th></tr></thead><tbody>` +
-  Object.entries(M.downloads).sort(([a], [b]) => Object.keys(what).indexOf(a) - Object.keys(what).indexOf(b)).map(([f, s]) => `<tr><td class="l mono"><a href="download/${f}" download>${f}</a></td><td class="l">${what[f] || ""}</td><td>${(s / 1e6).toFixed(1)} MB</td></tr>`).join("") + "</tbody>";
+list("dl", M.downloads, what);
 </script>
 </body>
 </html>

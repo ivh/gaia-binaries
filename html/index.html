@@ -10,7 +10,7 @@
 <body>
 <header class="top">
   <a class="brand" href="index.html">Gaia DR4 close pairs</a>
-  <nav><a href="explore.html">Explore</a><a href="about.html">Method &amp; columns</a><a href="download.html">Download</a></nav>
+  <nav><a href="explore.html">Explore</a><a href="planets.html">Planet candidates</a><a href="about.html">Method &amp; columns</a><a href="download.html">Download</a></nav>
   <span class="spacer"></span>
   <button class="theme" title="toggle light/dark">◐</button>
 </header>
@@ -23,7 +23,7 @@
   <div class="actions">
     <button class="big primary" id="randpair">Show me a random pair</button>
     <a class="big" href="explore.html">Explore the catalogue</a>
-    <form id="go"><input id="goid" class="mono" placeholder="Gaia DR4 source_id" size="22" inputmode="numeric" aria-label="Gaia DR4 source_id"><button class="big">Look up</button></form>
+    <form id="go"><input id="goid" class="mono" placeholder="source_id or Gaia-ASOI-…" size="24" aria-label="Gaia DR4 source_id"><button class="big">Look up</button></form>
   </div>
   <p class="small muted" id="note">Chance picks the star, not us. You can also draw from <a href="#" id="randany">all fitted stars</a>, detected or not.</p>
 
@@ -35,28 +35,34 @@
 
   <h2>What a detection looks like</h2>
   <figure>
-    <a href="source.html?id=5482810698654924160"><img src="img/example.webp" width="1320" height="660" alt="Residual maps of Gaia DR4 5482810698654924160 for the best single star and the best pair"></a>
-    <figcaption>A typical pair, with a companion at 115.5 mas, a fifth as bright as the main star. Each row is one image, sorted by scan angle. Left: what the best
+    <a href="source.html?id=5482810698654924160"><img src="img/example.webp" width="1280" height="704" alt="Residual maps of Gaia DR4 5482810698654924160 for the best single star and the best pair"></a>
+    <figcaption>A typical pair, with a companion at 115.1 mas, a fifth as bright as the main star. Each row is one image, sorted by scan angle. Red: more light than the model, blue: less. Left: what the best
     single star leaves unexplained. The companion shows on one side and changes sides as the scan direction turns. Right: the same images after
     adding the second star. Every star in the catalogue has this plot, detected or not.</figcaption>
   </figure>
 
+  <h2>Planet candidates that are pairs of stars</h2>
+  <p>Two similar stars that circle each other hardly move their common centre of light, so they can pass for a star with a planet. We tested <b id="ntested">…</b> of the planet and
+  brown-dwarf candidates in DR4 for the light of a second star and found one in <b id="nlum">…</b> of them. <a href="planets.html">See the candidates</a>.</p>
+
   <h2>Before you use it</h2>
   <ul>
-    <li>Our <a href="about.html#null-test">null test</a> suggests an upper bound of about 0.7 % on false pairs at 40–250 mas. Check the residuals and warnings for individual stars.</li>
+    <li>Our <a href="about.html#null-test">null test</a> suggests an upper bound of about 0.4 % on false pairs at 40–250 mas. Check the residuals and warnings for individual stars.</li>
     <li>Below 40 mas (<i>near floor</i>) changes of the image width with time can look like a pair.</li>
     <li>For faint companions (f &lt; 0.1) use the position, not the relative motion.</li>
     <li>The target list misses many pairs of equal brightness. For statistics use the random control sample.</li>
   </ul>
   <p>More in <a href="about.html">Method &amp; columns</a> and in the paper, <a href="https://arxiv.org/abs/2612.32202">arXiv:2612.32202</a>. The whole table is under <a href="download.html">Download</a>, the code at
   <a href="https://github.com/ivh/gaia-binaries">github.com/ivh/gaia-binaries</a>. The saved fits are on
-  <a href="https://doi.org/10.5281/zenodo.25374000">Zenodo</a> and the epoch images on <a href="images/">our mirror</a>, so that anyone
+  <a href="https://doi.org/10.5281/zenodo.25717994">Zenodo</a> and the epoch images on <a href="images/">our mirror</a>, so that anyone
   can repeat the work.</p>
+  <p class="small muted">This is version 2. <a href="about.html#new">What is new</a>, and how to see version 1.</p>
   <p class="small muted">Data: ESA/<i>Gaia</i>/DPAC, CC BY-NC 3.0 IGO. <a href="download.html#licence">Licence and credit</a>.</p>
   <p class="small muted" id="built"></p>
 </main>
 <script type="module">
-import { meta, initTheme, randomSource } from "./js/common.js";
+import { meta, initTheme, initSearch, randomSource } from "./js/common.js";
+import { planetMeta } from "./js/planet.js";
 initTheme();
 const go = async kind => {
   try { location.href = `source.html?id=${await randomSource(kind)}&random=${kind}`; }
@@ -64,11 +70,12 @@ const go = async kind => {
 };
 document.getElementById("randpair").onclick = () => go("pair");
 document.getElementById("randany").onclick = e => { e.preventDefault(); go("any"); };
-document.getElementById("go").onsubmit = e => {
-  e.preventDefault();
-  const v = document.getElementById("goid").value.trim().replace(/^Gaia DR4\s*/i, "");
-  if (/^\d+$/.test(v)) location.href = `source.html?id=${v}`;
-};
+initSearch();
+planetMeta().then(m => {
+  const n = x => x.toLocaleString("en").replaceAll(",", " "), of = k => m.verdicts.find(v => v.id === k).n;
+  document.getElementById("ntested").textContent = n(m.n);
+  document.getElementById("nlum").textContent = n(of("pair") + of("pair_orbit"));
+}).catch(e => console.error(e));
 const M = await meta();
 const n = k => M.classes.find(c => c.id === k).n.toLocaleString("en").replaceAll(",", " ");
 document.getElementById("npair").textContent = n("pair");

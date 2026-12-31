@@ -1,4 +1,4 @@
-// Interactive residual maps from plots/<sid>.rmap (format: scripts/site_plots.py).
+// Interactive residual maps from the .rmap files (format: scripts/site_plots.py).
 import { css } from "./common.js";
 
 const TYPES = { "<f8": Float64Array, "<f4": Float32Array, "<i8": BigInt64Array, "|u1": Uint8Array, "|i1": Int8Array };
@@ -50,7 +50,7 @@ const CMAP = Array.from({ length: 256 }, (_, i) => {
   const t = i / 255 * 10, j = Math.min(9, Math.floor(t)), u = t - j;
   return RDBU[j].map((v, q) => Math.round(v + (RDBU[j + 1][q] - v) * u));
 });
-const MODEL = { lin: "linear motion", quad: "with acceleration" }, BUTTON = { lin: "linear", quad: "accelerated" };
+const MODEL = { lin: "linear motion", quad: "with acceleration", dr4: "on the DR4 orbit", orbit: "relative orbit" }, BUTTON = { lin: "linear", quad: "accelerated", dr4: "DR4 orbit", orbit: "relative orbit" };
 const SORTS = {
   theta: { label: "scan angle", key: (d, k) => d.w.theta[k] },
   time: { label: "time", key: (d, k) => d.w.year[k] },
@@ -58,9 +58,12 @@ const SORTS = {
 };
 const M = { l: 54, r: 8, t: 22, b: 40, gap: 12 };
 
-export function residualViewer(el, d) {
+// st: choices shared by the viewers of a star (its versions), so that both show the same rows and colours. Returns a function that redraws with them.
+export function residualViewer(el, d, st = {}) {
   const models = d.h.models.map(m => m.name);
-  const st = { model: d.h.chosen in d.maps ? d.h.chosen : models[0], sort: "theta", gain: 0, hover: null };
+  st.sort ??= "theta"; st.gain ??= 0; st.vmax ??= d.h.vmax;
+  let hover = null;
+  const model = () => st.model in d.maps ? st.model : d.h.chosen in d.maps ? d.h.chosen : models[0];
   el.innerHTML = `<div class="controls rm-ctl">
       <b>Residual map</b>
       <span title="pair model">${models.map(m => `<button class="btn" data-m="${m}">${BUTTON[m] || m}${m === d.h.chosen ? " (preferred)" : ""}</button>`).join(" ")}</span>
@@ -133,18 +136,19 @@ export function residualViewer(el, d) {
     for (const c of [cv, base]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
     const ctx = base.getContext("2d");
     order = sortOrder();
-    const lim = d.h.vmax * 2 ** st.gain;
+    const lim = st.vmax * 2 ** st.gain;
+    el.querySelector("select").value = st.sort; el.querySelector("input").value = st.gain;
     el.querySelector(".lim").textContent = `±${lim.toPrecision(2)}`;
-    el.querySelectorAll("button[data-m]").forEach(b => b.style.fontWeight = b.dataset.m === st.model ? 700 : 400);
+    el.querySelectorAll("button[data-m]").forEach(b => b.style.fontWeight = b.dataset.m === model() ? 700 : 400);
     const pw = (W - M.l - M.r - M.gap) / 2, ph = H - M.t - M.b;
     geo = { pw, ph, x: [M.l, M.l + pw + M.gap] };
     const text = css("--text-primary"), sec = css("--text-secondary"), border = css("--border");
-    const m = d.h.models.find(x => x.name === st.model);
+    const m = d.h.models.find(x => x.name === model());
     const narrow = pw < 260;
     const c1 = m.chi2_single.toFixed(0);
     const titles = narrow ? [`single star (χ² ${c1})`, `pair (χ² ${m.chi2.toFixed(0)})`]
-      : [`data − best single star   (χ² ${c1})`, `data − pair, ${MODEL[st.model] || st.model}   (χ² ${m.chi2.toFixed(0)})`];
-    [d.maps.single, d.maps[st.model]].forEach((D, p) =>
+      : [`data − best single star   (χ² ${c1})`, `data − pair, ${MODEL[model()] || model()}   (χ² ${m.chi2.toFixed(0)})`];
+    [d.maps.single, d.maps[model()]].forEach((D, p) =>
       panelImage(ctx, D, Math.round(geo.x[p] * dpr), Math.round(M.t * dpr), Math.round(pw * dpr), Math.round(ph * dpr), lim));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.font = "12px system-ui, sans-serif"; ctx.lineWidth = 1;
@@ -173,11 +177,11 @@ export function residualViewer(el, d) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.drawImage(base, 0, 0);
-    if (!st.hover) {
+    if (!hover) {
       info.textContent = `${d.h.nw} AF windows. Hover over a map for a window's time, scan angle and CCD.`;
       return;
     }
-    const { k, j, y } = st.hover, w = order[k], nb = d.nb;
+    const { k, j, y } = hover, w = order[k], nb = d.nb;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.strokeStyle = css("--text-primary"); ctx.globalAlpha = 0.6;
     for (const px of geo.x) ctx.strokeRect(px - 3.5, y - 1.5, geo.pw + 7, 3);
@@ -187,7 +191,7 @@ export function residualViewer(el, d) {
     const xb = d.h.x0 + j * d.h.dx;
     info.textContent = `window ${k + 1}/${d.h.nw}: ${d.w.year[w].toFixed(3)}, θ ${d.w.theta[w].toFixed(1)}°, FoV ${d.w.fov[w]}, ` +
       `CCD row ${d.w.row[w]}, AF${d.w.strip[w]}, gate ${g & 15}${flags}, transit ${d.w.tid[w]}\n` +
-      `at ${xb.toFixed(0)} mas: single ${val(d.maps.single[w * nb + j])}, pair ${val(d.maps[st.model][w * nb + j])}` +
+      `at ${xb.toFixed(0)} mas: single ${val(d.maps.single[w * nb + j])}, pair ${val(d.maps[model()][w * nb + j])}` +
       (d.h.nw > geo.ph ? `  (one pixel row averages ~${(d.h.nw / geo.ph).toFixed(1)} windows)` : "");
   }
 
@@ -195,18 +199,20 @@ export function residualViewer(el, d) {
     if (!geo) return;
     const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     const p = geo.x.findIndex(px => x >= px && x < px + geo.pw);
-    if (p < 0 || y < M.t || y >= M.t + geo.ph) { if (st.hover) { st.hover = null; overlay(); } return; }
+    if (p < 0 || y < M.t || y >= M.t + geo.ph) { if (hover) { hover = null; overlay(); } return; }
     const k = Math.min(d.h.nw - 1, Math.floor((1 - (y - M.t) / geo.ph) * d.h.nw));
     const j = Math.min(d.nb - 1, Math.floor((x - geo.x[p]) / geo.pw * d.nb));
-    st.hover = { k, j, y: M.t + geo.ph * (1 - (k + 0.5) / d.h.nw) };
+    hover = { k, j, y: M.t + geo.ph * (1 - (k + 0.5) / d.h.nw) };
     overlay();
   });
-  cv.addEventListener("pointerleave", () => { st.hover = null; overlay(); });
+  cv.addEventListener("pointerleave", () => { hover = null; overlay(); });
   // as tall as the window allows below the canvas top (as laid out at load), so the whole map fits on one screen
   const top = cv.getBoundingClientRect().top + window.scrollY;
-  cv.style.height = `${Math.round(Math.min(560, Math.max(340, window.innerHeight - top - 12)))}px`;
+  st.height ??= Math.round(Math.min(560, Math.max(340, window.innerHeight - top - 12)));
+  cv.style.height = `${st.height}px`;
   new ResizeObserver(() => draw()).observe(cv);
   new MutationObserver(() => draw()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => draw());
   draw();
+  return draw;
 }

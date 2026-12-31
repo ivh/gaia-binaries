@@ -8,7 +8,7 @@ source_id, for the source pages), html/download/ and html/vendor/plotly.min.js (
 The pages (html/*.html, js/, css/) are versioned; everything this script writes is not. meta.json records the md5 of both
 catalogue files, which make_release.py compares with the catalogue it packs.
 Test locally with `cd html && python3 -m http.server` (ES modules and fetch() do not work from file://). Source pages load residual maps
-from plots/<sid>.rmap (scripts/site_plots.py) at view time. The build does not need the images.
+from plots_v2/<sid>.rmap (scripts/site_plots.py) at view time. The data of version 1 move to html/data_v1/. The build does not need the images.
 """
 import argparse
 import datetime
@@ -115,6 +115,23 @@ def file_md5(path):
     return h.hexdigest()
 
 
+def archive_v1(site):
+    """The star pages can also show version 1 (html/js/common.js, VERSIONS). Its build has no version in meta.json: put it aside before the first build of version 2."""
+    old, new = site / "data", site / "data_v1"
+    if new.exists() or not (old / "meta.json").exists():
+        return
+    meta = json.loads((old / "meta.json").read_text())
+    if "version" in meta:
+        sys.exit(f"{new} is missing and {old} is no longer version 1: restore it from the web server")
+    part = site / "data_v1.part"
+    shutil.rmtree(part, ignore_errors=True)
+    shutil.copytree(old / "src", part / "src")
+    meta["rules"]["red_lpv"] = True  # its rule for red stars held for long-period variables too
+    (part / "meta.json").write_text(json.dumps(meta, indent=1))
+    part.rename(new)
+    print(f"version 1 kept in {new}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("catalogue"); ap.add_argument("--site", default="html")
@@ -122,6 +139,7 @@ def main():
     ap.add_argument("--code-version", default="unknown"); ap.add_argument("--shard", type=int, default=500)
     a = ap.parse_args()
     site = Path(a.site); data = site / "data"
+    archive_v1(site)
     for d in ("col", "src"):
         shutil.rmtree(data / d, ignore_errors=True); (data / d).mkdir(parents=True)
 
@@ -168,7 +186,7 @@ def main():
 
     D = Path("data/epoch_image")
     meta = dict(
-        built=datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC"), code_version=a.code_version,
+        version=2, built=datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M UTC"), code_version=a.code_version,
         # make_release.py checks these against the catalogue it packs
         catalogue_md5=dict(fullrun=file_md5(a.catalogue), control=file_md5(a.control) if Path(a.control).exists() else None),
         n_targets=len(cat), n_ok=len(ok), n_targets_ok=len(tok), status=cat["status"].value_counts().to_dict(),

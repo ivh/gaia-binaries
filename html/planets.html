@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planet candidates — Gaia DR4 close pairs</title>
+<link rel="stylesheet" href="css/site.css">
+<script src="vendor/plotly.min.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">Gaia DR4 close pairs</a>
+  <nav><a href="explore.html">Explore</a><a href="planets.html" class="active">Planet candidates</a><a href="about.html">Method &amp; columns</a><a href="download.html">Download</a></nav>
+  <span class="spacer"></span>
+  <form id="go" style="display:flex; gap:4px"><input id="goid" class="mono" placeholder="source_id or Gaia-ASOI-…" size="26" aria-label="Gaia DR4 source_id or candidate number"
+    style="font-size:0.85rem; padding:2px 6px; background:var(--surface-0); color:var(--text-primary); border:1px solid var(--border); border-radius:5px"></form>
+  <button class="theme" title="toggle light/dark">◐</button>
+</header>
+<main class="wide">
+<h1>Which DR4 planet candidates are pairs of stars?</h1>
+<p style="max-width:58em">DR4 lists stars whose centre of light moves as if a planet or brown dwarf circled them. Two similar stars look the same, because their common centre of light hardly moves.
+The epoch images can tell: if the companion shines, the image broadens in step with the orbit. We tested <b id="n">…</b> candidates and found the light of a second star in <b id="nlum">…</b>.
+Where the test can work, about 59&nbsp;% of the red candidates (BP−RP &gt; 1.7, 13 &lt; G &lt; 17) are pairs, but only 2.4&nbsp;% of the bluer ones at G &lt; 13. <a href="about.html#planets">How the test works</a>.</p>
+<div class="explore">
+  <aside class="card">
+    <h3 style="margin-top:0">Result of the test</h3>
+    <div class="checks" id="verdicts"></div>
+    <div style="display:flex; align-items:baseline; justify-content:space-between"><h3>Filters</h3><button class="btn" id="reset">reset all</button></div>
+    <div id="ranges"></div>
+    <div class="checks" style="margin-top:8px">
+      <label>selected by <select id="origin"><option value="">any method</option></select></label>
+      <label>spectroscopy <select id="spec"><option value="">any or none</option><option value="any">any</option><option value="SB2">double-lined</option><option value="single">single-lined</option><option value="companion">confirmed companion</option></select></label>
+      <label><input type="checkbox" id="orbit"> with a relative orbit</label>
+      <label><input type="checkbox" id="wd"> white-dwarf candidates only</label>
+    </div>
+    <p class="note">"No light from a companion" does not confirm a planet: a faint companion star would also go unseen.</p>
+  </aside>
+  <section>
+    <div class="tabs" id="tabs">
+      <button data-tab="size">Fitted and expected size</button>
+      <button data-tab="gain">Strength of the signal</button>
+      <button data-tab="cmd">Colour–magnitude</button>
+      <button data-tab="orbit">DR4 orbit</button>
+    </div>
+    <div class="card" style="padding:6px"><div id="plot"></div></div>
+    <p class="note" id="caption"></p>
+    <div class="selbar">
+      <span class="count" id="count"></span>
+      <span class="muted small">table: first 200 of the selection, click a header to sort</span>
+      <span class="spacer" style="flex:1"></span>
+      <button class="btn" id="csv">CSV of selection</button>
+      <button class="btn" id="share">copy link to this view</button>
+    </div>
+    <div class="tablewrap"><table class="data" id="table"></table></div>
+  </section>
+</div>
+</main>
+<script type="module" src="js/planets.js"></script>
+</body>
+</html>

@@ -1,49 +1,102 @@
-import { meta, sourceRow, fmt, fmtCut, colInfo, esc, initTheme, classColour, randomSource } from "./common.js";
+import { VERSIONS, CURRENT, meta, sourceRow, fmt, fmtCut, colInfo, esc, initTheme, classColour, randomSource, initSearch } from "./common.js";
 import { loadRmap, residualViewer } from "./resid.js";
+import { planetRow, renderPlanet, verdictBadge } from "./planet.js";
 
-const M = await meta();
-const sid = new URLSearchParams(location.search).get("id") || "";
-const content = document.getElementById("content");
+const query = new URLSearchParams(location.search);
+const sid = query.get("id") || "", random = query.get("random");
+const content = document.getElementById("content"), navDiv = document.getElementById("nav"), switchDiv = document.getElementById("version");
+const nav = JSON.parse(sessionStorage.getItem("pairs_nav") || "null");
+let version = query.get("v") in VERSIONS ? +query.get("v") : CURRENT;
+let M, r;  // metadata and catalogue row of the version being rendered
 initTheme();
 
-document.getElementById("go").onsubmit = e => {
-  e.preventDefault();
-  const v = document.getElementById("goid").value.trim().replace(/^Gaia DR4\s*/i, "");
-  if (/^\d+$/.test(v)) location.href = `source.html?id=${v}`;
-};
+const url = (id, more = "") => `source.html?id=${id}${more}${version === CURRENT ? "" : `&v=${version}`}`;
+
+initSearch(id => location.href = url(id));
+const candidate = await planetRow(sid).catch(() => null);  // a DR4 planet candidate, in the catalogue or not
 
 // prev / next within the explorer's sorted selection
-const nav = JSON.parse(sessionStorage.getItem("pairs_nav") || "null");
-const navDiv = document.getElementById("nav");
-const random = new URLSearchParams(location.search).get("random");
-if (random) {
-  const what = random === "pair" ? "pair" : "star";
-  navDiv.innerHTML = `<a href="index.html">← start page</a><span><button class="btn" id="again">another random ${what}</button></span>`;
-  document.getElementById("again").onclick = async () => {
-    location.href = `source.html?id=${await randomSource(random)}&random=${what === "pair" ? "pair" : "any"}`;
-  };
-} else if (nav && nav.ids.includes(sid)) {
-  const k = nav.ids.indexOf(sid);
-  const link = (j, t) => j >= 0 && j < nav.ids.length ? `<a href="source.html?id=${nav.ids[j]}">${t}</a>` : `<span class="muted">${t}</span>`;
-  navDiv.innerHTML = `<a href="${esc(nav.back)}">← back to selection</a>
-    <span>${link(k - 1, "‹ previous")} &nbsp; ${k + 1} / ${nav.ids.length} &nbsp; ${link(k + 1, "next ›")}</span>`;
-  document.addEventListener("keydown", e => {
-    if (e.target.tagName === "INPUT") return;
-    if (e.key === "ArrowLeft" && k > 0) location.href = `source.html?id=${nav.ids[k - 1]}`;
-    if (e.key === "ArrowRight" && k + 1 < nav.ids.length) location.href = `source.html?id=${nav.ids[k + 1]}`;
-  });
-} else {
-  navDiv.innerHTML = `<a href="explore.html">← explore</a><span></span>`;
+function renderNav() {
+  if (random) {
+    const what = random === "pair" ? "pair" : "star";
+    navDiv.innerHTML = `<a href="index.html">← start page</a><span><button class="btn" id="again">another random ${what}</button></span>`;
+    document.getElementById("again").onclick = async () => {
+      location.href = url(await randomSource(random), `&random=${what === "pair" ? "pair" : "any"}`);
+    };
+  } else if (nav && nav.ids.includes(sid)) {
+    const k = nav.ids.indexOf(sid);
+    const link = (j, t) => j >= 0 && j < nav.ids.length ? `<a href="${url(nav.ids[j])}">${t}</a>` : `<span class="muted">${t}</span>`;
+    navDiv.innerHTML = `<a href="${esc(nav.back)}">← back to selection</a>
+      <span>${link(k - 1, "‹ previous")} &nbsp; ${k + 1} / ${nav.ids.length} &nbsp; ${link(k + 1, "next ›")}</span>`;
+  } else {
+    navDiv.innerHTML = candidate && !r ? `<a href="planets.html">← planet candidates</a><span></span>` : `<a href="explore.html">← explore</a><span></span>`;
+  }
 }
 
-const r = /^\d+$/.test(sid) ? await sourceRow(sid) : null;
-if (!r) {
-  content.innerHTML = `<h1 class="mono">${esc(sid || "no source_id given")}</h1><p>Not in the target list of this catalogue
-    (G &lt; 13, RUWE &gt; 1.4, high IPD harmonic amplitude; see <a href="about.html">Method</a>).</p>`;
-} else {
-  document.title = `${sid} — Gaia DR4 close pairs`;
-  render(r);
+document.addEventListener("keydown", e => {
+  if (["INPUT", "SELECT"].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "v" && !switchDiv.hidden) show(version === CURRENT ? CURRENT - 1 : CURRENT);
+  if (random || !nav || !nav.ids.includes(sid)) return;
+  const k = nav.ids.indexOf(sid) + { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (k >= 0 && k < nav.ids.length) location.href = url(nav.ids[k]);
+});
+
+// ------------------------------------------------------------------ versions of the catalogue
+// Each version is rendered once into a box of its own, so that switching back and forth is immediate.
+const pages = {}, boxes = {}, redraw = {}, viewer = {};  // viewer: choices shared by the residual maps of all versions
+
+function load(k) {
+  return pages[k] ??= Promise.all([meta(k), /^\d+$/.test(sid) ? sourceRow(sid, k) : null]).then(([m, row]) => ({ m, row }));
 }
+
+function summary({ m, row }) {
+  if (!row) return "not in the list";
+  if (row.status !== "ok") return row.status;
+  const c = { pair: "pair", near_floor: "pair near the floor", null: "no detection", outside_range: "no detection (ρ > 250 mas)", suspect: "suspect" }[row.cls] || row.cls;
+  return row.cls === "null" ? c : `${c}, ρ = ${fmt(row.rho, 1)} mas, f = ${fmt(row.f, 2)}`;
+}
+
+async function show(k) {
+  let page;
+  try { page = await load(k); } catch (e) {
+    console.error(e);
+    if (k !== CURRENT) return show(CURRENT);
+    content.innerHTML = candidate ? "" : "<p>Could not load the catalogue, please try again.</p>";
+    return;
+  }
+  version = k; M = page.m; r = page.row;
+  history.replaceState(null, "", url(sid, random ? `&random=${random}` : ""));
+  renderNav();
+  const first = !boxes[k];
+  if (first) {
+    if (!Object.keys(boxes).length) content.innerHTML = "";
+    boxes[k] = content.appendChild(document.createElement("div"));
+    render(boxes[k]);
+  }
+  for (const [n, box] of Object.entries(boxes)) box.hidden = +n !== k;
+  switchDiv.querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.v === version));
+  compare();
+  if (first) redraw[k] = await showResidual(boxes[k], k);
+  else redraw[k]?.();
+}
+
+// the other version in one line
+async function compare() {
+  const here = version, other = here === CURRENT ? CURRENT - 1 : CURRENT;
+  const [a, b] = await Promise.all([here, other].map(k => load(k).catch(() => null)));
+  if (here !== version) return;
+  switchDiv.hidden = !a?.row || !b?.row;
+  if (switchDiv.hidden) return;
+  const changed = a.row.cls !== b.row.cls;
+  document.getElementById("other").innerHTML = `v${other}: ${esc(summary(b))}${changed ? " · <b>class changed</b>" : ""}`;
+  // in the same line, so that the page does not move when switching
+  switchDiv.classList.toggle("old", here !== CURRENT);
+  document.getElementById("old").innerHTML = here === CURRENT ? "" :
+    `This is the earlier version (<a href="${VERSIONS[here].paper}">paper</a>, <a href="about.html#new">what is new</a>).`;
+}
+
+switchDiv.querySelectorAll("button").forEach(b => b.onclick = () => show(+b.dataset.v));
+document.title = `${sid || "Source"} — Gaia DR4 close pairs`;
 
 function v(name, unit = true) {
   const c = colInfo(M, name);
@@ -56,16 +109,22 @@ function pm(name, ename, nd, unit) {
   return `${fmt(r[name], nd)} ± ${fmt(r[ename], nd)}${unit ? " " + unit : ""}`;
 }
 
-function render(r) {
+function render(box) {
+  if (!r) {
+    if (!candidate) box.innerHTML = `<h1 class="mono">${esc(sid || "no source_id given")}</h1><p>Not in the target list of this catalogue
+      (G &lt; 13, RUWE &gt; 1.4, high IPD harmonic amplitude; see <a href="about.html">Method</a>), nor a <a href="planets.html">planet candidate</a> that we tested.</p>`;
+    return;
+  }
   const cls = M.classes.findIndex(c => c.id === r.cls);
-  const statusText = { ok: "", failed: "The fit failed for this source.", unfitted: "Epoch images fetched, fit not run yet.",
+  const statusText = { ok: "", failed: /too_bright/.test(r.flag || "") ? "Too bright: all windows are saturated, so there is no fit." : version === 1 ? "The fit failed for this source." : "No fit: no usable two-dimensional windows.", unfitted: "Epoch images fetched, fit not run yet.",
     unfetched: "Not processed." }[r.status];
   const head = `<h1><span class="mono">Gaia DR4 ${sid}</span></h1>
     <p>${cls >= 0 && r.status === "ok" ? `<span class="badge"><span class="dot" style="background:${classColour(cls)}"></span>${esc(M.classes[cls].label)}</span>` : ""}
     ${r.cls === "outside_range" ? '<span class="badge">no detection (ρ &gt; 250 mas)</span>' : ""}
     ${statusText ? `<span class="badge">${statusText}</span>` : ""}
     ${r.sample === 2 ? `<span class="badge">control sample only (not a target)</span>` : r.sample === 3 ? `<span class="badge">target, also in the control sample</span>` : ""}
-    ${r.ra !== null && r.ra !== undefined ? `&nbsp; <span class="mono small">RA ${fmt(r.ra, 5)}°, Dec ${fmt(r.dec, 5)}° (J2017.5)</span>` : ""}</p>`;
+    ${r.ra !== null && r.ra !== undefined ? `&nbsp; <span class="mono small">RA ${fmt(r.ra, 5)}°, Dec ${fmt(r.dec, 5)}° (J2017.5)</span>` : ""}</p>
+    ${candidate ? `<p class="also">Also a DR4 planet candidate: ${verdictBadge(candidate.verdict)} <a href="#candidate">see below</a></p>` : ""}`;
 
   const star = `<table class="kv">
     <tr><td>G</td><td>${v("g")}</td></tr>
@@ -77,7 +136,7 @@ function render(r) {
     <tr><td>ecliptic latitude</td><td>${v("ecl_lat")}</td></tr>
     <tr><td>template library</td><td>${r.library}</td></tr></table>`;
 
-  const img = `<section id="residual" hidden><div id="rmap"></div>
+  const img = `<section class="residual" hidden><div class="rmap"></div>
     <p class="note">Each row is one AF window; its along-scan samples (59 mas wide) are placed relative to the single-star centre, colour = residual / window flux.
     Left: data minus best single star. Right: data minus best pair model. A pair shows up as an antisymmetric pattern
     on the left that moves with scan angle and vanishes on the right. Rows sorted by time show motion of the companion
@@ -107,9 +166,9 @@ function render(r) {
       ${warnNote(r)}
       ${img}
       ${models(r)}
-      <p class="note">Errors: formal × ${M.rules.boot}${" "}and a ${M.rules.floor} mas per-axis floor in quadrature for positions (recipe from the
-      calibration, no per-source bootstrap). ${r.cls === "near_floor" ? "<b>Below 40 mas</b> field-coherent LSF width changes can produce false pairs; check before use." : ""}
-      ${r.cls === "suspect" ? `<b>Suspect</b> (${esc(r.flag)}): ${/bad_windows/.test(r.flag) ? `${(100 * r.bad_frac).toFixed(0)} % of the windows are saturated or were taken with several gates, which no template describes; the fit is not judged.` : /too_bright/.test(r.flag) ? "at this brightness every single star looks like a close pair, so the fit is not judged." : /red|lpv/.test(r.flag) ? "close near-equal solution of a very red star or long-period variable; such stars give false pairs of this kind many times more often than other targets, so the detection is not credible." : "probably a runaway solution, parameters not meaningful."}` : ""}
+      <p class="note">Errors: formal × ${M.rules.boot}${" "}and a ${M.rules.floor} mas per-axis floor in quadrature for positions${M.rules.sys ? ", plus a term that grows towards close and faint companions" : ""} (recipe from the
+      <a href="about.html">calibration</a>, no per-source bootstrap). ${r.cls === "near_floor" ? "<b>Below 40 mas</b> field-coherent LSF width changes can produce false pairs; check before use." : ""}
+      ${r.cls === "suspect" ? `<b>Suspect</b> (${esc(r.flag)}): ${/bad_windows/.test(r.flag) ? `${(100 * r.bad_frac).toFixed(0)} % of the windows are saturated or were taken with several gates, which no template describes; ${r.neighbour_sep === undefined ? "the fit is not judged." : `they are left out, but ${r.n_win < 100 ? "too few others remain" : "the light of a neighbour disturbs the others"}, so the fit is not judged.`}` : /too_bright/.test(r.flag) ? "at this brightness every single star looks like a close pair, so the fit is not judged." : /red|lpv/.test(r.flag) ? "close near-equal solution of a very red star or long-period variable; such stars give false pairs of this kind many times more often than other targets, so the detection is not credible." : "probably a runaway solution, parameters not meaningful."}` : ""}
       ${r.cls === "outside_range" ? "<b>Outside the catalogue range.</b> This fit passes the q cut but exceeds 250 mas. We retain the measurements for inspection and exclude it from detections." : ""}
       ${r.cls === "null" ? "Not detected: the pair parameters are those of the best (insignificant) pair model." : ""}</p>`;
   }
@@ -120,23 +179,21 @@ function render(r) {
     <a href="https://vizier.cfa.harvard.edu/viz-bin/VizieR?-c=${r.ra}%20${r.dec}&-c.rs=5&-source=B/wds/wds" target="_blank" rel="noopener">WDS (5″)</a> ·
     <a href="https://aladin.cds.unistra.fr/AladinLite/?target=${r.ra}%20${r.dec}&fov=0.05" target="_blank" rel="noopener">Aladin Lite</a></p>` : "";
 
-  content.innerHTML = head + `<div class="src-grid">
+  box.innerHTML = head + `<div class="src-grid">
     <div><div class="card"><h3 style="margin-top:0">Source</h3>${star}${links}</div>
       ${r.status === "ok" ? `<div class="card" style="margin-top:1rem"><h3 style="margin-top:0">Relative position of the fainter component</h3>${sky(r)}
         <p class="note">Primary at the origin, north up, east left. Lines: fitted relative tracks over the DR4 interval
         (2014.6–2020.0), solid = linear motion, dashed = with acceleration; the preferred model is drawn bold. Dot and ellipse:
         position at the reference epoch with its 1σ error (preferred model); dashed circle: mirror position.</p></div>` : ""}</div>
     <div>${r.status === "ok" ? `<div class="card"><h3 style="margin-top:0">Pair fit</h3>${fit}</div>` : ""}</div></div>`;
-
-  const residual = document.getElementById("residual");
-  if (residual) showResidual(residual);
 }
 
-async function showResidual(sec) {
-  const d = await loadRmap(`plots/${sid}.rmap`).catch(() => null);
-  if (!d) return;
+async function showResidual(box, k) {
+  const sec = box.querySelector(".residual");
+  const d = sec && await loadRmap(`${VERSIONS[k].plots}/${sid}.rmap`).catch(() => null);
+  if (!d) return null;
   sec.hidden = false;
-  residualViewer(sec.querySelector("#rmap"), d);
+  return residualViewer(sec.querySelector(".rmap"), d, viewer);
 }
 
 // both fits side by side, plus the Kepler checks of the acceleration fit
@@ -214,7 +271,7 @@ function sky(r) {
     <text x="${S - 14 - nice * sc / 2}" y="${S - 19}" text-anchor="middle">${nice} mas</text></svg>`;
 }
 
-// very red stars (with the v1 LSF also LPVs) give false close pairs only in this region; detections there are suspect
+// v1: very red stars and LPVs give false close pairs in this region; detections there are suspect
 function fakeRegion(r) {
   const R = M.rules, where = `(ρ < ${R.red_rho} mas${R.red_f ? `, f > ${R.red_f}` : ""})`;
   if (!(r.rho < R.red_rho && r.f > R.red_f)) return `This fit lies outside the region where such stars give false pairs ${where}.`;
@@ -227,13 +284,20 @@ function warnNote(r) {
   const WARN = {
     dr4_secondary: "This star is the secondary of a resolved DR4 pair. Light from the brighter neighbour may bias the fit.",
     near_neighbour: () => `DR4 resolves a companion within ${M.rules.neighbour}″. Its light crosses the edge of the window at some scan angles (slanted streaks in the residual map) and can produce or distort a close pair.`,
-    poor_fit: () => `The pair model leaves a reduced χ² above ${M.rules.poor_fit} (median 0.3): light from a neighbour, saturation or a wrong model. Check the residual map.`,
+    poor_fit: () => `The pair model leaves a reduced χ² above ${M.rules.poor_fit} (median ${version === 1 ? 0.3 : 0.2}): light from a neighbour, saturation or a wrong model. Check the residual map.`,
     weak: "Accepted only with the larger null sample. The companion is probably real, but for half of these pairs its position or flux ratio does not reproduce between the two halves of the mission.",
-    red: () => `Very red star (BP−RP > ${M.rules.red_bprp}). ${fakeRegion(r)}`,
+    red: () => `Very red star (BP−RP > ${M.rules.red_bprp}). ${M.rules.red_rho ? fakeRegion(r) : "Few such single stars could be tested. Below 40 mas they may look like close pairs more often than others."}`,
     lpv: () => `DR4 long-period variable.${M.rules.red_lpv ? " " + fakeRegion(r) : ""}`,
     faint_close: () => `Faint companion (f < ${M.rules.f_faint}) closer than ${M.rules.faint_close} mas: in injections such fits are often misplaced; treat the position as unreliable.`,
     faint_wide: () => `Faint companion (f < ${M.rules.faint_wide_f}) beyond ${M.rules.faint_wide} mas: in injections ρ comes out too small (fits near 115 mas for 180 mas injected).`,
   };
   const items = r.warn.split(",").map(w => WARN[w] ? `<li><b>${esc(w)}</b>: ${typeof WARN[w] === "function" ? WARN[w]() : WARN[w]}</li>` : `<li>${esc(w)}</li>`);
   return `<div class="note"><b>Warnings</b> (do not change the class):<ul>${items.join("")}</ul></div>`;
+}
+
+await show(version);
+if (candidate) {
+  const box = document.getElementById("planet");
+  await renderPlanet(box, candidate, !!r);
+  if (location.hash === "#candidate") document.getElementById("candidate")?.scrollIntoView();
 }

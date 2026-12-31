@@ -1,17 +1,26 @@
 // Shared helpers: metadata, lazily loaded binary columns, per-source shards, formatting, theme.
 
-let _meta = null;
+// Published versions of the catalogue. Only the page of a star can show an earlier one, everything else shows CURRENT.
+export const CURRENT = 2;
+export const VERSIONS = {
+  2: { data: "data", plots: "plots_v2" },
+  1: { data: "data_v1", plots: "plots", paper: "https://arxiv.org/abs/2612.32202v1" },
+};
+const _meta = {};
 const _cols = new Map();
 
-export async function meta() {
+export async function meta(version = CURRENT) {
   // always ask the server whether it changed: everything else is addressed by its build time
-  if (!_meta) _meta = fetch("data/meta.json", { cache: "no-cache" }).then(r => r.json());
-  return _meta;
+  _meta[version] ??= fetch(`${VERSIONS[version].data}/meta.json`, { cache: "no-cache" }).then(r => {
+    if (!r.ok) throw new Error(`version ${version}: ${r.status}`);
+    return r.json();
+  });
+  return _meta[version];
 }
 
-// address of a data file of the current build, so that a cached file of an older build is never mixed in
-async function dataUrl(path) {
-  return `data/${path}?v=${encodeURIComponent((await meta()).built)}`;
+// address of a data file of a build, so that a cached file of an older build is never mixed in
+async function dataUrl(path, version = CURRENT) {
+  return `${VERSIONS[version].data}/${path}?v=${encodeURIComponent((await meta(version)).built)}`;
 }
 
 const KIND = { source_id: "i64", cls: "u8", model: "u8", sample: "u8" };
@@ -33,15 +42,15 @@ export async function loadCols(names) {
 }
 
 // all catalogue columns of one source, from the shard whose first id is <= sid
-export async function sourceRow(sid) {
-  const m = await meta();
+export async function sourceRow(sid, version = CURRENT) {
+  const m = await meta(version);
   const id = BigInt(sid);
   let lo = 0, hi = m.shards.length - 1;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
     if (BigInt(m.shards[mid]) <= id) lo = mid; else hi = mid - 1;
   }
-  const sh = await (await fetch(await dataUrl(`src/${lo}.json`))).json();
+  const sh = await (await fetch(await dataUrl(`src/${lo}.json`, version))).json();
   const row = sh.rows.find(r => r[0] === String(sid));
   if (!row) return null;
   return Object.fromEntries(sh.cols.map((c, i) => [c, row[i]]));
@@ -122,4 +131,27 @@ export function plotLayoutBase() {
 
 export function esc(s) {
   return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+// source_id of what was typed into a search field: a DR4 source_id or the number of a planet candidate (Gaia-ASOI-01072). null if it is neither
+export async function lookup(text) {
+  const v = text.trim().replace(/^Gaia\s*DR4\s*/i, "");
+  if (/^\d+$/.test(v)) return v;
+  const m = v.match(/^(?:Gaia-)?ASOI-?(\d+)$/i);
+  if (!m) return null;
+  const { planetTable } = await import("./planet.js");
+  const t = await planetTable(), k = t.gaia_candidate_id.indexOf(`Gaia-ASOI-${m[1].padStart(5, "0")}`);
+  return k < 0 ? null : t.source_id[k];
+}
+
+// the search field of a page; go: what to do with a source_id
+export function initSearch(go = id => location.href = `source.html?id=${id}`) {
+  const form = document.getElementById("go"), field = document.getElementById("goid");
+  field.oninput = () => field.setCustomValidity("");
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const id = await lookup(field.value).catch(() => null);
+    if (id) return go(id);
+    field.setCustomValidity("Enter a Gaia DR4 source_id or a candidate such as Gaia-ASOI-01072"); field.reportValidity();
+  };
 }

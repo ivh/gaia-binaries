@@ -50,7 +50,7 @@ Numbers belong in the paper and `data/catalogue/results_numbers.json`, not here.
    writes `DIR/BUILD_INFO`. `--keep-thresholds` keeps the q map. Then `results_gallery.py --redraw` (needs images; the caption of
    fig:breakdown describes one of the listed stars) and, if inputs changed, `q_validate.py`, `fig_concept.py`, `fig_firstlook.py`.
 4. Site: residual maps on neon with `neon.py start maps` (`site_plots.py`; needs the final catalogue), `build_site.py CAT --code-version REV`; view with
-   `cd html && python3 -m http.server 8765 --bind 127.0.0.1` (never bind publicly).
+   `cd html && python3 -m http.server 8765 --bind 127.0.0.1` (never bind publicly). Planet candidates (`html/planets.html`, star pages via `js/planet.js`): `planet_site.py table` and `maps`, laptop only, independent of the full run.
 5. Release (into a new folder): `export_lsf_v2.py`, `make_release.py --server` (on the server with the fits: fits only) then `--local` (laptop: validation and the rest, after copying both fits archives). Use `--prepare` for the laptop files alone. Check with `reproduce.py` (--paper, --sample N, --all). Epoch images (453 GB) are mirrored separately.
 
 Validation sets live in `data/epoch_image/*_v7_*`, `resolved_calib`, `inject_*`, `data/nss_orbits_v2` (DR4 photocentre orbits: `nss_orbit_run.py`, `nss_beta_eff.py`); how the samples were made: `selections/README.md`.
