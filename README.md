@@ -1,4 +1,4 @@
-# Close pairs in Gaia DR4 epoch images
+# Close pairs and false planets in Gaia DR4 epoch images
 
 *This is version 2 of the catalogue, the paper and the code. Version 1: git tag [`v1`](https://github.com/ivh/gaia-binaries/tree/v1).*
 
@@ -92,7 +92,7 @@ The code is under the [MIT licence](LICENSE). The *Gaia* data, and everything he
 
     @ARTICLE{Marquart2026,
       author = {{Marquart}, Thomas},
-      title = "{It takes two to broaden: Close pairs in Gaia DR4 epoch images. Relative astrometry and flux ratios below 250 mas}",
+      title = "{It takes two to broaden: Close pairs and false planets in Gaia DR4 epoch images}",
       journal = {arXiv e-prints},
       year = 2026,
       month = dec,
