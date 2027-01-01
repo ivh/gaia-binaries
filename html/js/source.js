@@ -109,10 +109,32 @@ function pm(name, ename, nd, unit) {
   return `${fmt(r[name], nd)} ± ${fmt(r[ename], nd)}${unit ? " " + unit : ""}`;
 }
 
+// a star that we have not fitted: how to do it yourself (the commands follow "Try it on one star" in the README)
+function renderUnknown(box) {
+  const REPO = "https://github.com/ivh/gaia-binaries", isId = /^\d{5,19}$/.test(sid);
+  const pre = t => `<div class="cmd"><pre>${t}</pre><button class="btn" data-copy>copy</button></div>`;
+  box.innerHTML = `<h1 class="mono">${isId ? "Gaia DR4 " : ""}${esc(sid || "no source_id given")}</h1>
+    <p>${isId ? "We have not fitted this star." : "This is not a Gaia DR4 source_id."} The catalogue has stars with G &lt; 13 that looked like possible pairs (RUWE &gt; 1.4 and a high IPD harmonic amplitude;
+      see <a href="about.html">Method</a>) and a random control sample. We also tested the <a href="planets.html">planet candidates</a>. A source_id from DR3 may differ in DR4.</p>` + (isId ? `
+    <h2>Fit it yourself</h2>
+    <p>The images of every star are public, and so is our code. You need git and <a href="https://docs.astral.sh/uv/">uv</a>. Get the code once:</p>
+    ${pre(`git clone ${REPO}\ncd gaia-binaries\nuv sync --locked`)}
+    <p>For a star with <b>11 &lt; G &lt; 13</b>, fetch its images, fit a pair and draw the residual maps. For <b>G &lt; 11</b> write <code>templates_all</code> instead of <code>templates_faint_all</code>.</p>
+    ${pre(`uv run scripts/dza.py EpochImage try ${sid}\nuv run scripts/joint_fit.py try/${sid}.parquet data/epoch_image/templates_faint_all --noplot\nuv run scripts/pair_residuals.py try/${sid}.parquet data/epoch_image/templates_faint_all`)}
+    <p>For a fainter star, <b>13 &lt; G &lt; 19.5</b>, replace the last two commands by this one, with the magnitude and colour of the star:</p>
+    ${pre(`uv run scripts/fit_1d.py try/${sid}.parquet --g 15.9 --bp-rp 1.2`)}
+    <p class="note">The download is small, but the first star in a region of the sky takes about a minute longer. The fit always returns a best pair, also for a single star.
+      What counts is how much χ² drops from the single star to the pair, divided by the number of windows: below 0.5 for 95&nbsp;% of the stars in our control sample without a detection, but 10 or more for half of the pairs.
+      More in the <a href="${REPO}#try-it-on-one-star">README</a>.</p>` : "");
+  box.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
+    await navigator.clipboard.writeText(b.previousElementSibling.textContent + "\n");
+    b.textContent = "copied"; setTimeout(() => b.textContent = "copy", 1500);
+  });
+}
+
 function render(box) {
   if (!r) {
-    if (!candidate) box.innerHTML = `<h1 class="mono">${esc(sid || "no source_id given")}</h1><p>Not in the target list of this catalogue
-      (G &lt; 13, RUWE &gt; 1.4, high IPD harmonic amplitude; see <a href="about.html">Method</a>), nor a <a href="planets.html">planet candidate</a> that we tested.</p>`;
+    if (!candidate) renderUnknown(box);
     return;
   }
   const cls = M.classes.findIndex(c => c.id === r.cls);
